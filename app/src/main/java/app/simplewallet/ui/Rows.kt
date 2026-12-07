@@ -1,0 +1,94 @@
+package app.simplewallet.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.simplewallet.core.Ledger
+import app.simplewallet.core.Tx
+import app.simplewallet.core.TxKind
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private val DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+
+fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {
+    today -> "Today"
+    today.minusDays(1) -> "Yesterday"
+    today.plusDays(1) -> "Tomorrow"
+    else -> if (d.year == today.year) d.format(DAY_MONTH) else d.format(DAY_MONTH_YEAR)
+}
+
+fun dateText(d: LocalDate, today: LocalDate): String = if (d.year == today.year) d.format(DAY_MONTH) else d.format(DAY_MONTH_YEAR)
+
+fun inDays(n: Long): String = when {
+    n < 0 -> "due"
+    n == 0L -> "today"
+    n == 1L -> "tomorrow"
+    else -> "in $n days"
+}
+
+data class TxLook(val icon: String, val color: Color, val meta: String, val amount: String, val amountColor: Color)
+
+@Composable
+fun txLook(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
+    val p = P
+    val acct = l.account(t.accountId)?.name ?: "?"
+    val date = dayLabel(t.date, today)
+    return when (t.kind) {
+        TxKind.LEND -> TxLook("user", p.cat(0xFF0284C7), "$date · Lent from $acct · not spending", "−" + fmt.small(t.amountCents), p.text)
+        TxKind.REPAY -> TxLook("user", p.cat(0xFF0284C7), "$date · Back to $acct · not income", "+" + fmt.small(t.amountCents), p.pos)
+        TxKind.SAVE -> TxLook("piggy", p.cat(0xFF16A34A), "$date · Savings in $acct", (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
+        TxKind.MOVE -> TxLook("move", p.cat(0xFF64748B), "$date · $acct → ${l.account(t.toAccountId)?.name ?: "?"}", fmt.small(t.amountCents), p.muted)
+        TxKind.ADJ -> TxLook("adjust", p.cat(0xFF64748B), "$date · $acct", (if (t.amountCents > 0) "+" else "−") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
+        TxKind.BILL -> {
+            val rec = l.data.recurring.firstOrNull { it.id == t.sourceId }
+            TxLook(if (rec != null) "repeat" else "receipt", if (rec != null) Color(rec.color).let { if (it.luminance() > 0.85f) p.muted else it } else p.cat(0xFF64748B),
+                "$date · ${if (rec != null) "Recurring" else "Planned"} · $acct", "−" + fmt.small(t.amountCents), p.text)
+        }
+        TxKind.IN -> {
+            val c = l.category(t.categoryId) ?: l.category("income")
+            TxLook(c?.icon ?: "arrowIn", p.cat(c?.color ?: 0xFF16A34A), "$date · ${c?.name ?: "Income"} · $acct", "+" + fmt.small(t.amountCents), p.pos)
+        }
+        TxKind.OUT -> {
+            val c = l.category(t.categoryId) ?: l.category("other")
+            TxLook(c?.icon ?: "grid", p.cat(c?.color ?: 0xFF64748B), "$date · ${c?.name ?: "Other"} · $acct", "−" + fmt.small(t.amountCents), p.text)
+        }
+    }
+}
+
+private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
+
+@Composable
+fun TxRow(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, onClick: () -> Unit) {
+    val look = txLook(t, l, fmt, today)
+    Row(
+        Modifier.fillMaxWidth().alpha(if (hidden) 0.55f else 1f).tap(onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(t.title.ifBlank { kindName(t.kind) }, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text((if (hidden) "Hidden · " else "") + look.meta, color = P.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(look.amount, style = num(16.sp, FontWeight.SemiBold, look.amountColor))
+    }
+}
+
+fun kindName(k: TxKind): String = when (k) {
+    TxKind.OUT -> "Spent"; TxKind.IN -> "Received"; TxKind.MOVE -> "Moved"; TxKind.LEND -> "Lent"
+    TxKind.REPAY -> "Paid back"; TxKind.SAVE -> "Savings"; TxKind.ADJ -> "Balance corrected"; TxKind.BILL -> "Payment"
+}

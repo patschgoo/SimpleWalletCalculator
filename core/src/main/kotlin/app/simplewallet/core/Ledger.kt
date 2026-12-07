@@ -1,0 +1,207 @@
+package app.simplewallet.core
+
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
+import kotlin.math.max
+import kotlin.math.min
+
+/** Read-only calculations over the wallet data. */
+class Ledger(val data: WalletData) {
+
+    fun account(id: String?): Account? = data.accounts.firstOrNull { it.id == id }
+    fun category(id: String?): Category? = data.categories.firstOrNull { it.id == id }
+
+    /** Change a transaction makes to one account's balance. */
+    fun effect(t: Tx, accountId: String): Cents = when (t.kind) {
+        TxKind.SAVE -> 0
+        TxKind.MOVE -> when (accountId) {
+            t.accountId -> -t.amountCents
+            t.toAccountId -> t.amountCents
+            else -> 0
+        }
+        else -> if (t.accountId != accountId) 0 else when (t.kind) {
+            TxKind.OUT, TxKind.BILL, TxKind.LEND -> -t.amountCents
+            TxKind.IN, TxKind.REPAY, TxKind.ADJ -> t.amountCents
+            else -> 0
+        }
+    }
+
+    private val balances: Map<String, Cents> by lazy {
+        val m = HashMap<String, Long>()
+        data.accounts.forEach { m[it.id] = it.openingCents }
+        for (t in data.txs) {
+            when (t.kind) {
+                TxKind.SAVE -> Unit
+                TxKind.MOVE -> {
+                    m[t.accountId] = (m[t.accountId] ?: 0) - t.amountCents
+                    t.toAccountId?.let { m[it] = (m[it] ?: 0) + t.amountCents }
+                }
+                else -> m[t.accountId] = (m[t.accountId] ?: 0) + effect(t, t.accountId)
+            }
+        }
+        m
+    }
+
+    /** Cash part of an account (for a depot: the uninvested cash). */
+    fun cashBalance(accountId: String): Cents = balances[accountId] ?: 0
+
+    fun stocksValue(a: Account): Cents = a.stocks.sumOf { it.valueCents }
+
+    fun balance(accountId: String): Cents {
+        val a = account(accountId) ?: return 0
+        return cashBalance(accountId) + stocksValue(a)
+    }
+
+    /** Money set aside inside a PART account (may be more than the balance if the account ran low). */
+    fun savedPart(accountId: String): Cents {
+        val a = account(accountId) ?: return 0
+        if (a.savings != SavingsMode.PART) return 0
+        return a.openingSavedCents + data.txs.filter { it.kind == TxKind.SAVE && it.accountId == accountId }.sumOf { it.amountCents }
+    }
+
+    /** How much of an account counts as savings. Never negative, never more than the balance. */
+    fun savingsOf(accountId: String): Cents {
+        val a = account(accountId) ?: return 0
+        val bal = balance(accountId)
+        return when (a.savings) {
+            SavingsMode.WHOLE -> max(0, bal)
+            SavingsMode.PART -> max(0, min(savedPart(accountId), bal))
+            SavingsMode.NONE -> 0
+        }
+    }
+
+    /** What you can use from an account: balance minus the saved part. */
+    fun free(accountId: String): Cents {
+        val a = account(accountId) ?: return 0
+        return when (a.savings) {
+            SavingsMode.WHOLE -> 0
+            SavingsMode.PART -> balance(accountId) - max(0, min(savedPart(accountId), balance(accountId)))
+            SavingsMode.NONE -> balance(accountId)
+        }
+    }
+
+    val total: Cents get() = data.accounts.sumOf { balance(it.id) }
+    val savingsTotal: Cents get() = data.accounts.sumOf { savingsOf(it.id) }
+
+    val openPlanned: List<Planned> get() = data.planned.filter { !it.done }
+    val openOwed: List<Owed> get() = data.owed.filter { !it.done }
+    val openPlannedCents: Cents get() = openPlanned.sumOf { it.amountCents }
+    val openOwedCents: Cents get() = openOwed.sumOf { it.amountCents }
+
+    /** Total after planned payments are made and money owed has come in. */
+    fun afterAll(includeOwed: Boolean): Cents = total - openPlannedCents + (if (includeOwed) openOwedCents else 0)
+
+    fun isHidden(key: String) = key in data.hidden
+
+    // ---------- months ----------
+
+    data class CatSpend(val category: Category, val spentCents: Cents)
+
+    data class MonthStats(
+        val month: YearMonth,
+        val spentCents: Cents,
+        val limitCents: Cents,
+        val incomeCents: Cents,
+        val savedCents: Cents,
+        val billsCents: Cents,
+        val byCategory: List<CatSpend>,
+        val txCount: Int
+    ) {
+        val leftCents: Cents get() = limitCents - spentCents
+        val over: Boolean get() = spentCents > limitCents
+    }
+
+    fun inMonth(t: Tx, m: YearMonth) = t.date.year == m.year && t.date.monthValue == m.monthValue
+
+    fun monthStats(m: YearMonth): MonthStats {
+        val txs = data.txs.filter { inMonth(it, m) }
+        val out = txs.filter { it.kind == TxKind.OUT }
+        val byCat = data.categories.filter { !it.isIncome }.map { c ->
+            CatSpend(c, out.filter { (it.categoryId ?: "other") == c.id }.sumOf { it.amountCents })
+        }
+        val uncategorised = out.filter { t -> data.categories.none { it.id == t.categoryId && !it.isIncome } }.sumOf { it.amountCents }
+        val cats = if (uncategorised > 0) byCat.map { if (it.category.id == "other") it.copy(spentCents = it.spentCents + uncategorised) else it } else byCat
+        return MonthStats(
+            month = m,
+            spentCents = out.sumOf { it.amountCents },
+            limitCents = data.settings.monthlyLimitCents,
+            incomeCents = txs.filter { it.kind == TxKind.IN }.sumOf { it.amountCents },
+            savedCents = savedIn(txs),
+            billsCents = txs.filter { it.kind == TxKind.BILL }.sumOf { it.amountCents },
+            byCategory = cats,
+            txCount = txs.size
+        )
+    }
+
+    /** Money put aside plus money moved into a savings account, minus the reverse. */
+    private fun savedIn(txs: List<Tx>): Cents {
+        var s = 0L
+        for (t in txs) {
+            if (t.kind == TxKind.SAVE) s += t.amountCents
+            if (t.kind == TxKind.MOVE) {
+                val from = account(t.accountId)?.savings == SavingsMode.WHOLE
+                val to = account(t.toAccountId)?.savings == SavingsMode.WHOLE
+                if (to && !from) s += t.amountCents
+                if (from && !to) s -= t.amountCents
+            }
+        }
+        return s
+    }
+
+    /** Months that have any entries, oldest first, always including [current]. */
+    fun monthsWithData(current: YearMonth): List<YearMonth> {
+        val set = data.txs.map { YearMonth.of(it.date.year, it.date.monthValue) }.toMutableSet()
+        set.add(current)
+        return set.filter { it <= current }.sorted()
+    }
+
+    data class Pace(val daysLeft: Int, val expectedCents: Cents, val perDayCents: Cents, val ahead: Boolean, val fraction: Float)
+
+    fun pace(today: LocalDate): Pace {
+        val m = YearMonth.from(today)
+        val dim = m.lengthOfMonth()
+        val day = today.dayOfMonth
+        val stats = monthStats(m)
+        val expected = stats.limitCents * day / dim
+        val daysLeft = dim - day + 1
+        val perDay = if (stats.leftCents > 0) stats.leftCents / daysLeft else 0
+        return Pace(daysLeft, expected, perDay, stats.spentCents > expected, day.toFloat() / dim)
+    }
+
+    // ---------- recurring ----------
+
+    fun perMonth(r: Recurring): Cents = when (r.unit) {
+        RepeatUnit.WEEK -> Math.round(r.amountCents * 52.0 / 12.0 / r.every)
+        RepeatUnit.MONTH -> Math.round(r.amountCents.toDouble() / r.every)
+        RepeatUnit.YEAR -> Math.round(r.amountCents / 12.0 / r.every)
+    }
+
+    val recurringPerMonth: Cents get() = data.recurring.sumOf { perMonth(it) }
+
+    fun paidSoFar(r: Recurring): Cents = data.txs.filter { it.sourceId == r.id && it.kind == TxKind.BILL }.sumOf { it.amountCents }
+
+    fun daysUntil(d: LocalDate, today: LocalDate): Long = ChronoUnit.DAYS.between(today, d)
+}
+
+object Recur {
+    /** The n-th payment date, counted from the start (n = 0 is the start). Keeps the day of month stable. */
+    fun nth(r: Recurring, n: Long): LocalDate = when (r.unit) {
+        RepeatUnit.WEEK -> r.startDate.plusWeeks(n * r.every)
+        RepeatUnit.MONTH -> r.startDate.plusMonths(n * r.every)
+        RepeatUnit.YEAR -> r.startDate.plusYears(n * r.every)
+    }
+
+    /** First payment date strictly after [d]. */
+    fun after(r: Recurring, d: LocalDate): LocalDate {
+        var n = 0L
+        var x = r.startDate
+        while (!x.isAfter(d) && n < 100_000) { n++; x = nth(r, n) }
+        return x
+    }
+
+    fun everyText(every: Int, unit: RepeatUnit): String {
+        val u = when (unit) { RepeatUnit.WEEK -> "week"; RepeatUnit.MONTH -> "month"; RepeatUnit.YEAR -> "year" }
+        return if (every == 1) "every $u" else "every $every ${u}s"
+    }
+}

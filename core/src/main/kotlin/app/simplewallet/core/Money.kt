@@ -1,0 +1,92 @@
+package app.simplewallet.core
+
+import kotlin.math.abs
+
+object Money {
+    /**
+     * German format: 12.277,50 €. Whole amounts drop the cents (12 €).
+     * Rounding TEN/HUNDRED marks a changed value with "≈" and leaves amounts below
+     * ten steps (e.g. under 1.000 € for HUNDRED) at whole euros, so small balances never show 0.
+     */
+    fun format(cents: Cents, rounding: Rounding = Rounding.EXACT): String {
+        var v = abs(cents)
+        var approx = false
+        var showCents = v % 100 != 0L
+        when (rounding) {
+            Rounding.EXACT -> Unit
+            Rounding.EURO -> { v = roundTo(v, 100); showCents = false }
+            Rounding.TEN, Rounding.HUNDRED -> {
+                val step = if (rounding == Rounding.TEN) 1_000L else 10_000L
+                if (v < step * 10) {
+                    v = roundTo(v, 100)
+                } else {
+                    val r = roundTo(v, step)
+                    approx = r != v
+                    v = r
+                }
+                showCents = false
+            }
+        }
+        val euros = v / 100
+        val rest = v % 100
+        val sb = StringBuilder()
+        if (approx) sb.append("≈ ")
+        if (cents < 0 && v != 0L) sb.append('−')
+        sb.append(group(euros))
+        if (showCents) sb.append(',').append(rest.toString().padStart(2, '0'))
+        sb.append(" €")
+        return sb.toString()
+    }
+
+    private fun roundTo(v: Long, step: Long): Long = ((v + step / 2) / step) * step
+
+    private fun group(n: Long): String {
+        val s = n.toString()
+        val out = StringBuilder()
+        for (i in s.indices) {
+            if (i > 0 && (s.length - i) % 3 == 0) out.append('.')
+            out.append(s[i])
+        }
+        return out.toString()
+    }
+
+    /** Parses keypad input like "12", "12,5", "12,50" into cents. Returns null for empty or invalid input. */
+    fun parse(input: String): Cents? {
+        val t = input.trim().replace('.', ',')
+        if (t.isEmpty() || t == ",") return null
+        val parts = t.split(',')
+        if (parts.size > 2) return null
+        val euros = parts[0].ifEmpty { "0" }.toLongOrNull() ?: return null
+        val centsPart = if (parts.size == 2) parts[1] else ""
+        if (centsPart.length > 2 || centsPart.any { !it.isDigit() }) return null
+        val c = centsPart.padEnd(2, '0').ifEmpty { "00" }.toLong()
+        return euros * 100 + c
+    }
+
+    /** Turns cents back into keypad text: 1250 -> "12,5", 1200 -> "12". */
+    fun toInput(cents: Cents): String {
+        val v = abs(cents)
+        val e = v / 100
+        val c = v % 100
+        return when {
+            c == 0L -> e.toString()
+            c % 10 == 0L -> "$e,${c / 10}"
+            else -> "$e,${c.toString().padStart(2, '0')}"
+        }
+    }
+
+    /** Applies one keypad press to the current input. */
+    fun press(current: String, key: Char): String {
+        return when (key) {
+            '<' -> current.dropLast(1)
+            ',' -> if (current.contains(',')) current else (if (current.isEmpty()) "0," else "$current,")
+            else -> {
+                if (!key.isDigit()) return current
+                val comma = current.indexOf(',')
+                if (comma >= 0 && current.length - comma > 2) return current
+                if (comma < 0 && current.length >= 7) return current
+                if (current == "0") key.toString() else current + key
+            }
+        }
+    }
+}

@@ -1,0 +1,142 @@
+package app.simplewallet.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.simplewallet.WalletViewModel
+import app.simplewallet.core.Money
+import app.simplewallet.core.Ops
+
+val CAT_COLORS = listOf(0xFF16A34AL, 0xFF0D9488L, 0xFF0284C7L, 0xFF4F46E5L, 0xFF7C3AEDL, 0xFFDB2777L, 0xFFE11D48L, 0xFFEA580CL, 0xFFA16207L, 0xFF64748BL)
+
+@Composable
+fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val p = P
+    val d = vm.data
+    val cats = d.categories.filter { !it.isIncome }
+    var sel by remember { mutableStateOf(cats.firstOrNull()?.id) }
+    val c = cats.firstOrNull { it.id == sel } ?: cats.firstOrNull()
+    Column(
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        PageHeader("Categories") { ui.page = null }
+        Text("Tap a category to change it. Limits per category are optional; the monthly limit is in Settings.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        (cats.map { it.id } + "__new").chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { id ->
+                    val cat = cats.firstOrNull { it.id == id }
+                    if (cat == null) {
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).border(1.5.dp, p.dash, RoundedCornerShape(18.dp))
+                                .tap { vm.update { dd -> val (d2, nid) = Ops.addCategory(dd, "New category", 0xFF0284C7, "gift"); sel = nid; d2 } }.padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Chip("plus", p.surface2, p.muted, 36.dp, 18.dp, 11.dp)
+                            Text("New", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(" ", fontSize = 11.sp)
+                        }
+                    } else {
+                        val col = p.cat(cat.color)
+                        val on = c?.id == cat.id
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(p.surface)
+                                .then(if (on) Modifier.border(1.5.dp, col, RoundedCornerShape(18.dp)) else Modifier)
+                                .tap { sel = cat.id }.padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Chip(cat.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 36.dp, 19.dp, 11.dp)
+                            Text(cat.name, color = p.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (cat.limitCents > 0) fmt.plain(cat.limitCents) else "No limit", color = p.muted, fontSize = 11.sp)
+                        }
+                    }
+                }
+                repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+            }
+        }
+
+        if (c != null) {
+            val col = p.cat(c.color)
+            Card {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Chip(c.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 48.dp, 24.dp, 14.dp)
+                    Box(Modifier.weight(1f)) {
+                        InputField(c.name, { v -> vm.update { Ops.updateCategory(it, c.copy(name = v)) } }, "Name")
+                    }
+                }
+                Gap(14.dp)
+                Text("Picture", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Gap(6.dp)
+                Ic.categoryChoices.chunked(6).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                        row.forEach { icon ->
+                            val on = icon == c.icon
+                            Box(
+                                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) col.copy(alpha = 0.18f) else p.surface2)
+                                    .tap { vm.update { Ops.updateCategory(it, c.copy(icon = icon)) } },
+                                contentAlignment = Alignment.Center
+                            ) { LineIcon(icon, if (on) col else p.muted, 20.dp) }
+                        }
+                    }
+                }
+                Gap(8.dp)
+                Text("Colour", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Gap(6.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CAT_COLORS.forEach { cc ->
+                        val on = cc == c.color
+                        Box(Modifier.weight(1f).aspectRatio(1f).clip(CircleShape).background(p.cat(cc)).border(if (on) 3.dp else 0.dp, if (on) p.text else Color.Transparent, CircleShape)
+                            .tap { vm.update { Ops.updateCategory(it, c.copy(color = cc)) } })
+                    }
+                }
+                Gap(14.dp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Monthly limit", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(if (c.limitCents > 0) Money.format(c.limitCents) else "No limit", style = num(18.sp, color = p.text))
+                    }
+                    IconButtonBox("minus", "Lower limit", bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = maxOf(0, c.limitCents - 1_000))) } }
+                    IconButtonBox("plus", "Raise limit", bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = c.limitCents + 1_000)) } }
+                }
+                if (c.id != "other") {
+                    Gap(12.dp)
+                    SoftButton("Delete category", Modifier.fillMaxWidth(), fg = p.warn) {
+                        vm.update("Deleted ${c.name} · its entries moved to Other") { Ops.deleteCategory(it, c.id) }
+                        sel = null
+                    }
+                }
+            }
+        }
+    }
+}

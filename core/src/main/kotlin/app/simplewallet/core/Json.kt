@@ -1,0 +1,127 @@
+package app.simplewallet.core
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+/** Saves and loads the whole wallet as one JSON document. Unknown or missing fields fall back to defaults. */
+object WalletJson {
+    const val VERSION = 1
+
+    fun write(d: WalletData): String {
+        val o = JSONObject()
+        o.put("version", VERSION)
+        o.put("nextId", d.nextId)
+        d.lastSeenMonth?.let { o.put("lastSeenMonth", it) }
+        o.put("accounts", JSONArray(d.accounts.map { a ->
+            JSONObject().put("id", a.id).put("name", a.name).put("kind", a.kind.name).put("savings", a.savings.name)
+                .put("opening", a.openingCents).put("openingSaved", a.openingSavedCents).put("showOnHome", a.showOnHome)
+                .put("stocks", JSONArray(a.stocks.map { s ->
+                    JSONObject().put("id", s.id).put("name", s.name).put("shares", s.shares).put("price", s.priceCents)
+                }))
+        }))
+        o.put("categories", JSONArray(d.categories.map { c ->
+            JSONObject().put("id", c.id).put("name", c.name).put("color", c.color).put("icon", c.icon)
+                .put("limit", c.limitCents).put("income", c.isIncome)
+        }))
+        o.put("txs", JSONArray(d.txs.map { t ->
+            JSONObject().put("id", t.id).put("kind", t.kind.name).put("amt", t.amountCents).put("title", t.title)
+                .put("acct", t.accountId).put("date", t.date.toString())
+                .putOpt("cat", t.categoryId).putOpt("to", t.toAccountId).putOpt("src", t.sourceId)
+        }))
+        o.put("recurring", JSONArray(d.recurring.map { r ->
+            JSONObject().put("id", r.id).put("name", r.name).put("amt", r.amountCents).put("every", r.every)
+                .put("unit", r.unit.name).put("next", r.nextDate.toString()).put("acct", r.accountId)
+                .put("color", r.color).put("note", r.note).put("start", r.startDate.toString())
+        }))
+        o.put("planned", JSONArray(d.planned.map { p ->
+            JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
+                .put("acct", p.accountId).put("done", p.done)
+        }))
+        o.put("owed", JSONArray(d.owed.map { w ->
+            JSONObject().put("id", w.id).put("name", w.name).put("amt", w.amountCents).put("acct", w.accountId)
+                .put("lent", w.lent).put("note", w.note).put("since", w.since.toString()).put("done", w.done)
+        }))
+        val s = d.settings
+        o.put("settings", JSONObject().put("theme", s.theme.name).put("accent", s.accent).put("hide", s.hideAmounts)
+            .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("showOwed", s.showOwed)
+            .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents)
+            .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId))
+        o.put("hidden", JSONArray(d.hidden.toList()))
+        o.put("learned", JSONObject(d.learned as Map<*, *>))
+        return o.toString()
+    }
+
+    private inline fun <T> JSONArray?.list(f: (JSONObject) -> T?): List<T> {
+        if (this == null) return emptyList()
+        val out = ArrayList<T>()
+        for (i in 0 until length()) {
+            val o = optJSONObject(i) ?: continue
+            try { f(o)?.let { out.add(it) } } catch (_: Exception) { /* skip a broken entry rather than lose everything */ }
+        }
+        return out
+    }
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+        enumValues<E>().firstOrNull { it.name == name } ?: default
+
+    private fun JSONObject.str(k: String): String? = if (has(k) && !isNull(k)) getString(k) else null
+
+    fun read(text: String, today: LocalDate): WalletData {
+        val o = JSONObject(text)
+        val accounts = o.optJSONArray("accounts").list { a ->
+            Account(
+                id = a.getString("id"), name = a.getString("name"),
+                kind = enumOr(a.str("kind"), AccountKind.BANK), savings = enumOr(a.str("savings"), SavingsMode.PART),
+                openingCents = a.optLong("opening"), openingSavedCents = a.optLong("openingSaved"),
+                showOnHome = a.optBoolean("showOnHome", true),
+                stocks = a.optJSONArray("stocks").list { s -> Stock(s.getString("id"), s.getString("name"), s.optDouble("shares", 0.0), s.optLong("price")) }
+            )
+        }.ifEmpty { Defaults.accounts }
+        val categories = o.optJSONArray("categories").list { c ->
+            Category(c.getString("id"), c.getString("name"), c.getLong("color"), c.optString("icon", "grid"), c.optLong("limit"), c.optBoolean("income"))
+        }.ifEmpty { Defaults.categories }
+        val txs = o.optJSONArray("txs").list { t ->
+            Tx(
+                id = t.getLong("id"), kind = TxKind.valueOf(t.getString("kind")), amountCents = t.getLong("amt"),
+                title = t.optString("title"), accountId = t.getString("acct"), date = LocalDate.parse(t.getString("date")),
+                categoryId = t.str("cat"), toAccountId = t.str("to"), sourceId = t.str("src")
+            )
+        }
+        val recurring = o.optJSONArray("recurring").list { r ->
+            val next = LocalDate.parse(r.getString("next"))
+            Recurring(
+                r.getString("id"), r.getString("name"), r.getLong("amt"), r.optInt("every", 1).coerceAtLeast(1),
+                enumOr(r.str("unit"), RepeatUnit.MONTH), next, r.getString("acct"), r.optLong("color", 0xFF3447D4),
+                r.optString("note"), r.str("start")?.let { LocalDate.parse(it) } ?: next
+            )
+        }
+        val planned = o.optJSONArray("planned").list { p ->
+            Planned(p.getString("id"), p.getString("name"), p.getLong("amt"), p.str("date")?.let { LocalDate.parse(it) }, p.getString("acct"), p.optBoolean("done"))
+        }
+        val owed = o.optJSONArray("owed").list { w ->
+            Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),
+                w.str("since")?.let { LocalDate.parse(it) } ?: today, w.optBoolean("done"))
+        }
+        val so = o.optJSONObject("settings") ?: JSONObject()
+        val def = Settings()
+        val settings = Settings(
+            theme = enumOr(so.str("theme"), def.theme), accent = so.optString("accent", def.accent),
+            hideAmounts = so.optBoolean("hide", def.hideAmounts), recognise = so.optBoolean("recognise", def.recognise),
+            homeShows = enumOr(so.str("homeShows"), def.homeShows), showOwed = so.optBoolean("showOwed", def.showOwed),
+            roundSmall = enumOr(so.str("roundSmall"), def.roundSmall), roundBig = enumOr(so.str("roundBig"), def.roundBig),
+            monthlyLimitCents = so.optLong("limit", def.monthlyLimitCents), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),
+            defaultAccountId = so.optString("defaultAcct", def.defaultAccountId).takeIf { id -> accounts.any { it.id == id } } ?: accounts.first().id
+        )
+        val hidden = HashSet<String>()
+        o.optJSONArray("hidden")?.let { for (i in 0 until it.length()) hidden.add(it.getString(i)) }
+        val learned = HashMap<String, String>()
+        o.optJSONObject("learned")?.let { lo -> lo.keys().forEach { k -> learned[k] = lo.getString(k) } }
+        val maxId = (txs.map { it.id } + 0L).max()
+        return WalletData(
+            accounts, categories, txs, recurring, planned, owed, settings, hidden, learned,
+            lastSeenMonth = o.str("lastSeenMonth") ?: MonthKey.of(today),
+            nextId = maxOf(o.optLong("nextId", 1), maxId + 1)
+        )
+    }
+}
