@@ -60,7 +60,8 @@ enum class Page { RECURRING, CATEGORIES, ACCOUNTS }
 
 /** What the entry sheet is doing. */
 sealed class Entry {
-    data class New(val kind: TxKind = TxKind.OUT, val accountId: String? = null, val toAccountId: String? = null) : Entry()
+    /** [fromPlus]: opened with the + button, so it may start on the type used last. */
+    data class New(val kind: TxKind = TxKind.OUT, val accountId: String? = null, val toAccountId: String? = null, val fromPlus: Boolean = false) : Entry()
     data class Edit(val txId: Long) : Entry()
     data class SetBalance(val accountId: String) : Entry()
     data class Aside(val accountId: String, val takeOut: Boolean) : Entry()
@@ -177,7 +178,7 @@ private fun BottomNav(ui: Ui) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier.size(56.dp).shadow(8.dp, RoundedCornerShape(18.dp), ambientColor = p.acc, spotColor = p.acc)
-                        .clip(RoundedCornerShape(18.dp)).background(p.acc).tap { ui.entry = Entry.New() }
+                        .clip(RoundedCornerShape(18.dp)).background(p.acc).tap { ui.entry = Entry.New(fromPlus = true) }
                         .semanticsLabel("Log spending"),
                     contentAlignment = Alignment.Center
                 ) { LineIcon("plus", p.accInk, 26.dp) }

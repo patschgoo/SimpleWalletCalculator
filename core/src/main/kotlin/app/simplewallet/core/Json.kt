@@ -50,6 +50,7 @@ object WalletJson {
             .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("showOwed", s.showOwed)
             .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents)
             .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
+            .put("plusRemembers", s.plusRemembers).put("lastKind", s.lastKind.name)
             .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
             .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId))
         o.put("hidden", JSONArray(d.hidden.toList()))
@@ -135,6 +136,8 @@ object WalletJson {
             monthlyLimitCents = so.optLong("limit", def.monthlyLimitCents),
             limitMode = enumOr(so.str("limitMode"), def.limitMode), keepCents = so.optLong("keep", def.keepCents),
             setupDone = so.optBoolean("setupDone", true),
+            plusRemembers = so.optBoolean("plusRemembers", true),
+            lastKind = enumOr<TxKind>(so.str("lastKind"), TxKind.OUT).takeIf { it in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE, TxKind.LEND) } ?: TxKind.OUT,
             travelMode = so.optBoolean("travel", false), travelSavingsStart = so.optLong("travelStart"),
             lastSaveCents = so.optLong("lastSave"), lastSaveTo = so.str("lastSaveTo"), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),
             defaultAccountId = so.optString("defaultAcct", def.defaultAccountId).takeIf { id -> accounts.any { it.id == id } } ?: accounts.first().id

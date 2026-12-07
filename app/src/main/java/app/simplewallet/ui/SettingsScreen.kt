@@ -132,6 +132,8 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 ToggleRow("Hide amounts", "Shows •••• for your money. The eye on Home does the same.", s.hideAmounts, { set { it.copy(hideAmounts = !it.hideAmounts) } })
                 Divider()
+                ToggleRow("+ opens on the type you used last", "On: Received if you last added income, Spent if you last spent. Off: always starts on Spent.", s.plusRemembers, { set { it.copy(plusRemembers = !it.plusRemembers) } })
+                Divider()
                 ToggleRow("Recognise category from text", "Type “Lidl”, “tanken” or “Amazon” and the category is picked for you. German and English. It learns when you change it.", s.recognise, { set { it.copy(recognise = !it.recognise) } })
                 if (d.learned.isNotEmpty()) {
                     Divider()

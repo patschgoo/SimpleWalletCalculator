@@ -182,6 +182,9 @@ data class Settings(
     /** The last split of received money, offered again next time. */
     val lastSaveCents: Cents = 0,
     val lastSaveTo: String? = null,
+    /** + opens on the type you used last (Spent, Received, Move, Lent) instead of always Spent. */
+    val plusRemembers: Boolean = true,
+    val lastKind: TxKind = TxKind.OUT,
     /** Account used by default for new entries. */
     val defaultAccountId: String = "k1"
 )

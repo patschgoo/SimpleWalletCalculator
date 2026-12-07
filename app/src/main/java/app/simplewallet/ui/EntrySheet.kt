@@ -86,7 +86,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.keypad = true; f.noDate = false; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
             is Entry.New -> {
-                f.kind = e.kind
+                f.kind = if (e.fromPlus && d.settings.plusRemembers) d.settings.lastKind else e.kind
                 e.accountId?.let { f.acct = it }
                 e.toAccountId?.let { f.to = it }
             }
@@ -269,6 +269,16 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         }
     }
 
+    if (e is Entry.New && f.kind == TxKind.IN) {
+        Text("Repeats, like a paycheck? Make it recurring income →", color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tap {
+                ui.recurringForm = RecurringForm.new(f.acct, if (f.noDate) vm.today else f.date).copy(
+                    income = true, name = f.note.trim(), amount = f.amount, color = REC_COLORS[5], save = f.save
+                )
+                ui.entry = null
+            }.padding(vertical = 8.dp, horizontal = 4.dp))
+    }
+
     // ---- received money: how much goes to savings ----
     if (e is Entry.New && f.kind == TxKind.IN && !f.noDate && !f.date.isAfter(vm.today)) {
         val got = amt ?: 0L
@@ -391,6 +401,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
 
 private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, amt: Long) {
     val today = vm.today
+    if (e is Entry.New && f.kind != vm.data.settings.lastKind) vm.remember { it.copy(settings = it.settings.copy(lastKind = f.kind)) }
     val acctName = { d: WalletData, id: String -> d.accounts.firstOrNull { it.id == id }?.name ?: "" }
     when (e) {
         is Entry.SetBalance -> vm.update("${acctName(vm.data, e.accountId)} set to ${Money.format(amt)}") { Ops.setBalance(it, e.accountId, amt, today) }

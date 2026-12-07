@@ -87,6 +87,12 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (message != null) showToast(message, if (undoable) ({ set(before) }) else null)
     }
 
+    /** Saves a small preference without a message and without touching the undo offer. */
+    fun remember(change: (WalletData) -> WalletData) {
+        val after = change(data)
+        if (after != data) set(after)
+    }
+
     fun showToast(text: String, undo: (() -> Unit)? = null) {
         val t = Toast(System.nanoTime(), text, undo)
         toast = t
