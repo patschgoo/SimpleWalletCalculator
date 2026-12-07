@@ -66,6 +66,8 @@ private class Form {
     var saveTo by mutableStateOf<String?>(null)
     /** The number pad can be folded away to see every option at once. */
     var keypad by mutableStateOf(true)
+    /** "Later, no date": goes to Coming up without a day. */
+    var noDate by mutableStateOf(false)
 }
 
 @Composable
@@ -81,7 +83,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.amount = ""; f.note = ""; f.catTouched = false; f.guess = null; f.moreCats = false; f.date = vm.today
         f.cat = d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def }?.id ?: def
-        f.keypad = true; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
+        f.keypad = true; f.noDate = false; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
             is Entry.New -> {
                 f.kind = e.kind
@@ -253,7 +255,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 Text((if (g.learned) "Remembered from last time: " else "Recognised: ") + c.name + " · tap another to change", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
         }
-        DateRow(f.date, vm.today) { f.date = it }
+        val canLater = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN)
+        DateRow(f.date, vm.today, noDate = canLater && f.noDate, onNoDate = if (canLater) ({ f.noDate = true }) else null) { f.date = it; f.noDate = false }
     }
 
     // ---- accounts ----
@@ -267,7 +270,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     }
 
     // ---- received money: how much goes to savings ----
-    if (e is Entry.New && f.kind == TxKind.IN) {
+    if (e is Entry.New && f.kind == TxKind.IN && !f.noDate && !f.date.isAfter(vm.today)) {
         val got = amt ?: 0L
         val targets = d.accounts.filter { a ->
             (a.id == f.acct && a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT && a.kind != AccountKind.CARD) ||
@@ -375,10 +378,15 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         f.kind == TxKind.IN -> "Add +${Money.format(amt)}"
         else -> "Add −${Money.format(amt)}" + (validCats.firstOrNull { it.id == f.cat }?.let { " · ${it.name}" } ?: "")
     }
-    // A date after today books it on that day: until then it waits under Coming up.
-    val later = isNewOrEdit && f.date.isAfter(vm.today)
-    BigButton(if (later && label.startsWith("Add ")) "Schedule " + label.removePrefix("Add ") else label, ok) { save(vm, ui, e, f, editTx, amt ?: 0) }
-    if (later) Text("Counts on ${dateText(f.date, vm.today)}. Until then it waits under Coming up.", color = p.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    // New spending or income for a later day (or no day yet) goes to Coming up, like on the Money tab.
+    val toComingUp = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && (f.noDate || f.date.isAfter(vm.today))
+    val laterEdit = editTx != null && f.date.isAfter(vm.today)
+    BigButton(if (toComingUp && amt != null && amt > 0) "Add to Coming up · " + (if (f.kind == TxKind.IN) "+" else "−") + Money.format(amt) else label, ok) { save(vm, ui, e, f, editTx, amt ?: 0) }
+    if (toComingUp) Text(
+        (if (f.noDate) "No date yet." else "Due ${dateText(f.date, vm.today)}.") + " It waits under Coming up and doesn't touch your balance until you mark it " + (if (f.kind == TxKind.IN) "received." else "paid."),
+        color = p.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
+    )
+    if (laterEdit) Text("Counts on ${dateText(f.date, vm.today)}. Until then it waits under Coming up.", color = p.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
 }
 
 private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, amt: Long) {
@@ -420,6 +428,14 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     }
                     if (f.kind == TxKind.OUT && title.isNotEmpty() && f.catTouched) d1 = Ops.learn(d1, title, f.cat)
                     d1
+                }
+                e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && (f.noDate || f.date.isAfter(today)) -> {
+                    val day = if (f.noDate) null else f.date
+                    val name = title.ifBlank { if (f.kind == TxKind.IN) "Money coming in" else vm.data.categories.firstOrNull { it.id == f.cat }?.name ?: "Payment" }
+                    vm.update("Added to Coming up · ${name}" + (day?.let { " · ${dateText(it, today)}" } ?: "")) { d0 ->
+                        if (f.kind == TxKind.IN) Ops.addOwed(d0, name, amt, f.acct, "", today, day)
+                        else Ops.addPlanned(d0, name, amt, f.acct, day)
+                    }
                 }
                 else -> {
                     val tx = Tx(

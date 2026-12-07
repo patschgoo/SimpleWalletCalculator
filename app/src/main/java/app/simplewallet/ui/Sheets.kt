@@ -69,14 +69,18 @@ fun DatePickDialog(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: (
 
 /** "Today · Yesterday · 3 Dec" pills. */
 @Composable
-fun DateRow(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> Unit) {
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+fun DateRow(date: LocalDate, today: LocalDate, noDate: Boolean = false, onNoDate: (() -> Unit)? = null, onPick: (LocalDate) -> Unit) {
     var picking by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("When", color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp))
-        Pill("Today", date == today) { onPick(today) }
-        Pill("Yesterday", date == today.minusDays(1)) { onPick(today.minusDays(1)) }
-        val other = date != today && date != today.minusDays(1)
-        Pill(if (other) dateText(date, today) else "Other day", other) { picking = true }
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("When", color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp).padding(top = 12.dp))
+        androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Pill("Today", !noDate && date == today) { onPick(today) }
+            Pill("Yesterday", !noDate && date == today.minusDays(1)) { onPick(today.minusDays(1)) }
+            val other = !noDate && date != today && date != today.minusDays(1)
+            Pill(if (other) dateText(date, today) else "Other day", other) { picking = true }
+            if (onNoDate != null) Pill("Later, no date", noDate) { onNoDate() }
+        }
     }
     if (picking) DatePickDialog(date, onPick) { picking = false }
 }
@@ -153,6 +157,10 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
             ui.itemForm = null
         }
         if (f.editId != null) {
+            SoftButton(if (f.owed) "Got it · add +${f.amount} € now" else "Paid · take −${f.amount} € off now", Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc) {
+                vm.update(if (f.owed) "Received ${f.name}" else "Paid ${f.name}") { if (f.owed) Ops.settleOwed(it, f.editId, vm.today) else Ops.payPlanned(it, f.editId, vm.today) }
+                ui.itemForm = null
+            }
             SoftButton("Delete", Modifier.fillMaxWidth(), fg = P.warn) {
                 vm.update("Deleted ${f.name}") { if (f.owed) Ops.deleteOwed(it, f.editId) else Ops.deletePlanned(it, f.editId) }
                 ui.itemForm = null

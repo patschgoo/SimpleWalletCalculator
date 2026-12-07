@@ -260,32 +260,43 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val d = vm.data
     val l = Ledger(d)
     val today = vm.today
-    data class Row3(val name: String, val sub: String, val icon: String?, val letter: String?, val chipBg: Color, val chipFg: Color, val amount: String, val tone: Color, val onClick: () -> Unit)
+    data class Row3(val name: String, val sub: String, val icon: String?, val letter: String?, val chipBg: Color, val chipFg: Color, val amount: String, val tone: Color, val date: java.time.LocalDate? = null, val onClick: () -> Unit)
     val rows = ArrayList<Row3>()
+    fun Row3.on(day: java.time.LocalDate?) = copy(date = day)
+    fun whenText(day: java.time.LocalDate?, none: String) = when {
+        day == null -> none
+        day.isBefore(today) -> "Was due " + dateText(day, today) + " · tap to mark done"
+        day == today -> "Today · tap to mark done"
+        else -> inDays(l.daysUntil(day, today)).replaceFirstChar { it.uppercase() }
+    }
     // Entries you dated in the future wait here until their day.
-    l.scheduled.filter { "t:${it.id}" !in d.hidden }.take(3).forEach { t ->
+    l.scheduled.filter { "t:${it.id}" !in d.hidden }.forEach { t ->
         val plus = t.kind == TxKind.IN || t.kind == TxKind.REPAY
         val cat = l.category(t.categoryId)
         rows.add(Row3(t.title.ifBlank { cat?.name ?: "Entry" }, inDays(l.daysUntil(t.date, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(t.accountId)?.name ?: ""),
             cat?.icon ?: "calendar", null, if (cat != null) p.cat(cat.color).copy(alpha = 0.15f) else p.surface2, if (cat != null) p.cat(cat.color) else p.muted,
-            (if (plus) "+" else "−") + fmt.small(t.amountCents), if (plus) p.pos else p.text) { ui.entry = Entry.Edit(t.id) })
+            (if (plus) "+" else "−") + fmt.small(t.amountCents), if (plus) p.pos else p.text) { ui.entry = Entry.Edit(t.id) }.on(t.date))
     }
-    d.recurring.sortedBy { it.nextDate }.take(2).forEach { r ->
+    d.recurring.sortedBy { it.nextDate }.take(3).forEach { r ->
         val c = Color(r.color)
-        rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + fmt.small(r.amountCents), if (r.income) p.pos else p.text) { ui.recurringOpen = r.id })
+        rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + fmt.small(r.amountCents), if (r.income) p.pos else p.text) { ui.recurringOpen = r.id }.on(r.nextDate))
     }
-    l.openPlanned.filter { "p:${it.id}" !in d.hidden }.sortedBy { it.date ?: today.plusYears(10) }.take(1).forEach { pl ->
-        rows.add(Row3(pl.name, pl.date?.let { "Planned · " + dayLabel(it, today) } ?: "Planned", "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.text) { ui.go(Tab.MONEY) })
+    l.openPlanned.filter { "p:${it.id}" !in d.hidden }.forEach { pl ->
+        rows.add(Row3(pl.name, whenText(pl.date, "No date yet") + " · " + (l.account(pl.accountId)?.name ?: ""), "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.text) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date))
     }
-    if (d.settings.showOwed) l.openOwed.filter { "o:${it.id}" !in d.hidden }.sortedBy { it.expected ?: today.plusYears(10) }.take(1).forEach { o ->
-        rows.add(Row3(if (o.lent) "${o.name} owes you" else o.name, if (o.lent) "Lent " + dateText(o.since, today) else o.expected?.let { "Expected " + dayLabel(it, today) } ?: o.note.ifBlank { "Expected" }, if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(o.amountCents), p.pos) { ui.go(Tab.MONEY) })
+    if (d.settings.showOwed) l.openOwed.filter { "o:${it.id}" !in d.hidden }.forEach { o ->
+        rows.add(Row3(if (o.lent) "${o.name} owes you" else o.name, if (o.lent) "Lent " + dateText(o.since, today) else whenText(o.expected, "No date yet") + " · " + (l.account(o.accountId)?.name ?: ""), if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(o.amountCents), p.pos) { ui.itemForm = ItemForm.edit(o) }.on(o.expected))
     }
+    // Soonest first; things without a date at the end. The full lists are on the Money tab.
+    val sorted = rows.sortedBy { it.date ?: today.plusYears(50) }
+    val total = sorted.size
+    rows.clear(); rows.addAll(sorted.take(6))
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Coming up", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             TextButtonSmall("See all") { ui.go(Tab.MONEY) }
         }
-        if (rows.isEmpty()) Text("Nothing due right now.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 6.dp))
+        if (rows.isEmpty()) Text("Nothing coming up. Pick a later day or “Later, no date” when you add something with +.", color = p.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 6.dp))
         rows.forEachIndexed { i, r ->
             if (i > 0) Divider()
             Row(Modifier.fillMaxWidth().tap(r.onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -298,6 +309,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Text(r.amount, style = num(16.sp, FontWeight.SemiBold, r.tone))
             }
         }
+        if (total > rows.size) Text("${total - rows.size} more on the Money tab", color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp).tap { ui.go(Tab.MONEY) })
     }
 }
 
