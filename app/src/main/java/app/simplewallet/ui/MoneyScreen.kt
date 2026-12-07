@@ -103,8 +103,8 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip("repeat", p.accSoft, p.acc)
                 Column(Modifier.weight(1f)) {
-                    Text("Recurring payments", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("Subscriptions, insurance, rent", color = p.muted, fontSize = 13.sp)
+                    Text("Recurring payments & income", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("Subscriptions, rent, paychecks", color = p.muted, fontSize = 13.sp)
                 }
                 Text(fmt.small(l.recurringPerMonth) + "/mo", style = num(15.sp, FontWeight.SemiBold, p.text))
                 LineIcon("chevron", p.muted, 16.dp)
@@ -165,7 +165,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             sub = (if (hidden) "Hidden · " else "") + when {
                                 o.done -> "Received on $acct"
                                 o.lent -> "Lent ${dateText(o.since, today)} from $acct"
-                                else -> o.note.ifBlank { "Expected on $acct" }
+                                else -> (o.expected?.let { "Expected " + dateText(it, today) + " · " } ?: "") + o.note.ifBlank { "Into $acct" }
                             },
                             amount = "+" + fmt.small(o.amountCents), amountColor = p.pos, faded = o.done || hidden,
                             button = if (o.done) "Undo" else "Got it", hidden = hidden,

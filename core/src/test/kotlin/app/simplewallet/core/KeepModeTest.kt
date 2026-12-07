@@ -134,4 +134,24 @@ class KeepModeTest {
         assertTrue(back.settings.travelMode)
         assertEquals(d.accounts, back.accounts)
     }
+
+    @Test fun recurringPaycheckWithSavings() {
+        var d = setUp()
+        val (giro, tg) = d.accounts.map { it.id }
+        d = Ops.addRecurring(d, Recurring("", "Lohn", 180_000, 1, RepeatUnit.MONTH, LocalDate.of(2026, 12, 15), giro, 0, income = true, saveCents = 30_000, saveTo = tg))
+        d = Ops.addOwed(d, "Steuer", 20_000, giro, "", day, expected = null)
+        val jan = LocalDate.of(2027, 1, 20)
+        d = Ops.processRecurring(d, jan)
+        val l = Ledger(d, jan)
+        assertEquals(300_000L + 2 * 150_000L, l.balance(giro))
+        assertEquals(1_000_000L + 2 * 30_000L, l.balance(tg))
+        assertEquals(180_000L, l.monthStats(YearMonth.of(2027, 1)).incomeCents)
+        assertEquals(0L, l.recurringPerMonth)
+        assertEquals(180_000L, l.incomePerMonth)
+        assertEquals(360_000L, l.paidSoFar(d.recurring[0]))
+        val back = WalletJson.read(WalletJson.write(d), jan)
+        assertEquals(d.recurring, back.recurring)
+        assertEquals(d.owed, back.owed)
+        assertEquals(0L, back.settings.lastSaveCents)
+    }
 }

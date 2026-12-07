@@ -114,7 +114,12 @@ data class Recurring(
     val accountId: String,
     val color: Long,
     val note: String = "",
-    val startDate: LocalDate = nextDate
+    val startDate: LocalDate = nextDate,
+    /** Money coming in (e.g. a paycheck) instead of a payment. */
+    val income: Boolean = false,
+    /** For income: how much of each payment goes to savings, and where to. */
+    val saveCents: Cents = 0,
+    val saveTo: String? = null
 )
 
 /** A one-time payment you plan to make (e.g. "Something for Papa"). */
@@ -137,7 +142,9 @@ data class Owed(
     val lent: Boolean,
     val note: String = "",
     val since: LocalDate,
-    val done: Boolean = false
+    val done: Boolean = false,
+    /** When you expect to get it; null = no set date. */
+    val expected: LocalDate? = null
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }

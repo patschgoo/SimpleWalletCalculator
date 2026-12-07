@@ -82,10 +82,16 @@ fun DateRow(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> Unit) {
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 fun AccountPills(label: String, accounts: List<Pair<String, String>>, selected: String?, onPick: (String) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp))
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // All accounts stay visible: the buttons wrap onto more lines instead of running off the edge.
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp).padding(top = 12.dp))
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             accounts.forEach { (id, name) -> Pill(name, id == selected) { onPick(id) } }
         }
     }
@@ -100,7 +106,7 @@ data class ItemForm(
     companion object {
         fun new(acct: String) = ItemForm(false, null, "", "", acct, null, "")
         fun edit(p: Planned) = ItemForm(false, p.id, p.name, Money.toInput(p.amountCents), p.accountId, p.date, "")
-        fun edit(o: Owed) = ItemForm(true, o.id, o.name, Money.toInput(o.amountCents), o.accountId, null, o.note)
+        fun edit(o: Owed) = ItemForm(true, o.id, o.name, Money.toInput(o.amountCents), o.accountId, o.expected, o.note)
     }
 }
 
@@ -117,8 +123,8 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         InputField(f.amount, { v -> ui.itemForm = f.copy(amount = v.filter { it.isDigit() || it == ',' || it == '.' }) }, "Amount in €", icon = "cash", numeric = true)
         AccountPills(if (f.owed) "To" else "From", d.accounts.filter { it.kind != AccountKind.DEPOT }.map { it.id to it.name }, f.accountId) { ui.itemForm = f.copy(accountId = it) }
         if (f.owed) InputField(f.note, { ui.itemForm = f.copy(note = it) }, "Note (optional), e.g. Return 1 of 3", icon = "pencil")
-        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("When", color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(if (f.owed) "Expected" else "When", color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp))
             Pill("No date", f.date == null) { ui.itemForm = f.copy(date = null) }
             Pill(f.date?.let { dateText(it, vm.today) } ?: "Pick a date", f.date != null) { picking = true }
         }
@@ -128,11 +134,11 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
             val cents = amt ?: return@BigButton
             vm.update(if (f.editId == null) "Added ${f.name.trim()}" else "Saved") { data ->
                 when {
-                    f.editId == null && f.owed -> Ops.addOwed(data, f.name, cents, f.accountId, f.note.trim(), vm.today)
+                    f.editId == null && f.owed -> Ops.addOwed(data, f.name, cents, f.accountId, f.note.trim(), vm.today, f.date)
                     f.editId == null -> Ops.addPlanned(data, f.name, cents, f.accountId, f.date)
                     f.owed -> {
                         val old = data.owed.firstOrNull { it.id == f.editId }
-                        var nd = data.copy(owed = data.owed.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, note = f.note.trim()) else it })
+                        var nd = data.copy(owed = data.owed.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, note = f.note.trim(), expected = f.date) else it })
                         // Lent money: the lend entry (and a repayment already booked) follow the new amount.
                         if (old != null && old.lent) nd = nd.copy(txs = nd.txs.map { t ->
                             if (t.sourceId == old.id && (t.kind == app.simplewallet.core.TxKind.LEND || t.kind == app.simplewallet.core.TxKind.REPAY))
@@ -192,6 +198,7 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
 private val NOTES = listOf(5, 10, 20, 50, 100, 200)
 private val NOTE_COLORS = mapOf(5 to 0xFF64748BL, 10 to 0xFFDC2626L, 20 to 0xFF2563EBL, 50 to 0xFFEA580CL, 100 to 0xFF16A34AL, 200 to 0xFFA16207L)
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val id = ui.accountOpen
@@ -215,7 +222,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             AccountPills("Paid from", payers.map { it.id to it.name }, a.payFromId) { pid -> vm.update { Ops.updateAccount(it, a.copy(payFromId = pid)) } }
             BigButton(if (bal < 0) "Pay off card" else "Nothing to pay off", bal < 0 && a.payFromId != null) { ui.entry = Entry.PayCard(a.id) }
             Text("Pay off in full by itself each month", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(0, 1, 5, 10, 15, 20, 25, 28).forEach { day ->
                     Pill(if (day == 0) "Off" else "On the $day.", a.payDay == day) {
                         vm.update(if (day == 0) "Pay off by hand" else "Paid off on the $day. each month") { Ops.setPayDay(it, a.id, day, vm.today) }

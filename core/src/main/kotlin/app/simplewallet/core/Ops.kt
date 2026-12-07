@@ -56,9 +56,9 @@ object Ops {
         return d2.copy(owed = d2.owed + Owed(owedId, name, amount, accountId, lent = true, since = date))
     }
 
-    fun addOwed(d: WalletData, name: String, amount: Cents, accountId: String, note: String, date: LocalDate): WalletData {
+    fun addOwed(d: WalletData, name: String, amount: Cents, accountId: String, note: String, date: LocalDate, expected: LocalDate? = null): WalletData {
         val (id, d1) = d.takeId()
-        return d1.copy(owed = d1.owed + Owed("o$id", name.trim(), amount, accountId, lent = false, note = note, since = date))
+        return d1.copy(owed = d1.owed + Owed("o$id", name.trim(), amount, accountId, lent = false, note = note, since = date, expected = expected))
     }
 
     /** Marks money owed to you as received: a repayment (not income) for lent money, income otherwise. */
@@ -139,7 +139,8 @@ object Ops {
             var next = r.nextDate
             var guard = 0
             while (!next.isAfter(today) && guard < 1000) {
-                out = addTx(out, Tx(0, TxKind.BILL, r.amountCents, r.name, r.accountId, next, sourceId = r.id)).first
+                out = if (r.income) bookReceived(out, Tx(0, TxKind.IN, r.amountCents, r.name, r.accountId, next, categoryId = "income", sourceId = r.id), r.saveCents, r.saveTo)
+                else addTx(out, Tx(0, TxKind.BILL, r.amountCents, r.name, r.accountId, next, sourceId = r.id)).first
                 next = Recur.after(r, next)
                 guard++
             }
@@ -184,14 +185,21 @@ object Ops {
      * or moved to another account. Remembers the split for next time.
      */
     fun receive(d: WalletData, t: Tx, saveCents: Cents, saveTo: String?): WalletData {
+        val save = saveCents.coerceIn(0, t.amountCents)
+        val out = bookReceived(d, t, save, saveTo)
+        // A split is remembered; income without one leaves the last split as it was.
+        return if (save > 0 && saveTo != null) out.copy(settings = out.settings.copy(lastSaveCents = save, lastSaveTo = saveTo)) else out
+    }
+
+    /** Books money received plus its savings part (into the same account's saved part, or moved to [saveTo]). */
+    private fun bookReceived(d: WalletData, t: Tx, saveCents: Cents, saveTo: String?): WalletData {
         var out = addTx(d, t.copy(kind = TxKind.IN)).first
         val save = saveCents.coerceIn(0, t.amountCents)
-        if (save > 0 && saveTo != null) {
+        if (save > 0 && saveTo != null && out.accounts.any { it.id == saveTo }) {
             out = if (saveTo == t.accountId) addTx(out, Tx(0, TxKind.SAVE, save, "Saved from ${t.title.ifBlank { "income" }}", t.accountId, t.date)).first
             else addTx(out, Tx(0, TxKind.MOVE, save, "Saved from ${t.title.ifBlank { "income" }}", t.accountId, t.date, toAccountId = saveTo)).first
         }
-        // A split is remembered; income without one leaves the last split as it was.
-        return if (save > 0) out.copy(settings = out.settings.copy(lastSaveCents = save, lastSaveTo = saveTo)) else out
+        return out
     }
 
     /** Pays [amount] of a card off from its paying account. */

@@ -123,7 +123,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Divider()
                 NavRow("Accounts", "${d.accounts.size}", "Rename, add, choose the default") { ui.page = Page.ACCOUNTS }
                 Divider()
-                NavRow("Recurring payments", "${d.recurring.size}") { ui.page = Page.RECURRING }
+                NavRow("Recurring payments & income", "${d.recurring.size}", "Subscriptions, rent, paychecks") { ui.page = Page.RECURRING }
             }
         }
 

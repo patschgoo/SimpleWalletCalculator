@@ -181,7 +181,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     fun stillDueThisMonth(): Cents {
         val end = YearMonth.from(today).atEndOfMonth()
         var sum = 0L
-        for (r in data.recurring) {
+        for (r in data.recurring.filter { !it.income }) {
             var next = r.nextDate
             var guard = 0
             while (!next.isAfter(end) && guard < 400) {
@@ -301,9 +301,13 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         RepeatUnit.YEAR -> Math.round(r.amountCents / 12.0 / r.every)
     }
 
-    val recurringPerMonth: Cents get() = data.recurring.sumOf { perMonth(it) }
+    /** Recurring payments (not income) per month. */
+    val recurringPerMonth: Cents get() = data.recurring.filter { !it.income }.sumOf { perMonth(it) }
 
-    fun paidSoFar(r: Recurring): Cents = data.txs.filter { it.sourceId == r.id && it.kind == TxKind.BILL }.sumOf { it.amountCents }
+    /** Recurring income (paychecks) per month. */
+    val incomePerMonth: Cents get() = data.recurring.filter { it.income }.sumOf { perMonth(it) }
+
+    fun paidSoFar(r: Recurring): Cents = data.txs.filter { it.sourceId == r.id && (it.kind == TxKind.BILL || it.kind == TxKind.IN) }.sumOf { it.amountCents }
 
     fun daysUntil(d: LocalDate, today: LocalDate): Long = ChronoUnit.DAYS.between(today, d)
 }

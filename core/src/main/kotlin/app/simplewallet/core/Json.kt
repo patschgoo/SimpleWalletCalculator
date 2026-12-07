@@ -34,6 +34,7 @@ object WalletJson {
             JSONObject().put("id", r.id).put("name", r.name).put("amt", r.amountCents).put("every", r.every)
                 .put("unit", r.unit.name).put("next", r.nextDate.toString()).put("acct", r.accountId)
                 .put("color", r.color).put("note", r.note).put("start", r.startDate.toString())
+                .put("income", r.income).put("save", r.saveCents).putOpt("saveTo", r.saveTo)
         }))
         o.put("planned", JSONArray(d.planned.map { p ->
             JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
@@ -42,6 +43,7 @@ object WalletJson {
         o.put("owed", JSONArray(d.owed.map { w ->
             JSONObject().put("id", w.id).put("name", w.name).put("amt", w.amountCents).put("acct", w.accountId)
                 .put("lent", w.lent).put("note", w.note).put("since", w.since.toString()).put("done", w.done)
+                .putOpt("expected", w.expected?.toString())
         }))
         val s = d.settings
         o.put("settings", JSONObject().put("theme", s.theme.name).put("accent", s.accent).put("hide", s.hideAmounts)
@@ -112,7 +114,8 @@ object WalletJson {
             Recurring(
                 r.getString("id"), r.getString("name"), r.getLong("amt"), r.optInt("every", 1).coerceAtLeast(1),
                 enumOr(r.str("unit"), RepeatUnit.MONTH), next, r.getString("acct"), r.optLong("color", 0xFF3447D4),
-                r.optString("note"), r.str("start")?.let { LocalDate.parse(it) } ?: next
+                r.optString("note"), r.str("start")?.let { LocalDate.parse(it) } ?: next,
+                income = r.optBoolean("income"), saveCents = r.optLong("save").coerceAtLeast(0), saveTo = r.str("saveTo")
             )
         }
         val planned = o.optJSONArray("planned").list(c) { p ->
@@ -120,7 +123,7 @@ object WalletJson {
         }
         val owed = o.optJSONArray("owed").list(c) { w ->
             Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),
-                w.str("since")?.let { LocalDate.parse(it) } ?: today, w.optBoolean("done"))
+                w.str("since")?.let { LocalDate.parse(it) } ?: today, w.optBoolean("done"), w.str("expected")?.let { LocalDate.parse(it) })
         }
         val so = o.optJSONObject("settings") ?: JSONObject()
         val def = Settings()

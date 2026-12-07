@@ -64,6 +64,8 @@ private class Form {
     /** Part of received money that goes to savings, typed like an amount. */
     var save by mutableStateOf("")
     var saveTo by mutableStateOf<String?>(null)
+    /** The number pad can be folded away to see every option at once. */
+    var keypad by mutableStateOf(true)
 }
 
 @Composable
@@ -79,7 +81,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.amount = ""; f.note = ""; f.catTouched = false; f.guess = null; f.moreCats = false; f.date = vm.today
         f.cat = d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def }?.id ?: def
-        f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
+        f.keypad = true; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
             is Entry.New -> {
                 f.kind = e.kind
@@ -184,7 +186,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
         )
     }
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).tap { f.keypad = true }) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (f.amount.isEmpty()) "0" else f.amount, style = num(52.sp, FontWeight.Medium, if (f.kind == TxKind.IN) p.pos else p.text), modifier = Modifier.then(if (f.amount.isEmpty()) Modifier.padding(0.dp) else Modifier), maxLines = 1)
             Text("€", style = num(26.sp, FontWeight.Medium, p.muted), modifier = Modifier.padding(bottom = 8.dp))
@@ -295,7 +297,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                     }
                 }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill("None", saveAmt == 0L) { f.save = "" }
                 listOf(10, 25, 50).forEach { pct ->
                     val v = got * pct / 100
@@ -326,7 +328,12 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
 
     // ---- keypad ----
     val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
-    if (!imeOpen) Column(Modifier.fillMaxWidth().height(216.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (!imeOpen && f.keypad) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tap { f.keypad = false }.padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.line))
+        Text("  Hide number pad to see all options", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+    }
+    if (!imeOpen && !f.keypad) SoftButton("Show number pad", Modifier.fillMaxWidth(), bg = p.surface, height = 40.dp) { f.keypad = true }
+    if (!imeOpen && f.keypad) Column(Modifier.fillMaxWidth().height(208.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'), listOf(',', '0', '<')).forEach { row ->
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { k ->

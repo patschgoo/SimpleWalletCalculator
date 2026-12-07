@@ -263,13 +263,13 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val rows = ArrayList<Row3>()
     d.recurring.sortedBy { it.nextDate }.take(2).forEach { r ->
         val c = Color(r.color)
-        rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), "−" + fmt.small(r.amountCents), p.text) { ui.recurringOpen = r.id })
+        rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + fmt.small(r.amountCents), if (r.income) p.pos else p.text) { ui.recurringOpen = r.id })
     }
     l.openPlanned.filter { "p:${it.id}" !in d.hidden }.sortedBy { it.date ?: today.plusYears(10) }.take(1).forEach { pl ->
         rows.add(Row3(pl.name, pl.date?.let { "Planned · " + dayLabel(it, today) } ?: "Planned", "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.text) { ui.go(Tab.MONEY) })
     }
-    if (d.settings.showOwed) l.openOwed.filter { "o:${it.id}" !in d.hidden }.take(1).forEach { o ->
-        rows.add(Row3(if (o.lent) "${o.name} owes you" else o.name, if (o.lent) "Lent " + dateText(o.since, today) else o.note.ifBlank { "Expected" }, if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(o.amountCents), p.pos) { ui.go(Tab.MONEY) })
+    if (d.settings.showOwed) l.openOwed.filter { "o:${it.id}" !in d.hidden }.sortedBy { it.expected ?: today.plusYears(10) }.take(1).forEach { o ->
+        rows.add(Row3(if (o.lent) "${o.name} owes you" else o.name, if (o.lent) "Lent " + dateText(o.since, today) else o.expected?.let { "Expected " + dayLabel(it, today) } ?: o.note.ifBlank { "Expected" }, if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(o.amountCents), p.pos) { ui.go(Tab.MONEY) })
     }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
