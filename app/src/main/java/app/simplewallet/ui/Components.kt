@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
@@ -106,17 +107,22 @@ fun LetterChip(letter: String, bg: Color, fg: Color, size: Dp = 40.dp) {
 
 /** Segmented control. */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, height: Dp = 40.dp, fontSize: TextUnit = 13.sp) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, height: Dp = 40.dp, fontSize: TextUnit = 13.sp, onSheet: Boolean = false) {
     val p = P
+    // Light: white segment with a soft shadow on a grey track. Dark: darker segment on a lighter track.
+    val track = if (onSheet && !p.dark) p.surface2 else p.surface2
+    val selBg = if (p.dark) p.bg else p.surface
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(4.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(track).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         options.forEach { (value, label) ->
             val on = value == selected
             Box(
-                Modifier.weight(1f).height(height).clip(RoundedCornerShape(11.dp))
-                    .background(if (on) p.bg else Color.Transparent).tap { onSelect(value) },
+                Modifier.weight(1f).height(height)
+                    .then(if (on && !p.dark) Modifier.shadow(1.5.dp, RoundedCornerShape(11.dp)) else Modifier)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (on) selBg else Color.Transparent).tap { onSelect(value) },
                 contentAlignment = Alignment.Center
             ) {
                 Text(label, color = if (on) p.text else p.muted, fontSize = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -250,11 +256,11 @@ fun Sheet(visible: Boolean, onClose: () -> Unit, full: Boolean = false, content:
         enter = slideInVertically(tween(260)) { it },
         exit = slideOutVertically(tween(200)) { it }
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.BottomCenter) {
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             Column(
                 Modifier.fillMaxWidth()
-                    .then(if (full) Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 12.dp).fillMaxSize() else Modifier.heightIn(max = 720.dp))
+                    .then(if (full) Modifier.padding(top = 12.dp).fillMaxSize() else Modifier.padding(top = 24.dp))
                     .clip(shape).background(p.bg)
                     .clickable(interactionSource = MutableInteractionSource(), indication = null) { }
                     .windowInsetsPadding(WindowInsets.navigationBars)

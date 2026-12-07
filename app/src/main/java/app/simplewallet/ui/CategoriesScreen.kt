@@ -53,6 +53,60 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     ) {
         PageHeader("Categories") { ui.page = null }
         Text("Tap a category to change it. Limits per category are optional; the monthly limit is in Settings.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        if (c != null) {
+            val col = p.cat(c.color)
+            Card {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Chip(c.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 48.dp, 24.dp, 14.dp)
+                    Box(Modifier.weight(1f)) {
+                        InputField(c.name, { v -> vm.update { Ops.updateCategory(it, c.copy(name = v)) } }, "Name")
+                    }
+                }
+                Gap(14.dp)
+                Text("Picture", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Gap(6.dp)
+                Ic.categoryChoices.chunked(6).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                        row.forEach { icon ->
+                            val on = icon == c.icon
+                            Box(
+                                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) col.copy(alpha = 0.18f) else p.surface2)
+                                    .tap { vm.update { Ops.updateCategory(it, c.copy(icon = icon)) } },
+                                contentAlignment = Alignment.Center
+                            ) { LineIcon(icon, if (on) col else p.muted, 20.dp) }
+                        }
+                    }
+                }
+                Gap(8.dp)
+                Text("Colour", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Gap(6.dp)
+                CAT_COLORS.chunked(5).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                        row.forEach { cc ->
+                            val on = cc == c.color
+                            Box(Modifier.size(40.dp).clip(CircleShape).background(p.cat(cc)).border(if (on) 3.dp else 0.dp, if (on) p.text else Color.Transparent, CircleShape)
+                                .tap { vm.update { Ops.updateCategory(it, c.copy(color = cc)) } }.semanticsLabel("Colour"))
+                        }
+                    }
+                }
+                Gap(14.dp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).tap { ui.entry = Entry.CategoryLimit(c.id) }) {
+                        Text("Monthly limit · tap to type", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(if (c.limitCents > 0) Money.format(c.limitCents) else "No limit", style = num(18.sp, color = p.acc))
+                    }
+                    IconButtonBox("minus", "Lower limit", bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = maxOf(0, c.limitCents - 1_000))) } }
+                    IconButtonBox("plus", "Raise limit", bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = c.limitCents + 1_000)) } }
+                }
+                if (c.id != "other") {
+                    Gap(12.dp)
+                    SoftButton("Delete category", Modifier.fillMaxWidth(), fg = p.warn) {
+                        vm.update("Deleted ${c.name} · its entries moved to Other") { Ops.deleteCategory(it, c.id) }
+                        sel = null
+                    }
+                }
+            }
+        }
         (cats.map { it.id } + "__new").chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { id ->
@@ -86,57 +140,5 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
-        if (c != null) {
-            val col = p.cat(c.color)
-            Card {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Chip(c.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 48.dp, 24.dp, 14.dp)
-                    Box(Modifier.weight(1f)) {
-                        InputField(c.name, { v -> vm.update { Ops.updateCategory(it, c.copy(name = v)) } }, "Name")
-                    }
-                }
-                Gap(14.dp)
-                Text("Picture", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Gap(6.dp)
-                Ic.categoryChoices.chunked(6).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                        row.forEach { icon ->
-                            val on = icon == c.icon
-                            Box(
-                                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) col.copy(alpha = 0.18f) else p.surface2)
-                                    .tap { vm.update { Ops.updateCategory(it, c.copy(icon = icon)) } },
-                                contentAlignment = Alignment.Center
-                            ) { LineIcon(icon, if (on) col else p.muted, 20.dp) }
-                        }
-                    }
-                }
-                Gap(8.dp)
-                Text("Colour", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Gap(6.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CAT_COLORS.forEach { cc ->
-                        val on = cc == c.color
-                        Box(Modifier.weight(1f).aspectRatio(1f).clip(CircleShape).background(p.cat(cc)).border(if (on) 3.dp else 0.dp, if (on) p.text else Color.Transparent, CircleShape)
-                            .tap { vm.update { Ops.updateCategory(it, c.copy(color = cc)) } })
-                    }
-                }
-                Gap(14.dp)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Monthly limit", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text(if (c.limitCents > 0) Money.format(c.limitCents) else "No limit", style = num(18.sp, color = p.text))
-                    }
-                    IconButtonBox("minus", "Lower limit", bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = maxOf(0, c.limitCents - 1_000))) } }
-                    IconButtonBox("plus", "Raise limit", bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = c.limitCents + 1_000)) } }
-                }
-                if (c.id != "other") {
-                    Gap(12.dp)
-                    SoftButton("Delete category", Modifier.fillMaxWidth(), fg = p.warn) {
-                        vm.update("Deleted ${c.name} · its entries moved to Other") { Ops.deleteCategory(it, c.id) }
-                        sel = null
-                    }
-                }
-            }
-        }
     }
 }

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,6 +65,7 @@ sealed class Entry {
     data class SetBalance(val accountId: String) : Entry()
     data class Aside(val accountId: String, val takeOut: Boolean) : Entry()
     object Limit : Entry()
+    data class CategoryLimit(val categoryId: String) : Entry()
     object Goal : Entry()
 }
 
@@ -95,6 +98,7 @@ class Fmt(private val s: Settings) {
     fun plain(c: Cents): String = Money.format(c, s.roundSmall)
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun WalletApp(vm: WalletViewModel) {
     val d = vm.data
@@ -114,11 +118,15 @@ fun WalletApp(vm: WalletViewModel) {
     else lightColorScheme(primary = pal.acc, onPrimary = pal.accInk, surface = pal.surface, background = pal.bg, onSurface = pal.text, surfaceContainerHigh = pal.surface)
     val ui = remember { Ui() }
 
-    MaterialTheme(colorScheme = scheme) {
+    // Plain text defaults: no extra letter spacing or tall line boxes from Material's body style.
+    val base = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, letterSpacing = 0.sp, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
+    val typography = androidx.compose.material3.Typography(bodyLarge = base, bodyMedium = base.copy(fontSize = 14.sp), bodySmall = base.copy(fontSize = 12.sp))
+    MaterialTheme(colorScheme = scheme, typography = typography) {
         CompositionLocalProvider(LocalPalette provides pal) {
             val fmt = Fmt(d.settings)
             Box(Modifier.fillMaxSize().background(pal.bg)) {
-                Column(Modifier.fillMaxSize()) {
+                val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+                Column(Modifier.fillMaxSize().then(if (ui.entry == null) Modifier.imePadding() else Modifier)) {
                     Box(Modifier.weight(1f)) {
                         when (ui.page) {
                             Page.RECURRING -> RecurringScreen(vm, ui, fmt)
@@ -132,7 +140,8 @@ fun WalletApp(vm: WalletViewModel) {
                             }
                         }
                     }
-                    BottomNav(ui)
+                    // While typing, the keyboard takes the nav's place.
+                    if (!imeOpen) BottomNav(ui)
                 }
                 if (ui.page != null) BackHandler { ui.page = null }
                 else if (ui.tab != Tab.HOME) BackHandler { ui.tab = Tab.HOME }
@@ -152,7 +161,7 @@ fun WalletApp(vm: WalletViewModel) {
 @Composable
 private fun BottomNav(ui: Ui) {
     val p = P
-    Column(Modifier.fillMaxWidth().background(p.bg)) {
+    Column(Modifier.fillMaxWidth().background(p.surface)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(p.line.copy(alpha = if (p.dark) 1f else 0.6f)))
         Row(
             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(72.dp).padding(horizontal = 8.dp),
@@ -182,9 +191,9 @@ private fun androidx.compose.foundation.layout.RowScope.NavItem(label: String, i
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
         Box(Modifier.width(52.dp).height(30.dp).clip(RoundedCornerShape(99.dp)).background(if (on) p.accSoft else Color.Transparent), contentAlignment = Alignment.Center) {
-            LineIcon(icon, if (on) p.acc else p.muted, 20.dp)
+            LineIcon(icon, if (on) p.acc else p.muted, 22.dp)
         }
-        Text(label, color = if (on) p.text else p.muted, fontSize = 11.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+        Text(label, color = if (on) p.text else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
     }
 }
 

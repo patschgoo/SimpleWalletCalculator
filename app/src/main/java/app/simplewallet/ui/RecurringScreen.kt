@@ -66,7 +66,7 @@ fun RecurringScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Text(if (yearly) "Per year" else "Per month", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     Text(fmt.small(if (yearly) l.recurringPerMonth * 12 else l.recurringPerMonth), style = num(30.sp, FontWeight.Medium, p.text))
                 }
-                Box(Modifier.width(150.dp)) { Segmented(listOf(false to "Month", true to "Year"), yearly, { yearly = it }, height = 34.dp) }
+                Box(Modifier.width(150.dp)) { Segmented(listOf(false to "Month", true to "Year"), yearly, { yearly = it }) }
             }
             Gap(6.dp)
             Text("Booked on their day by themselves. They come off your balance, but not off your spending limit.", color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
@@ -185,10 +185,8 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                 IconButtonBox("minus", "One less", bg = p.surface2, size = 40.dp) { ui.recurringForm = f.copy(every = maxOf(1, f.every - 1)) }
                 Text("${f.every}", style = num(18.sp, color = p.text), modifier = Modifier.width(28.dp))
                 IconButtonBox("plus", "One more", bg = p.surface2, size = 40.dp) { ui.recurringForm = f.copy(every = minOf(99, f.every + 1)) }
-                Box(Modifier.weight(1f)) {
-                    Segmented(listOf(RepeatUnit.WEEK to (if (f.every == 1) "week" else "weeks"), RepeatUnit.MONTH to (if (f.every == 1) "month" else "months"), RepeatUnit.YEAR to (if (f.every == 1) "year" else "years")), f.unit, { ui.recurringForm = f.copy(unit = it) }, height = 34.dp, fontSize = 12.sp)
-                }
             }
+            Segmented(listOf(RepeatUnit.WEEK to (if (f.every == 1) "Week" else "Weeks"), RepeatUnit.MONTH to (if (f.every == 1) "Month" else "Months"), RepeatUnit.YEAR to (if (f.every == 1) "Year" else "Years")), f.unit, { ui.recurringForm = f.copy(unit = it) })
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (f.oneTime) "When" else if (f.editId == null) "Started" else "Next", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp))
@@ -223,7 +221,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                     Ops.processRecurring(Ops.addRecurring(data, r0.copy(nextDate = next)), vm.today)
                 }
                 else -> vm.update("Saved ${f.name.trim()}") { data ->
-                    val old = data.recurring.first { it.id == f.editId }
+                    val old = data.recurring.firstOrNull { it.id == f.editId } ?: return@update data
                     // A changed schedule starts again from the chosen next date.
                     val scheduleChanged = old.every != f.every || old.unit != f.unit || old.nextDate != f.first
                     val updated = old.copy(

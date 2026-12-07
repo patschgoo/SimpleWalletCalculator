@@ -130,7 +130,17 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
                 when {
                     f.editId == null && f.owed -> Ops.addOwed(data, f.name, cents, f.accountId, f.note.trim(), vm.today)
                     f.editId == null -> Ops.addPlanned(data, f.name, cents, f.accountId, f.date)
-                    f.owed -> data.copy(owed = data.owed.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, note = f.note.trim()) else it })
+                    f.owed -> {
+                        val old = data.owed.firstOrNull { it.id == f.editId }
+                        var nd = data.copy(owed = data.owed.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, note = f.note.trim()) else it })
+                        // Lent money: the lend entry (and a repayment already booked) follow the new amount.
+                        if (old != null && old.lent) nd = nd.copy(txs = nd.txs.map { t ->
+                            if (t.sourceId == old.id && (t.kind == app.simplewallet.core.TxKind.LEND || t.kind == app.simplewallet.core.TxKind.REPAY))
+                                t.copy(amountCents = cents, accountId = f.accountId, title = if (t.kind == app.simplewallet.core.TxKind.LEND) "Lent to ${f.name.trim()}" else "${f.name.trim()} paid back")
+                            else t
+                        })
+                        nd
+                    }
                     else -> data.copy(planned = data.planned.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, date = f.date) else it })
                 }
             }
@@ -201,7 +211,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         )
 
         if (a.kind == AccountKind.BANK) {
-            Segmented(listOf(SavingsMode.PART to "Everyday + savings", SavingsMode.WHOLE to "Whole account is savings"), a.savings, { m ->
+            Segmented(listOf(SavingsMode.PART to "Partly savings", SavingsMode.WHOLE to "All savings"), a.savings, { m ->
                 vm.update { Ops.updateAccount(it, a.copy(savings = m)) }
             })
         }
@@ -311,7 +321,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader("Accounts") { ui.page = null }
-        Text("Rename, add or remove accounts. Tap a name to rename it.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        Text("Tap an account to rename it, use it for new entries, or remove it.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 d.accounts.forEachIndexed { i, a ->
@@ -322,21 +332,28 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             InputField(name, { name = it }, "Account name")
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SoftButton("Cancel", Modifier.weight(1f)) { renaming = null }
-                                SoftButton("Save", Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
+                                SoftButton("Save name", Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
                                     if (name.isNotBlank()) vm.update { Ops.updateAccount(it, a.copy(name = name.trim())) }
                                     renaming = null
                                 }
                             }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (a.id != d.settings.defaultAccountId) SoftButton("Use for new entries", Modifier.weight(1f)) {
+                                    vm.update("New entries use ${a.name}") { it.copy(settings = it.settings.copy(defaultAccountId = a.id)) }; renaming = null
+                                }
+                                if (Ops.canDeleteAccount(d, a.id)) SoftButton("Remove", Modifier.weight(1f), fg = p.warn) {
+                                    vm.update("Removed ${a.name}") { Ops.deleteAccount(it, a.id) }; renaming = null
+                                }
+                            }
                         }
                     } else {
-                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth().tap { renaming = a.id }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Chip(a.icon, p.accSoft, p.acc)
-                            Column(Modifier.weight(1f).tap { renaming = a.id }) {
+                            Column(Modifier.weight(1f)) {
                                 Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                 Text(when (a.kind) { AccountKind.BANK -> "Bank account"; AccountKind.CASH -> "Cash"; AccountKind.DEPOT -> "Depot (cash + stocks)" } + if (a.id == d.settings.defaultAccountId) " · used for new entries" else "", color = p.muted, fontSize = 13.sp)
                             }
-                            if (a.id != d.settings.defaultAccountId) TextButtonSmall("Default") { vm.update("New entries use ${a.name}") { it.copy(settings = it.settings.copy(defaultAccountId = a.id)) } }
-                            if (Ops.canDeleteAccount(d, a.id)) TextButtonSmall("Remove", color = p.warn) { vm.update("Removed ${a.name}") { Ops.deleteAccount(it, a.id) } }
+                            LineIcon("pencil", p.muted, 16.dp)
                         }
                     }
                 }

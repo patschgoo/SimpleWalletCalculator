@@ -52,12 +52,24 @@ object WalletJson {
         return o.toString()
     }
 
-    private inline fun <T> JSONArray?.list(f: (JSONObject) -> T?): List<T> {
+    /** What was read, and how many entries had to be skipped because they could not be understood. */
+    data class Report(val data: WalletData, val skipped: Int)
+
+    /** True if the text looks like a SimpleWallet backup (used before replacing everything with it). */
+    fun looksLikeBackup(text: String): Boolean = try {
+        val o = JSONObject(text)
+        o.has("version") && o.has("accounts") && o.optJSONArray("accounts") != null
+    } catch (_: Exception) { false }
+
+    private class Counter { var skipped = 0 }
+
+    private inline fun <T> JSONArray?.list(c: Counter, f: (JSONObject) -> T?): List<T> {
         if (this == null) return emptyList()
         val out = ArrayList<T>()
         for (i in 0 until length()) {
-            val o = optJSONObject(i) ?: continue
-            try { f(o)?.let { out.add(it) } } catch (_: Exception) { /* skip a broken entry rather than lose everything */ }
+            val o = optJSONObject(i)
+            if (o == null) { c.skipped++; continue }
+            try { val v = f(o); if (v != null) out.add(v) else c.skipped++ } catch (_: Exception) { c.skipped++ }
         }
         return out
     }
@@ -67,28 +79,31 @@ object WalletJson {
 
     private fun JSONObject.str(k: String): String? = if (has(k) && !isNull(k)) getString(k) else null
 
-    fun read(text: String, today: LocalDate): WalletData {
+    fun read(text: String, today: LocalDate): WalletData = readReport(text, today).data
+
+    fun readReport(text: String, today: LocalDate): Report {
         val o = JSONObject(text)
-        val accounts = o.optJSONArray("accounts").list { a ->
+        val c = Counter()
+        val accounts = o.optJSONArray("accounts").list(c) { a ->
             Account(
                 id = a.getString("id"), name = a.getString("name"),
                 kind = enumOr(a.str("kind"), AccountKind.BANK), savings = enumOr(a.str("savings"), SavingsMode.PART),
                 openingCents = a.optLong("opening"), openingSavedCents = a.optLong("openingSaved"),
                 showOnHome = a.optBoolean("showOnHome", true),
-                stocks = a.optJSONArray("stocks").list { s -> Stock(s.getString("id"), s.getString("name"), s.optDouble("shares", 0.0), s.optLong("price")) }
+                stocks = a.optJSONArray("stocks").list(c) { s -> Stock(s.getString("id"), s.getString("name"), s.optDouble("shares", 0.0), s.optLong("price")) }
             )
         }.ifEmpty { Defaults.accounts }
-        val categories = o.optJSONArray("categories").list { c ->
+        val categories = o.optJSONArray("categories").list(c) { c ->
             Category(c.getString("id"), c.getString("name"), c.getLong("color"), c.optString("icon", "grid"), c.optLong("limit"), c.optBoolean("income"))
         }.ifEmpty { Defaults.categories }
-        val txs = o.optJSONArray("txs").list { t ->
+        val txs = o.optJSONArray("txs").list(c) { t ->
             Tx(
                 id = t.getLong("id"), kind = TxKind.valueOf(t.getString("kind")), amountCents = t.getLong("amt"),
                 title = t.optString("title"), accountId = t.getString("acct"), date = LocalDate.parse(t.getString("date")),
                 categoryId = t.str("cat"), toAccountId = t.str("to"), sourceId = t.str("src")
             )
         }
-        val recurring = o.optJSONArray("recurring").list { r ->
+        val recurring = o.optJSONArray("recurring").list(c) { r ->
             val next = LocalDate.parse(r.getString("next"))
             Recurring(
                 r.getString("id"), r.getString("name"), r.getLong("amt"), r.optInt("every", 1).coerceAtLeast(1),
@@ -96,10 +111,10 @@ object WalletJson {
                 r.optString("note"), r.str("start")?.let { LocalDate.parse(it) } ?: next
             )
         }
-        val planned = o.optJSONArray("planned").list { p ->
+        val planned = o.optJSONArray("planned").list(c) { p ->
             Planned(p.getString("id"), p.getString("name"), p.getLong("amt"), p.str("date")?.let { LocalDate.parse(it) }, p.getString("acct"), p.optBoolean("done"))
         }
-        val owed = o.optJSONArray("owed").list { w ->
+        val owed = o.optJSONArray("owed").list(c) { w ->
             Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),
                 w.str("since")?.let { LocalDate.parse(it) } ?: today, w.optBoolean("done"))
         }
@@ -114,14 +129,22 @@ object WalletJson {
             defaultAccountId = so.optString("defaultAcct", def.defaultAccountId).takeIf { id -> accounts.any { it.id == id } } ?: accounts.first().id
         )
         val hidden = HashSet<String>()
-        o.optJSONArray("hidden")?.let { for (i in 0 until it.length()) hidden.add(it.getString(i)) }
+        o.optJSONArray("hidden")?.let { for (i in 0 until it.length()) it.opt(i)?.let { v -> hidden.add(v.toString()) } }
         val learned = HashMap<String, String>()
-        o.optJSONObject("learned")?.let { lo -> lo.keys().forEach { k -> learned[k] = lo.getString(k) } }
-        val maxId = (txs.map { it.id } + 0L).max()
-        return WalletData(
-            accounts, categories, txs, recurring, planned, owed, settings, hidden, learned,
+        o.optJSONObject("learned")?.let { lo -> lo.keys().forEach { k -> lo.opt(k)?.let { v -> learned[k] = v.toString() } } }
+        val uniqueTxs = txs.distinctBy { it.id }
+        c.skipped += txs.size - uniqueTxs.size
+        // Every id ("12", "o13", "p14", "r15", "s16", "a17", "c18") comes from the same counter.
+        val numbers = uniqueTxs.map { it.id } +
+            (owed.map { it.id } + planned.map { it.id } + recurring.map { it.id } + accounts.map { it.id } +
+                categories.map { it.id } + accounts.flatMap { a -> a.stocks.map { it.id } })
+                .mapNotNull { it.drop(1).toLongOrNull() }
+        val maxId = (numbers + 0L).max()
+        val data = WalletData(
+            accounts, categories, uniqueTxs, recurring, planned, owed, settings, hidden, learned,
             lastSeenMonth = o.str("lastSeenMonth") ?: MonthKey.of(today),
             nextId = maxOf(o.optLong("nextId", 1), maxId + 1)
         )
+        return Report(data, c.skipped)
     }
 }

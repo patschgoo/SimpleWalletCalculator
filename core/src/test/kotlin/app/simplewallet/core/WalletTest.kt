@@ -150,8 +150,10 @@ class LedgerTest {
         assertEquals(1_124_000L, Ledger(d).balance("k1"))
         d = Ops.setBalance(d, "cash", 2_000, day)
         assertEquals(2_000L, Ledger(d).balance("cash"))
+        // For a depot the typed amount is the cash; the stocks keep their value.
         d = Ops.setBalance(d, "tr", 300_000, day)
-        assertEquals(300_000L, Ledger(d).balance("tr"))
+        assertEquals(300_000L, Ledger(d).cashBalance("tr"))
+        assertEquals(373_608L, Ledger(d).balance("tr"))
     }
 
     @Test fun wrapUpAfterMonthChange() {

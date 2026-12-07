@@ -89,7 +89,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card {
             Text("Home shows", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
-            Segmented(listOf(HomeShows.BOTH to "Total + accounts", HomeShows.TOTAL to "Total only", HomeShows.ACCOUNTS to "Accounts only"), s.homeShows, { h -> set { it.copy(homeShows = h) } }, fontSize = 12.sp)
+            Segmented(listOf(HomeShows.BOTH to "Both", HomeShows.TOTAL to "Total", HomeShows.ACCOUNTS to "Accounts"), s.homeShows, { h -> set { it.copy(homeShows = h) } })
             Gap(6.dp)
             Text("Hide single accounts from Home in each account. They still count in the total.", color = p.muted, fontSize = 12.sp)
             ToggleRow("Show money owed to you", "Off: hidden on Home and Money. Still one tap away, and counted when it arrives.", s.showOwed, { set { it.copy(showOwed = !it.showOwed) }; ui.owedPeek = false })
@@ -137,7 +137,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Divider()
                 val hiddenCount = d.hidden.size
-                NavRow("Hidden items", if (hiddenCount == 0) "None" else if (ui.showHidden) "Showing $hiddenCount" else "$hiddenCount hidden", "Tap to show or hide them everywhere") { ui.showHidden = !ui.showHidden }
+                ToggleRow("Show hidden items", if (hiddenCount == 0) "Nothing is hidden. Hide single entries, planned payments or people from their row." else "$hiddenCount hidden. They always count in your totals.", ui.showHidden, { ui.showHidden = !ui.showHidden })
             }
         }
 

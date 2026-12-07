@@ -53,11 +53,33 @@ class Ledger(val data: WalletData) {
         return cashBalance(accountId) + stocksValue(a)
     }
 
-    /** Money set aside inside a PART account (may be more than the balance if the account ran low). */
-    fun savedPart(accountId: String): Cents {
-        val a = account(accountId) ?: return 0
-        if (a.savings != SavingsMode.PART) return 0
-        return a.openingSavedCents + data.txs.filter { it.kind == TxKind.SAVE && it.accountId == accountId }.sumOf { it.amountCents }
+    /**
+     * Money set aside inside a PART account. Worked out in date order: whenever the balance drops below
+     * the saved part (spent or moved away), the saved part shrinks with it and does not come back with
+     * the next income.
+     */
+    fun savedPart(accountId: String): Cents = savedParts[accountId] ?: 0
+
+    private val savedParts: Map<String, Cents> by lazy {
+        val out = HashMap<String, Long>()
+        val parts = data.accounts.filter { it.savings == SavingsMode.PART && it.kind != AccountKind.DEPOT }
+        if (parts.isEmpty()) return@lazy out
+        val bal = HashMap<String, Long>()
+        parts.forEach { a -> bal[a.id] = a.openingCents; out[a.id] = max(0, min(a.openingSavedCents, max(0, a.openingCents))) }
+        val ordered = data.txs.sortedWith(compareBy<Tx>({ it.date }, { it.id }))
+        for (t in ordered) {
+            for (id in listOfNotNull(t.accountId, t.toAccountId).distinct()) {
+                val b = bal[id] ?: continue
+                if (t.kind == TxKind.SAVE) {
+                    if (t.accountId == id) out[id] = (out.getValue(id) + t.amountCents).coerceIn(0, max(0, b))
+                } else {
+                    val nb = b + effect(t, id)
+                    bal[id] = nb
+                    if (out.getValue(id) > nb) out[id] = max(0, nb)
+                }
+            }
+        }
+        out
     }
 
     /** How much of an account counts as savings. Never negative, never more than the balance. */
@@ -120,7 +142,8 @@ class Ledger(val data: WalletData) {
         val byCat = data.categories.filter { !it.isIncome }.map { c ->
             CatSpend(c, out.filter { (it.categoryId ?: "other") == c.id }.sumOf { it.amountCents })
         }
-        val uncategorised = out.filter { t -> data.categories.none { it.id == t.categoryId && !it.isIncome } }.sumOf { it.amountCents }
+        // Entries whose category was removed (or is unknown) count as "Other"; entries without one already do.
+        val uncategorised = out.filter { t -> t.categoryId != null && t.categoryId != "other" && data.categories.none { it.id == t.categoryId && !it.isIncome } }.sumOf { it.amountCents }
         val cats = if (uncategorised > 0) byCat.map { if (it.category.id == "other") it.copy(spentCents = it.spentCents + uncategorised) else it } else byCat
         return MonthStats(
             month = m,
@@ -138,7 +161,7 @@ class Ledger(val data: WalletData) {
     private fun savedIn(txs: List<Tx>): Cents {
         var s = 0L
         for (t in txs) {
-            if (t.kind == TxKind.SAVE) s += t.amountCents
+            if (t.kind == TxKind.SAVE && account(t.accountId)?.savings == SavingsMode.PART) s += t.amountCents
             if (t.kind == TxKind.MOVE) {
                 val from = account(t.accountId)?.savings == SavingsMode.WHOLE
                 val to = account(t.toAccountId)?.savings == SavingsMode.WHOLE
@@ -172,7 +195,7 @@ class Ledger(val data: WalletData) {
     // ---------- recurring ----------
 
     fun perMonth(r: Recurring): Cents = when (r.unit) {
-        RepeatUnit.WEEK -> Math.round(r.amountCents * 52.0 / 12.0 / r.every)
+        RepeatUnit.WEEK -> Math.round(r.amountCents * 365.25 / 7.0 / 12.0 / r.every)
         RepeatUnit.MONTH -> Math.round(r.amountCents.toDouble() / r.every)
         RepeatUnit.YEAR -> Math.round(r.amountCents / 12.0 / r.every)
     }

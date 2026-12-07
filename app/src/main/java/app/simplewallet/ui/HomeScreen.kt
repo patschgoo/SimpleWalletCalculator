@@ -3,6 +3,7 @@ package app.simplewallet.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -138,7 +139,10 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
                     .background(p.surface).padding(horizontal = 16.dp)
             ) {
-                TxRow(t, l, fmt, today, "t:${t.id}" in d.hidden) { ui.entry = Entry.Edit(t.id) }
+                Column {
+                    if (i > 0) Divider()
+                    TxRow(t, l, fmt, today, "t:${t.id}" in d.hidden) { ui.entry = Entry.Edit(t.id) }
+                }
             }
         }
         if (filtered.size > 5 || ui.showAllRecent || hiddenTx > 0) block {
@@ -181,9 +185,7 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (w.canPutAside > 0 && acct != null) {
                 SoftButton("Put ${fmt.plain(w.canPutAside)} aside", Modifier.weight(1f), bg = p.posSoft, fg = p.pos) {
-                    vm.update("${fmt.plain(w.canPutAside)} put aside in ${acct.name}") { d ->
-                        Ops.dismissWrapUp(Ops.putAside(d, acct.id, w.canPutAside, vm.today), vm.today)
-                    }
+                    vm.update("${fmt.plain(w.canPutAside)} put aside in ${acct.name}") { d -> Ops.applyWrapUp(d, w, vm.today) }
                 }
             }
             SoftButton(if (w.canPutAside > 0) "Not now" else "Got it", Modifier.weight(1f)) {
@@ -210,8 +212,8 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val paceText = when {
         over -> "Time to ease up"
         st.limitCents == 0L -> "No limit set"
-        pace.ahead -> "Ahead of pace · ≈ ${fmt.small(pace.perDayCents)}/day"
-        else -> "≈ ${fmt.small(pace.perDayCents)} a day"
+        pace.ahead -> "Faster than planned · ≈ ${fmt.small(pace.perDayCents)} a day left"
+        else -> "On track · ≈ ${fmt.small(pace.perDayCents)} a day left"
     }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(if (over) p.overBg else p.hero)
@@ -233,9 +235,9 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val markerX = maxWidth * (1f - pace.fraction).coerceIn(0f, 1f)
             if (st.limitCents > 0) Box(Modifier.offset(x = markerX - 1.dp).width(2.dp).height(14.dp).clip(RoundedCornerShape(1.dp)).background(p.heroInk.copy(alpha = 0.55f)))
         }
-        Row {
-            Text("${fmt.small(st.spentCents)} of ${fmt.plain(st.limitCents)} spent", color = p.heroInk.copy(alpha = 0.8f), fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(paceText, color = p.heroInk.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("${fmt.small(st.spentCents)} of ${fmt.plain(st.limitCents)} spent", color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(paceText, color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -267,7 +269,8 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         rows.forEachIndexed { i, r ->
             if (i > 0) Divider()
             Row(Modifier.fillMaxWidth().tap(r.onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (r.letter != null) LetterChip(r.letter, r.chipBg, r.chipFg) else Chip(r.icon ?: "grid", r.chipBg, r.chipFg)
+                if (r.letter != null) Box(Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, p.line, RoundedCornerShape(12.dp))) { LetterChip(r.letter, r.chipBg, r.chipFg) }
+                else Chip(r.icon ?: "grid", r.chipBg, r.chipFg)
                 Column(Modifier.weight(1f)) {
                     Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(r.sub, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -288,15 +291,16 @@ private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Chip("repeat", p.accSoft, p.acc)
             Column(Modifier.weight(1f)) {
                 Text("Recurring payments", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Text(if (recs.isEmpty()) "Add subscriptions, rent, insurance" else "${recs.size} payments · not part of your limit", color = p.muted, fontSize = 13.sp)
+                Text(if (recs.isEmpty()) "Subscriptions, rent, insurance" else "${recs.size} payments · outside your limit", color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(fmt.small(l.recurringPerMonth) + "/mo", style = num(15.sp, FontWeight.SemiBold, p.text))
+            Text(fmt.small(l.recurringPerMonth), style = num(15.sp, FontWeight.SemiBold, p.text))
+            Text("/mo", color = p.muted, fontSize = 12.sp)
             LineIcon("chevron", p.muted, 16.dp)
         }
         if (recs.isNotEmpty()) {
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-                recs.take(8).forEach { r -> Box(Modifier.width(22.dp).height(22.dp).clip(CircleShape).background(p.surface).padding(2.dp).clip(CircleShape).background(Color(r.color))) }
+                recs.take(8).forEach { r -> Box(Modifier.width(22.dp).height(22.dp).clip(CircleShape).background(p.surface).padding(2.dp).clip(CircleShape).background(Color(r.color)).border(1.dp, p.line, CircleShape)) }
             }
         }
     }

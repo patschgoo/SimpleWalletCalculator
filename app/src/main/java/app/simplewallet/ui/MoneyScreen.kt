@@ -84,7 +84,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         Chip(a.icon, p.accSoft, p.acc)
                         Column(Modifier.weight(1f)) {
                             Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(accountSub(l, a.id, fmt), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(accountSub(l, a.id, fmt), color = p.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
                         }
                         Text(fmt.big(bal), style = num(16.sp, FontWeight.SemiBold, if (bal < 0) p.warn else p.text))
                         LineIcon("chevron", p.muted, 16.dp)
@@ -180,7 +180,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
                 .border(1.5.dp, p.dash, RoundedCornerShape(14.dp)).tap { ui.itemForm = ItemForm.new(d.settings.defaultAccountId) }.padding(12.dp),
             contentAlignment = Alignment.Center
-        ) { Text("+ Add a planned payment or money owed to you", color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        ) { Text("+ Add a planned payment or money owed to you", color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
     }
 }
 

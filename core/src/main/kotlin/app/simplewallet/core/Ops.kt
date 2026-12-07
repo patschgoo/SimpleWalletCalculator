@@ -25,7 +25,11 @@ object Ops {
         val src = t.sourceId
         if (src != null) {
             when (t.kind) {
-                TxKind.LEND -> out = out.copy(owed = out.owed.filter { it.id != src }, hidden = out.hidden - "o:$src")
+                // The lend goes, and so do its "owes you" entry and any repayment of it.
+                TxKind.LEND -> out = out.copy(
+                    owed = out.owed.filter { it.id != src }, hidden = out.hidden - "o:$src",
+                    txs = out.txs.filter { !(it.sourceId == src && it.kind == TxKind.REPAY) }
+                )
                 TxKind.REPAY, TxKind.IN -> out = out.copy(owed = out.owed.map { if (it.id == src) it.copy(done = false) else it })
                 TxKind.BILL -> out = out.copy(planned = out.planned.map { if (it.id == src) it.copy(done = false) else it })
                 else -> Unit
@@ -97,10 +101,15 @@ object Ops {
     fun deletePlanned(d: WalletData, plannedId: String): WalletData =
         d.copy(planned = d.planned.filter { it.id != plannedId }, hidden = d.hidden - "p:$plannedId")
 
-    /** Sets an account to a real balance by adding a correction entry. */
+    /**
+     * Sets an account to a real balance by adding a correction entry.
+     * For a depot, [target] is the cash in the depot: stocks have their own prices.
+     */
     fun setBalance(d: WalletData, accountId: String, target: Cents, date: LocalDate): WalletData {
         val l = Ledger(d)
-        val diff = target - l.cashBalance(accountId) - (l.account(accountId)?.let { l.stocksValue(it) } ?: 0)
+        val a = l.account(accountId) ?: return d
+        val current = if (a.kind == AccountKind.DEPOT) l.cashBalance(accountId) else l.balance(accountId)
+        val diff = target - current
         if (diff == 0L) return d
         return addTx(d, Tx(0, TxKind.ADJ, diff, "Balance corrected", accountId, date)).first
     }
@@ -219,8 +228,16 @@ object Ops {
         val l = Ledger(d)
         val stats = l.monthStats(prev)
         val leftover = max(0, stats.leftCents)
-        val room = asideRoom(d, d.settings.defaultAccountId).first
+        // Putting aside only means something in an everyday account with a saved part.
+        val acct = l.account(d.settings.defaultAccountId)
+        val room = if (acct != null && acct.savings == SavingsMode.PART && acct.kind != AccountKind.DEPOT) asideRoom(d, acct.id).first else 0
         return WrapUp(prev, stats, leftover, min(leftover, max(0, room)))
+    }
+
+    /** Puts the leftover aside, dated on the last day of the month it belongs to, and closes the wrap-up. */
+    fun applyWrapUp(d: WalletData, w: WrapUp, today: LocalDate): WalletData {
+        val withSave = if (w.canPutAside > 0) putAside(d, d.settings.defaultAccountId, w.canPutAside, w.month.atEndOfMonth()) else d
+        return dismissWrapUp(withSave, today)
     }
 
     fun dismissWrapUp(d: WalletData, today: LocalDate): WalletData = d.copy(lastSeenMonth = MonthKey.of(today))

@@ -66,10 +66,10 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Card {
                 Text("${monthName(month)} is closed · read only", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Gap(10.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Stat("Spent", fmt.small(st.spentCents), p.text)
-                    Stat("Limit", fmt.plain(st.limitCents), p.text)
-                    Stat("Saved", fmt.small(st.savedCents), p.pos)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Stat("Spent", fmt.small(st.spentCents), p.text, Modifier.weight(1f), 16.sp)
+                    Stat("Limit", fmt.plain(st.limitCents), p.text, Modifier.weight(1f), 16.sp)
+                    Stat("Saved", fmt.small(st.savedCents), p.pos, Modifier.weight(1f), 16.sp)
                 }
                 Gap(10.dp)
                 val diff = st.leftCents
@@ -109,13 +109,18 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         if (ring > 0f) drawArc(col, -90f, 360f * ring, false, style = stroke)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(fmt.small(if (over) -st.leftCents else st.leftCents), style = num(20.sp, FontWeight.SemiBold, if (over) p.warn else p.acc), maxLines = 1)
+                        val centre = fmt.small(if (over) -st.leftCents else st.leftCents)
+                        Text(centre, style = num(if (centre.length <= 7) 22.sp else if (centre.length <= 9) 18.sp else 15.sp, FontWeight.Medium, if (over) p.warn else p.acc), maxLines = 1)
                         Text(if (over) "over budget" else "left", color = p.muted, fontSize = 12.sp)
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat("Spent", fmt.small(st.spentCents), p.text)
                     Stat("Monthly limit", fmt.plain(st.limitCents), p.text)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        LineIcon("pencil", p.acc, 14.dp)
+                        Text("Tap to change", color = p.acc, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
@@ -161,10 +166,10 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 }
 
 @Composable
-private fun Stat(label: String, value: String, color: androidx.compose.ui.graphics.Color) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun Stat(label: String, value: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.TextUnit = 18.sp) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, color = P.muted, fontSize = 12.sp)
-        Text(value, style = num(18.sp, FontWeight.SemiBold, color), maxLines = 1)
+        Text(value, style = num(size, FontWeight.SemiBold, color), maxLines = 1)
     }
 }
 

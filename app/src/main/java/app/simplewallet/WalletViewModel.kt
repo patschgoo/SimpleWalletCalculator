@@ -24,6 +24,9 @@ data class Toast(val id: Long, val text: String, val undo: (() -> Unit)?)
 class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private val file = File(app.filesDir, "wallet.json")
     private val saveLock = Mutex()
+    // One writer at a time, in order, so an older version can never land on disk after a newer one.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val io = Dispatchers.IO.limitedParallelism(1)
 
     var today: LocalDate by mutableStateOf(LocalDate.now())
         private set
@@ -43,7 +46,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val now = LocalDate.now()
         if (!file.exists()) return WalletData.fresh(now)
         return try {
-            WalletJson.read(file.readText(), now)
+            val r = WalletJson.readReport(file.readText(), now)
+            // Some entries could not be read: keep the original file so nothing is lost for good.
+            if (r.skipped > 0) file.copyTo(File(file.parentFile, "wallet.partly-read-${System.currentTimeMillis()}.json"), overwrite = true)
+            r.data
         } catch (e: Exception) {
             // Never overwrite data we could not read: keep a copy next to it.
             file.copyTo(File(file.parentFile, "wallet.unreadable-${System.currentTimeMillis()}.json"), overwrite = true)
@@ -61,7 +67,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private fun set(d: WalletData) {
         data = d
         val text = WalletJson.write(d)
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(io) {
             saveLock.withLock {
                 val tmp = File(file.parentFile, "wallet.json.tmp")
                 tmp.writeText(text)
@@ -75,6 +81,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val before = data
         val after = change(before)
         if (after == before) { if (message != null) showToast(message, null); return }
+        // An older undo would also throw away this change, so it is no longer offered.
+        toast?.let { if (it.undo != null) toast = it.copy(undo = null) }
         set(after)
         if (message != null) showToast(message, if (undoable) ({ set(before) }) else null)
     }
@@ -107,6 +115,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Replaces everything with a backup. Returns false if the file could not be read. */
     fun importText(text: String): Boolean {
+        if (!WalletJson.looksLikeBackup(text)) return false
         return try {
             val d = WalletJson.read(text, today)
             update("Backup restored") { d }

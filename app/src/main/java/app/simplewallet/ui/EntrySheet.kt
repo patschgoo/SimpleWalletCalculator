@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,8 +66,10 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     // Fill the form whenever a new request opens the sheet.
     LaunchedEffect(e) {
         if (e == null) return@LaunchedEffect
+        vm.refreshDay()
         val def = d.settings.defaultAccountId
         f.amount = ""; f.note = ""; f.catTouched = false; f.guess = null; f.moreCats = false; f.date = vm.today
+        f.cat = d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def }?.id ?: def
         when (e) {
             is Entry.New -> {
@@ -72,15 +77,22 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 e.accountId?.let { f.acct = it }
                 e.toAccountId?.let { f.to = it }
             }
-            is Entry.Edit -> d.txs.firstOrNull { it.id == e.txId }?.let { t ->
-                f.kind = t.kind; f.amount = Money.toInput(t.amountCents); f.note = t.title; f.acct = t.accountId
-                f.to = t.toAccountId ?: f.to; f.date = t.date; f.moreCats = true
-                if (t.kind == TxKind.OUT) { f.cat = t.categoryId ?: "other"; f.catTouched = true }
+            is Entry.Edit -> {
+                val t = d.txs.firstOrNull { it.id == e.txId }
+                if (t == null) { ui.entry = null; return@LaunchedEffect }
+                // Corrections and savings changes can be negative: keep the sign.
+                f.kind = t.kind; f.amount = Money.toInput(t.amountCents, signed = t.kind == TxKind.ADJ || t.kind == TxKind.SAVE)
+                f.note = t.title; f.acct = t.accountId; f.to = t.toAccountId ?: f.to; f.date = t.date
+                if (t.kind == TxKind.OUT) {
+                    f.cat = t.categoryId ?: "other"; f.catTouched = true
+                    f.moreCats = d.categories.filter { !it.isIncome }.indexOfFirst { it.id == f.cat } >= 7
+                }
             }
             is Entry.SetBalance -> { f.acct = e.accountId; f.kind = TxKind.ADJ }
             is Entry.Aside -> { f.acct = e.accountId; f.kind = TxKind.SAVE }
             Entry.Limit -> f.kind = TxKind.OUT
             Entry.Goal -> f.kind = TxKind.OUT
+            is Entry.CategoryLimit -> f.kind = TxKind.OUT
         }
     }
     Sheet(e != null, onClose = { ui.entry = null }, full = true) {
@@ -89,6 +101,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: Entry, f: Form) {
     val p = P
@@ -106,6 +119,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         is Entry.Aside -> (if (e.takeOut) "Take out of savings in " else "Put aside in ") + (l.account(e.accountId)?.name ?: "")
         Entry.Limit -> "Monthly spending limit"
         Entry.Goal -> "Monthly savings goal"
+        is Entry.CategoryLimit -> "Limit for " + (l.category(e.categoryId)?.name ?: "")
         is Entry.Edit -> if (!switchable) kindName(f.kind) else null
         else -> null
     }
@@ -116,29 +130,21 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             Box(Modifier.weight(1f)) {
                 Segmented(
                     listOf(TxKind.OUT to "Spent", TxKind.IN to "Received", TxKind.MOVE to "Move") + if (e is Entry.New) listOf(TxKind.LEND to "Lent") else emptyList(),
-                    f.kind, { f.kind = it }, height = 36.dp, fontSize = 12.sp
+                    f.kind, { f.kind = it }, height = 40.dp, fontSize = 13.sp
                 )
             }
         } else {
             Text(title ?: "", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2)
         }
-        if (editTx != null) {
-            val key = "t:${editTx.id}"
-            SoftButton(if (key in d.hidden) "Unhide" else "Hide", bg = p.surface) {
-                vm.update(if (key in d.hidden) "Showing it again" else "Hidden · still counted") { Ops.toggleHidden(it, key) }
-                ui.entry = null
-            }
-            SoftButton("Delete", bg = p.surface, fg = p.warn) {
-                vm.update("Deleted") { Ops.deleteTx(it, editTx.id) }
-                ui.entry = null
-            }
-        }
         IconButtonBox("close", "Close") { ui.entry = null }
     }
 
+    // Everything between the header and the keypad scrolls, so Save never gets pushed off small screens.
+    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     // ---- amount ----
     val hint: String? = when (e) {
-        is Entry.SetBalance -> "Now ${fmt.plain(l.balance(e.accountId))}. Type the real balance."
+        is Entry.SetBalance -> if (l.account(e.accountId)?.kind == AccountKind.DEPOT) "Cash in the depot now: ${fmt.plain(l.cashBalance(e.accountId))}. Stocks keep their own prices."
+            else "Now ${fmt.plain(l.balance(e.accountId))}. Type the real balance. Use ± for an overdrawn account."
         is Entry.Aside -> { val (room, saved) = Ops.asideRoom(d, e.accountId); if (e.takeOut) "${fmt.plain(saved)} saved here" else "${fmt.plain(room)} free to put aside" }
         Entry.Limit -> {
             val m = YearMonth.from(vm.today)
@@ -147,6 +153,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             else "Now ${fmt.plain(d.settings.monthlyLimitCents)}. You spent about ${fmt.plain(past.sumOf { it.spentCents } / past.size)} a month lately."
         }
         Entry.Goal -> "Now ${fmt.plain(d.settings.savingsGoalCents)}. 0 means no goal."
+        is Entry.CategoryLimit -> "Now ${l.category(e.categoryId)?.limitCents?.takeIf { it > 0 }?.let { fmt.plain(it) } ?: "no limit"}. 0 means no limit."
         else -> if (f.kind == TxKind.LEND) "Lending isn't spending. It goes to money owed to you." else null
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -154,7 +161,11 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             Text(if (f.amount.isEmpty()) "0" else f.amount, style = num(52.sp, FontWeight.Medium, if (f.kind == TxKind.IN) p.pos else p.text), modifier = Modifier.then(if (f.amount.isEmpty()) Modifier.padding(0.dp) else Modifier), maxLines = 1)
             Text("€", style = num(26.sp, FontWeight.Medium, p.muted), modifier = Modifier.padding(bottom = 8.dp))
         }
-        if (hint != null) Text(hint, color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+        if (hint != null) Text(hint, color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
+        if (e is Entry.SetBalance || (editTx != null && (editTx.kind == TxKind.ADJ || editTx.kind == TxKind.SAVE))) {
+            Gap(6.dp)
+            SoftButton("± Plus / minus", bg = p.surface) { f.amount = Money.press(f.amount, '-') }
+        }
     }
 
     // ---- category grid (spending only) ----
@@ -225,8 +236,24 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         }
     }
 
+    if (editTx != null) {
+        val key = "t:${editTx.id}"
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SoftButton(if (key in d.hidden) "Unhide" else "Hide from lists", Modifier.weight(1f), bg = p.surface) {
+                vm.update(if (key in d.hidden) "Showing it again" else "Hidden · still counted") { Ops.toggleHidden(it, key) }
+                ui.entry = null
+            }
+            SoftButton("Delete", Modifier.weight(1f), bg = p.surface, fg = p.warn) {
+                vm.update("Deleted") { Ops.deleteTx(it, editTx.id) }
+                ui.entry = null
+            }
+        }
+    }
+    }
+
     // ---- keypad ----
-    Column(Modifier.fillMaxWidth().weight(1f).heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    if (!imeOpen) Column(Modifier.fillMaxWidth().height(216.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'), listOf(',', '0', '<')).forEach { row ->
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { k ->
@@ -248,7 +275,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         is Entry.SetBalance -> amt != null
         Entry.Goal -> true
         Entry.Limit, is Entry.Aside -> amt != null && amt > 0
-        else -> amt != null && amt > 0 &&
+        is Entry.CategoryLimit -> amt != null && amt >= 0
+        else -> if (editTx != null && (editTx.kind == TxKind.ADJ || editTx.kind == TxKind.SAVE)) amt != null && amt != 0L else amt != null && amt > 0 &&
             !(f.kind == TxKind.MOVE && f.acct == f.to) &&
             !(f.kind == TxKind.LEND && f.note.isBlank())
     }
@@ -257,10 +285,11 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         e is Entry.Aside -> if (amt != null && amt > 0) (if (e.takeOut) "Take out ${Money.format(amt)}" else "Put aside ${Money.format(amt)}") else "Enter an amount"
         e is Entry.Limit -> if (amt != null && amt > 0) "Set limit to ${Money.format(amt)}" else "Enter your monthly limit"
         e is Entry.Goal -> if (amt != null && amt > 0) "Set goal to ${Money.format(amt)}" else "No goal"
+        e is Entry.CategoryLimit -> if (amt != null && amt > 0) "Set limit to ${Money.format(amt)}" else "No limit"
+        e is Entry.Edit && amt != null && amt != 0L -> "Save changes"
         amt == null || amt <= 0 -> "Enter an amount"
         f.kind == TxKind.LEND -> if (f.note.isBlank()) "Type who you lent it to" else "Lend ${Money.format(amt)} to ${f.note.trim()}"
         f.kind == TxKind.MOVE -> if (f.acct == f.to) "Pick two different accounts" else "Move ${Money.format(amt)}"
-        e is Entry.Edit -> "Save changes"
         f.kind == TxKind.IN -> "Add +${Money.format(amt)}"
         else -> "Add −${Money.format(amt)}" + (validCats.firstOrNull { it.id == f.cat }?.let { " · ${it.name}" } ?: "")
     }
@@ -279,12 +308,16 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
             vm.update(if (v > 0) "Put aside ${Money.format(v)}" else "Took ${Money.format(-v)} out of savings") { Ops.putAside(it, e.accountId, v, today) }
         }
         Entry.Limit -> vm.update("Spending limit set to ${Money.format(amt)}") { it.copy(settings = it.settings.copy(monthlyLimitCents = amt)) }
+        is Entry.CategoryLimit -> vm.update(if (amt > 0) "Limit set to ${Money.format(amt)}" else "Limit removed") { dd ->
+            dd.copy(categories = dd.categories.map { if (it.id == e.categoryId) it.copy(limitCents = amt) else it })
+        }
         Entry.Goal -> vm.update(if (amt > 0) "Savings goal set to ${Money.format(amt)}" else "Savings goal removed") { it.copy(settings = it.settings.copy(savingsGoalCents = amt)) }
         is Entry.New, is Entry.Edit -> {
             val title = f.note.trim()
             when {
                 e is Entry.New && f.kind == TxKind.LEND ->
                     vm.update("Lent ${Money.format(amt)} to $title · added to money owed to you") { Ops.lend(it, title, amt, f.acct, f.date) }
+                e is Entry.Edit && editTx == null -> Unit // it was removed meanwhile (e.g. by Undo): nothing to save
                 editTx != null -> vm.update("Saved") { d0 ->
                     var d1 = d0
                     val changed = editTx.copy(

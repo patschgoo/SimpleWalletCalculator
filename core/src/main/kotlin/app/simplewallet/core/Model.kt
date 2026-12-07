@@ -196,5 +196,5 @@ object Defaults {
 }
 
 object MonthKey {
-    fun of(d: LocalDate): String = "%04d-%02d".format(d.year, d.monthValue)
+    fun of(d: LocalDate): String = String.format(java.util.Locale.ROOT, "%04d-%02d", d.year, d.monthValue)
 }

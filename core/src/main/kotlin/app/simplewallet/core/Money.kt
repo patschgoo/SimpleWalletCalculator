@@ -52,7 +52,12 @@ object Money {
 
     /** Parses keypad input like "12", "12,5", "12,50" into cents. Returns null for empty or invalid input. */
     fun parse(input: String): Cents? {
-        val t = input.trim().replace('.', ',')
+        var t = input.trim()
+        val negative = t.startsWith("-") || t.startsWith("−")
+        if (negative) t = t.substring(1).trim()
+        // "1.000" or "1.234,50" use dots for thousands.
+        if (Regex("^\\d{1,3}(\\.\\d{3})+(,\\d*)?$").matches(t)) t = t.replace(".", "")
+        t = t.replace('.', ',')
         if (t.isEmpty() || t == ",") return null
         val parts = t.split(',')
         if (parts.size > 2) return null
@@ -60,11 +65,17 @@ object Money {
         val centsPart = if (parts.size == 2) parts[1] else ""
         if (centsPart.length > 2 || centsPart.any { !it.isDigit() }) return null
         val c = centsPart.padEnd(2, '0').ifEmpty { "00" }.toLong()
-        return euros * 100 + c
+        val v = euros * 100 + c
+        return if (negative) -v else v
     }
 
     /** Turns cents back into keypad text: 1250 -> "12,5", 1200 -> "12". */
-    fun toInput(cents: Cents): String {
+    fun toInput(cents: Cents, signed: Boolean = false): String {
+        val sign = if (signed && cents < 0) "-" else ""
+        return sign + toInputAbs(cents)
+    }
+
+    private fun toInputAbs(cents: Cents): String {
         val v = abs(cents)
         val e = v / 100
         val c = v % 100
@@ -78,14 +89,15 @@ object Money {
     /** Applies one keypad press to the current input. */
     fun press(current: String, key: Char): String {
         return when (key) {
-            '<' -> current.dropLast(1)
+            '<' -> current.dropLast(1).let { if (it == "-") "" else it }
+            '-' -> if (current.startsWith("-")) current.drop(1) else "-$current"
             ',' -> if (current.contains(',')) current else (if (current.isEmpty()) "0," else "$current,")
             else -> {
                 if (!key.isDigit()) return current
                 val comma = current.indexOf(',')
                 if (comma >= 0 && current.length - comma > 2) return current
-                if (comma < 0 && current.length >= 7) return current
-                if (current == "0") key.toString() else current + key
+                if (comma < 0 && current.removePrefix("-").length >= 7) return current
+                if (current == "0") key.toString() else if (current == "-0") "-$key" else current + key
             }
         }
     }
