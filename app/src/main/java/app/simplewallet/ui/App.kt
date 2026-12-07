@@ -169,7 +169,7 @@ private fun plus(ui: Ui, vm: WalletViewModel) {
     val s = vm.data.settings
     val acct = s.defaultAccountId
     when {
-        s.plusFollowsPage && (ui.page == Page.RECURRING) ->
+        s.plusFollowsPage && (ui.page == Page.RECURRING || (ui.page == null && ui.tab == Tab.BUDGET && s.recurringInBudget)) ->
             ui.recurringForm = RecurringForm.new(acct, vm.today)
         s.plusFollowsPage && ui.page == null && ui.tab == Tab.MONEY -> ui.itemForm = ItemForm.new(acct)
         else -> ui.entry = Entry.New(fromPlus = true)

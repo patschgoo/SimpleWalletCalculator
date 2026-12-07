@@ -361,7 +361,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader("Accounts") { ui.page = null }
-        Text("Tap an account to rename it, use it for new entries, or remove it.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        Text("Tap an account to rename it, use it for new entries, or remove it. Use the arrows to sort: Home shows them in this order.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 d.accounts.forEachIndexed { i, a ->
@@ -393,7 +393,8 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                 Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                 Text(when (a.kind) { AccountKind.BANK -> "Bank account"; AccountKind.CASH -> "Cash"; AccountKind.DEPOT -> "Depot (cash + stocks)"; AccountKind.CARD -> "Credit card" } + if (a.id == d.settings.defaultAccountId) " · used for new entries" else "", color = p.muted, fontSize = 13.sp)
                             }
-                            LineIcon("pencil", p.muted, 16.dp)
+                            if (i > 0) IconButtonBox("up", "Move ${a.name} up", bg = p.surface2, size = 36.dp) { vm.update { Ops.moveAccount(it, a.id, -1) } }
+                            if (i < d.accounts.lastIndex) IconButtonBox("down", "Move ${a.name} down", bg = p.surface2, size = 36.dp) { vm.update { Ops.moveAccount(it, a.id, 1) } }
                         }
                     }
                 }

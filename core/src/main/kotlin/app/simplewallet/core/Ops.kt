@@ -269,6 +269,16 @@ object Ops {
         return out.copy(accounts = made, settings = s)
     }
 
+    /** Moves an account up (-1) or down (+1) in the list; Home shows accounts in this order. */
+    fun moveAccount(d: WalletData, id: String, delta: Int): WalletData {
+        val i = d.accounts.indexOfFirst { it.id == id }
+        val j = i + delta
+        if (i < 0 || j !in d.accounts.indices) return d
+        val list = d.accounts.toMutableList()
+        list.add(j, list.removeAt(i))
+        return d.copy(accounts = list)
+    }
+
     /** Only accounts without any entries can be removed, so history never breaks. */
     fun canDeleteAccount(d: WalletData, id: String): Boolean =
         d.accounts.size > 1 && d.txs.none { it.accountId == id || it.toAccountId == id } &&

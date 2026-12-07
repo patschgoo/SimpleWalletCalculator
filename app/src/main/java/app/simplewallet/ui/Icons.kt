@@ -58,6 +58,8 @@ object Ic {
         "close" to "M18 6 6 18 M6 6l12 12",
         "back" to "M15 6l-6 6 6 6",
         "chevron" to "M9 6l6 6-6 6",
+        "up" to "M6 15l6-6 6 6",
+        "down" to "M6 9l6 6 6-6",
         "check" to "M5 12l5 5 9-10",
         "search" to "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M20 20l-4-4",
         "pencil" to "M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",

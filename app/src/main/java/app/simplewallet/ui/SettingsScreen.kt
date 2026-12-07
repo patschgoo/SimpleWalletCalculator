@@ -132,11 +132,11 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 ToggleRow("Hide amounts", "Shows •••• for your money. The eye on Home does the same.", s.hideAmounts, { set { it.copy(hideAmounts = !it.hideAmounts) } })
                 Divider()
-                ToggleRow("+ fits the page you're on", "On Recurring it adds a recurring payment or income, on Money a planned payment or money owed. Everywhere else: spending.", s.plusFollowsPage, { set { it.copy(plusFollowsPage = !it.plusFollowsPage) } })
+                ToggleRow("+ fits the page you're on", if (s.plusFollowsPage) "On: on Recurring + adds a recurring payment or income, on Money a planned payment or money owed. Everywhere else: spending." else "Off: + always adds spending.", s.plusFollowsPage, { set { it.copy(plusFollowsPage = !it.plusFollowsPage) } })
                 Divider()
-                ToggleRow("+ opens on the type you used last", "On: Received if you last added income, Spent if you last spent. Off: always starts on Spent.", s.plusRemembers, { set { it.copy(plusRemembers = !it.plusRemembers) } })
+                ToggleRow("+ opens on the type you used last", if (s.plusRemembers) "On: starts on Received if you last added income, Spent if you last spent." else "Off: always starts on Spent.", s.plusRemembers, { set { it.copy(plusRemembers = !it.plusRemembers) } })
                 Divider()
-                ToggleRow("Recurring payments in the Budget tab", "Off: they have their own page (Money > Recurring).", s.recurringInBudget, { set { it.copy(recurringInBudget = !it.recurringInBudget) } })
+                ToggleRow("Recurring payments in the Budget tab", if (s.recurringInBudget) "On: listed in the Budget tab, and + there adds a recurring payment or income." else "Off: they have their own page (Money > Recurring).", s.recurringInBudget, { set { it.copy(recurringInBudget = !it.recurringInBudget) } })
                 Divider()
                 ToggleRow("Recognise category from text", "Type “Lidl”, “tanken” or “Amazon” and the category is picked for you. German and English. It learns when you change it.", s.recognise, { set { it.copy(recognise = !it.recognise) } })
                 if (d.learned.isNotEmpty()) {

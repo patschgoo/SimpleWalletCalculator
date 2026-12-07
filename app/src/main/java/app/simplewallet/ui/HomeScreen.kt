@@ -3,6 +3,7 @@ package app.simplewallet.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +58,7 @@ fun sortedTxs(l: Ledger, showHidden: Boolean): List<Tx> =
     l.booked.filter { showHidden || "t:${it.id}" !in l.data.hidden }
         .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
@@ -100,7 +102,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     accts.forEach { a ->
                         val bal = l.shown(a.id)
-                        Card(Modifier.widthIn(min = 132.dp), padding = 14.dp, onClick = { ui.accountOpen = a.id }) {
+                        // Tap: open the account. Hold: sort accounts.
+                        Card(Modifier.widthIn(min = 132.dp).clip(RoundedCornerShape(20.dp)).combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = { ui.page = Page.ACCOUNTS }), padding = 14.dp) {
                             Chip(a.icon, p.accSoft, p.acc, 32.dp, 18.dp, 10.dp)
                             Gap(10.dp)
                             Text(a.name, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
