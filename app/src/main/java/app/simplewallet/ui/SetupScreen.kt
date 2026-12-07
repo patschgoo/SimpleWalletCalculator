@@ -59,8 +59,9 @@ private class SetupRow(type: SetupType) {
 
 /** Konto 1, Konto 2, Cash 1, Stocks 1…: numbered within the same kind of account. */
 private fun autoName(rows: List<SetupRow>, r: SetupRow): String {
+    // Only numbered when there are two or more of a kind: "Stocks", or "Stocks 1" and "Stocks 2".
     val same = rows.filter { it.type.base == r.type.base }
-    return "${r.type.base} ${same.indexOf(r) + 1}"
+    return if (same.size == 1) r.type.base else "${r.type.base} ${same.indexOf(r) + 1}"
 }
 
 private fun SetupRow.finalName(rows: List<SetupRow>) = if (edited) name else autoName(rows, this)

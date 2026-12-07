@@ -409,9 +409,17 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(10.dp)
             BigButton("Add account") {
                 val kindName = when (newKind) { AccountKind.BANK -> "Konto"; AccountKind.CASH -> "Cash"; AccountKind.DEPOT -> "Stocks"; AccountKind.CARD -> "Credit card" }
-                if (newName.isBlank()) newName = "$kindName ${d.accounts.count { it.kind == newKind } + 1}"
+                // Plain name for the first of a kind; numbers once there are two ("Stocks" becomes "Stocks 1").
+                val sameKind = d.accounts.count { it.kind == newKind }
+                val auto = newName.isBlank()
+                if (auto) newName = if (sameKind == 0) kindName else "$kindName ${sameKind + 1}"
+                val renameFirst = auto && sameKind == 1 && d.accounts.firstOrNull { it.kind == newKind }?.name == kindName
                 val savings = when (newKind) { AccountKind.DEPOT, AccountKind.CARD -> SavingsMode.NONE; else -> SavingsMode.PART }
-                vm.update("Added ${newName.trim()}") { Ops.addAccount(it, newName, newKind, savings) }
+                val firstId = d.accounts.firstOrNull { it.kind == newKind }?.id
+                vm.update("Added ${newName.trim()}") { dd ->
+                    val renamed = if (renameFirst && firstId != null) dd.copy(accounts = dd.accounts.map { if (it.id == firstId) it.copy(name = "$kindName 1") else it }) else dd
+                    Ops.addAccount(renamed, newName, newKind, savings)
+                }
                 newName = ""
             }
         }

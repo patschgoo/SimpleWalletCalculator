@@ -137,9 +137,10 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
         // Each row is its own item so a long "Show all" list stays fast; together they look like one card.
+        val footer = filtered.size > 5 || ui.showAllRecent || hiddenTx > 0
         itemsIndexed(shown, key = { _, t -> t.id }) { i, t ->
             val top = if (i == 0) 20.dp else 0.dp
-            val bottom = if (i == shown.lastIndex) 20.dp else 0.dp
+            val bottom = if (i == shown.lastIndex && !(footer && shown.isNotEmpty())) 20.dp else 0.dp
             Box(
                 Modifier.padding(top = if (i == 0) 16.dp else 0.dp)
                     .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
@@ -151,8 +152,14 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        if (filtered.size > 5 || ui.showAllRecent || hiddenTx > 0) block {
-            Row(Modifier.fillMaxWidth().padding(top = 0.dp), horizontalArrangement = Arrangement.Center) {
+        // "Show all" sits inside the card, small and centred, like "N more on the Money tab".
+        if (footer) item(key = "recent-footer") {
+            Row(
+                Modifier.fillMaxWidth().padding(top = if (shown.isEmpty()) 8.dp else 0.dp)
+                    .clip(RoundedCornerShape(topStart = if (shown.isEmpty()) 20.dp else 0.dp, topEnd = if (shown.isEmpty()) 20.dp else 0.dp, bottomStart = 20.dp, bottomEnd = 20.dp))
+                    .background(p.surface).padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.Center
+            ) {
                 if (filtered.size > 5 || ui.showAllRecent) {
                     TextButtonSmall(if (ui.showAllRecent) "Show less" else "Show all ${filtered.size}") {
                         ui.showAllRecent = !ui.showAllRecent; if (!ui.showAllRecent) ui.query = ""
