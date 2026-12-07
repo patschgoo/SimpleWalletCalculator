@@ -186,7 +186,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         SheetHeader(if (f.editId == null) (if (f.income) "New income" else "New payment") else "Edit ${f.name}", onClose = { ui.recurringForm = null })
         Segmented(listOf(false to "Payment", true to "Income"), f.income, { ui.recurringForm = f.copy(income = it, oneTime = false, color = if (it && f.color == REC_COLORS[2]) REC_COLORS[5] else f.color) })
         if (f.editId == null && !f.income) Segmented(listOf(false to "Recurring", true to "One time"), f.oneTime, { ui.recurringForm = f.copy(oneTime = it) })
-        InputField(f.name, { ui.recurringForm = f.copy(name = it) }, if (f.income) "Name, e.g. Lohn, Gehalt" else "Name, e.g. Netflix", icon = "pencil")
+        InputField(f.name, { ui.recurringForm = f.copy(name = it) }, if (f.income) "Name (optional), e.g. Main job, Second job" else "Name, e.g. Netflix", icon = "pencil")
         InputField(f.amount, { v -> ui.recurringForm = f.copy(amount = v.filter { it.isDigit() || it == ',' || it == '.' }) }, "Amount in €", icon = "cash", numeric = true)
         if (!f.oneTime) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -228,7 +228,10 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             InputField(f.note, { ui.recurringForm = f.copy(note = it) }, "Note (optional), e.g. Cancel 1 month before", icon = "pencil")
         }
         val amt = Money.parse(f.amount)
-        val ok = f.name.isNotBlank() && amt != null && amt > 0
+        // Income can stay unnamed: it becomes Income 1, Income 2…
+        val autoIncome = "Income ${d.recurring.count { it.income && it.id != f.editId } + 1}"
+        val nm = f.name.trim().ifBlank { if (f.income) autoIncome else "" }
+        val ok = nm.isNotBlank() && amt != null && amt > 0
         BigButton(if (f.editId != null) "Save" else if (f.oneTime) "Add planned payment" else if (f.income) "Add recurring income" else "Add recurring payment", ok) {
             val cents = amt ?: return@BigButton
             val saveCents = if (f.income) (Money.parse(f.save) ?: 0L).coerceIn(0, cents) else 0L
@@ -236,19 +239,19 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                 ?: d.accounts.firstOrNull { it.id != f.acct && it.kind != AccountKind.CARD && (it.savings == SavingsMode.WHOLE || it.locked) }?.id
                 ?: f.acct else null
             when {
-                f.oneTime -> vm.update("Added ${f.name.trim()} to planned payments") { Ops.addPlanned(it, f.name, cents, f.acct, f.first) }
-                f.editId == null -> vm.update("Added ${f.name.trim()}") { data ->
+                f.oneTime -> vm.update("Added ${nm} to planned payments") { Ops.addPlanned(it, nm, cents, f.acct, f.first) }
+                f.editId == null -> vm.update("Added ${nm}") { data ->
                     // Payments before today are already in your balance, so only future ones get booked.
-                    val r0 = Recurring("", f.name.trim(), cents, f.every, f.unit, f.first, f.acct, f.color, f.note.trim(), f.first, f.income, saveCents, saveTo)
+                    val r0 = Recurring("", nm, cents, f.every, f.unit, f.first, f.acct, f.color, f.note.trim(), f.first, f.income, saveCents, saveTo)
                     val next = if (f.first.isBefore(vm.today)) Recur.after(r0, vm.today.minusDays(1)) else f.first
                     Ops.processRecurring(Ops.addRecurring(data, r0.copy(nextDate = next)), vm.today)
                 }
-                else -> vm.update("Saved ${f.name.trim()}") { data ->
+                else -> vm.update("Saved ${nm}") { data ->
                     val old = data.recurring.firstOrNull { it.id == f.editId } ?: return@update data
                     // A changed schedule starts again from the chosen next date.
                     val scheduleChanged = old.every != f.every || old.unit != f.unit || old.nextDate != f.first
                     val updated = old.copy(
-                        name = f.name.trim(), amountCents = cents, every = f.every, unit = f.unit, nextDate = f.first,
+                        name = nm, amountCents = cents, every = f.every, unit = f.unit, nextDate = f.first,
                         accountId = f.acct, color = f.color, note = f.note.trim(), startDate = if (scheduleChanged) f.first else old.startDate,
                         income = f.income, saveCents = saveCents, saveTo = saveTo
                     )

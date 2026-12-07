@@ -99,6 +99,31 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
+        // ---- income: each job or source on its own ----
+        val incomes = d.recurring.filter { it.income }.sortedBy { it.nextDate }
+        SectionLabel("Income") { if (incomes.isNotEmpty()) Text("+" + fmt.small(l.incomePerMonth) + " a month", style = num(13.sp, FontWeight.SemiBold, p.pos)) }
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                if (incomes.isEmpty()) Text("Add your paycheck and any other income, like a second job. Each one is booked on its day.", color = p.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 14.dp))
+                incomes.forEach { r ->
+                    Row(Modifier.fillMaxWidth().tap { ui.recurringOpen = r.id }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Chip("arrowIn", p.posSoft, p.pos)
+                        Column(Modifier.weight(1f)) {
+                            Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(app.simplewallet.core.Recur.everyText(r.every, r.unit).replaceFirstChar { it.uppercase() } + " · next " + dateText(r.nextDate, today) + " · " + (l.account(r.accountId)?.name ?: ""), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("+" + fmt.small(r.amountCents), style = num(16.sp, FontWeight.SemiBold, p.pos))
+                    }
+                    Divider()
+                }
+                Box(Modifier.fillMaxWidth().tap {
+                    ui.recurringForm = RecurringForm.new(d.settings.defaultAccountId, today).copy(income = true, color = REC_COLORS[5])
+                }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    Text(if (incomes.isEmpty()) "+ Add income" else "+ Add another income, e.g. second job", color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
         Card(onClick = { ui.page = Page.RECURRING }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip("repeat", p.accSoft, p.acc)
