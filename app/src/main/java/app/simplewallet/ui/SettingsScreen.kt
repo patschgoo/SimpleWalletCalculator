@@ -123,7 +123,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Divider()
                 NavRow("Accounts", "${d.accounts.size}", "Rename, add, choose the default") { ui.page = Page.ACCOUNTS }
                 Divider()
-                NavRow("Recurring payments & income", "${d.recurring.size}", "Subscriptions, rent, paychecks") { ui.page = Page.RECURRING }
+                NavRow("Recurring payments & income", "${d.recurring.size}", "Subscriptions, rent, paychecks") { openRecurring(ui, vm.data.settings) }
             }
         }
 
@@ -132,7 +132,11 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 ToggleRow("Hide amounts", "Shows •••• for your money. The eye on Home does the same.", s.hideAmounts, { set { it.copy(hideAmounts = !it.hideAmounts) } })
                 Divider()
+                ToggleRow("+ fits the page you're on", "On Recurring it adds a recurring payment or income, on Money a planned payment or money owed. Everywhere else: spending.", s.plusFollowsPage, { set { it.copy(plusFollowsPage = !it.plusFollowsPage) } })
+                Divider()
                 ToggleRow("+ opens on the type you used last", "On: Received if you last added income, Spent if you last spent. Off: always starts on Spent.", s.plusRemembers, { set { it.copy(plusRemembers = !it.plusRemembers) } })
+                Divider()
+                ToggleRow("Recurring payments in the Budget tab", "Off: they have their own page (Money > Recurring).", s.recurringInBudget, { set { it.copy(recurringInBudget = !it.recurringInBudget) } })
                 Divider()
                 ToggleRow("Recognise category from text", "Type “Lidl”, “tanken” or “Amazon” and the category is picked for you. German and English. It learns when you change it.", s.recognise, { set { it.copy(recognise = !it.recognise) } })
                 if (d.learned.isNotEmpty()) {

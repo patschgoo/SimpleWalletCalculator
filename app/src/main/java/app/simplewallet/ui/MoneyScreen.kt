@@ -124,7 +124,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
-        Card(onClick = { ui.page = Page.RECURRING }) {
+        Card(onClick = { openRecurring(ui, vm.data.settings) }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip("repeat", p.accSoft, p.acc)
                 Column(Modifier.weight(1f)) {

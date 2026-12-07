@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,18 +50,31 @@ val REC_COLORS = listOf(0xFF7FCBC2, 0xFFFFFFFF, 0xFFE91E63, 0xFFFF9800, 0xFF3447
 
 @Composable
 fun RecurringScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
-    val p = P
-    val d = vm.data
-    val l = Ledger(d)
-    var yearly by remember { mutableStateOf(false) }
-    var byPrice by remember { mutableStateOf(false) }
-    val list = if (byPrice) d.recurring.sortedByDescending { l.perMonth(it) } else d.recurring.sortedBy { it.nextDate }
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader("Recurring") { ui.page = null }
+        RecurringBody(vm, ui, fmt)
+    }
+}
+
+/** Opens the recurring list where the user wants it: its own page, or the Budget tab. */
+fun openRecurring(ui: Ui, s: app.simplewallet.core.Settings) {
+    if (s.recurringInBudget) ui.go(Tab.BUDGET) else ui.page = Page.RECURRING
+}
+
+/** The recurring payments and income list, used on its own page and in the Budget tab. */
+@Composable
+fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val p = P
+    val d = vm.data
+    val l = Ledger(d)
+    var yearly by remember { mutableStateOf(false) }
+    var byPrice by remember { mutableStateOf(false) }
+    val list = if (byPrice) d.recurring.sortedByDescending { l.perMonth(it) } else d.recurring.sortedBy { it.nextDate }
+    run {
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

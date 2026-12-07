@@ -318,7 +318,7 @@ private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val l = Ledger(vm.data)
     val recs = vm.data.recurring
-    Card(onClick = { ui.page = Page.RECURRING }) {
+    Card(onClick = { openRecurring(ui, vm.data.settings) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip("repeat", p.accSoft, p.acc)
             Column(Modifier.weight(1f)) {

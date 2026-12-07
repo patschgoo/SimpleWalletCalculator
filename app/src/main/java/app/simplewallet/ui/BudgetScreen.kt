@@ -141,8 +141,11 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Text(if (goal > 0) "Counts money you put aside or move to a savings account." else "Counts money you put aside or move to a savings account. Tap to set a goal.", color = p.muted, fontSize = 12.sp)
         }
 
-        // Recurring, outside the limit
-        Card(onClick = { ui.page = Page.RECURRING }) {
+        // Recurring, outside the limit: the whole list here, or a link to its own page.
+        if (d.settings.recurringInBudget) {
+            SectionLabel("Recurring payments & income")
+            RecurringBody(vm, ui, fmt)
+        } else Card(onClick = { openRecurring(ui, vm.data.settings) }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip("repeat", p.surface2, p.muted, 32.dp, 18.dp, 10.dp)
                 Column(Modifier.weight(1f)) {

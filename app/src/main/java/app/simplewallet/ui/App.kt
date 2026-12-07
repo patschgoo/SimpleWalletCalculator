@@ -147,7 +147,7 @@ fun WalletApp(vm: WalletViewModel) {
                         }
                     }
                     // While typing, the keyboard takes the nav's place.
-                    if (!imeOpen) BottomNav(ui)
+                    if (!imeOpen) BottomNav(ui, vm)
                 }
                 if (ui.page != null) BackHandler { ui.page = null }
                 else if (ui.tab != Tab.HOME) BackHandler { ui.tab = Tab.HOME }
@@ -164,8 +164,20 @@ fun WalletApp(vm: WalletViewModel) {
     }
 }
 
+/** What + adds: something that fits the page you're on (if that's switched on), otherwise a new entry. */
+private fun plus(ui: Ui, vm: WalletViewModel) {
+    val s = vm.data.settings
+    val acct = s.defaultAccountId
+    when {
+        s.plusFollowsPage && (ui.page == Page.RECURRING) ->
+            ui.recurringForm = RecurringForm.new(acct, vm.today)
+        s.plusFollowsPage && ui.page == null && ui.tab == Tab.MONEY -> ui.itemForm = ItemForm.new(acct)
+        else -> ui.entry = Entry.New(fromPlus = true)
+    }
+}
+
 @Composable
-private fun BottomNav(ui: Ui) {
+private fun BottomNav(ui: Ui, vm: WalletViewModel) {
     val p = P
     Column(Modifier.fillMaxWidth().background(p.surface)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(p.line.copy(alpha = if (p.dark) 1f else 0.6f)))
@@ -178,7 +190,7 @@ private fun BottomNav(ui: Ui) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier.size(56.dp).shadow(8.dp, RoundedCornerShape(18.dp), ambientColor = p.acc, spotColor = p.acc)
-                        .clip(RoundedCornerShape(18.dp)).background(p.acc).tap { ui.entry = Entry.New(fromPlus = true) }
+                        .clip(RoundedCornerShape(18.dp)).background(p.acc).tap { plus(ui, vm) }
                         .semanticsLabel("Log spending"),
                     contentAlignment = Alignment.Center
                 ) { LineIcon("plus", p.accInk, 26.dp) }

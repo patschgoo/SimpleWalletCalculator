@@ -183,7 +183,11 @@ data class Settings(
     val lastSaveCents: Cents = 0,
     val lastSaveTo: String? = null,
     /** + opens on the type you used last (Spent, Received, Move, Lent) instead of always Spent. */
-    val plusRemembers: Boolean = true,
+    val plusRemembers: Boolean = false,
+    /** + adds what fits the page: a recurring payment on Recurring, a planned payment or money owed on Money. */
+    val plusFollowsPage: Boolean = true,
+    /** Recurring payments and income are listed in the Budget tab instead of on their own page. */
+    val recurringInBudget: Boolean = false,
     val lastKind: TxKind = TxKind.OUT,
     /** Account used by default for new entries. */
     val defaultAccountId: String = "k1"
