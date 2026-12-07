@@ -231,7 +231,7 @@ object Defaults {
         Category("clothes", "Clothes", 0xFFDB2777, "shirt", 0),
         Category("games", "Games", 0xFF4F46E5, "gamepad", 0),
         Category("subs", "Subscriptions", 0xFF0D9488, "repeat", 0),
-        Category("family", "Family", 0xFFE11D48, "heart", 0),
+        Category("family", "Family & friends", 0xFFE11D48, "heart", 0),
         Category("home", "Home", 0xFFA16207, "home", 0),
         Category("health", "Health", 0xFF059669, "health", 0),
         Category("other", "Other", 0xFF64748B, "grid", 0),

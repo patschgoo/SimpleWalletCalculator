@@ -102,6 +102,8 @@ object WalletJson {
         }.ifEmpty { Defaults.accounts }
         val categories = o.optJSONArray("categories").list(c) { c ->
             Category(c.getString("id"), c.getString("name"), c.getLong("color"), c.optString("icon", "grid"), c.optLong("limit"), c.optBoolean("income"))
+                // The built-in "Family" is now "Family & friends" (only if it was never renamed).
+                .let { cat -> if (cat.id == "family" && cat.name == "Family") cat.copy(name = "Family & friends") else cat }
         }.ifEmpty { Defaults.categories }
         val txs = o.optJSONArray("txs").list(c) { t ->
             Tx(
