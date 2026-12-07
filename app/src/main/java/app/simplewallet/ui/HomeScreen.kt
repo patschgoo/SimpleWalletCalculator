@@ -45,6 +45,7 @@ import app.simplewallet.core.LimitMode
 import app.simplewallet.core.Money
 import app.simplewallet.core.Ops
 import app.simplewallet.core.Tx
+import app.simplewallet.core.TxKind
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
@@ -53,7 +54,7 @@ fun monthName(m: YearMonth): String = m.month.getDisplayName(TextStyle.FULL, Loc
 
 /** Entries newest first; hidden ones only when asked for. */
 fun sortedTxs(l: Ledger, showHidden: Boolean): List<Tx> =
-    l.data.txs.filter { showHidden || "t:${it.id}" !in l.data.hidden }
+    l.booked.filter { showHidden || "t:${it.id}" !in l.data.hidden }
         .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
 
 @Composable
@@ -261,6 +262,14 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val today = vm.today
     data class Row3(val name: String, val sub: String, val icon: String?, val letter: String?, val chipBg: Color, val chipFg: Color, val amount: String, val tone: Color, val onClick: () -> Unit)
     val rows = ArrayList<Row3>()
+    // Entries you dated in the future wait here until their day.
+    l.scheduled.filter { "t:${it.id}" !in d.hidden }.take(3).forEach { t ->
+        val plus = t.kind == TxKind.IN || t.kind == TxKind.REPAY
+        val cat = l.category(t.categoryId)
+        rows.add(Row3(t.title.ifBlank { cat?.name ?: "Entry" }, inDays(l.daysUntil(t.date, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(t.accountId)?.name ?: ""),
+            cat?.icon ?: "calendar", null, if (cat != null) p.cat(cat.color).copy(alpha = 0.15f) else p.surface2, if (cat != null) p.cat(cat.color) else p.muted,
+            (if (plus) "+" else "−") + fmt.small(t.amountCents), if (plus) p.pos else p.text) { ui.entry = Entry.Edit(t.id) })
+    }
     d.recurring.sortedBy { it.nextDate }.take(2).forEach { r ->
         val c = Color(r.color)
         rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + fmt.small(r.amountCents), if (r.income) p.pos else p.text) { ui.recurringOpen = r.id })

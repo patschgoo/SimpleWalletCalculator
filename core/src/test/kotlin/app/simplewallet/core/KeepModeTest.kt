@@ -154,4 +154,20 @@ class KeepModeTest {
         assertEquals(d.owed, back.owed)
         assertEquals(0L, back.settings.lastSaveCents)
     }
+
+    @Test fun futureEntriesWaitForTheirDay() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 39_500, "Autoversicherung", giro, LocalDate.of(2027, 1, 2))).first
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 5_000, "Kino", giro, LocalDate.of(2026, 12, 20))).first
+        val l = Ledger(d, day)
+        assertEquals(300_000L, l.balance(giro))
+        assertEquals(0L, l.monthStats(YearMonth.from(day)).spentCents)
+        assertEquals(2, l.scheduled.size)
+        // Later this month is held back from what you can spend; next month is not.
+        assertEquals(100_000L - 5_000, l.monthStats(YearMonth.from(day)).leftCents)
+        val jan = Ledger(d, LocalDate.of(2027, 1, 2))
+        assertEquals(300_000L - 39_500 - 5_000, jan.balance(giro))
+        assertEquals(39_500L, jan.monthStats(YearMonth.of(2027, 1)).spentCents)
+    }
 }

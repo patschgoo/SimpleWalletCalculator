@@ -9,6 +9,12 @@ import kotlin.math.min
 /** Read-only calculations over the wallet data. */
 class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
+    /** Entries up to today: only these touch balances and budgets. */
+    val booked: List<Tx> by lazy { data.txs.filter { !it.date.isAfter(today) } }
+
+    /** Entries dated after today: shown as coming up, counted on their day. */
+    val scheduled: List<Tx> by lazy { data.txs.filter { it.date.isAfter(today) }.sortedWith(compareBy<Tx>({ it.date }, { it.id })) }
+
     fun account(id: String?): Account? = data.accounts.firstOrNull { it.id == id }
     fun category(id: String?): Category? = data.categories.firstOrNull { it.id == id }
 
@@ -30,7 +36,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     private val balances: Map<String, Cents> by lazy {
         val m = HashMap<String, Long>()
         data.accounts.forEach { m[it.id] = it.openingCents }
-        for (t in data.txs) {
+        for (t in booked) {
             when (t.kind) {
                 TxKind.SAVE -> Unit
                 TxKind.MOVE -> {
@@ -66,7 +72,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         if (parts.isEmpty()) return@lazy out
         val bal = HashMap<String, Long>()
         parts.forEach { a -> bal[a.id] = a.openingCents; out[a.id] = max(0, min(a.openingSavedCents, max(0, a.openingCents))) }
-        val ordered = data.txs.sortedWith(compareBy<Tx>({ it.date }, { it.id }))
+        val ordered = booked.sortedWith(compareBy<Tx>({ it.date }, { it.id }))
         for (t in ordered) {
             for (id in listOfNotNull(t.accountId, t.toAccountId).distinct()) {
                 val b = bal[id] ?: continue
@@ -190,6 +196,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             }
         }
         sum += openPlanned.filter { it.date == null || !it.date.isAfter(end) }.sumOf { it.amountCents }
+        // Entries you dated later this month are held back too.
+        sum += scheduled.filter { !it.date.isAfter(end) && it.kind in listOf(TxKind.OUT, TxKind.BILL, TxKind.LEND) && account(it.accountId)?.locked != true }.sumOf { it.amountCents }
         return sum
     }
 
@@ -225,7 +233,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     fun inMonth(t: Tx, m: YearMonth) = t.date.year == m.year && t.date.monthValue == m.monthValue
 
     fun monthStats(m: YearMonth): MonthStats {
-        val txs = data.txs.filter { inMonth(it, m) }
+        val txs = booked.filter { inMonth(it, m) }
         val out = txs.filter { it.kind == TxKind.OUT }
         val byCat = data.categories.filter { !it.isIncome }.map { c ->
             CatSpend(c, out.filter { (it.categoryId ?: "other") == c.id }.sumOf { it.amountCents })
@@ -307,7 +315,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** Recurring income (paychecks) per month. */
     val incomePerMonth: Cents get() = data.recurring.filter { it.income }.sumOf { perMonth(it) }
 
-    fun paidSoFar(r: Recurring): Cents = data.txs.filter { it.sourceId == r.id && (it.kind == TxKind.BILL || it.kind == TxKind.IN) }.sumOf { it.amountCents }
+    fun paidSoFar(r: Recurring): Cents = booked.filter { it.sourceId == r.id && (it.kind == TxKind.BILL || it.kind == TxKind.IN) }.sumOf { it.amountCents }
 
     fun daysUntil(d: LocalDate, today: LocalDate): Long = ChronoUnit.DAYS.between(today, d)
 }

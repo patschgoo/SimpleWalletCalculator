@@ -119,8 +119,8 @@ class LedgerTest {
         assertEquals(1, d.owed.size)
         assertTrue(d.owed[0].lent)
         d = Ops.settleOwed(d, d.owed[0].id, day.plusDays(3))
-        assertEquals(1_124_000L, Ledger(d).balance("k1"))
-        assertEquals(0L, Ledger(d).monthStats(YearMonth.of(2026, 12)).incomeCents)
+        assertEquals(1_124_000L, Ledger(d, day.plusDays(3)).balance("k1"))
+        assertEquals(0L, Ledger(d, day.plusDays(3)).monthStats(YearMonth.of(2026, 12)).incomeCents)
         d = Ops.unsettleOwed(d, d.owed[0].id)
         assertEquals(1_124_000L - 59_000, Ledger(d).balance("k1"))
         // Deleting the lend entry removes the owed entry too.

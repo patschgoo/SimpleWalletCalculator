@@ -375,7 +375,10 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         f.kind == TxKind.IN -> "Add +${Money.format(amt)}"
         else -> "Add −${Money.format(amt)}" + (validCats.firstOrNull { it.id == f.cat }?.let { " · ${it.name}" } ?: "")
     }
-    BigButton(label, ok) { save(vm, ui, e, f, editTx, amt ?: 0) }
+    // A date after today books it on that day: until then it waits under Coming up.
+    val later = isNewOrEdit && f.date.isAfter(vm.today)
+    BigButton(if (later && label.startsWith("Add ")) "Schedule " + label.removePrefix("Add ") else label, ok) { save(vm, ui, e, f, editTx, amt ?: 0) }
+    if (later) Text("Counts on ${dateText(f.date, vm.today)}. Until then it waits under Coming up.", color = p.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
 }
 
 private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, amt: Long) {
@@ -424,11 +427,12 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> "income"; else -> null },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null
                     )
+                    val laterNote = if (f.date.isAfter(today)) " · counts on ${dateText(f.date, today)}" else ""
                     val msg = when (f.kind) {
                         TxKind.IN -> "Added +${Money.format(amt)}"
                         TxKind.MOVE -> "Moved ${Money.format(amt)}"
                         else -> "Added −${Money.format(amt)}" + (title.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "")
-                    }
+                    } + laterNote
                     val saveTargetOk = f.kind == TxKind.IN && e is Entry.New
                     val saveAmt = if (saveTargetOk) (Money.parse(f.save) ?: 0L).coerceIn(0, amt) else 0L
                     val d00 = vm.data
@@ -436,7 +440,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         ?: d00.accounts.firstOrNull { it.id != f.acct && (it.savings == SavingsMode.WHOLE || it.locked) && it.kind != AccountKind.CARD }?.id
                         ?: f.acct.takeIf { d00.accounts.firstOrNull { a -> a.id == it }?.savings == SavingsMode.PART } else null
                     if (saveAmt > 0 && saveTo != null) {
-                        vm.update("Added +${Money.format(amt)} · ${Money.format(saveAmt)} to savings") { Ops.receive(it, tx, saveAmt, saveTo) }
+                        vm.update("Added +${Money.format(amt)} · ${Money.format(saveAmt)} to savings" + if (f.date.isAfter(today)) " · counts on ${dateText(f.date, today)}" else "") { Ops.receive(it, tx, saveAmt, saveTo) }
                         ui.entry = null
                         return
                     }
