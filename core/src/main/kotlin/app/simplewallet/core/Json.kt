@@ -16,6 +16,7 @@ object WalletJson {
         o.put("accounts", JSONArray(d.accounts.map { a ->
             JSONObject().put("id", a.id).put("name", a.name).put("kind", a.kind.name).put("savings", a.savings.name)
                 .put("opening", a.openingCents).put("openingSaved", a.openingSavedCents).put("showOnHome", a.showOnHome)
+                .put("locked", a.locked).putOpt("payFrom", a.payFromId).put("payDay", a.payDay).putOpt("paidMonth", a.paidMonth)
                 .put("stocks", JSONArray(a.stocks.map { s ->
                     JSONObject().put("id", s.id).put("name", s.name).put("shares", s.shares).put("price", s.priceCents)
                 }))
@@ -47,6 +48,7 @@ object WalletJson {
             .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("showOwed", s.showOwed)
             .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents)
             .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
+            .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
             .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId))
         o.put("hidden", JSONArray(d.hidden.toList()))
         o.put("learned", JSONObject(d.learned as Map<*, *>))
@@ -91,8 +93,9 @@ object WalletJson {
                 kind = enumOr(a.str("kind"), AccountKind.BANK), savings = enumOr(a.str("savings"), SavingsMode.PART),
                 openingCents = a.optLong("opening"), openingSavedCents = a.optLong("openingSaved"),
                 showOnHome = a.optBoolean("showOnHome", true),
+                payFromId = a.str("payFrom"), payDay = a.optInt("payDay", 0).coerceIn(0, 31), paidMonth = a.str("paidMonth"),
                 stocks = a.optJSONArray("stocks").list(c) { s -> Stock(s.getString("id"), s.getString("name"), s.optDouble("shares", 0.0), s.optLong("price")) }
-            )
+            ).let { acc -> if (a.has("locked")) acc.copy(locked = a.optBoolean("locked")) else acc }
         }.ifEmpty { Defaults.accounts }
         val categories = o.optJSONArray("categories").list(c) { c ->
             Category(c.getString("id"), c.getString("name"), c.getLong("color"), c.optString("icon", "grid"), c.optLong("limit"), c.optBoolean("income"))
@@ -128,7 +131,9 @@ object WalletJson {
             roundSmall = enumOr(so.str("roundSmall"), def.roundSmall), roundBig = enumOr(so.str("roundBig"), def.roundBig),
             monthlyLimitCents = so.optLong("limit", def.monthlyLimitCents),
             limitMode = enumOr(so.str("limitMode"), def.limitMode), keepCents = so.optLong("keep", def.keepCents),
-            setupDone = so.optBoolean("setupDone", true), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),
+            setupDone = so.optBoolean("setupDone", true),
+            travelMode = so.optBoolean("travel", false), travelSavingsStart = so.optLong("travelStart"),
+            lastSaveCents = so.optLong("lastSave"), lastSaveTo = so.str("lastSaveTo"), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),
             defaultAccountId = so.optString("defaultAcct", def.defaultAccountId).takeIf { id -> accounts.any { it.id == id } } ?: accounts.first().id
         )
         val hidden = HashSet<String>()

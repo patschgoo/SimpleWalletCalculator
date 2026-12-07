@@ -165,7 +165,72 @@ object Ops {
 
     fun addAccount(d: WalletData, name: String, kind: AccountKind, savings: SavingsMode): WalletData {
         val (id, d1) = d.takeId()
-        return d1.copy(accounts = d1.accounts + Account("a$id", name.trim(), kind, savings))
+        val payFrom = if (kind == AccountKind.CARD) payerFor(d1.accounts, d1.settings.defaultAccountId) else null
+        val s = if (kind == AccountKind.CARD || kind == AccountKind.DEPOT) SavingsMode.NONE else savings
+        return d1.copy(accounts = d1.accounts + Account("a$id", name.trim(), kind, s, payFromId = payFrom))
+    }
+
+    /** The account a new card is paid from: the default account if it can pay, else the first bank account. */
+    private fun payerFor(accounts: List<Account>, preferred: String?): String? =
+        accounts.firstOrNull { it.id == preferred && it.kind == AccountKind.BANK }?.id
+            ?: accounts.firstOrNull { it.kind == AccountKind.BANK && it.savings == SavingsMode.PART }?.id
+            ?: accounts.firstOrNull { it.kind == AccountKind.BANK }?.id
+            ?: accounts.firstOrNull { it.kind != AccountKind.CARD }?.id
+
+    // ---------- money in, cards, travel ----------
+
+    /**
+     * Books money received and sends [saveCents] of it to savings: into the saved part of the same account,
+     * or moved to another account. Remembers the split for next time.
+     */
+    fun receive(d: WalletData, t: Tx, saveCents: Cents, saveTo: String?): WalletData {
+        var out = addTx(d, t.copy(kind = TxKind.IN)).first
+        val save = saveCents.coerceIn(0, t.amountCents)
+        if (save > 0 && saveTo != null) {
+            out = if (saveTo == t.accountId) addTx(out, Tx(0, TxKind.SAVE, save, "Saved from ${t.title.ifBlank { "income" }}", t.accountId, t.date)).first
+            else addTx(out, Tx(0, TxKind.MOVE, save, "Saved from ${t.title.ifBlank { "income" }}", t.accountId, t.date, toAccountId = saveTo)).first
+        }
+        // A split is remembered; income without one leaves the last split as it was.
+        return if (save > 0) out.copy(settings = out.settings.copy(lastSaveCents = save, lastSaveTo = saveTo)) else out
+    }
+
+    /** Pays [amount] of a card off from its paying account. */
+    fun payCard(d: WalletData, cardId: String, amount: Cents, date: LocalDate): WalletData {
+        val card = d.accounts.firstOrNull { it.id == cardId && it.kind == AccountKind.CARD } ?: return d
+        val from = card.payFromId?.takeIf { id -> d.accounts.any { it.id == id } } ?: return d
+        if (amount <= 0) return d
+        return addTx(d, Tx(0, TxKind.MOVE, amount, "${card.name} paid off", from, date, toAccountId = cardId)).first
+    }
+
+    /** Cards with a pay day are paid off in full once a month, on that day (or the month's last day). */
+    fun processCards(d: WalletData, today: LocalDate): WalletData {
+        var out = d
+        val month = MonthKey.of(today)
+        for (card in d.accounts.filter { it.kind == AccountKind.CARD && it.payDay > 0 }) {
+            if (card.paidMonth == month) continue
+            val due = YearMonth.from(today).let { it.atDay(minOf(card.payDay, it.lengthOfMonth())) }
+            if (today.isBefore(due)) continue
+            val owed = -Ledger(out, today).balanceOn(card.id, due)
+            if (owed > 0) out = payCard(out, card.id, owed, due)
+            out = out.copy(accounts = out.accounts.map { if (it.id == card.id) it.copy(paidMonth = month) else it })
+        }
+        return out
+    }
+
+    /** Sets a card's pay day. A day already past this month starts next month, so nothing is paid by surprise. */
+    fun setPayDay(d: WalletData, cardId: String, day: Int, today: LocalDate): WalletData {
+        val m = YearMonth.from(today)
+        val passed = day > 0 && !today.isBefore(m.atDay(minOf(day, m.lengthOfMonth())))
+        return d.copy(accounts = d.accounts.map {
+            if (it.id == cardId) it.copy(payDay = day, paidMonth = if (passed) MonthKey.of(today) else null) else it
+        })
+    }
+
+    /** Turns travel mode on or off. Returns the new data and, when turning off, how much of your savings the trip used. */
+    fun setTravel(d: WalletData, on: Boolean): Pair<WalletData, Cents> {
+        val savings = Ledger(d).savingsTotal
+        return if (on) d.copy(settings = d.settings.copy(travelMode = true, travelSavingsStart = savings)) to 0L
+        else d.copy(settings = d.settings.copy(travelMode = false)) to maxOf(0, d.settings.travelSavingsStart - savings)
     }
 
     /** One account typed in during the first-start setup. */
@@ -181,10 +246,13 @@ object Ops {
         for (a in accounts.filter { it.name.isNotBlank() }) {
             val (id, d1) = out.takeId()
             out = d1
-            made += Account("a$id", a.name.trim(), a.kind, if (a.kind == AccountKind.DEPOT) SavingsMode.NONE else a.savings, openingCents = a.balanceCents)
+            made += Account("a$id", a.name.trim(), a.kind, if (a.kind == AccountKind.DEPOT || a.kind == AccountKind.CARD) SavingsMode.NONE else a.savings, openingCents = a.balanceCents)
         }
         if (made.isEmpty()) return d
-        val everyday = made.firstOrNull { it.kind == AccountKind.BANK && it.savings == SavingsMode.PART } ?: made.first()
+        val payer = payerFor(made, null)
+        made.replaceAll { if (it.kind == AccountKind.CARD) it.copy(payFromId = payer) else it }
+        val everyday = made.firstOrNull { it.kind == AccountKind.BANK && it.savings == SavingsMode.PART }
+            ?: made.firstOrNull { it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT } ?: made.first()
         val s = out.settings.copy(
             setupDone = true, limitMode = mode, defaultAccountId = everyday.id,
             monthlyLimitCents = if (mode == LimitMode.SPEND) amountCents else out.settings.monthlyLimitCents,
@@ -201,7 +269,9 @@ object Ops {
 
     fun deleteAccount(d: WalletData, id: String): WalletData {
         if (!canDeleteAccount(d, id)) return d
-        val accounts = d.accounts.filter { it.id != id }
+        val accounts = d.accounts.filter { it.id != id }.map {
+            if (it.payFromId == id) it.copy(payFromId = payerFor(d.accounts.filter { a -> a.id != id }, d.settings.defaultAccountId.takeIf { x -> x != id })) else it
+        }
         val s = if (d.settings.defaultAccountId == id) d.settings.copy(defaultAccountId = accounts.first().id) else d.settings
         return d.copy(accounts = accounts, settings = s)
     }

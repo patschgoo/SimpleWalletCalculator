@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import app.simplewallet.WalletViewModel
 import app.simplewallet.core.AccountKind
 import app.simplewallet.core.Ledger
+import app.simplewallet.core.Money
 import app.simplewallet.core.Ops
 import app.simplewallet.core.SavingsMode
 import java.time.YearMonth
@@ -52,6 +53,8 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text("Money", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+
+        TravelCard(vm)
 
         Card(padding = 18.dp) {
             Text("Ready · if you cashed out everything today", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -79,14 +82,17 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 d.accounts.forEachIndexed { i, a ->
                     if (i > 0) Divider()
-                    val bal = l.balance(a.id)
+                    val bal = l.shown(a.id)
                     Row(Modifier.fillMaxWidth().tap { ui.accountOpen = a.id }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Chip(a.icon, p.accSoft, p.acc)
                         Column(Modifier.weight(1f)) {
                             Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(accountSub(l, a.id, fmt), color = p.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
                         }
-                        Text(fmt.big(bal), style = num(16.sp, FontWeight.SemiBold, if (bal < 0) p.warn else p.text))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(fmt.big(bal), style = num(16.sp, FontWeight.SemiBold, if (bal < 0) p.warn else p.text))
+                            if (a.locked && a.kind != AccountKind.CARD && !d.settings.travelMode) LineIcon("lock", p.muted, 13.dp)
+                        }
                         LineIcon("chevron", p.muted, 16.dp)
                     }
                 }
@@ -186,12 +192,16 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
 fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
     val a = l.account(id) ?: return ""
+    val debt = l.cardDebtOf(id)
+    val lock = if (a.locked && a.kind != AccountKind.CARD) " · locked" else ""
+    if (debt < 0) return "${fmt.big(l.balance(id))} on it · ${fmt.big(-debt)} on the card$lock"
     return when {
-        a.kind == AccountKind.DEPOT -> "${fmt.big(l.cashBalance(id))} cash · ${fmt.big(l.stocksValue(a))} in stocks"
+        a.kind == AccountKind.CARD -> "Credit card · paid from ${l.account(a.payFromId)?.name ?: "–"}" + if (a.payDay > 0) " on the ${a.payDay}." else ""
+        a.kind == AccountKind.DEPOT -> "${fmt.big(l.cashBalance(id))} cash · ${fmt.big(l.stocksValue(a))} in stocks$lock"
         a.kind == AccountKind.CASH -> "In your wallet"
-        a.savings == SavingsMode.WHOLE -> "Savings account"
-        a.savings == SavingsMode.PART && l.savingsOf(id) > 0 -> "${fmt.big(l.savingsOf(id))} saved · ${fmt.big(l.free(id))} free"
-        else -> "Everyday account"
+        a.savings == SavingsMode.WHOLE -> "Savings account$lock"
+        a.savings == SavingsMode.PART && l.savingsOf(id) > 0 -> "${fmt.big(l.savingsOf(id))} saved · ${fmt.big(l.free(id))} free$lock"
+        else -> "Everyday account$lock"
     }
 }
 
@@ -222,6 +232,26 @@ private fun ItemRow(
         }
         Box(Modifier.height(40.dp).clip(CircleShape).background(p.accSoft).tap(onButton).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
             Text(button, color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** Travel mode switch: savings and locked accounts count as spendable while it is on. */
+@Composable
+fun TravelCard(vm: WalletViewModel) {
+    val p = P
+    val on = vm.data.settings.travelMode
+    Card(onClick = {
+        val (next, used) = Ops.setTravel(vm.data, !on)
+        vm.update(if (!on) "Travel mode on · your savings count as spendable" else if (used > 0) "Travel mode off · the trip used ${Money.format(used)} of savings" else "Travel mode off · savings locked again") { next }
+    }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Chip("plane", if (on) TRAVEL.copy(alpha = 0.18f) else p.surface2, if (on) TRAVEL else p.muted)
+            Column(Modifier.weight(1f)) {
+                Text("Travel mode", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(if (on) "On · savings and locked accounts count as spendable" else "Make your savings spendable for a while", color = p.muted, fontSize = 13.sp, lineHeight = 17.sp)
+            }
+            Switch(on)
         }
     }
 }

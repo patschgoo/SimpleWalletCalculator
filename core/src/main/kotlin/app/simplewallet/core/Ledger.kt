@@ -104,6 +104,58 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     }
 
     val total: Cents get() = data.accounts.sumOf { balance(it.id) }
+
+    // ---------- credit cards ----------
+
+    /** Cards paid off from this account. */
+    fun cardsOf(accountId: String): List<Account> = data.accounts.filter { it.kind == AccountKind.CARD && it.payFromId == accountId }
+
+    /** What the cards paid from this account owe right now (0 or negative). */
+    fun cardDebtOf(accountId: String): Cents = cardsOf(accountId).sumOf { balance(it.id) }
+
+    /**
+     * The balance to show: for an account that pays a card, the card debt is already taken off,
+     * because that money is as good as gone. The total stays [total] (cards count once).
+     */
+    fun shown(accountId: String): Cents {
+        val a = account(accountId) ?: return 0
+        return if (a.kind == AccountKind.CARD) balance(accountId) else balance(accountId) + cardDebtOf(accountId)
+    }
+
+    // ---------- what you can spend ----------
+
+    /** Spendable part of one account, before card debt: nothing if locked, the saved part never counts. */
+    private fun spendablePart(a: Account): Cents = when {
+        a.kind == AccountKind.CARD || a.locked -> 0
+        a.kind == AccountKind.DEPOT -> cashBalance(a.id)
+        a.savings == SavingsMode.PART -> free(a.id)
+        else -> balance(a.id)
+    }
+
+    /** Money you can spend: unlocked accounts without their saved parts, minus what all cards owe. */
+    val spendable: Cents get() = data.accounts.sumOf { spendablePart(it) } + cardsTotal
+
+    /** In travel mode everything counts: savings, locked accounts and depot cash (stocks are not money you can spend). */
+    val travelSpendable: Cents get() = data.accounts.sumOf {
+        when (it.kind) { AccountKind.CARD -> 0L; AccountKind.DEPOT -> cashBalance(it.id); else -> balance(it.id) }
+    } + cardsTotal
+
+    private val cardsTotal: Cents get() = data.accounts.filter { it.kind == AccountKind.CARD }.sumOf { balance(it.id) }
+
+    /** One account's balance at the end of [date] (cash part only for a depot). */
+    fun balanceOn(accountId: String, date: LocalDate): Cents =
+        (account(accountId)?.openingCents ?: 0) + data.txs.filter { !it.date.isAfter(date) }.sumOf { effect(it, accountId) }
+
+    /** Roughly what was spendable at the end of [date]; saved parts are taken as they are now. */
+    fun spendableOn(date: LocalDate): Cents = data.accounts.sumOf { a ->
+        val b = balanceOn(a.id, date)
+        when {
+            a.kind == AccountKind.CARD -> b
+            a.locked -> 0L
+            a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT -> b - max(0, min(savedPart(a.id), b))
+            else -> b
+        }
+    }
     val savingsTotal: Cents get() = data.accounts.sumOf { savingsOf(it.id) }
 
     val openPlanned: List<Planned> get() = data.planned.filter { !it.done }
@@ -141,11 +193,16 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         return sum
     }
 
-    /** In keep-at-least mode: what you can still spend this month without going below the amount you keep. */
+    /**
+     * In keep-at-least mode: what you can still spend this month from your spendable money without going below
+     * the amount you keep, after payments still due. In travel mode: all your money, with no amount kept.
+     */
     fun keepRoom(): Cents = max(0, keepRoomSigned())
 
     /** Like [keepRoom], but negative when you are already below the amount you keep. */
-    private fun keepRoomSigned(): Cents = total - data.settings.keepCents - stillDueThisMonth()
+    private fun keepRoomSigned(): Cents =
+        if (data.settings.travelMode) travelSpendable - stillDueThisMonth()
+        else spendable - data.settings.keepCents - stillDueThisMonth()
 
     // ---------- months ----------
 
@@ -194,10 +251,11 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
      */
     private fun limitFor(m: YearMonth, spent: Cents): Cents {
         val s = data.settings
-        if (s.limitMode == LimitMode.SPEND) return s.monthlyLimitCents
         val now = YearMonth.from(today)
+        if (s.travelMode && m >= now) return max(0, spent + keepRoomSigned())
+        if (s.limitMode == LimitMode.SPEND) return s.monthlyLimitCents
         // Going below the amount you keep shows as being over the limit.
-        return max(0, spent + if (m < now) totalOn(m.atEndOfMonth()) - s.keepCents else keepRoomSigned())
+        return max(0, spent + if (m < now) spendableOn(m.atEndOfMonth()) - s.keepCents else keepRoomSigned())
     }
 
     /** Money put aside plus money moved into a savings account, minus the reverse. */

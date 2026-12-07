@@ -42,6 +42,7 @@ import app.simplewallet.WalletViewModel
 import app.simplewallet.core.HomeShows
 import app.simplewallet.core.Ledger
 import app.simplewallet.core.LimitMode
+import app.simplewallet.core.Money
 import app.simplewallet.core.Ops
 import app.simplewallet.core.Tx
 import java.time.YearMonth
@@ -97,7 +98,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (accts.isNotEmpty()) block {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     accts.forEach { a ->
-                        val bal = l.balance(a.id)
+                        val bal = l.shown(a.id)
                         Card(Modifier.widthIn(min = 132.dp), padding = 14.dp, onClick = { ui.accountOpen = a.id }) {
                             Chip(a.icon, p.accSoft, p.acc, 32.dp, 18.dp, 10.dp)
                             Gap(10.dp)
@@ -210,21 +211,28 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val bar by animateFloatAsState(leftFrac, tween(500), label = "hero")
     val big = if (over) fmt.small(-left) else fmt.small(left)
     val size = when { big.length <= 7 -> 48.sp; big.length <= 9 -> 42.sp; else -> 36.sp }
+    val travel = vm.data.settings.travelMode
     val paceText = when {
         over -> "Time to ease up"
+        travel -> "≈ ${fmt.small(pace.perDayCents)} a day for the rest of the month"
         st.limitCents == 0L && vm.data.settings.limitMode == LimitMode.KEEP -> "Nothing above what you keep"
         st.limitCents == 0L -> "No limit set"
         pace.ahead -> "Faster than planned · ≈ ${fmt.small(pace.perDayCents)} a day left"
         else -> "On track · ≈ ${fmt.small(pace.perDayCents)} a day left"
     }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(if (over) p.overBg else p.hero)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(if (over) p.overBg else if (travel) TRAVEL else p.hero)
             .tap { ui.go(Tab.BUDGET) }.padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (over) "Over budget in ${monthName(month)}" else "Left to spend in ${monthName(month)}", color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Box(Modifier.clip(CircleShape).background(p.heroTrack).padding(horizontal = 10.dp, vertical = 4.dp)) {
+            Text(if (travel) "Travel mode · savings unlocked" else if (over) "Over budget in ${monthName(month)}" else "Left to spend in ${monthName(month)}", color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            if (travel) Box(Modifier.clip(CircleShape).background(p.heroTrack).tap {
+                val (next, used) = Ops.setTravel(vm.data, false)
+                vm.update(if (used > 0) "Travel mode off · the trip used ${Money.format(used)} of savings" else "Travel mode off · savings locked again") { next }
+            }.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Text("Turn off", color = p.heroInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            } else Box(Modifier.clip(CircleShape).background(p.heroTrack).padding(horizontal = 10.dp, vertical = 4.dp)) {
                 Text("${pace.daysLeft} days left", color = p.heroInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -238,7 +246,8 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (st.limitCents > 0) Box(Modifier.offset(x = markerX - 1.dp).width(2.dp).height(14.dp).clip(RoundedCornerShape(1.dp)).background(p.heroInk.copy(alpha = 0.55f)))
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (vm.data.settings.limitMode == LimitMode.KEEP) "${fmt.small(st.spentCents)} spent · keeping ${fmt.plain(vm.data.settings.keepCents)}" else "${fmt.small(st.spentCents)} of ${fmt.plain(st.limitCents)} spent", color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (travel) "${fmt.small(st.spentCents)} spent · all your money counts"
+                else if (vm.data.settings.limitMode == LimitMode.KEEP) "${fmt.small(st.spentCents)} spent · only unlocked accounts count" + (if (vm.data.settings.keepCents > 0) " · keeping ${fmt.plain(vm.data.settings.keepCents)}" else "") else "${fmt.small(st.spentCents)} of ${fmt.plain(st.limitCents)} spent", color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(paceText, color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

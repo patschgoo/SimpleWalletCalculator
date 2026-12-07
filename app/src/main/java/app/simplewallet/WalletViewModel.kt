@@ -60,7 +60,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** Called on start and whenever the app comes back: books due recurring payments. */
     fun refreshDay() {
         today = LocalDate.now()
-        val next = Ops.processRecurring(data, today)
+        val next = Ops.processCards(Ops.processRecurring(data, today), today)
         if (next != data) set(next)
     }
 

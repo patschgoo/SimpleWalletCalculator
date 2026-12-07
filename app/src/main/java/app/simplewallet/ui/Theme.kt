@@ -65,6 +65,9 @@ fun palette(dark: Boolean, accentId: String): Palette {
     }
 }
 
+/** Travel mode colour (warm amber), the same in light and dark. */
+val TRAVEL = Color(0xFFD97706)
+
 val LocalPalette = staticCompositionLocalOf { palette(false, "cobalt") }
 
 val P: Palette

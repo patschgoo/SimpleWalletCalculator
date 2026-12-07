@@ -67,6 +67,7 @@ sealed class Entry {
     object Limit : Entry()
     data class CategoryLimit(val categoryId: String) : Entry()
     object Goal : Entry()
+    data class PayCard(val cardId: String) : Entry()
 }
 
 /** Screen state that is not saved. */

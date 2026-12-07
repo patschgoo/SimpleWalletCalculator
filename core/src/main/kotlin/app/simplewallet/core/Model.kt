@@ -34,7 +34,11 @@ enum class SavingsMode {
     NONE
 }
 
-enum class AccountKind { BANK, CASH, DEPOT }
+enum class AccountKind {
+    BANK, CASH, DEPOT,
+    /** A credit card: its balance is 0 or below (what you owe) and it is paid off from [Account.payFromId]. */
+    CARD
+}
 
 data class Stock(
     val id: String,
@@ -55,12 +59,21 @@ data class Account(
     /** Saved part at the start (for PART accounts). */
     val openingSavedCents: Cents = 0,
     val stocks: List<Stock> = emptyList(),
-    val showOnHome: Boolean = true
+    val showOnHome: Boolean = true,
+    /** Locked accounts are not for spending: they never count towards what you can spend (except in travel mode). */
+    val locked: Boolean = savings == SavingsMode.WHOLE || kind == AccountKind.DEPOT,
+    /** For a card: the account that pays it off. */
+    val payFromId: String? = null,
+    /** For a card: day of the month it is paid off in full by itself (0 = only by hand). */
+    val payDay: Int = 0,
+    /** For a card: the last month (yyyy-MM) it was paid off by itself. */
+    val paidMonth: String? = null
 ) {
     val icon: String
         get() = when {
             kind == AccountKind.CASH -> "cash"
             kind == AccountKind.DEPOT -> "trend"
+            kind == AccountKind.CARD -> "card"
             savings == SavingsMode.WHOLE -> "piggy"
             else -> "card"
         }
@@ -155,6 +168,13 @@ data class Settings(
     /** False until the first-start setup (accounts and limit) is done. */
     val setupDone: Boolean = true,
     val savingsGoalCents: Cents = 0,
+    /** Travel mode: savings and locked accounts count as spendable. */
+    val travelMode: Boolean = false,
+    /** Savings when travel mode was turned on, to tell how much the trip used. */
+    val travelSavingsStart: Cents = 0,
+    /** The last split of received money, offered again next time. */
+    val lastSaveCents: Cents = 0,
+    val lastSaveTo: String? = null,
     /** Account used by default for new entries. */
     val defaultAccountId: String = "k1"
 )

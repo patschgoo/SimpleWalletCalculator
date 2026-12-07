@@ -117,7 +117,8 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat("Spent", fmt.small(st.spentCents), p.text)
-                    if (d.settings.limitMode == LimitMode.KEEP) Stat("Keeping", fmt.plain(d.settings.keepCents), p.text)
+                    if (d.settings.travelMode) Stat("Travel mode", "All money", p.text)
+                    else if (d.settings.limitMode == LimitMode.KEEP) Stat("Keeping", fmt.plain(d.settings.keepCents), p.text)
                     else Stat("Monthly limit", fmt.plain(st.limitCents), p.text)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         LineIcon("pencil", p.acc, 14.dp)

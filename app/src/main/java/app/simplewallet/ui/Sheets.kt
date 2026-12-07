@@ -201,10 +201,29 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val l = Ledger(d)
         val a = l.account(id) ?: return@Sheet
         val p = P
-        val bal = l.balance(a.id)
+        val bal = l.shown(a.id)
+        val isCard = a.kind == AccountKind.CARD
         SheetHeader(a.name, accountSub(l, a.id, fmt), a.icon, onClose = { ui.accountOpen = null })
         Text(fmt.big(bal), style = num(40.sp, androidx.compose.ui.text.font.FontWeight.Medium, if (bal < 0) p.warn else p.text))
-        if (bal < 0) Text(
+        if (!isCard && l.cardDebtOf(a.id) < 0) Text(
+            "${fmt.big(l.balance(a.id))} are on the account. ${fmt.big(-l.cardDebtOf(a.id))} of it is owed on your card, so it's already taken off.",
+            color = p.muted, fontSize = 13.sp, lineHeight = 18.sp
+        )
+        if (isCard) {
+            val payers = d.accounts.filter { it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT }
+            Text(if (bal < 0) "You owe ${fmt.big(-bal)} on this card. It's already taken off ${l.account(a.payFromId)?.name ?: "the paying account"}." else "Nothing owed on this card.", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            AccountPills("Paid from", payers.map { it.id to it.name }, a.payFromId) { pid -> vm.update { Ops.updateAccount(it, a.copy(payFromId = pid)) } }
+            BigButton(if (bal < 0) "Pay off card" else "Nothing to pay off", bal < 0 && a.payFromId != null) { ui.entry = Entry.PayCard(a.id) }
+            Text("Pay off in full by itself each month", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0, 1, 5, 10, 15, 20, 25, 28).forEach { day ->
+                    Pill(if (day == 0) "Off" else "On the $day.", a.payDay == day) {
+                        vm.update(if (day == 0) "Pay off by hand" else "Paid off on the $day. each month") { Ops.setPayDay(it, a.id, day, vm.today) }
+                    }
+                }
+            }
+        }
+        if (bal < 0 && !isCard) Text(
             if (a.kind == AccountKind.CASH) "Cash can't be below 0. You probably took money from an ATM without logging it: use Move money from your bank, or correct the balance."
             else "This account is below 0. If that's not right, correct the balance.",
             color = p.warn, fontSize = 13.sp, lineHeight = 18.sp
@@ -212,7 +231,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         if (a.kind == AccountKind.BANK) {
             Segmented(listOf(SavingsMode.PART to "Partly savings", SavingsMode.WHOLE to "All savings"), a.savings, { m ->
-                vm.update { Ops.updateAccount(it, a.copy(savings = m)) }
+                vm.update { Ops.updateAccount(it, a.copy(savings = m, locked = m == SavingsMode.WHOLE)) }
             })
         }
         if (a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT) {
@@ -298,6 +317,12 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
+                if (!isCard) {
+                    ToggleRow("Counts for spending", if (a.locked) "Locked: not part of what you can spend (travel mode still uses it)" else "Part of what you can spend each month", !a.locked, {
+                        vm.update(if (a.locked) "${a.name} counts for spending" else "${a.name} locked") { Ops.updateAccount(it, a.copy(locked = !a.locked)) }
+                    })
+                    Divider()
+                }
                 ToggleRow("Show on Home", "Off: hidden from the Home screen, still counted in the total", a.showOnHome, {
                     vm.update { Ops.updateAccount(it, a.copy(showOnHome = !a.showOnHome)) }
                 })
@@ -351,7 +376,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Chip(a.icon, p.accSoft, p.acc)
                             Column(Modifier.weight(1f)) {
                                 Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                Text(when (a.kind) { AccountKind.BANK -> "Bank account"; AccountKind.CASH -> "Cash"; AccountKind.DEPOT -> "Depot (cash + stocks)" } + if (a.id == d.settings.defaultAccountId) " · used for new entries" else "", color = p.muted, fontSize = 13.sp)
+                                Text(when (a.kind) { AccountKind.BANK -> "Bank account"; AccountKind.CASH -> "Cash"; AccountKind.DEPOT -> "Depot (cash + stocks)"; AccountKind.CARD -> "Credit card" } + if (a.id == d.settings.defaultAccountId) " · used for new entries" else "", color = p.muted, fontSize = 13.sp)
                             }
                             LineIcon("pencil", p.muted, 16.dp)
                         }
@@ -362,12 +387,14 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Text("Accounts with entries can't be removed, so your history stays right.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
         SectionLabel("Add an account")
         Card {
-            InputField(newName, { newName = it }, "Name, e.g. Tagesgeld")
+            InputField(newName, { newName = it }, "Name (optional), e.g. Tagesgeld")
             Gap(10.dp)
-            Segmented(listOf(AccountKind.BANK to "Bank", AccountKind.CASH to "Cash", AccountKind.DEPOT to "Depot"), newKind, { newKind = it })
+            Segmented(listOf(AccountKind.BANK to "Bank", AccountKind.CASH to "Cash", AccountKind.DEPOT to "Depot", AccountKind.CARD to "Card"), newKind, { newKind = it })
             Gap(10.dp)
-            BigButton("Add account", newName.isNotBlank()) {
-                val savings = when (newKind) { AccountKind.DEPOT -> SavingsMode.NONE; else -> SavingsMode.PART }
+            BigButton("Add account") {
+                val kindName = when (newKind) { AccountKind.BANK -> "Konto"; AccountKind.CASH -> "Cash"; AccountKind.DEPOT -> "Stocks"; AccountKind.CARD -> "Credit card" }
+                if (newName.isBlank()) newName = "$kindName ${d.accounts.count { it.kind == newKind } + 1}"
+                val savings = when (newKind) { AccountKind.DEPOT, AccountKind.CARD -> SavingsMode.NONE; else -> SavingsMode.PART }
                 vm.update("Added ${newName.trim()}") { Ops.addAccount(it, newName, newKind, savings) }
                 newName = ""
             }
