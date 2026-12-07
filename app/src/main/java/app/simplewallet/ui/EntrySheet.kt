@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import app.simplewallet.WalletViewModel
 import app.simplewallet.core.AccountKind
 import app.simplewallet.core.Ledger
+import app.simplewallet.core.LimitMode
 import app.simplewallet.core.Money
 import app.simplewallet.core.Ops
 import app.simplewallet.core.Recognition
@@ -56,6 +57,7 @@ private class Form {
     var to by mutableStateOf("k2")
     var date by mutableStateOf(LocalDate.now())
     var moreCats by mutableStateOf(false)
+    var limitMode by mutableStateOf(LimitMode.SPEND)
 }
 
 @Composable
@@ -90,7 +92,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
             is Entry.SetBalance -> { f.acct = e.accountId; f.kind = TxKind.ADJ }
             is Entry.Aside -> { f.acct = e.accountId; f.kind = TxKind.SAVE }
-            Entry.Limit -> f.kind = TxKind.OUT
+            Entry.Limit -> { f.kind = TxKind.OUT; f.limitMode = d.settings.limitMode }
             Entry.Goal -> f.kind = TxKind.OUT
             is Entry.CategoryLimit -> f.kind = TxKind.OUT
         }
@@ -117,7 +119,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     val title: String? = when (e) {
         is Entry.SetBalance -> "Correct " + (l.account(e.accountId)?.name ?: "")
         is Entry.Aside -> (if (e.takeOut) "Take out of savings in " else "Put aside in ") + (l.account(e.accountId)?.name ?: "")
-        Entry.Limit -> "Monthly spending limit"
+        Entry.Limit -> "Monthly budget"
         Entry.Goal -> "Monthly savings goal"
         is Entry.CategoryLimit -> "Limit for " + (l.category(e.categoryId)?.name ?: "")
         is Entry.Edit -> if (!switchable) kindName(f.kind) else null
@@ -146,7 +148,11 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         is Entry.SetBalance -> if (l.account(e.accountId)?.kind == AccountKind.DEPOT) "Cash in the depot now: ${fmt.plain(l.cashBalance(e.accountId))}. Stocks keep their own prices."
             else "Now ${fmt.plain(l.balance(e.accountId))}. Type the real balance. Use ± for an overdrawn account."
         is Entry.Aside -> { val (room, saved) = Ops.asideRoom(d, e.accountId); if (e.takeOut) "${fmt.plain(saved)} saved here" else "${fmt.plain(room)} free to put aside" }
-        Entry.Limit -> {
+        Entry.Limit -> if (f.limitMode == LimitMode.KEEP) {
+            val keep = amt ?: d.settings.keepCents
+            val room = Ledger(d.copy(settings = d.settings.copy(keepCents = keep))).keepRoom()
+            "All your money now: ${fmt.plain(l.total)}. Keeping ${fmt.plain(keep)} leaves ${fmt.plain(room)} to spend this month, after payments still due."
+        } else {
             val m = YearMonth.from(vm.today)
             val past = (1..3).map { l.monthStats(m.minusMonths(it.toLong())) }.filter { it.txCount > 0 }
             if (past.isEmpty()) "Now ${fmt.plain(d.settings.monthlyLimitCents)}. Recurring payments are not counted."
@@ -155,6 +161,14 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         Entry.Goal -> "Now ${fmt.plain(d.settings.savingsGoalCents)}. 0 means no goal."
         is Entry.CategoryLimit -> "Now ${l.category(e.categoryId)?.limitCents?.takeIf { it > 0 }?.let { fmt.plain(it) } ?: "no limit"}. 0 means no limit."
         else -> if (f.kind == TxKind.LEND) "Lending isn't spending. It goes to money owed to you." else null
+    }
+    if (e is Entry.Limit) {
+        Segmented(listOf(LimitMode.SPEND to "Spend up to", LimitMode.KEEP to "Keep at least"), f.limitMode, { f.limitMode = it }, height = 40.dp, fontSize = 13.sp, onSheet = true)
+        Text(
+            if (f.limitMode == LimitMode.KEEP) "Of all your money, how much should always stay? The rest is what you can spend."
+            else "How much you may spend each month. Recurring payments are not counted.",
+            color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+        )
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -283,7 +297,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     val label = when {
         e is Entry.SetBalance -> if (amt != null) "Set to ${Money.format(amt)}" else "Type the real balance"
         e is Entry.Aside -> if (amt != null && amt > 0) (if (e.takeOut) "Take out ${Money.format(amt)}" else "Put aside ${Money.format(amt)}") else "Enter an amount"
-        e is Entry.Limit -> if (amt != null && amt > 0) "Set limit to ${Money.format(amt)}" else "Enter your monthly limit"
+        e is Entry.Limit && f.limitMode == LimitMode.KEEP -> if (amt != null && amt > 0) "Keep at least ${Money.format(amt)}" else "Enter what you want to keep"
+        e is Entry.Limit -> if (amt != null && amt > 0) "Spend up to ${Money.format(amt)} a month" else "Enter your monthly limit"
         e is Entry.Goal -> if (amt != null && amt > 0) "Set goal to ${Money.format(amt)}" else "No goal"
         e is Entry.CategoryLimit -> if (amt != null && amt > 0) "Set limit to ${Money.format(amt)}" else "No limit"
         e is Entry.Edit && amt != null && amt != 0L -> "Save changes"
@@ -307,7 +322,9 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
             if (v == 0L) { vm.showToast(if (e.takeOut) "Nothing saved here to take out" else "No free money to put aside"); return }
             vm.update(if (v > 0) "Put aside ${Money.format(v)}" else "Took ${Money.format(-v)} out of savings") { Ops.putAside(it, e.accountId, v, today) }
         }
-        Entry.Limit -> vm.update("Spending limit set to ${Money.format(amt)}") { it.copy(settings = it.settings.copy(monthlyLimitCents = amt)) }
+        Entry.Limit -> if (f.limitMode == LimitMode.KEEP)
+            vm.update("Keeping at least ${Money.format(amt)}") { it.copy(settings = it.settings.copy(limitMode = LimitMode.KEEP, keepCents = amt)) }
+        else vm.update("Spending limit set to ${Money.format(amt)}") { it.copy(settings = it.settings.copy(limitMode = LimitMode.SPEND, monthlyLimitCents = amt)) }
         is Entry.CategoryLimit -> vm.update(if (amt > 0) "Limit set to ${Money.format(amt)}" else "Limit removed") { dd ->
             dd.copy(categories = dd.categories.map { if (it.id == e.categoryId) it.copy(limitCents = amt) else it })
         }

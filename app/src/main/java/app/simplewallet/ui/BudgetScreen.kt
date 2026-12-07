@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.simplewallet.WalletViewModel
 import app.simplewallet.core.Ledger
+import app.simplewallet.core.LimitMode
 import java.time.YearMonth
 
 @Composable
@@ -116,7 +117,8 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat("Spent", fmt.small(st.spentCents), p.text)
-                    Stat("Monthly limit", fmt.plain(st.limitCents), p.text)
+                    if (d.settings.limitMode == LimitMode.KEEP) Stat("Keeping", fmt.plain(d.settings.keepCents), p.text)
+                    else Stat("Monthly limit", fmt.plain(st.limitCents), p.text)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         LineIcon("pencil", p.acc, 14.dp)
                         Text("Tap to change", color = p.acc, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

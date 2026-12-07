@@ -131,6 +131,14 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class HomeShows { BOTH, TOTAL, ACCOUNTS }
 enum class Rounding { EXACT, EURO, TEN, HUNDRED }
 
+/** How the monthly budget is worked out. */
+enum class LimitMode {
+    /** A fixed amount you may spend each month. */
+    SPEND,
+    /** An amount of all your money you never want to go below; what you may spend is the rest. */
+    KEEP
+}
+
 data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val accent: String = "cobalt",
@@ -140,7 +148,12 @@ data class Settings(
     val showOwed: Boolean = true,
     val roundSmall: Rounding = Rounding.EXACT,
     val roundBig: Rounding = Rounding.EXACT,
+    val limitMode: LimitMode = LimitMode.SPEND,
     val monthlyLimitCents: Cents = 100_000,
+    /** For [LimitMode.KEEP]: the least amount of money you want to keep in total. */
+    val keepCents: Cents = 0,
+    /** False until the first-start setup (accounts and limit) is done. */
+    val setupDone: Boolean = true,
     val savingsGoalCents: Cents = 0,
     /** Account used by default for new entries. */
     val defaultAccountId: String = "k1"
@@ -166,6 +179,7 @@ data class WalletData(
         fun fresh(today: LocalDate): WalletData = WalletData(
             accounts = Defaults.accounts,
             categories = Defaults.categories,
+            settings = Settings(setupDone = false),
             lastSeenMonth = MonthKey.of(today)
         )
     }

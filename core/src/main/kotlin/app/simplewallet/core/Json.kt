@@ -46,6 +46,7 @@ object WalletJson {
         o.put("settings", JSONObject().put("theme", s.theme.name).put("accent", s.accent).put("hide", s.hideAmounts)
             .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("showOwed", s.showOwed)
             .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents)
+            .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
             .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId))
         o.put("hidden", JSONArray(d.hidden.toList()))
         o.put("learned", JSONObject(d.learned as Map<*, *>))
@@ -125,7 +126,9 @@ object WalletJson {
             hideAmounts = so.optBoolean("hide", def.hideAmounts), recognise = so.optBoolean("recognise", def.recognise),
             homeShows = enumOr(so.str("homeShows"), def.homeShows), showOwed = so.optBoolean("showOwed", def.showOwed),
             roundSmall = enumOr(so.str("roundSmall"), def.roundSmall), roundBig = enumOr(so.str("roundBig"), def.roundBig),
-            monthlyLimitCents = so.optLong("limit", def.monthlyLimitCents), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),
+            monthlyLimitCents = so.optLong("limit", def.monthlyLimitCents),
+            limitMode = enumOr(so.str("limitMode"), def.limitMode), keepCents = so.optLong("keep", def.keepCents),
+            setupDone = so.optBoolean("setupDone", true), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),
             defaultAccountId = so.optString("defaultAcct", def.defaultAccountId).takeIf { id -> accounts.any { it.id == id } } ?: accounts.first().id
         )
         val hidden = HashSet<String>()

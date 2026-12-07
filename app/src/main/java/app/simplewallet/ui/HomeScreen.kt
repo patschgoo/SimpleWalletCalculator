@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import app.simplewallet.WalletViewModel
 import app.simplewallet.core.HomeShows
 import app.simplewallet.core.Ledger
+import app.simplewallet.core.LimitMode
 import app.simplewallet.core.Ops
 import app.simplewallet.core.Tx
 import java.time.YearMonth
@@ -211,6 +212,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val size = when { big.length <= 7 -> 48.sp; big.length <= 9 -> 42.sp; else -> 36.sp }
     val paceText = when {
         over -> "Time to ease up"
+        st.limitCents == 0L && vm.data.settings.limitMode == LimitMode.KEEP -> "Nothing above what you keep"
         st.limitCents == 0L -> "No limit set"
         pace.ahead -> "Faster than planned · ≈ ${fmt.small(pace.perDayCents)} a day left"
         else -> "On track · ≈ ${fmt.small(pace.perDayCents)} a day left"
@@ -236,7 +238,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (st.limitCents > 0) Box(Modifier.offset(x = markerX - 1.dp).width(2.dp).height(14.dp).clip(RoundedCornerShape(1.dp)).background(p.heroInk.copy(alpha = 0.55f)))
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("${fmt.small(st.spentCents)} of ${fmt.plain(st.limitCents)} spent", color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (vm.data.settings.limitMode == LimitMode.KEEP) "${fmt.small(st.spentCents)} spent · keeping ${fmt.plain(vm.data.settings.keepCents)}" else "${fmt.small(st.spentCents)} of ${fmt.plain(st.limitCents)} spent", color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(paceText, color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

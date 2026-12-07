@@ -168,6 +168,31 @@ object Ops {
         return d1.copy(accounts = d1.accounts + Account("a$id", name.trim(), kind, savings))
     }
 
+    /** One account typed in during the first-start setup. */
+    data class SetupAccount(val name: String, val kind: AccountKind, val savings: SavingsMode, val balanceCents: Cents)
+
+    /**
+     * Replaces the starting accounts with the ones the user named, with their balances as opening balances,
+     * and stores the budget choice. Only used before anything was entered.
+     */
+    fun finishSetup(d: WalletData, accounts: List<SetupAccount>, mode: LimitMode, amountCents: Cents): WalletData {
+        var out = d
+        val made = ArrayList<Account>()
+        for (a in accounts.filter { it.name.isNotBlank() }) {
+            val (id, d1) = out.takeId()
+            out = d1
+            made += Account("a$id", a.name.trim(), a.kind, if (a.kind == AccountKind.DEPOT) SavingsMode.NONE else a.savings, openingCents = a.balanceCents)
+        }
+        if (made.isEmpty()) return d
+        val everyday = made.firstOrNull { it.kind == AccountKind.BANK && it.savings == SavingsMode.PART } ?: made.first()
+        val s = out.settings.copy(
+            setupDone = true, limitMode = mode, defaultAccountId = everyday.id,
+            monthlyLimitCents = if (mode == LimitMode.SPEND) amountCents else out.settings.monthlyLimitCents,
+            keepCents = if (mode == LimitMode.KEEP) amountCents else out.settings.keepCents
+        )
+        return out.copy(accounts = made, settings = s)
+    }
+
     /** Only accounts without any entries can be removed, so history never breaks. */
     fun canDeleteAccount(d: WalletData, id: String): Boolean =
         d.accounts.size > 1 && d.txs.none { it.accountId == id || it.toAccountId == id } &&

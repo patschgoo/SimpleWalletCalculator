@@ -7,7 +7,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Read-only calculations over the wallet data. */
-class Ledger(val data: WalletData) {
+class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     fun account(id: String?): Account? = data.accounts.firstOrNull { it.id == id }
     fun category(id: String?): Category? = data.categories.firstOrNull { it.id == id }
@@ -116,6 +116,37 @@ class Ledger(val data: WalletData) {
 
     fun isHidden(key: String) = key in data.hidden
 
+    // ---------- keep-at-least budget ----------
+
+    /** All your money at the end of [date]: entries up to that day, stocks at today's value. */
+    fun totalOn(date: LocalDate): Cents =
+        data.accounts.sumOf { it.openingCents + stocksValue(it) } +
+            data.txs.filter { !it.date.isAfter(date) }.sumOf { t ->
+                if (t.kind == TxKind.MOVE) 0L else effect(t, t.accountId)
+            }
+
+    /** Payments still to come this month: recurring ones not booked yet, and open planned ones (undated count too). */
+    fun stillDueThisMonth(): Cents {
+        val end = YearMonth.from(today).atEndOfMonth()
+        var sum = 0L
+        for (r in data.recurring) {
+            var next = r.nextDate
+            var guard = 0
+            while (!next.isAfter(end) && guard < 400) {
+                if (next.isAfter(today)) sum += r.amountCents
+                next = Recur.after(r, next); guard++
+            }
+        }
+        sum += openPlanned.filter { it.date == null || !it.date.isAfter(end) }.sumOf { it.amountCents }
+        return sum
+    }
+
+    /** In keep-at-least mode: what you can still spend this month without going below the amount you keep. */
+    fun keepRoom(): Cents = max(0, keepRoomSigned())
+
+    /** Like [keepRoom], but negative when you are already below the amount you keep. */
+    private fun keepRoomSigned(): Cents = total - data.settings.keepCents - stillDueThisMonth()
+
     // ---------- months ----------
 
     data class CatSpend(val category: Category, val spentCents: Cents)
@@ -148,13 +179,25 @@ class Ledger(val data: WalletData) {
         return MonthStats(
             month = m,
             spentCents = out.sumOf { it.amountCents },
-            limitCents = data.settings.monthlyLimitCents,
+            limitCents = limitFor(m, out.sumOf { it.amountCents }),
             incomeCents = txs.filter { it.kind == TxKind.IN }.sumOf { it.amountCents },
             savedCents = savedIn(txs),
             billsCents = txs.filter { it.kind == TxKind.BILL }.sumOf { it.amountCents },
             byCategory = cats,
             txCount = txs.size
         )
+    }
+
+    /**
+     * The limit for a month. A fixed amount, or in keep-at-least mode: what was spent plus what is left above
+     * the amount you keep (for past months, measured at the month's end).
+     */
+    private fun limitFor(m: YearMonth, spent: Cents): Cents {
+        val s = data.settings
+        if (s.limitMode == LimitMode.SPEND) return s.monthlyLimitCents
+        val now = YearMonth.from(today)
+        // Going below the amount you keep shows as being over the limit.
+        return max(0, spent + if (m < now) totalOn(m.atEndOfMonth()) - s.keepCents else keepRoomSigned())
     }
 
     /** Money put aside plus money moved into a savings account, minus the reverse. */

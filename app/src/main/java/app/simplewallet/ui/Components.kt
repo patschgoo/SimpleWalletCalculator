@@ -216,11 +216,11 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.semantics { contentD
 @Composable
 fun InputField(
     value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier,
-    icon: String? = null, numeric: Boolean = false
+    icon: String? = null, numeric: Boolean = false, bg: Color = P.surface
 ) {
     val p = P
     Row(
-        modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(p.surface)
+        modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(bg)
             .then(if (p.dark) Modifier.border(1.dp, Color.White.copy(alpha = 0.04f), RoundedCornerShape(14.dp)) else Modifier)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)

@@ -124,6 +124,10 @@ fun WalletApp(vm: WalletViewModel) {
     MaterialTheme(colorScheme = scheme, typography = typography) {
         CompositionLocalProvider(LocalPalette provides pal) {
             val fmt = Fmt(d.settings)
+            if (!d.settings.setupDone) {
+                SetupScreen(vm)
+                return@CompositionLocalProvider
+            }
             Box(Modifier.fillMaxSize().background(pal.bg)) {
                 val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
                 Column(Modifier.fillMaxSize().then(if (ui.entry == null) Modifier.imePadding() else Modifier)) {

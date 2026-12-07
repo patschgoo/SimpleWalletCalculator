@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import app.simplewallet.WalletViewModel
 import app.simplewallet.core.HomeShows
+import app.simplewallet.core.LimitMode
 import app.simplewallet.core.Money
 import app.simplewallet.core.Rounding
 import app.simplewallet.core.Settings
@@ -113,7 +114,8 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         SectionLabel("Money")
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                NavRow("Monthly spending limit", fmt.plain(s.monthlyLimitCents), "Recurring payments are not counted", p.acc) { ui.entry = Entry.Limit }
+                if (s.limitMode == LimitMode.KEEP) NavRow("Monthly budget", "Keep ${fmt.plain(s.keepCents)}", "You can spend what is above this", p.acc) { ui.entry = Entry.Limit }
+                else NavRow("Monthly budget", "Spend ${fmt.plain(s.monthlyLimitCents)}", "Recurring payments are not counted", p.acc) { ui.entry = Entry.Limit }
                 Divider()
                 NavRow("Monthly savings goal", if (s.savingsGoalCents > 0) fmt.plain(s.savingsGoalCents) else "None") { ui.entry = Entry.Goal }
                 Divider()
