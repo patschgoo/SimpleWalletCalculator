@@ -224,10 +224,10 @@ object Defaults {
         Account("tr", "Trade Republic", AccountKind.DEPOT, SavingsMode.NONE)
     )
     val categories = listOf(
-        Category("groc", "Groceries", 0xFF16A34A, "bag", 25_000),
-        Category("eat", "Eating out", 0xFFEA580C, "utensils", 8_000),
-        Category("fuel", "Fuel", 0xFF0284C7, "fuel", 12_000),
-        Category("shop", "Shopping", 0xFF7C3AED, "cart", 15_000),
+        Category("groc", "Groceries", 0xFF16A34A, "bag", 0),
+        Category("eat", "Eating out", 0xFFEA580C, "utensils", 0),
+        Category("fuel", "Fuel", 0xFF0284C7, "fuel", 0),
+        Category("shop", "Shopping", 0xFF7C3AED, "cart", 0),
         Category("clothes", "Clothes", 0xFFDB2777, "shirt", 0),
         Category("games", "Games", 0xFF4F46E5, "gamepad", 0),
         Category("subs", "Subscriptions", 0xFF0D9488, "repeat", 0),
