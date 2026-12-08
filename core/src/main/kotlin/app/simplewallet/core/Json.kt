@@ -42,6 +42,10 @@ object WalletJson {
             JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
                 .put("acct", p.accountId).put("done", p.done).putOpt("cat", p.categoryId)
         }))
+        o.put("goals", JSONArray(d.goals.map { g ->
+            JSONObject().put("id", g.id).put("name", g.name).put("target", g.targetCents).putOpt("by", g.by?.toString())
+                .putOpt("acct", g.accountId).put("pot", g.potCents).put("color", g.color)
+        }))
         o.put("owed", JSONArray(d.owed.map { w ->
             JSONObject().put("id", w.id).put("name", w.name).put("amt", w.amountCents).put("acct", w.accountId)
                 .put("lent", w.lent).put("note", w.note).put("since", w.since.toString()).put("done", w.done)
@@ -146,6 +150,10 @@ object WalletJson {
         val planned = o.optJSONArray("planned").list(c) { p ->
             Planned(p.getString("id"), p.getString("name"), p.getLong("amt"), p.str("date")?.let { day(it) }, p.getString("acct"), p.optBoolean("done"), p.str("cat"))
         }
+        val goals = o.optJSONArray("goals").list(c) { g ->
+            Goal(g.getString("id"), g.getString("name"), g.getLong("target").coerceAtLeast(0), g.str("by")?.let { day(it) }, g.str("acct"),
+                g.optLong("pot").coerceAtLeast(0), g.optLong("color", 0xFFF472B6))
+        }
         val owed = o.optJSONArray("owed").list(c) { w ->
             Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),
                 w.str("since")?.let { day(it) } ?: today, w.optBoolean("done"), w.str("expected")?.let { day(it) })
@@ -194,14 +202,15 @@ object WalletJson {
         c.skipped += txs.size - uniqueTxs.size
         // Every id ("12", "o13", "p14", "r15", "s16", "a17", "c18") comes from the same counter.
         val numbers = uniqueTxs.map { it.id } +
-            (owed.map { it.id } + planned.map { it.id } + recurring.map { it.id } + accounts.map { it.id } +
+            (owed.map { it.id } + planned.map { it.id } + goals.map { it.id } + recurring.map { it.id } + accounts.map { it.id } +
                 categories.map { it.id } + accounts.flatMap { a -> a.stocks.map { it.id } })
                 .mapNotNull { it.drop(1).toLongOrNull() }
         val maxId = (numbers + 0L).max()
         val data = WalletData(
             accounts, categories, uniqueTxs, recurring, planned, owed, settings, hidden, learned,
             lastSeenMonth = o.str("lastSeenMonth") ?: MonthKey.of(today),
-            nextId = maxOf(o.optLong("nextId", 1), maxId + 1)
+            nextId = maxOf(o.optLong("nextId", 1), maxId + 1),
+            goals = goals
         )
         return Report(data, c.skipped)
     }

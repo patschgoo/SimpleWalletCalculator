@@ -1,0 +1,230 @@
+package app.simplewallet.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import app.simplewallet.WalletViewModel
+import app.simplewallet.core.AccountKind
+import app.simplewallet.core.Goal
+import app.simplewallet.core.Goals
+import app.simplewallet.core.Ledger
+import app.simplewallet.core.Money
+import app.simplewallet.core.SavingsMode
+import java.time.LocalDate
+
+private val GOAL_COLORS = listOf(0xFFF472B6L, 0xFF60A5FAL, 0xFF4ADE80L, 0xFFFBBF24L, 0xFFA78BFAL, 0xFF2DD4BFL)
+
+/** Money › Goals: each goal with a ring, Put in and Take out; + New goal. */
+@Composable
+fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
+    val p = P
+    val d = vm.data
+    val l = Ledger(d, vm.today)
+    var edit by remember { mutableStateOf<Goal?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    var money by remember { mutableStateOf<Pair<Goal, Boolean>?>(null) }
+    SectionLabel(tr("Goals")) { TextButtonSmall(tr("+ New goal")) { creating = true } }
+    if (d.goals.isEmpty()) {
+        Card(onClick = { creating = true }) {
+            Text(tr("Saving for something? Add a goal: a pot of your savings, or one that follows an account."), color = p.muted, fontSize = 14.sp)
+        }
+    } else Card(padding = 0.dp) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            d.goals.forEachIndexed { i, g ->
+                if (i > 0) Divider()
+                val have = Goals.progress(l, g)
+                val frac = if (g.targetCents > 0) (have.toFloat() / g.targetCents).coerceIn(0f, 1f) else 0f
+                val col = p.cat(g.color)
+                Row(Modifier.fillMaxWidth().tap { edit = g }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                        val track = p.surface2
+                        Canvas(Modifier.size(56.dp)) {
+                            val w = 6.dp.toPx()
+                            val arc = Size(size.width - w, size.height - w)
+                            drawArc(track, 0f, 360f, false, Offset(w / 2, w / 2), arc, style = Stroke(w))
+                            if (frac > 0) drawArc(col, -90f, 360f * frac, false, Offset(w / 2, w / 2), arc, style = Stroke(w, cap = StrokeCap.Round))
+                        }
+                        Text("${Math.round(frac * 100)}%", style = num(12.sp, FontWeight.SemiBold, p.text))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(g.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(tr("%1\$s of %2\$s", fmt.small(have), fmt.small(g.targetCents)), style = num(14.sp, FontWeight.Medium, p.text))
+                        val where = g.accountId?.let { id -> l.account(id)?.let { tr("Follows %1\$s", it.name) } ?: tr("Its account was removed") } ?: tr("Pot")
+                        val pace = Goals.perMonth(l, g)?.let { tr("≈ %1\$s a month", fmt.small(it)) } ?: if (have >= g.targetCents && g.targetCents > 0) tr("Reached") else null
+                        Text(listOfNotNull(where, pace).joinToString(" · "), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val canMove = g.accountId == null || l.account(g.accountId) != null
+                        if (canMove) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SmallButton(tr("+ Put in"), filled = true) { money = g to true }
+                            SmallButton(tr("Take out"), filled = false) { money = g to false }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (creating) GoalDialog(vm, null) { creating = false }
+    edit?.let { g -> GoalDialog(vm, g) { edit = null } }
+    money?.let { (g, inn) -> GoalMoneyDialog(vm, fmt, g, inn) { money = null } }
+}
+
+@Composable
+private fun SmallButton(text: String, filled: Boolean, onClick: () -> Unit) {
+    val p = P
+    Box(
+        Modifier.clip(RoundedCornerShape(10.dp)).background(if (filled) p.acc else p.surface2).tap(onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) { Text(text, color = if (filled) p.accInk else p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+}
+
+@Composable
+private fun DialogCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val p = P
+    Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(p.bg).padding(18.dp), content = content)
+}
+
+/** New goal, or edit / delete one. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
+    val p = P
+    val d = vm.data
+    var name by remember { mutableStateOf(g?.name ?: "") }
+    var target by remember { mutableStateOf(g?.let { Money.toInput(it.targetCents) } ?: "") }
+    var by by remember { mutableStateOf(g?.by) }
+    var linked by remember { mutableStateOf(g?.accountId != null) }
+    val savers = d.accounts.filter { it.kind != AccountKind.CARD && (it.savings != SavingsMode.NONE || it.kind == AccountKind.DEPOT) }.ifEmpty { d.accounts.filter { it.kind != AccountKind.CARD } }
+    var acct by remember { mutableStateOf(g?.accountId ?: savers.firstOrNull()?.id) }
+    var color by remember { mutableStateOf(g?.color ?: GOAL_COLORS[d.goals.size % GOAL_COLORS.size]) }
+    var pickDate by remember { mutableStateOf(false) }
+    Dialog(onDismissRequest = onClose) {
+        DialogCard {
+            Text(if (g == null) tr("New goal") else tr("Edit goal"), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Gap(14.dp)
+            InputField(name, { name = it }, tr("Name, e.g. Japan trip"), bg = p.surface)
+            Gap(10.dp)
+            InputField(target, { target = it }, tr("Target amount"), numeric = true, bg = p.surface)
+            Gap(10.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("By (optional)"), color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                TextButtonSmall(by?.let { String.format("%02d.%02d.%d", it.dayOfMonth, it.monthValue, it.year) } ?: tr("Pick a date")) { pickDate = true }
+                if (by != null) TextButtonSmall("✕", p.muted) { by = null }
+            }
+            Gap(6.dp)
+            Text(tr("How it fills"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Gap(8.dp)
+            Segmented(listOf(false to tr("Own pot"), true to tr("Follows an account")), linked, { linked = it })
+            Gap(6.dp)
+            Text(if (linked) tr("Progress is that account's savings. Put in moves money there.") else tr("You give it part of the money you've saved. Nothing moves."), color = p.muted, fontSize = 12.sp)
+            if (linked) {
+                Gap(8.dp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    savers.forEach { a -> Pill(a.name, acct == a.id) { acct = a.id } }
+                }
+            }
+            Gap(12.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GOAL_COLORS.forEach { c ->
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(p.cat(c)).then(if (c == color) Modifier.padding(3.dp).clip(CircleShape).background(p.bg).padding(3.dp).clip(CircleShape).background(p.cat(c)) else Modifier).tap { color = c })
+                }
+            }
+            Gap(16.dp)
+            val amount = Money.parse(target)
+            val ok = name.isNotBlank() && amount != null && amount > 0 && (!linked || acct != null)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (g != null) TextButtonSmall(tr("Delete"), p.over) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id) }; onClose() }
+                Box(Modifier.weight(1f))
+                TextButtonSmall(tr("Cancel"), p.muted, onClose)
+                TextButtonSmall(tr("Save"), if (ok) p.acc else p.muted) {
+                    if (!ok) return@TextButtonSmall
+                    val a = if (linked) acct else null
+                    if (g == null) vm.update { Goals.add(it, name, amount!!, by, a, color) }
+                    else vm.update { Goals.update(it, g.copy(name = name.trim(), targetCents = amount!!, by = by, accountId = a, color = color)) }
+                    onClose()
+                }
+            }
+        }
+    }
+    if (pickDate) DatePickDialog(by ?: vm.today.plusMonths(6), { by = it }) { pickDate = false }
+}
+
+/** Put in or take out money for a goal. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boolean, onClose: () -> Unit) {
+    val p = P
+    val d = vm.data
+    val l = Ledger(d, vm.today)
+    var amount by remember { mutableStateOf("") }
+    val others = Goals.sources(d, g)
+    // Linked goals: where the money comes from or goes to; null = it's already in (or stays in) the goal's account.
+    var other by remember { mutableStateOf<String?>(if (putIn) others.firstOrNull()?.id else null) }
+    Dialog(onDismissRequest = onClose) {
+        DialogCard {
+            Text((if (putIn) tr("Put in") else tr("Take out")) + " · " + g.name, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Gap(14.dp)
+            InputField(amount, { amount = it }, tr("Amount"), numeric = true, bg = p.surface)
+            Gap(8.dp)
+            if (g.accountId == null) {
+                Text(if (putIn) tr("Saved and not in a goal yet: %1\$s", fmt.small(Goals.potRoom(l))) else tr("In this pot: %1\$s", fmt.small(g.potCents)), color = p.muted, fontSize = 12.sp)
+            } else {
+                Text(if (putIn) tr("From") else tr("To"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Gap(8.dp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    others.forEach { a -> Pill(a.name, other == a.id) { other = a.id } }
+                    Pill(if (putIn) tr("Already there") else tr("Stays in the account"), other == null) { other = null }
+                }
+                Gap(6.dp)
+                val acctName = l.account(g.accountId)?.name ?: ""
+                Text(when {
+                    other == null && putIn -> tr("Counts money already in %1\$s.", acctName)
+                    other == null -> tr("Stays in %1\$s but is no longer saved for the goal.", acctName)
+                    putIn -> tr("Saved as a move to %1\$s, like moving money yourself.", acctName)
+                    else -> tr("Saved as a move from %1\$s.", acctName)
+                }, color = p.muted, fontSize = 12.sp)
+            }
+            Gap(16.dp)
+            val cents = Money.parse(amount)
+            val ok = cents != null && cents > 0
+            Row {
+                Box(Modifier.weight(1f))
+                TextButtonSmall(tr("Cancel"), p.muted, onClose)
+                TextButtonSmall(if (putIn) tr("Put in") else tr("Take out"), if (ok) p.acc else p.muted) {
+                    if (!ok) return@TextButtonSmall
+                    vm.update(if (putIn) tr("Put in %1\$s", fmt.small(cents!!)) else tr("Took out %1\$s", fmt.small(cents!!))) {
+                        if (putIn) Goals.putIn(it, g.id, cents, other, vm.today) else Goals.takeOut(it, g.id, cents, other, vm.today)
+                    }
+                    onClose()
+                }
+            }
+        }
+    }
+}

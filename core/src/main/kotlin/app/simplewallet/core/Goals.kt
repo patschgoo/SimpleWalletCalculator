@@ -1,0 +1,73 @@
+package app.simplewallet.core
+
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
+import kotlin.math.max
+import kotlin.math.min
+
+/** Savings goals: a pot of your savings, or following an account. */
+object Goals {
+    /** How far a goal is: the pot, or the linked account's savings (0 if that account is gone). */
+    fun progress(l: Ledger, g: Goal): Cents = g.accountId?.let { id -> if (l.account(id) != null) l.savingsOf(id) else 0 } ?: g.potCents
+
+    /** Savings not given to any pot yet: what Put in can still use for pots. */
+    fun potRoom(l: Ledger): Cents = max(0, l.savingsTotal - l.data.goals.filter { it.accountId == null }.sumOf { it.potCents })
+
+    /** About how much a month is needed to reach the goal by its date; null without a date or when reached. */
+    fun perMonth(l: Ledger, g: Goal, today: LocalDate = l.today): Cents? {
+        val by = g.by ?: return null
+        val left = g.targetCents - progress(l, g)
+        if (left <= 0) return null
+        val months = max(1L, ChronoUnit.MONTHS.between(YearMonth.from(today), YearMonth.from(by)))
+        return (left + months - 1) / months
+    }
+
+    fun add(d: WalletData, name: String, target: Cents, by: LocalDate?, accountId: String?, color: Long): WalletData {
+        val id = "g${d.nextId}"
+        return d.copy(nextId = d.nextId + 1, goals = d.goals + Goal(id, name.trim(), max(0, target), by, accountId, 0, color))
+    }
+
+    fun update(d: WalletData, g: Goal): WalletData = d.copy(goals = d.goals.map { if (it.id == g.id) g.copy(potCents = if (g.accountId != null) 0 else g.potCents) else it })
+
+    fun delete(d: WalletData, id: String): WalletData = d.copy(goals = d.goals.filter { it.id != id })
+
+    /** Linked goals can be filled from these accounts: same currency as the goal's account, not a card. */
+    fun sources(d: WalletData, g: Goal): List<Account> {
+        val target = d.accounts.firstOrNull { it.id == g.accountId } ?: return emptyList()
+        return d.accounts.filter { it.id != target.id && it.kind != AccountKind.CARD && it.currency == target.currency }
+    }
+
+    /**
+     * Put money into a goal. Pot: up to [potRoom] of your savings is set aside for it (nothing moves).
+     * Linked: moves [amount] from [fromId] to the goal's account (none = money already there), and in an
+     * everyday account also puts it aside as saved.
+     */
+    fun putIn(d: WalletData, goalId: String, amount: Cents, fromId: String?, date: LocalDate): WalletData {
+        val g = d.goals.firstOrNull { it.id == goalId } ?: return d
+        if (amount <= 0) return d
+        val linked = g.accountId
+        if (linked == null) {
+            val add = min(amount, potRoom(Ledger(d, date)))
+            return d.copy(goals = d.goals.map { if (it.id == goalId) it.copy(potCents = it.potCents + add) else it })
+        }
+        val acct = d.accounts.firstOrNull { it.id == linked } ?: return d
+        var out = d
+        if (fromId != null && fromId != linked) out = Ops.addTx(out, Tx(0, TxKind.MOVE, amount, g.name, fromId, date, toAccountId = linked, sourceId = g.id)).first
+        if (acct.savings == SavingsMode.PART) out = Ops.putAside(out, linked, amount, date)
+        return out
+    }
+
+    /** The reverse of [putIn]; a linked goal's money goes to [toId] (none = stays in the account, no longer saved). */
+    fun takeOut(d: WalletData, goalId: String, amount: Cents, toId: String?, date: LocalDate): WalletData {
+        val g = d.goals.firstOrNull { it.id == goalId } ?: return d
+        if (amount <= 0) return d
+        val linked = g.accountId
+        if (linked == null) return d.copy(goals = d.goals.map { if (it.id == goalId) it.copy(potCents = max(0, it.potCents - amount)) else it })
+        val acct = d.accounts.firstOrNull { it.id == linked } ?: return d
+        var out = d
+        if (acct.savings == SavingsMode.PART) out = Ops.putAside(out, linked, -min(amount, Ledger(out, date).savingsOf(linked)), date)
+        if (toId != null && toId != linked) out = Ops.addTx(out, Tx(0, TxKind.MOVE, amount, g.name, linked, date, toAccountId = toId, sourceId = g.id)).first
+        return out
+    }
+}
