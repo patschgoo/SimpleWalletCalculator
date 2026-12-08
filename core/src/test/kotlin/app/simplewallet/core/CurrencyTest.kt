@@ -41,4 +41,21 @@ class CurrencyTest {
             assertEquals(c.code, all.size, all.toSet().size)
         }
     }
+
+    @Test fun foreignAmountsConvertWithRate() {
+        assertEquals(1_852L, Money.convert(2_000, 1.08)) // $20 at 1 € = 1,08 $ -> 18,52 €
+        assertEquals(null, Money.convert(2_000, 0.0))
+        assertEquals(1.08, Money.parseRate("1,08")!!, 1e-9)
+        assertEquals("$20", Money.format(2_000, c = Currency.of("USD")))
+    }
+
+    @Test fun ratesAndCurrencyChoicesAreSaved() {
+        val d = WalletData.fresh(java.time.LocalDate.of(2026, 12, 8))
+        val s = d.settings.copy(multiCurrency = true, currencies = setOf("USD", "JPY"), liveRates = true, rates = mapOf("USD" to 1.08), ratesDate = "2026-12-08", lastForeign = "USD")
+        val back = WalletJson.read(WalletJson.write(d.copy(settings = s)), java.time.LocalDate.of(2026, 12, 8)).settings
+        assertEquals(s.currencies, back.currencies)
+        assertEquals(s.rates, back.rates)
+        assertEquals(true, back.multiCurrency && back.liveRates)
+        assertEquals("USD", back.lastForeign)
+    }
 }

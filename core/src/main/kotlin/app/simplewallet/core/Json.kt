@@ -56,7 +56,9 @@ object WalletJson {
             .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId)
             .put("comingStyle", s.comingStyle.name).put("recTotal", s.recurringTotalStyle.name).put("moneySummary", s.moneySummaryStyle.name)
             .put("moneyList", s.moneyListStyle.name).put("recentAccount", s.recentAccount).put("inColor", s.inColor.name).put("outColor", s.outColor.name)
-            .put("paidStyle", s.paidStyle.name).put("currency", s.currency).put("language", s.language.name))
+            .put("paidStyle", s.paidStyle.name).put("currency", s.currency).put("language", s.language.name)
+            .put("rates", JSONObject().also { o -> s.rates.forEach { (k, v) -> if (v > 0 && v.isFinite()) o.put(k, v) } }).put("lastForeign", s.lastForeign ?: JSONObject.NULL)
+            .put("multiCurrency", s.multiCurrency).put("currencies", JSONArray(s.currencies.sorted())).put("liveRates", s.liveRates).put("ratesDate", s.ratesDate ?: JSONObject.NULL))
         o.put("hidden", JSONArray(d.hidden.toList()))
         o.put("learned", JSONObject(d.learned as Map<*, *>))
         return o.toString()
@@ -153,6 +155,10 @@ object WalletJson {
             moneySummaryStyle = enumOr(so.str("moneySummary"), def.moneySummaryStyle), moneyListStyle = enumOr(so.str("moneyList"), def.moneyListStyle),
             recentAccount = so.optBoolean("recentAccount", false), inColor = enumOr(so.str("inColor"), def.inColor), outColor = enumOr(so.str("outColor"), def.outColor),
             paidStyle = enumOr(so.str("paidStyle"), def.paidStyle), currency = so.str("currency") ?: def.currency, language = enumOr(so.str("language"), def.language),
+            rates = so.optJSONObject("rates")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optDouble(k, 0.0).takeIf { it > 0 && it.isFinite() }?.let { k to it } }.toMap() } ?: emptyMap(),
+            lastForeign = so.str("lastForeign"),
+            multiCurrency = so.optBoolean("multiCurrency", false), liveRates = so.optBoolean("liveRates", false), ratesDate = so.str("ratesDate"),
+            currencies = so.optJSONArray("currencies")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet() } ?: emptySet(),
             travelMode = so.optBoolean("travel", false), travelSavingsStart = so.optLong("travelStart"),
             travelBudgetCents = so.optLong("tripBudget").coerceAtLeast(0), travelStartDate = so.str("tripStart")?.let { runCatching { day(it) }.getOrNull() },
             lastSaveCents = so.optLong("lastSave"), lastSaveTo = so.str("lastSaveTo"), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),

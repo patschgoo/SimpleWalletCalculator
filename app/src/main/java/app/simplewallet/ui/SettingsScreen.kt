@@ -95,6 +95,28 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
             Gap(6.dp)
             Text(tr("Your main currency: amounts, number style and cash bills and coins follow it. Switching doesn't convert what you have."), color = p.muted, fontSize = 12.sp)
+            Gap(8.dp)
+            ToggleRow(tr("Other currencies on +"), tr("Type an amount in another currency and it's converted to your main one."), s.multiCurrency, {
+                set { it.copy(multiCurrency = !it.multiCurrency) }; vm.refreshRates()
+            })
+            if (s.multiCurrency) {
+                Text(tr("Which ones can you pick on +?"), color = p.muted, fontSize = 12.sp)
+                Gap(8.dp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Currency.ALL.filter { it.code != s.currency }.forEach { c ->
+                        val on = c.code in s.currencies
+                        Pill(if (c.symbol == c.code) c.code else c.symbol + " " + c.code, on) {
+                            set { it.copy(currencies = if (on) it.currencies - c.code else it.currencies + c.code) }; vm.refreshRates(force = true)
+                        }
+                    }
+                }
+                Gap(8.dp)
+                ToggleRow(tr("Live rates"),
+                    if (s.liveRates) (s.ratesDate?.let { tr("On: today's rates when you're online (European Central Bank, via frankfurter.app). Last update: %1\$s.", it) } ?: tr("On: today's rates when you're online (European Central Bank, via frankfurter.app)."))
+                    else tr("Off: you type each rate yourself once; it's remembered."),
+                    s.liveRates, { set { it.copy(liveRates = !it.liveRates) }; vm.refreshRates(force = true) })
+                if (s.currencies.any { it != s.currency }) NavRow(tr("Update rates now"), sub = tr("Once, for all currencies switched on")) { vm.updateRatesNow() }
+            }
         }
 
         SectionLabel(tr("Look"))
@@ -270,7 +292,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 }
 
 private val SETTINGS_ICONS get() = mapOf(
-    tr("Show money owed to you") to "user", tr("Show account in Recent") to "eye",
+    tr("Show money owed to you") to "user", tr("Other currencies on +") to "cash", tr("Live rates") to "repeat", tr("Update rates now") to "down", tr("Show account in Recent") to "eye",
     tr("Monthly budget") to "nav_budget", tr("Monthly savings goal") to "piggy", tr("Categories") to "grid", tr("Accounts") to "bank",
     tr("Recurring & income") to "repeat", tr("Hide amounts") to "eyeOff", tr("+ fits the page you're on") to "plus",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",

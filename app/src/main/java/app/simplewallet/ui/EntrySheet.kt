@@ -69,6 +69,21 @@ private class Form {
     var keypad by mutableStateOf(true)
     /** "Later, no date": goes to Coming up without a day. */
     var noDate by mutableStateOf(false)
+    /** Spending or income typed in another currency (its code), converted with [rate]. Null: main currency. */
+    var foreign by mutableStateOf<String?>(null)
+    var rate by mutableStateOf("")
+    var pickCurrency by mutableStateOf(false)
+}
+
+/** The other currency the amount is typed in, if any (only for new spending or income). */
+private fun Form.foreignCur(e: Entry): app.simplewallet.core.CurrencyInfo? =
+    foreign?.takeIf { e is Entry.New && (kind == TxKind.OUT || kind == TxKind.IN) && it != Money.currency.code }?.let { app.simplewallet.core.Currency.of(it) }
+
+/** What you typed, in the main currency: converted when another currency is picked. */
+private fun Form.mainAmount(e: Entry): Long? {
+    val typed = Money.parse(amount) ?: return null
+    val c = foreignCur(e) ?: return typed
+    return Money.parseRate(rate)?.let { Money.convert(typed, it) }
 }
 
 @Composable
@@ -84,7 +99,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.amount = ""; f.note = ""; f.catTouched = false; f.guess = null; f.moreCats = false; f.date = vm.today
         f.cat = d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def }?.id ?: def
-        f.keypad = true; f.noDate = false; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
+        f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
             is Entry.New -> {
                 f.kind = if (e.fromPlus && d.settings.plusRemembers) d.settings.lastKind else e.kind
@@ -130,7 +145,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     val isNewOrEdit = e is Entry.New || e is Entry.Edit
     // Kinds you can switch between. Special entries (lend, bill…) keep their kind when edited.
     val switchable = e is Entry.New || (editTx != null && editTx.kind in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE))
-    val amt = Money.parse(f.amount)
+    val amt = if (isNewOrEdit) f.mainAmount(e) else Money.parse(f.amount)
+    val foreignCur = f.foreignCur(e)
     val validCats = d.categories.filter { !it.isIncome }
 
     val title: String? = when (e) {
@@ -193,7 +209,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         // Shown like everywhere else (1.234,50 and a real minus), and smaller as it gets longer so the € always fits.
         val shownAmount = if (f.amount.isEmpty()) "0" else inputDisplay(f.amount)
         val bigSize = fitSize(shownAmount, 56.sp, 7)
-        val cur = Money.currency
+        val cur = foreignCur ?: Money.currency
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (cur.before) Text(cur.symbol, style = num((bigSize.value / 2).sp, FontWeight.Medium, p.muted), modifier = Modifier.alignByBaseline())
             Text(shownAmount, style = num(bigSize, FontWeight.SemiBold, if (f.kind == TxKind.IN) p.moneyIn else p.text), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
@@ -203,6 +219,46 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         if (e is Entry.SetBalance || (editTx != null && (editTx.kind == TxKind.ADJ || editTx.kind == TxKind.SAVE))) {
             Gap(6.dp)
             SoftButton(tr("± Plus / minus"), bg = p.surface) { f.amount = Money.press(f.amount, '-') }
+        }
+    }
+
+    // ---- another currency (new spending or income): typed there, booked in the main currency ----
+    val others = if (d.settings.multiCurrency) app.simplewallet.core.Currency.ALL.filter { it.code in d.settings.currencies && it.code != Money.currency.code } else emptyList()
+    if (e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && (others.isNotEmpty() || foreignCur != null)) {
+        val main = Money.currency
+        val shown = foreignCur ?: main
+        fun label(c: app.simplewallet.core.CurrencyInfo) = if (c.symbol == c.code) c.code else c.symbol + " " + c.code
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Pill(label(shown) + if (f.pickCurrency) " ▴" else " ▾", foreignCur != null) { f.pickCurrency = !f.pickCurrency }
+        }
+        if (f.pickCurrency) {
+            val last = d.settings.lastForeign?.takeIf { it != main.code }
+            val order = listOf(main) + others.filter { it.code == last } + others.filter { it.code != last }
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                order.forEach { c ->
+                    Pill(label(c), shown.code == c.code) {
+                        f.foreign = if (c.code == main.code) null else c.code
+                        f.rate = d.settings.rates[c.code]?.let { r -> java.math.BigDecimal(r).setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',') } ?: ""
+                        f.pickCurrency = false
+                    }
+                }
+            }
+        }
+        if (foreignCur != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(Money.withSymbol("1") + " =", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                InputField(f.rate, { v -> f.rate = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("Rate, e.g. 1,08"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface)
+                Text(foreignCur.symbol, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                // One-time: today's rate for this currency, also when live rates are off.
+                Pill(tr("Live"), false) {
+                    val code = foreignCur.code
+                    vm.updateRatesNow(code) { got -> got?.get(code)?.let { r -> if (f.foreign == code) f.rate = java.math.BigDecimal(r).setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',') } }
+                }
+            }
+            Text(
+                if (amt != null && amt > 0) tr("≈ %1\$s, booked in %2\$s", Money.format(amt), main.code) + (d.settings.ratesDate?.takeIf { d.settings.liveRates }?.let { tr(" · live rate of %1\$s", it) } ?: "") else tr("Type the rate once: it's remembered for next time."),
+                color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 
@@ -438,7 +494,11 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
         is Entry.PayCard -> vm.update(tr("Paid %1\$s off the card", Money.format(amt))) { Ops.payCard(it, e.cardId, amt, f.date) }
         Entry.Goal -> vm.update(if (amt > 0) tr("Savings goal set to %1\$s", Money.format(amt)) else tr("Savings goal removed")) { it.copy(settings = it.settings.copy(savingsGoalCents = amt)) }
         is Entry.New, is Entry.Edit -> {
-            val title = f.note.trim()
+            val fc = f.foreignCur(e)
+            val typed = Money.parse(f.amount)
+            // Typed in another currency: the original amount stays in the title, and the rate is remembered.
+            val title = f.note.trim().let { t -> if (fc != null && typed != null) (if (t.isEmpty()) "" else "$t ") + "(" + Money.format(typed, c = fc) + ")" else t }
+            if (fc != null) Money.parseRate(f.rate)?.let { r -> vm.remember { it.copy(settings = it.settings.copy(rates = it.settings.rates + (fc.code to r), lastForeign = fc.code)) } }
             when {
                 e is Entry.New && f.kind == TxKind.LEND ->
                     vm.update(tr("Lent %1\$s to %2\$s · added to money owed to you", Money.format(amt), title)) { Ops.lend(it, title, amt, f.acct, f.date) }
@@ -455,7 +515,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     if (editTx.kind == TxKind.LEND && editTx.sourceId != null) {
                         d1 = d1.copy(owed = d1.owed.map { o -> if (o.id == editTx.sourceId && !o.done) o.copy(amountCents = amt, accountId = f.acct, name = title.removePrefix(tr("Lent to ")).ifBlank { o.name }) else o })
                     }
-                    if (f.kind == TxKind.OUT && title.isNotEmpty() && f.catTouched) d1 = Ops.learn(d1, title, f.cat)
+                    if (f.kind == TxKind.OUT && f.note.isNotBlank() && f.catTouched) d1 = Ops.learn(d1, f.note.trim(), f.cat)
                     d1
                 }
                 e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && (f.noDate || f.date.isAfter(today)) -> {
@@ -491,7 +551,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     }
                     vm.update(msg) { d0 ->
                         var d1 = if (f.kind == TxKind.IN && e is Entry.New) Ops.receive(d0, tx, 0, null) else Ops.addTx(d0, tx).first
-                        if (f.kind == TxKind.OUT && title.isNotEmpty() && f.catTouched) d1 = Ops.learn(d1, title, f.cat)
+                        if (f.kind == TxKind.OUT && f.note.isNotBlank() && f.catTouched) d1 = Ops.learn(d1, f.note.trim(), f.cat)
                         d1
                     }
                 }

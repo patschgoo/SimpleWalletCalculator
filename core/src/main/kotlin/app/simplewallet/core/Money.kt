@@ -58,7 +58,7 @@ object Money {
      * Rounding TEN/HUNDRED marks a changed value with "≈" and leaves amounts below
      * ten steps (e.g. under 1.000 € for HUNDRED) at whole euros, so small balances never show 0.
      */
-    fun format(cents: Cents, rounding: Rounding = Rounding.EXACT): String {
+    fun format(cents: Cents, rounding: Rounding = Rounding.EXACT, c: CurrencyInfo = currency): String {
         var v = abs(cents)
         var approx = false
         var showCents = v % 100 != 0L
@@ -77,24 +77,24 @@ object Money {
                 showCents = false
             }
         }
-        if (!currency.cents) { v = roundTo(v, 100); showCents = false }
+        if (!c.cents) { v = roundTo(v, 100); showCents = false }
         val euros = v / 100
         val rest = v % 100
         val sb = StringBuilder()
         if (approx) sb.append("≈\u00A0")
         if (cents < 0 && v != 0L) sb.append('−')
-        sb.append(group(euros))
-        if (showCents) sb.append(currency.decimal).append(rest.toString().padStart(2, '0'))
-        return withSymbol(sb.toString())
+        sb.append(group(euros, c))
+        if (showCents) sb.append(c.decimal).append(rest.toString().padStart(2, '0'))
+        return withSymbol(sb.toString(), c)
     }
 
     private fun roundTo(v: Long, step: Long): Long = ((v + step / 2) / step) * step
 
-    private fun group(n: Long): String {
+    private fun group(n: Long, c: CurrencyInfo): String {
         val s = n.toString()
         val out = StringBuilder()
         for (i in s.indices) {
-            if (i > 0 && (s.length - i) % 3 == 0) out.append(if (currency.group == ' ') '\u00A0' else currency.group)
+            if (i > 0 && (s.length - i) % 3 == 0) out.append(if (c.group == ' ') '\u00A0' else c.group)
             out.append(s[i])
         }
         return out.toString()
@@ -121,6 +121,16 @@ object Money {
         val v = euros * 100 + c
         return if (negative) -v else v
     }
+
+    /**
+     * Converts an amount typed in a foreign currency to the main one. [rate] is how much of the foreign
+     * currency one unit of the main currency buys (1 € = 1,08 $ -> 1.08). Null for a rate of 0 or less.
+     */
+    fun convert(foreignCents: Cents, rate: Double): Cents? =
+        if (!(rate > 0) || !rate.isFinite()) null else Math.round(foreignCents / rate)
+
+    /** Reads a typed rate like "1,08" or "1.08". */
+    fun parseRate(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
 
     /** Writes number examples in UI text ("1.240,50") the way the current currency does ("1,240.50"). */
     fun localNum(text: String): String {
