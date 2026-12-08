@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -92,7 +93,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (s.homeShows != HomeShows.ACCOUNTS) {
                         Text("Total balance", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Text(fmt.big(l.total), style = num(30.sp, FontWeight.Medium, p.text), maxLines = 1)
+                        fmt.big(l.total).let { t -> Text(t, style = num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text), maxLines = 1, softWrap = false) }
                     } else {
                         Text(monthName(YearMonth.from(today)), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -107,15 +108,16 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (s.homeShows != HomeShows.TOTAL) {
             val accts = d.accounts.filter { it.showOnHome }
             if (accts.isNotEmpty()) block {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     accts.forEach { a ->
                         val bal = l.shown(a.id)
                         // Tap: open the account. Hold: sort accounts.
                         Card(Modifier.width(148.dp).clip(RoundedCornerShape(20.dp)).combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = { ui.page = Page.ACCOUNTS }), padding = 14.dp) {
                             Chip(a.icon, p.surface2, p.text, 32.dp, 18.dp, 10.dp)
                             Gap(10.dp)
-                            Text(a.name, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                            Text(fmt.big(bal), style = num(18.sp, FontWeight.SemiBold, if (bal < 0) p.warn else p.text), maxLines = 1)
+                            Text(a.name, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val amt = fmt.big(bal)
+                            Text(amt, style = num(fitSize(amt, 18.sp, 10), FontWeight.SemiBold, if (bal < 0) p.warn else p.text), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -208,7 +210,7 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         Gap(12.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (w.canPutAside > 0 && acct != null) {
-                SoftButton("Put ${fmt.plain(w.canPutAside)} aside", Modifier.weight(1f), bg = p.posSoft, fg = p.pos) {
+                SoftButton("Put ${fmt.plain(w.canPutAside)} aside", Modifier.weight(2f), bg = p.posSoft, fg = p.pos) {
                     vm.update("${fmt.plain(w.canPutAside)} put aside in ${acct.name}") { d -> Ops.applyWrapUp(d, w, vm.today) }
                 }
             }
@@ -252,9 +254,9 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val limitSet = base > 0
     Card(onClick = { ui.go(Tab.BUDGET) }, padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (trip) (if (over) "Over trip budget" else "Left of trip budget") else if (travel) "Travel mode · savings unlocked" else if (over) "Over budget in ${monthName(month)}" else "Left to spend in ${monthName(month)}",
+            Text(if (trip) (if (over) "Over trip budget" else "Left of trip budget") else if (travel) "Travel mode" else if (over) "Over budget in ${monthName(month)}" else "Left to spend in ${monthName(month)}",
                 color = if (over) p.warn else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            if (travel) Box(Modifier.heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap {
+            if (travel) Box(Modifier.touch48().heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap {
                 val spent = Ledger(vm.data, today).tripSpent
                 val (next, used) = Ops.setTravel(vm.data, false, today)
                 vm.update("Travel mode off · trip spending ${Money.format(spent)}" + (if (used > 0) " · used ${Money.format(used)} of savings" else " · savings locked again")) { next }
@@ -282,8 +284,8 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Gap(16.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val first = when {
-                trip -> fmt.small(l.tripSpent) to "spent on this trip"
-                over -> fmt.plain(0L) to "a day, nothing left"
+                trip -> fmt.small(l.tripSpent) to "on this trip"
+                over -> fmt.plain(0L) to "a day left"
                 !limitSet -> "–" to "no limit set"
                 else -> "≈ ${fmt.small(pace.perDayCents)}" to "a day"
             }
@@ -311,9 +313,9 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val d = vm.data
     val l = Ledger(d)
     val today = vm.today
-    data class Row3(val name: String, val sub: String, val icon: String?, val letter: String?, val chipBg: Color, val chipFg: Color, val amount: String, val tone: Color, val date: java.time.LocalDate? = null, val tile: Color? = null, val onClick: () -> Unit)
+    data class Row3(val name: String, val sub: String, val icon: String?, val letter: String?, val chipBg: Color, val chipFg: Color, val amount: String, val tone: Color, val date: java.time.LocalDate? = null, val tile: Color? = null, val acct: String = "", val onClick: () -> Unit)
     val rows = ArrayList<Row3>()
-    fun Row3.on(day: java.time.LocalDate?) = copy(date = day)
+    fun Row3.on(day: java.time.LocalDate?, account: String? = null) = copy(date = day, acct = account ?: "")
     fun whenText(day: java.time.LocalDate?, none: String) = when {
         day == null -> none
         day.isBefore(today) -> "Was due " + dateText(day, today) + " · tap to mark done"
@@ -326,17 +328,17 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val cat = l.category(t.categoryId)
         rows.add(Row3(t.title.ifBlank { cat?.name ?: "Entry" }, inDays(l.daysUntil(t.date, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(t.accountId)?.name ?: ""),
             cat?.icon ?: "calendar", null, if (cat != null) p.cat(cat.color).copy(alpha = 0.15f) else p.surface2, if (cat != null) p.cat(cat.color) else p.muted,
-            (if (plus) "+" else "−") + fmt.small(t.amountCents), if (plus) p.moneyIn else p.moneyOut) { ui.entry = Entry.Edit(t.id) }.on(t.date))
+            (if (plus) "+" else "−") + fmt.small(t.amountCents), if (plus) p.moneyIn else p.moneyOut) { ui.entry = Entry.Edit(t.id) }.on(t.date, l.account(t.accountId)?.name))
     }
     d.recurring.sortedBy { it.nextDate }.forEach { r ->
         val c = Color(r.color)
-        rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + fmt.small(r.amountCents), if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(r.nextDate).copy(tile = c))
+        rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + fmt.small(r.amountCents), if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(r.nextDate, l.account(r.accountId)?.name).copy(tile = c))
     }
     l.openPlanned.filter { "p:${it.id}" !in d.hidden }.forEach { pl ->
-        rows.add(Row3(pl.name, whenText(pl.date, "No date yet") + " · " + (l.account(pl.accountId)?.name ?: ""), "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.moneyOut) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date))
+        rows.add(Row3(pl.name, whenText(pl.date, "No date yet") + " · " + (l.account(pl.accountId)?.name ?: ""), "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.moneyOut) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date, l.account(pl.accountId)?.name))
     }
     if (d.settings.showOwed) l.openOwed.filter { "o:${it.id}" !in d.hidden }.forEach { o ->
-        rows.add(Row3(if (o.lent) "${o.name} owes you" else o.name, if (o.lent) "Lent " + dateText(o.since, today) else whenText(o.expected, "No date yet") + " · " + (l.account(o.accountId)?.name ?: ""), if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(l.owedLeft(o)), p.moneyIn) { ui.itemForm = ItemForm.edit(o) }.on(o.expected))
+        rows.add(Row3(if (o.lent) "${o.name} owes you" else o.name, if (o.lent) "Lent " + dateText(o.since, today) else whenText(o.expected, "No date yet") + " · " + (l.account(o.accountId)?.name ?: ""), if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(l.owedLeft(o)), p.moneyIn) { ui.itemForm = ItemForm.edit(o) }.on(o.expected, if (o.lent) "Lent" else l.account(o.accountId)?.name))
     }
     // Soonest first; things without a date at the end. The full lists are on the Money tab.
     val sorted = rows.sortedBy { it.date ?: today.plusYears(50) }
@@ -357,19 +359,20 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Gap(4.dp)
         if (rows.isEmpty()) Card { Text("Nothing coming up. Pick a later day or “Later, no date” when you add something with +.", color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
         else when (style) {
-            ComingStyle.TILES -> Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ComingStyle.TILES -> Row(Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 rows.forEach { r ->
-                    val bg = r.tile ?: if (r.tone == p.moneyIn && r.chipBg == p.posSoft) p.posSoft else p.surface
-                    val ink = if (r.tile != null) inkOn(r.tile) else p.text
+                    val tile = r.tile?.let { p.tone(it) }
+                    val bg = tile ?: if (r.tone == p.moneyIn && r.chipBg == p.posSoft) p.posSoft else p.surface
+                    val ink = if (tile != null) inkOn(tile) else p.text
                     Column(
                         Modifier.width(138.dp).clip(RoundedCornerShape(18.dp)).background(bg)
-                            .then(if (r.tile == null && p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(18.dp)) else if (r.tile != null && r.tile.luminance() > 0.9f) Modifier.border(1.dp, p.line, RoundedCornerShape(18.dp)) else Modifier)
+                            .then(if (tile == null && p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(18.dp)) else tile?.let { t -> p.edgeFor(t)?.let { Modifier.border(1.dp, it, RoundedCornerShape(18.dp)) } } ?: Modifier)
                             .tap(r.onClick).padding(14.dp)
                     ) {
                         Text(short(r.date).replaceFirstChar { it.uppercase() }, color = ink.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Gap(18.dp)
                         Text(r.name, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(r.amount, style = num(18.sp, FontWeight.Bold, if (r.tile != null) ink else r.tone), maxLines = 1)
+                        Text(r.amount, style = num(fitSize(r.amount, 18.sp, 10), FontWeight.Bold, if (tile != null) ink else r.tone), maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -402,7 +405,9 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(p.line))
                             Column(Modifier.weight(1f)) {
                                 Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(r.sub, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                // The date is already on the left, so only say if it's due and where it's paid from.
+                                val due = when { r.date == null -> null; r.date.isBefore(today) -> "Due"; r.date == today -> "Today"; else -> null }
+                                Text(listOfNotNull(due, r.acct.ifBlank { null }).joinToString(" · ").ifBlank { r.sub }, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(r.amount, style = num(16.sp, FontWeight.SemiBold, r.tone))
                         }
@@ -410,7 +415,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        if (total > rows.size) Text("${total - rows.size} more on the Money tab", color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, top = 8.dp).tap { ui.go(Tab.MONEY) })
+        if (total > rows.size) Text("${total - rows.size} more on the Money tab", color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.heightIn(min = 48.dp).tap { ui.go(Tab.MONEY) }.padding(start = 4.dp, top = 14.dp, end = 8.dp))
     }
 }
 
@@ -423,11 +428,19 @@ private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip("repeat", p.surface2, p.text)
             Column(Modifier.weight(1f)) {
-                Text("Recurring payments", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Text(if (recs.isEmpty()) "Subscriptions, rent, insurance" else recs.count { !it.income }.let { n -> recs.count { it.income }.let { i -> listOfNotNull(if (n > 0) "$n payment${if (n == 1) "" else "s"}" else null, if (i > 0) "$i income" else null).joinToString(" · ") + " · outside your limit" } }, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Recurring payments", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // The monthly total sits in the line under the title, so the title never has to wrap.
+                val counts = recs.count { !it.income }.let { n -> recs.count { it.income }.let { i -> listOfNotNull(if (n > 0) "$n payment${if (n == 1) "" else "s"}" else null, if (i > 0) "$i income" else null).joinToString(" · ") } }
+                Text(
+                    if (recs.isEmpty()) androidx.compose.ui.text.AnnotatedString("Subscriptions, rent, insurance")
+                    else androidx.compose.ui.text.buildAnnotatedString {
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
+                        append(fmt.small(l.recurringPerMonth)); pop()
+                        append(" a month · $counts")
+                    },
+                    color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(fmt.small(l.recurringPerMonth), style = num(15.sp, FontWeight.SemiBold, p.text))
-            Text("/mo", color = p.muted, fontSize = 12.sp)
             LineIcon("chevron", p.muted, 16.dp)
         }
         if (recs.isNotEmpty()) {
@@ -443,4 +456,11 @@ private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 fun inkOn(c: Color): Color {
     val lum = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
     return if (lum > 0.6f) Color(0xFF16171A) else Color.White
+}
+
+/** Lets a sideways-scrolling row run to the screen edges past the list's [by] side padding. */
+fun Modifier.bleed(by: androidx.compose.ui.unit.Dp): Modifier = this.layout { m, c ->
+    val extra = by.roundToPx() * 2
+    val pl = m.measure(c.copy(minWidth = c.maxWidth + extra, maxWidth = c.maxWidth + extra))
+    layout(c.maxWidth, pl.height) { pl.place(-extra / 2, 0) }
 }

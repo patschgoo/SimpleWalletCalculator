@@ -27,6 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -178,7 +180,7 @@ fun SetupScreen(vm: WalletViewModel) {
                 if (hint != null) Text(hint, color = if (amt == null && amount.isNotBlank()) p.warn else p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp))
                 val ok = amt != null && (amt > 0 || (mode == LimitMode.KEEP && amt == 0L))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SoftButton("Back", Modifier.weight(1f), height = 52.dp) { step = 0 }
+                    SoftButton("Back", Modifier.weight(1f), height = 56.dp) { step = 0 }
                     BigButton("Start", ok, Modifier.weight(2f)) {
                         val list = rows.mapIndexed { i, r -> Ops.SetupAccount(names[i], r.type.kind, r.type.savings, balances[i] ?: 0L) }
                         vm.update(undoable = false) { Ops.finishSetup(it, list, mode, amt ?: 0L) }
@@ -194,7 +196,8 @@ private fun ModeCard(title: String, sub: String, on: Boolean, onClick: () -> Uni
     val p = P
     Card(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(22.dp).clip(RoundedCornerShape(11.dp)).background(if (on) p.acc else p.surface2), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(22.dp).clip(RoundedCornerShape(11.dp)).background(if (on) p.acc else Color.Transparent)
+                .then(if (on) Modifier else Modifier.border(2.dp, p.dash, RoundedCornerShape(11.dp))), contentAlignment = Alignment.Center) {
                 if (on) Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(p.accInk))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

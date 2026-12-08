@@ -114,7 +114,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             is Entry.CategoryLimit -> f.kind = TxKind.OUT
         }
     }
-    Sheet(e != null, onClose = { ui.entry = null }, full = true) {
+    Sheet(e != null, onClose = { ui.entry = null }, full = true, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (e == null) return@Sheet
         EntryContent(vm, ui, fmt, e, f)
     }
@@ -190,9 +190,12 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         )
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).tap { f.keypad = true }) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (f.amount.isEmpty()) "0" else f.amount, style = num(56.sp, FontWeight.SemiBold, if (f.kind == TxKind.IN) p.moneyIn else p.text), modifier = Modifier.then(if (f.amount.isEmpty()) Modifier.padding(0.dp) else Modifier), maxLines = 1)
-            Text("€", style = num(28.sp, FontWeight.Medium, p.muted), modifier = Modifier.padding(bottom = 9.dp))
+        // Shown like everywhere else (1.234,50 and a real minus), and smaller as it gets longer so the € always fits.
+        val shownAmount = if (f.amount.isEmpty()) "0" else inputDisplay(f.amount)
+        val bigSize = fitSize(shownAmount, 56.sp, 7)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(shownAmount, style = num(bigSize, FontWeight.SemiBold, if (f.kind == TxKind.IN) p.moneyIn else p.text), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+            Text("€", style = num((bigSize.value / 2).sp, FontWeight.Medium, p.muted), modifier = Modifier.alignByBaseline())
         }
         if (hint != null) Text(hint, color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
         if (e is Entry.SetBalance || (editTx != null && (editTx.kind == TxKind.ADJ || editTx.kind == TxKind.SAVE))) {
@@ -244,7 +247,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                     } else f.guess = null
                 }
             },
-            if (f.kind == TxKind.LEND) "Who did you lend it to? e.g. Hans" else if (f.kind == TxKind.MOVE) "Note (optional)" else "What for? e.g. Lidl, tanken, Amazon",
+            if (f.kind == TxKind.LEND) "Who? e.g. Hans" else if (f.kind == TxKind.MOVE) "Note (optional)" else "What for? e.g. Lidl, Amazon",
             icon = "pencil"
         )
         val g = f.guess
@@ -320,7 +323,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 if (last > 0) Pill("Last: ${Money.format(last)}", saveAmt == last) { f.save = Money.toInput(last); d.settings.lastSaveTo?.let { f.saveTo = it } }
             }
             InputField(f.save, { f.save = it }, "Or type an amount", numeric = true, bg = p.surface2)
-            if (saveAmt > 0) AccountPills("Into", targets.map { it.id to (if (it.id == f.acct) "Saved part of ${it.name}" else it.name) }, saveTo) { f.saveTo = it }
+            if (saveAmt > 0) AccountPills("Into", targets.map { it.id to (if (it.id == f.acct) "Savings in ${it.name}" else it.name) }, saveTo) { f.saveTo = it }
         }
     }
 
@@ -341,11 +344,11 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
 
     // ---- keypad ----
     val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
-    if (!imeOpen && f.keypad) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tap { f.keypad = false }.padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+    if (!imeOpen && f.keypad) Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).tap { f.keypad = false }, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.line))
-        Text("  Hide number pad to see all options", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text("Hide number pad to see all options", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
-    if (!imeOpen && !f.keypad) SoftButton("Show number pad", Modifier.fillMaxWidth(), bg = p.surface, height = 40.dp) { f.keypad = true }
+    if (!imeOpen && !f.keypad) SoftButton("Show number pad", Modifier.fillMaxWidth(), bg = p.surface) { f.keypad = true }
     if (!imeOpen && f.keypad) Column(Modifier.fillMaxWidth().height(224.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'), listOf(',', '0', '<')).forEach { row ->
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -385,15 +388,22 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         e is Entry.CategoryLimit -> if (amt != null && amt > 0) "Set limit to ${Money.format(amt)}" else "No limit"
         e is Entry.Edit && amt != null && amt != 0L -> "Save changes"
         amt == null || amt <= 0 -> "Enter an amount"
-        f.kind == TxKind.LEND -> if (f.note.isBlank()) "Type who you lent it to" else "Lend ${Money.format(amt)} to ${f.note.trim()}"
+        f.kind == TxKind.LEND -> if (f.note.isBlank()) "Type who you lent it to" else "Lend ${Money.format(amt)}"
         f.kind == TxKind.MOVE -> if (f.acct == f.to) "Pick two different accounts" else "Move ${Money.format(amt)}"
         f.kind == TxKind.IN -> "Add +${Money.format(amt)}"
-        else -> "Add −${Money.format(amt)}" + (validCats.firstOrNull { it.id == f.cat }?.let { " · ${it.name}" } ?: "")
+        else -> "Add −${Money.format(amt)}"
+    }
+    // Who or what goes on a small second line, so the button never wraps.
+    val labelSub = when {
+        e !is Entry.New || amt == null || amt <= 0 -> null
+        f.kind == TxKind.LEND -> f.note.trim().takeIf { it.isNotEmpty() }?.let { "to $it" }
+        f.kind == TxKind.OUT -> validCats.firstOrNull { it.id == f.cat }?.name
+        else -> null
     }
     // New spending or income for a later day (or no day yet) goes to Coming up, like on the Money tab.
     val toComingUp = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && (f.noDate || f.date.isAfter(vm.today))
     val laterEdit = editTx != null && f.date.isAfter(vm.today)
-    BigButton(if (toComingUp && amt != null && amt > 0) "Add to Coming up · " + (if (f.kind == TxKind.IN) "+" else "−") + Money.format(amt) else label, ok) { save(vm, ui, e, f, editTx, amt ?: 0) }
+    BigButton(if (toComingUp && amt != null && amt > 0) "Add to Coming up · " + (if (f.kind == TxKind.IN) "+" else "−") + Money.format(amt) else label, ok, sub = if (toComingUp) null else labelSub) { save(vm, ui, e, f, editTx, amt ?: 0) }
     if (toComingUp) Text(
         (if (f.noDate) "No date yet." else "Due ${dateText(f.date, vm.today)}.") + " It waits under Coming up and doesn't touch your balance until you mark it " + (if (f.kind == TxKind.IN) "received." else "paid."),
         color = p.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
@@ -483,4 +493,14 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
         }
     }
     ui.entry = null
+}
+
+/** Keypad input as the app shows amounts: "-12277,5" becomes "−12.277,5". */
+fun inputDisplay(raw: String): String {
+    val neg = raw.startsWith("-") || raw.startsWith("−")
+    val body = raw.removePrefix("-").removePrefix("−")
+    val whole = body.substringBefore(',')
+    val dec = if (body.contains(',')) "," + body.substringAfter(',') else ""
+    val grouped = whole.reversed().chunked(3).joinToString(".").reversed()
+    return (if (neg) "−" else "") + grouped + dec
 }

@@ -69,7 +69,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     when {
         !a.cashCounted && bal != 0L -> Text("Count your bills and coins once. From then on your cash is exactly what you counted.", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
         a.cashCounted && bal != countedNow && !changed -> Text(
-            "You logged ${Money.format(bal - countedNow).let { if (bal > countedNow) "+$it" else it }} in cash since your last count. Update the counts below so they match what's in your wallet.",
+            maskAmounts("You logged ${Money.format(bal - countedNow).let { if (bal > countedNow) "+$it" else it }} in cash since your last count. Update the counts below so they match what's in your wallet.", vm.data.settings.hideAmounts),
             color = p.warn, fontSize = 13.sp, lineHeight = 18.sp
         )
     }
@@ -83,7 +83,8 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
                     .tap { pocketSaved = isSaved; moving = false; picked = emptyMap() }.padding(14.dp)
             ) {
                 Text(if (isSaved) "Saved" else "To spend", color = p.muted, fontSize = 13.sp)
-                Text(fmt.big(Cash.total(m)), style = num(22.sp, FontWeight.SemiBold, if (isSaved) p.pos else p.text), maxLines = 1)
+                val total = fmt.big(Cash.total(m))
+                Text(total, style = num(fitSize(total, 22.sp, 9), FontWeight.SemiBold, if (isSaved) p.pos else p.text), maxLines = 1, softWrap = false)
                 Text(piecesText(m), color = p.muted, fontSize = 12.sp)
             }
         }
@@ -104,15 +105,15 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
                 list.forEach { v ->
                     val n = m[v] ?: 0
-                    PieceRow(v, if (n > 0) "= ${Money.format(v.toLong() * n)}" else "–", n, { set(v, n - 1) }, { set(v, n + 1) })
+                    PieceRow(v, if (n > 0) maskAmounts("= ${Money.format(v.toLong() * n)}", vm.data.settings.hideAmounts) else "–", n, { set(v, n - 1) }, { set(v, n + 1) })
                 }
             }
         }
         Row(Modifier.padding(horizontal = 4.dp)) {
             Text(if (coins) "Coins in this pocket" else "Bills in this pocket", color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text(Money.format(list.sumOf { v -> v.toLong() * (m[v] ?: 0) }), style = num(13.sp, FontWeight.SemiBold, p.text))
+            Text(maskAmounts(Money.format(list.sumOf { v -> v.toLong() * (m[v] ?: 0) }), vm.data.settings.hideAmounts), style = num(13.sp, FontWeight.SemiBold, p.text))
         }
-        if (changed) BigButton("Save count · cash is ${Money.format(Cash.total(spend) + Cash.total(saved))}") {
+        if (changed) BigButton(maskAmounts("Save count · cash is ${Money.format(Cash.total(spend) + Cash.total(saved))}", vm.data.settings.hideAmounts)) {
             vm.update("Cash counted · ${Money.format(Cash.total(spend) + Cash.total(saved))}") { Cash.setCounts(it, a.id, spend, saved, vm.today) }
         }
         val canMove = !changed && (a.cashSpend.isNotEmpty() || a.cashSaved.isNotEmpty())
@@ -123,7 +124,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
         val from = if (toSaved) a.cashSpend else a.cashSaved
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (toSaved) "Put aside into savings" else "Take out of savings", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            SoftButton("⇄ Other way", height = 36.dp, fg = p.acc) { toSaved = !toSaved; picked = emptyMap() }
+            SoftButton("⇄ Other way", height = 40.dp, fg = p.acc) { toSaved = !toSaved; picked = emptyMap() }
         }
         Text("Pick which bills and coins go over. You can only move what's there.", color = p.muted, fontSize = 13.sp)
         val avail = Cash.ALL.filter { (from[it] ?: 0) > 0 }
@@ -138,9 +139,9 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
             }
         }
         val sum = Cash.total(picked)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SoftButton("Cancel", Modifier.weight(1f)) { moving = false; picked = emptyMap() }
-            BigButton(if (sum > 0) "Move ${Money.format(sum)}" else "Pick something", sum > 0, Modifier.weight(1f)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            SoftButton("Cancel", Modifier.weight(1f), height = 56.dp) { moving = false; picked = emptyMap() }
+            BigButton(if (sum > 0) maskAmounts("Move ${Money.format(sum)}", vm.data.settings.hideAmounts) else "Pick something", sum > 0, Modifier.weight(1f)) {
                 vm.update(if (toSaved) "${Money.format(sum)} cash put aside" else "${Money.format(sum)} cash taken from savings") { Cash.move(it, a.id, picked, toSaved, vm.today) }
                 pocketSaved = toSaved; moving = false; picked = emptyMap()
             }
@@ -158,7 +159,7 @@ private fun PieceRow(v: Int, sub: String, n: Int, dec: () -> Unit, inc: () -> Un
         }
         Text(sub, color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
         IconButtonBox("minus", "One less", bg = p.surface2, size = 40.dp, onClick = dec)
-        Text("$n", style = num(16.sp, color = p.text), modifier = Modifier.width(28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text("$n", style = num(16.sp, color = p.text), modifier = Modifier.widthIn(min = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, softWrap = false)
         IconButtonBox("plus", "One more", bg = p.surface2, size = 40.dp, onClick = inc)
     }
 }

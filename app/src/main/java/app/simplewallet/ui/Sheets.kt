@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,14 +68,17 @@ fun DatePickDialog(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: (
     ) { DatePicker(state = state) }
 }
 
+/** Width of the small label in front of a row of pills, the same in every form. */
+val LABEL_W = 72.dp
+
 /** "Today · Yesterday · 3 Dec" pills. */
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 fun DateRow(date: LocalDate, today: LocalDate, noDate: Boolean = false, onNoDate: (() -> Unit)? = null, onPick: (LocalDate) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("When", color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp).padding(top = 12.dp))
-        androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("When", color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W).padding(top = 16.dp))
+        androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill("Today", !noDate && date == today) { onPick(today) }
             Pill("Yesterday", !noDate && date == today.minusDays(1)) { onPick(today.minusDays(1)) }
             val other = !noDate && date != today && date != today.minusDays(1)
@@ -90,11 +94,10 @@ fun DateRow(date: LocalDate, today: LocalDate, noDate: Boolean = false, onNoDate
 fun AccountPills(label: String, accounts: List<Pair<String, String>>, selected: String?, onPick: (String) -> Unit) {
     // All accounts stay visible: the buttons wrap onto more lines instead of running off the edge.
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp).padding(top = 12.dp))
+        Text(label, color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W).padding(top = 16.dp))
         androidx.compose.foundation.layout.FlowRow(
             Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             accounts.forEach { (id, name) -> Pill(name, id == selected) { onPick(id) } }
         }
@@ -120,17 +123,17 @@ data class ItemForm(
 fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
     val f = ui.itemForm
     var picking by remember { mutableStateOf(false) }
-    Sheet(f != null, onClose = { ui.itemForm = null }) {
+    Sheet(f != null, onClose = { ui.itemForm = null }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (f == null) return@Sheet
         val d = vm.data
         SheetHeader(if (f.editId != null) (if (f.owed) "Money owed to you" else "Planned payment") else "Add", onClose = { ui.itemForm = null })
         if (f.editId == null) Segmented(listOf(false to "I'll pay", true to "I'll get money"), f.owed, { ui.itemForm = f.copy(owed = it) })
-        InputField(f.name, { ui.itemForm = f.copy(name = it) }, if (f.owed) "Who or what? e.g. Hans, Tax refund" else "What for? e.g. Something for Papa", icon = "pencil")
+        InputField(f.name, { ui.itemForm = f.copy(name = it) }, if (f.owed) "Who or what? e.g. Hans" else "What for? e.g. Gift for Papa", icon = "pencil")
         InputField(f.amount, { v -> ui.itemForm = f.copy(amount = v.filter { it.isDigit() || it == ',' || it == '.' }) }, "Amount in €", icon = "cash", numeric = true)
         AccountPills(if (f.owed) "To" else "From", d.accounts.filter { it.kind != AccountKind.DEPOT }.map { it.id to it.name }, f.accountId) { ui.itemForm = f.copy(accountId = it) }
-        if (f.owed) InputField(f.note, { ui.itemForm = f.copy(note = it) }, "Note (optional), e.g. Return 1 of 3", icon = "pencil")
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (f.owed) "Expected" else "When", color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp))
+        if (f.owed) InputField(f.note, { ui.itemForm = f.copy(note = it) }, "Note, e.g. Return 1 of 3", icon = "pencil")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(if (f.owed) "Expected" else "When", color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W))
             Pill("No date", f.date == null) { ui.itemForm = f.copy(date = null) }
             Pill(f.date?.let { dateText(it, vm.today) } ?: "Pick a date", f.date != null) { picking = true }
         }
@@ -146,8 +149,9 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
             // Edits made in the form (amount, account) are saved first, so the booked amount is the one shown.
             val paid = if (f.owed) d.owed.firstOrNull { it.id == f.editId }?.let { app.simplewallet.core.Ledger(d, vm.today).owedPaid(it) } ?: 0L else 0L
             val left = maxOf(0L, (amt ?: 0L) - paid)
-            if (f.owed && paid > 0) Text("${Money.format(paid)} of ${Money.format(amt ?: 0)} paid back so far · ${Money.format(left)} left", color = P.muted, fontSize = 13.sp)
-            SoftButton(if (f.owed) "Got it all · add +${Money.format(left)} now" else "Paid · take −${Money.format(amt ?: 0)} off now", Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc) {
+            val hide = d.settings.hideAmounts
+            if (f.owed && paid > 0) Text(maskAmounts("${Money.format(paid)} of ${Money.format(amt ?: 0)} paid back so far · ${Money.format(left)} left", hide), color = P.muted, fontSize = 13.sp)
+            SoftButton(maskAmounts(if (f.owed) "Got it all · add +${Money.format(left)} now" else "Paid · take −${Money.format(amt ?: 0)} off now", hide), Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc) {
                 val cents = amt?.takeIf { f.name.isNotBlank() && it > 0 }
                 vm.update(if (f.owed) "Received ${f.name}" else "Paid ${f.name}") { d0 ->
                     val d1 = if (cents != null) saveItem(f, d0, cents, vm.today) else d0
@@ -207,7 +211,7 @@ data class StockForm(val accountId: String, val id: String?, val name: String, v
 @Composable
 fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
     val f = ui.stockForm
-    Sheet(f != null, onClose = { ui.stockForm = null }) {
+    Sheet(f != null, onClose = { ui.stockForm = null }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (f == null) return@Sheet
         SheetHeader(if (f.id == null) "Add a stock" else f.name, sub = "Update the price whenever you like", onClose = { ui.stockForm = null })
         InputField(f.name, { ui.stockForm = f.copy(name = it) }, "Name, e.g. Microsoft", icon = "trend")
@@ -246,7 +250,8 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val bal = l.shown(a.id)
         val isCard = a.kind == AccountKind.CARD
         SheetHeader(a.name, accountSub(l, a.id, fmt), a.icon, onClose = { ui.accountOpen = null })
-        Text(fmt.big(bal), style = num(40.sp, androidx.compose.ui.text.font.FontWeight.Medium, if (bal < 0) p.warn else p.text))
+        val balText = fmt.big(bal)
+        Text(balText, style = num(fitSize(balText, 40.sp, 11), androidx.compose.ui.text.font.FontWeight.Medium, if (bal < 0) p.warn else p.text), maxLines = 1, softWrap = false)
         if (!isCard && l.cardDebtOf(a.id) < 0) Text(
             "${fmt.big(l.balance(a.id))} are on the account. ${fmt.big(-l.cardDebtOf(a.id))} of it is owed on your card, so it's already taken off.",
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp
@@ -311,7 +316,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         Row(Modifier.fillMaxWidth().tap { ui.stockForm = StockForm(a.id, s.id, s.name, s.shares.toString().removeSuffix(".0").replace('.', ','), Money.toInput(s.priceCents)) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                Text("${s.shares.toString().removeSuffix(".0").replace('.', ',')} shares × ${Money.format(s.priceCents)} · tap to update price", color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${s.shares.toString().removeSuffix(".0").replace('.', ',')} shares × ${if (fmt.hidden) "••••\u00A0€" else Money.format(s.priceCents)} · tap to update price", color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(fmt.big(s.valueCents), style = num(16.sp, color = p.text))
                         }
@@ -368,7 +373,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     if (renaming == a.id) {
                         var name by remember(a.id) { mutableStateOf(a.name) }
                         Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InputField(name, { name = it }, "Account name")
+                            InputField(name, { name = it }, "Account name", bg = p.surface2)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SoftButton("Cancel", Modifier.weight(1f)) { renaming = null }
                                 SoftButton("Save name", Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
@@ -377,7 +382,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (a.id != d.settings.defaultAccountId) SoftButton("Use for new entries", Modifier.weight(1f)) {
+                                if (a.id != d.settings.defaultAccountId) SoftButton("Make default", Modifier.weight(1f)) {
                                     vm.update("New entries use ${a.name}") { it.copy(settings = it.settings.copy(defaultAccountId = a.id)) }; renaming = null
                                 }
                                 if (Ops.canDeleteAccount(d, a.id)) SoftButton("Remove", Modifier.weight(1f), fg = p.warn) {
@@ -392,8 +397,11 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                 Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                 Text(when (a.kind) { AccountKind.BANK -> "Bank account"; AccountKind.CASH -> "Cash"; AccountKind.DEPOT -> "Depot (cash + stocks)"; AccountKind.CARD -> "Credit card" } + if (a.id == d.settings.defaultAccountId) " · used for new entries" else "", color = p.muted, fontSize = 13.sp)
                             }
+                            // An empty space stands in for a missing arrow, so the arrows stay in two straight columns.
                             if (i > 0) IconButtonBox("up", "Move ${a.name} up", bg = p.surface2, size = 36.dp) { vm.update { Ops.moveAccount(it, a.id, -1) } }
+                            else Spacer(Modifier.size(48.dp))
                             if (i < d.accounts.lastIndex) IconButtonBox("down", "Move ${a.name} down", bg = p.surface2, size = 36.dp) { vm.update { Ops.moveAccount(it, a.id, 1) } }
+                            else Spacer(Modifier.size(48.dp))
                         }
                     }
                 }
@@ -402,7 +410,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Text("Accounts with entries can't be removed, so your history stays right.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
         SectionLabel("Add an account")
         Card {
-            InputField(newName, { newName = it }, "Name (optional), e.g. Tagesgeld")
+            InputField(newName, { newName = it }, "Name, e.g. Tagesgeld", bg = p.surface2)
             Gap(10.dp)
             Segmented(listOf(AccountKind.BANK to "Bank", AccountKind.CASH to "Cash", AccountKind.DEPOT to "Depot", AccountKind.CARD to "Card"), newKind, { newKind = it })
             Gap(10.dp)

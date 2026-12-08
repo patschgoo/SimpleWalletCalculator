@@ -18,7 +18,7 @@ class ReviewTest {
     @Test fun depotCashCorrectionKeepsStocks() {
         var d = base()
         d = Ops.updateAccount(d, d.accounts.first { it.id == "tr" }.copy(openingCents = 20_000, stocks = listOf(Stock("s1", "MSFT", 10.0, 100_000))))
-        // User types the real depot cash: 500 €
+        // User types the real depot cash: 500\u00A0€
         d = Ops.setBalance(d, "tr", 50_000, day)
         assertEquals("depot cash", 50_000L, Ledger(d).cashBalance("tr"))
     }
@@ -129,12 +129,12 @@ class ReviewTest {
     // 13. A saved part that was spent / moved away comes back when the next income arrives.
     @Test fun savedPartDoesNotResurrect() {
         var d = base()
-        d = Ops.setBalance(d, "k1", 100_000, day)            // 1.000 €
-        d = Ops.putAside(d, "k1", 80_000, day)               // 800 € saved
+        d = Ops.setBalance(d, "k1", 100_000, day)            // 1.000\u00A0€
+        d = Ops.putAside(d, "k1", 80_000, day)               // 800\u00A0€ saved
         d = Ops.addTx(d, Tx(0, TxKind.MOVE, 100_000, "", "k1", day, toAccountId = "k2")).first // all to savings account
         assertEquals(100_000L, Ledger(d).savingsTotal)
         d = Ops.addTx(d, Tx(0, TxKind.IN, 200_000, "Gehalt", "k1", day, categoryId = "income")).first
-        // 1.000 € on k2 is the only money set aside; the salary is free money.
+        // 1.000\u00A0€ on k2 is the only money set aside; the salary is free money.
         assertEquals(100_000L, Ledger(d).savingsTotal)
         assertEquals(200_000L, Ledger(d).free("k1"))
     }

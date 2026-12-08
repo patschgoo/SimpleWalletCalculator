@@ -62,11 +62,11 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         TravelCard(vm)
 
         val after = l.afterAll(d.settings.showOwed)
-        val afterLabel = if (d.settings.showOwed) "After planned payments and money owed" else "After planned payments"
+        val afterLabel = if (d.settings.showOwed) "After planned & owed" else "After planned payments"
         Card(padding = 18.dp) {
             Text("Net worth today", color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             val big = fmt.big(l.total)
-            Text(big, style = num(if (big.length <= 11) 40.sp else 34.sp, FontWeight.SemiBold, p.text), maxLines = 1)
+            Text(big, style = num(fitSize(big, 40.sp, 11), FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
             Text("Accounts, cash and stocks. Money owed to you counts when it arrives.", color = p.muted, fontSize = 13.sp)
             Gap(14.dp)
             if (d.settings.moneySummaryStyle == MoneySummaryStyle.TILES) {
@@ -89,16 +89,13 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     parts.forEachIndexed { i, (_, v) -> Box(Modifier.weight(v.toFloat().coerceAtLeast(sum / 60f)).fillMaxHeight().background(cols[i % cols.size])) }
                 }
                 Gap(12.dp)
-                parts.chunked(2).forEachIndexed { r, pair ->
-                    Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        pair.forEachIndexed { j, (a, v) ->
-                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(cols[(r * 2 + j) % cols.size]))
-                                Text(a.name, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                Text("${(v * 100 / sum)} %", style = num(13.sp, FontWeight.SemiBold, p.text))
-                            }
-                        }
-                        if (pair.size == 1) Box(Modifier.weight(1f))
+                // One account per line; percentages are rounded so they always add up to 100.
+                val pcts = percentsTo100(parts.map { it.second })
+                parts.forEachIndexed { i, (a, _) ->
+                    Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(cols[i % cols.size]))
+                        Text(a.name, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("${pcts[i]} %", style = num(13.sp, FontWeight.SemiBold, p.text))
                     }
                 }
                 Gap(10.dp)
@@ -118,15 +115,15 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val bal = l.shown(a.id)
                     Row(Modifier.fillMaxWidth().tap { ui.accountOpen = a.id }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Chip(a.icon, p.surface2, p.text)
+                        // Name and balance share the top line; the grey line under them gets the full width.
                         Column(Modifier.weight(1f)) {
-                            Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                if (a.locked && a.kind != AccountKind.CARD && !d.settings.travelMode) LineIcon("lock", p.muted, 13.dp)
+                                Text(fmt.big(bal), style = num(16.sp, FontWeight.SemiBold, if (bal < 0) p.warn else p.text), maxLines = 1, softWrap = false)
+                            }
                             Text(accountSub(l, a.id, fmt), color = p.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
                         }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(fmt.big(bal), style = num(16.sp, FontWeight.SemiBold, if (bal < 0) p.warn else p.text))
-                            if (a.locked && a.kind != AccountKind.CARD && !d.settings.travelMode) LineIcon("lock", p.muted, 13.dp)
-                        }
-                        LineIcon("chevron", p.muted, 16.dp)
                     }
                 }
             }
@@ -152,7 +149,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Box(Modifier.fillMaxWidth().tap {
                     ui.recurringForm = RecurringForm.new(d.settings.defaultAccountId, today).copy(income = true, color = REC_COLORS[5])
                 }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                    Text(if (incomes.isEmpty()) "+ Add income" else "+ Add another income, e.g. second job", color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (incomes.isEmpty()) "+ Add income" else "+ Add another income", color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
@@ -161,10 +158,13 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip("repeat", p.surface2, p.text)
                 Column(Modifier.weight(1f)) {
-                    Text("Recurring payments & income", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("Subscriptions, rent, paychecks", color = p.muted, fontSize = 13.sp)
+                    Text("Recurring & income", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(androidx.compose.ui.text.buildAnnotatedString {
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
+                        append(fmt.small(l.recurringPerMonth)); pop()
+                        append(" a month · subscriptions, rent")
+                    }, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(fmt.small(l.recurringPerMonth) + "/mo", style = num(15.sp, FontWeight.SemiBold, p.text))
                 LineIcon("chevron", p.muted, 16.dp)
             }
         }
@@ -290,7 +290,7 @@ private fun ItemRow(
     val p = P
     val done = button == "Undo"
     val eye = @Composable {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).tap(onHide).semanticsLabel(if (hidden) "Unhide $name" else "Hide $name"), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).tap(onHide).semanticsLabel(if (hidden) "Unhide $name" else "Hide $name"), contentAlignment = Alignment.Center) {
             LineIcon(if (hidden) "eye" else "eyeOff", p.muted, 18.dp)
         }
     }
@@ -321,7 +321,7 @@ private fun ItemRow(
                 Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(amount, style = num(16.sp, FontWeight.SemiBold, amountColor), modifier = Modifier.weight(1f).alpha(if (faded) 0.55f else 1f))
                     eye()
-                    Box(Modifier.height(40.dp).clip(CircleShape).background(p.accSoft).tap(onButton).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.touch48().height(40.dp).clip(CircleShape).background(p.accSoft).tap(onButton).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                         Text(button, color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -337,12 +337,13 @@ fun TravelCard(vm: WalletViewModel) {
     val p = P
     val on = vm.data.settings.travelMode
     val l = Ledger(vm.data, vm.today)
-    Card(onClick = {
-        val spent = l.tripSpent
-        val (next, used) = Ops.setTravel(vm.data, !on, vm.today)
-        vm.update(if (!on) "Travel mode on · your savings count as spendable" else "Travel mode off · trip spending ${Money.format(spent)}" + (if (used > 0) " · used ${Money.format(used)} of savings" else " · savings locked again")) { next }
-    }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Only the top row switches travel mode, so a tap near the trip budget field can't turn it off.
+    Card {
+        Row(Modifier.clip(RoundedCornerShape(14.dp)).tap {
+            val spent = l.tripSpent
+            val (next, used) = Ops.setTravel(vm.data, !on, vm.today)
+            vm.update(if (!on) "Travel mode on · your savings count as spendable" else "Travel mode off · trip spending ${Money.format(spent)}" + (if (used > 0) " · used ${Money.format(used)} of savings" else " · savings locked again")) { next }
+        }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip("plane", if (on) TRAVEL.copy(alpha = 0.18f) else p.surface2, if (on) TRAVEL else p.muted)
             Column(Modifier.weight(1f)) {
                 Text("Travel mode", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -354,10 +355,10 @@ fun TravelCard(vm: WalletViewModel) {
             // Optional budget for the whole trip; the Home card then counts down from it.
             val budget = vm.data.settings.travelBudgetCents
             var text by androidx.compose.runtime.saveable.rememberSaveable(budget) { androidx.compose.runtime.mutableStateOf(if (budget > 0) Money.toInput(budget) else "") }
-            Text(if (budget > 0) "Trip: ${Money.format(l.tripSpent)} of ${Money.format(budget)} spent · ${Money.format(maxOf(0, l.tripLeft))} left" else "Trip so far: ${Money.format(l.tripSpent)} spent · set a trip budget to count down from it",
+            Text(maskAmounts(if (budget > 0) "Trip: ${Money.format(l.tripSpent)} of ${Money.format(budget)} spent · ${Money.format(maxOf(0, l.tripLeft))} left" else "Trip so far: ${Money.format(l.tripSpent)} spent · set a trip budget to count down from it", vm.data.settings.hideAmounts),
                 color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InputField(text, { v -> text = v.filter { it.isDigit() || it == ',' || it == '.' } }, "Trip budget in € (optional)", icon = "plane", numeric = true, modifier = Modifier.weight(1f))
+                InputField(text, { v -> text = v.filter { it.isDigit() || it == ',' || it == '.' } }, "Trip budget (€)", icon = "plane", numeric = true, modifier = Modifier.weight(1f), bg = p.surface2)
                 val cents = if (text.isBlank()) 0L else Money.parse(text)
                 SoftButton("Set", bg = p.accSoft, fg = p.acc) {
                     if (cents == null || cents < 0) return@SoftButton
@@ -366,4 +367,15 @@ fun TravelCard(vm: WalletViewModel) {
             }
         }
     }
+}
+
+/** Whole percentages of [values] that always add up to 100 (largest remainders get the leftover points). */
+fun percentsTo100(values: List<Long>): List<Int> {
+    val sum = values.sum()
+    if (sum <= 0L) return values.map { 0 }
+    val exact = values.map { it * 100.0 / sum }
+    val out = exact.map { it.toInt() }.toMutableList()
+    var left = 100 - out.sum()
+    exact.indices.sortedByDescending { exact[it] - out[it] }.forEach { i -> if (left > 0) { out[i]++; left-- } }
+    return out
 }

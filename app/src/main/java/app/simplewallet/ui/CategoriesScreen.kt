@@ -59,7 +59,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Chip(c.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 48.dp, 24.dp, 14.dp)
                     Box(Modifier.weight(1f)) {
-                        InputField(c.name, { v -> vm.update { Ops.updateCategory(it, c.copy(name = v)) } }, "Name")
+                        InputField(c.name, { v -> vm.update { Ops.updateCategory(it, c.copy(name = v)) } }, "Name", bg = p.surface2)
                     }
                 }
                 Gap(14.dp)
@@ -93,7 +93,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f).tap { ui.entry = Entry.CategoryLimit(c.id) }) {
                         Text("Monthly limit · tap to type", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text(if (c.limitCents > 0) Money.format(c.limitCents) else "No limit", style = num(18.sp, color = p.acc))
+                        Text(if (c.limitCents > 0) fmt.plain(c.limitCents) else "No limit", style = num(18.sp, color = p.acc))
                     }
                     IconButtonBox("minus", "Lower limit", bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = maxOf(0, c.limitCents - 1_000))) } }
                     IconButtonBox("plus", "Raise limit", bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = c.limitCents + 1_000)) } }
@@ -126,7 +126,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         val on = c?.id == cat.id
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(p.surface)
-                                .then(if (on) Modifier.border(1.5.dp, col, RoundedCornerShape(18.dp)) else Modifier)
+                                .then(if (on) Modifier.border(1.5.dp, col, RoundedCornerShape(18.dp)) else if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(18.dp)) else Modifier)
                                 .tap { sel = cat.id }.padding(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
