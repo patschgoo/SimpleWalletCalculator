@@ -40,6 +40,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var toast: Toast? by mutableStateOf(null)
+        private set
 
     /** An "Are you sure?" question waiting for an answer (deletes, discarding typed text). */
     class Confirm(val title: String, val body: String?, val yes: String, val action: () -> Unit)
@@ -47,7 +48,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Asks first, then runs [action] on yes. */
     fun ask(title: String, body: String?, yes: String, action: () -> Unit) { confirm = Confirm(title, body, yes, action) }
-        private set
     private var toastJob: Job? = null
 
     /** "Check for updates" in Settings › About; only runs when tapped. */
