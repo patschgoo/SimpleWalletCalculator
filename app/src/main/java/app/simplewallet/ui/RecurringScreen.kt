@@ -1,6 +1,5 @@
 package app.simplewallet.ui
 
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.luminance
@@ -340,7 +339,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         }
         if (!f.oneTime) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FitText(tr("Every"), p.muted, 13.sp, FontWeight.Medium, textAlign = TextAlign.Start, modifier = Modifier.width(LABEL_W))
+                Text(tr("Every"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W))
                 IconButtonBox("minus", tr("One less"), bg = p.surface2, size = 40.dp) { ui.recurringForm = f.copy(every = maxOf(1, f.every - 1)) }
                 Text("${f.every}", style = num(18.sp, color = p.text), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 28.dp))
                 IconButtonBox("plus", tr("One more"), bg = p.surface2, size = 40.dp) { ui.recurringForm = f.copy(every = minOf(99, f.every + 1)) }
@@ -348,7 +347,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             Segmented(listOf(RepeatUnit.WEEK to (if (f.every == 1) tr("Week") else tr("Weeks")), RepeatUnit.MONTH to (if (f.every == 1) tr("Month") else tr("Months")), RepeatUnit.YEAR to (if (f.every == 1) tr("Year") else tr("Years"))), f.unit, { ui.recurringForm = f.copy(unit = it) })
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FitText(if (f.oneTime) tr("When") else if (f.editId == null) (if (f.income) tr("Next") else tr("Started")) else tr("Next"), p.muted, 13.sp, FontWeight.Medium, textAlign = TextAlign.Start, modifier = Modifier.width(LABEL_W))
+            Text(if (f.oneTime) tr("When") else if (f.editId == null) (if (f.income) tr("Next") else tr("Started")) else tr("Next"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W))
             Pill(dateText(f.first, vm.today), true) { picking = true }
         }
         AccountPills(if (f.income) tr("Into") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT && (!it.archived || it.id == f.acct) }.map { it.id to it.name }, f.acct) { ui.recurringForm = f.copy(acct = it) }

@@ -104,7 +104,7 @@ private fun SmallButton(text: String, filled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(10.dp)).background(if (filled) p.acc else p.surface2).tap(onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
-    ) { FitText(text, if (filled) p.accInk else p.text, 13.sp, FontWeight.SemiBold) }
+    ) { Text(text, color = if (filled) p.accInk else p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 @Composable
@@ -146,7 +146,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
             Gap(6.dp)
             Text(tr("How it fills"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
-            Segmented(listOf(0 to tr("Own pot"), 1 to tr("Follows an account"), 2 to tr("Every month")), mode, { mode = it })
+            Segmented(listOf(0 to tr("Own pot"), 1 to tr("Follows an account"), 2 to tr("Every month")), mode, { mode = it }, fitLabels = true)
             Gap(6.dp)
             Text(when (mode) {
                 1 -> tr("Progress is that account's savings. Put in moves money there.")

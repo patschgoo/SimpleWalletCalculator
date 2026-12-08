@@ -345,7 +345,7 @@ private fun androidx.compose.foundation.layout.RowScope.NavItem(label: String, i
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
     ) {
         LineIcon(icon, if (on) p.acc else p.muted, 22.dp)
-        FitText(label, if (on) p.acc else p.muted, 12.sp, if (on) FontWeight.SemiBold else FontWeight.Medium)
+        Text(label, color = if (on) p.acc else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 

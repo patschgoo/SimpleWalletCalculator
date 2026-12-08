@@ -150,7 +150,7 @@ fun SetupScreen(vm: WalletViewModel) {
                                 if (rows.size > 1) IconButtonBox("close", tr("Remove account %1\$s", i + 1), bg = p.surface2, size = 36.dp) { rows.removeAt(i) }
                             }
                             InputFieldOn(if (r.edited) r.name else "", { r.name = it; r.edited = it.isNotBlank() }, tr("%1\$s (or type a name)", autoName(rows, r)))
-                            Segmented(SetupType.entries.map { it to it.label }, r.type, { r.type = it }, height = 36.dp, fontSize = 11.sp)
+                            Segmented(SetupType.entries.map { it to it.label }, r.type, { r.type = it }, height = 36.dp, fontSize = 11.sp, fitLabels = true)
                             Text(r.type.sub, color = p.muted, fontSize = 12.sp)
                             InputFieldOn(r.balance, { r.balance = it }, when (r.type) { SetupType.STOCKS -> tr("Cash in the depot, e.g. 1.442"); SetupType.CARD -> tr("Owed on the card now, e.g. 500"); else -> tr("Balance now, e.g. 1.240,50") }, numeric = true)
                             if (bad) Text(tr("Type an amount like 1.240,50 (a minus for overdrawn)"), color = p.warn, fontSize = 12.sp)
