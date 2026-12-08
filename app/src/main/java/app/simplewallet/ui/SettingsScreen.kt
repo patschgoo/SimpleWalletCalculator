@@ -21,6 +21,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
@@ -104,7 +106,23 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     ) {
         Text(tr("Settings"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
 
-        SectionLabel(tr("Language and currency"))
+        // Everyday things first.
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                if (s.limitMode == LimitMode.KEEP) NavRow(tr("Monthly budget"), fmt.plain(s.keepCents), tr("Keep at least this · spend what is above"), p.acc) { ui.entry = Entry.Limit }
+                else NavRow(tr("Monthly budget"), fmt.plain(s.monthlyLimitCents), tr("Spend up to this · recurring not counted"), p.acc) { ui.entry = Entry.Limit }
+                Divider()
+                NavRow(tr("Monthly savings goal"), if (s.savingsGoalCents > 0) fmt.plain(s.savingsGoalCents) else tr("None")) { ui.entry = Entry.Goal }
+                Divider()
+                NavRow(tr("Categories"), "${d.categories.count { !it.isIncome }}", tr("Pictures, colours and limits")) { ui.page = Page.CATEGORIES }
+                Divider()
+                NavRow(tr("Accounts"), "${d.accounts.size}", tr("Rename, add, choose the default")) { ui.page = Page.ACCOUNTS }
+                Divider()
+                NavRow(tr("Recurring & income"), "${d.recurring.size}", tr("Subscriptions, rent, paychecks")) { openRecurring(ui, vm.data.settings) }
+            }
+        }
+
+        // Quick card: what you change most.
         Card {
             Text(tr("Language"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
@@ -112,6 +130,54 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (l != s.language) vm.update { withCategoryLanguage(it.copy(settings = it.settings.copy(language = l)), l) }
             })
             Gap(16.dp)
+            Text(tr("Theme"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Gap(10.dp)
+            Segmented(listOf(ThemeMode.SYSTEM to tr("System"), ThemeMode.LIGHT to tr("Light"), ThemeMode.DARK to tr("Dark")), s.theme, { t -> set { it.copy(theme = t) } })
+            Gap(6.dp)
+            Text(tr("System follows your phone's light or dark mode."), color = p.muted, fontSize = 12.sp)
+            Gap(4.dp)
+            ToggleRow(tr("Hide amounts"), tr("Shows •••• for your money. The eye on Home does the same."), s.hideAmounts, { set { it.copy(hideAmounts = !it.hideAmounts) } })
+        }
+
+        when (curDialog) {
+            "showAll" -> CurrencyListDialog(tr("Show amounts in"), setOf(s.showIn ?: s.currency), multi = false, first = (listOf(s.currency) + s.quickCurrencies + s.currencies).distinct(), onPick = { setShow(it) }, onClose = { curDialog = null })
+            "mainAll" -> PickedListDialog(tr("Main currency"), listOf(s.currency) + s.quickCurrencies.filter { it != s.currency }.sorted(), setOf(s.currency), { switchMain(it) }) { curDialog = null }
+            "favAll" -> PickedListDialog(tr("On +"), s.currencies.filter { it != s.currency }.sorted(), emptySet(), { curDialog = "fav" }) { if (curDialog == "favAll") curDialog = null }
+            "main" -> CurrencyListDialog(tr("Main currency"), setOf(s.currency), multi = false, first = s.quickCurrencies.sorted(), onPick = { code ->
+                switchMain(code)
+            }, onClose = { curDialog = null })
+            "quick" -> CurrencyListDialog(tr("Next to main currency"), s.quickCurrencies, multi = true, exclude = s.currency, first = s.quickCurrencies.sorted(), onPick = { code ->
+                set { it.copy(quickCurrencies = if (code in it.quickCurrencies) it.quickCurrencies - code else it.quickCurrencies + code) }
+            }, onClose = { curDialog = null })
+            "fav" -> CurrencyListDialog(tr("On +"), s.currencies, multi = true, exclude = s.currency, first = s.currencies.sorted(), onPick = { code ->
+                set { it.copy(currencies = if (code in it.currencies) it.currencies - code else it.currencies + code) }
+            }, onClose = { curDialog = null; vm.refreshRates(force = true) })
+        }
+
+        val closeLook = { look = null }
+        when (look) {
+            "fx" -> LookPreviewDialog(tr("In lists, entries in another currency show"), listOf(FxStyle.BOTH to tr("Both amounts"), FxStyle.BADGE to tr("Small badge")), s.fxStyle, { v -> set { it.copy(fxStyle = v) } }, closeLook) { DrawFxStyle(it) }
+            "home" -> LookPreviewDialog(tr("Home shows"), listOf(HomeShows.BOTH to tr("Both"), HomeShows.TOTAL to tr("Total"), HomeShows.ACCOUNTS to tr("Accounts")), s.homeShows, { v -> set { it.copy(homeShows = v) } }, closeLook) { DrawHomeShows(it) }
+            "coming" -> LookPreviewDialog(tr("Coming up on Home"), listOf(ComingStyle.TILES to tr("Tiles"), ComingStyle.COMPACT to tr("Compact"), ComingStyle.DATES to tr("Dates")), s.comingStyle, { v -> set { it.copy(comingStyle = v) } }, closeLook) { DrawComing(it) }
+            "rec" -> LookPreviewDialog(tr("Recurring total"), listOf(RecurringTotalStyle.TILES to tr("Tiles"), RecurringTotalStyle.SPLIT to tr("Split bar"), RecurringTotalStyle.DAYS30 to tr("30 days")), s.recurringTotalStyle, { v -> set { it.copy(recurringTotalStyle = v) } }, closeLook) { DrawRecurringTotal(it) }
+            "sum" -> LookPreviewDialog(tr("Money summary"), listOf(MoneySummaryStyle.TILES to tr("Tiles"), MoneySummaryStyle.SPLIT to tr("Split bar")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } }, closeLook) { DrawMoneySummary(it) }
+            "list" -> LookPreviewDialog(tr("Money lists"), listOf(MoneyListStyle.BUTTONS to tr("Buttons"), MoneyListStyle.TICK to tr("Tick off")), s.moneyListStyle, { v -> set { it.copy(moneyListStyle = v) } }, closeLook) { DrawMoneyList(it) }
+            "calcTravel" -> LookPreviewDialog(tr("Button on Travel card"), listOf(false to tr("Off"), true to tr("On")), s.calcTravel, { v -> set { it.copy(calcTravel = v) } }, closeLook) { DrawCalcTravel(it) }
+            "calcHome" -> LookPreviewDialog(tr("Button on Home"), listOf(false to tr("Off"), true to tr("On")), s.calcHome, { v -> set { it.copy(calcHome = v) } }, closeLook) { DrawCalcHome(it) }
+            "paid" -> LookPreviewDialog(tr("“Paid” button"), listOf(PaidStyle.BRACKETS to tr("Amount in brackets"), PaidStyle.TWO_LINES to tr("Two lines")), s.paidStyle, { v -> set { it.copy(paidStyle = v) } }, closeLook) { DrawPaid(it) }
+        }
+        if (accentPick) AccentPicker(s.accentHue, s.accentBright, onUse = { h, b -> set { it.copy(accent = "custom", accentHue = h, accentBright = b) } }, onClose = { accentPick = false })
+
+        // The rest sits in sections that start closed each time you open Settings.
+        var openSecs by remember { mutableStateOf(setOf<String>()) }
+        fun flip(id: String) { openSecs = if (id in openSecs) openSecs - id else openSecs + id }
+
+        val othersOn = s.currencies.count { it != s.currency }
+        val missingNow = if (s.multiCurrency || d.accounts.any { it.currency != null } || d.recurring.any { it.currency != null }) Ops.missingRates(d) else emptyList()
+        FoldSection("cur" in openSecs, { flip("cur") }, "cash", tr("Currency"), listOfNotNull(
+            if (missingNow.isNotEmpty()) "⚠ " + tr("No rate yet: %1\$s", missingNow.joinToString(", ")) else null, s.currency,
+            s.showIn?.takeIf { it != s.currency }?.let { tr("shown in %1\$s", it) },
+            if (s.multiCurrency && othersOn > 0) tr("%1\$s others on +", othersOn) else null).joinToString(" · ")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Main currency"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 TextButtonSmall(tr("Edit")) { curDialog = "quick" }
@@ -171,42 +237,9 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             QuickSwitch(tr("Button on Travel card"), s.calcTravel, { look = "calcTravel" }) { set { it.copy(calcTravel = !it.calcTravel) } }
             QuickSwitch(tr("Button on Home"), s.calcHome, { look = "calcHome" }) { set { it.copy(calcHome = !it.calcHome) } }
         }
-        when (curDialog) {
-            "showAll" -> CurrencyListDialog(tr("Show amounts in"), setOf(s.showIn ?: s.currency), multi = false, first = (listOf(s.currency) + s.quickCurrencies + s.currencies).distinct(), onPick = { setShow(it) }, onClose = { curDialog = null })
-            "mainAll" -> PickedListDialog(tr("Main currency"), listOf(s.currency) + s.quickCurrencies.filter { it != s.currency }.sorted(), setOf(s.currency), { switchMain(it) }) { curDialog = null }
-            "favAll" -> PickedListDialog(tr("On +"), s.currencies.filter { it != s.currency }.sorted(), emptySet(), { curDialog = "fav" }) { if (curDialog == "favAll") curDialog = null }
-            "main" -> CurrencyListDialog(tr("Main currency"), setOf(s.currency), multi = false, first = s.quickCurrencies.sorted(), onPick = { code ->
-                switchMain(code)
-            }, onClose = { curDialog = null })
-            "quick" -> CurrencyListDialog(tr("Next to main currency"), s.quickCurrencies, multi = true, exclude = s.currency, first = s.quickCurrencies.sorted(), onPick = { code ->
-                set { it.copy(quickCurrencies = if (code in it.quickCurrencies) it.quickCurrencies - code else it.quickCurrencies + code) }
-            }, onClose = { curDialog = null })
-            "fav" -> CurrencyListDialog(tr("On +"), s.currencies, multi = true, exclude = s.currency, first = s.currencies.sorted(), onPick = { code ->
-                set { it.copy(currencies = if (code in it.currencies) it.currencies - code else it.currencies + code) }
-            }, onClose = { curDialog = null; vm.refreshRates(force = true) })
-        }
 
-        val closeLook = { look = null }
-        when (look) {
-            "fx" -> LookPreviewDialog(tr("In lists, entries in another currency show"), listOf(FxStyle.BOTH to tr("Both amounts"), FxStyle.BADGE to tr("Small badge")), s.fxStyle, { v -> set { it.copy(fxStyle = v) } }, closeLook) { DrawFxStyle(it) }
-            "home" -> LookPreviewDialog(tr("Home shows"), listOf(HomeShows.BOTH to tr("Both"), HomeShows.TOTAL to tr("Total"), HomeShows.ACCOUNTS to tr("Accounts")), s.homeShows, { v -> set { it.copy(homeShows = v) } }, closeLook) { DrawHomeShows(it) }
-            "coming" -> LookPreviewDialog(tr("Coming up on Home"), listOf(ComingStyle.TILES to tr("Tiles"), ComingStyle.COMPACT to tr("Compact"), ComingStyle.DATES to tr("Dates")), s.comingStyle, { v -> set { it.copy(comingStyle = v) } }, closeLook) { DrawComing(it) }
-            "rec" -> LookPreviewDialog(tr("Recurring total"), listOf(RecurringTotalStyle.TILES to tr("Tiles"), RecurringTotalStyle.SPLIT to tr("Split bar"), RecurringTotalStyle.DAYS30 to tr("30 days")), s.recurringTotalStyle, { v -> set { it.copy(recurringTotalStyle = v) } }, closeLook) { DrawRecurringTotal(it) }
-            "sum" -> LookPreviewDialog(tr("Money summary"), listOf(MoneySummaryStyle.TILES to tr("Tiles"), MoneySummaryStyle.SPLIT to tr("Split bar")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } }, closeLook) { DrawMoneySummary(it) }
-            "list" -> LookPreviewDialog(tr("Money lists"), listOf(MoneyListStyle.BUTTONS to tr("Buttons"), MoneyListStyle.TICK to tr("Tick off")), s.moneyListStyle, { v -> set { it.copy(moneyListStyle = v) } }, closeLook) { DrawMoneyList(it) }
-            "calcTravel" -> LookPreviewDialog(tr("Button on Travel card"), listOf(false to tr("Off"), true to tr("On")), s.calcTravel, { v -> set { it.copy(calcTravel = v) } }, closeLook) { DrawCalcTravel(it) }
-            "calcHome" -> LookPreviewDialog(tr("Button on Home"), listOf(false to tr("Off"), true to tr("On")), s.calcHome, { v -> set { it.copy(calcHome = v) } }, closeLook) { DrawCalcHome(it) }
-            "paid" -> LookPreviewDialog(tr("“Paid” button"), listOf(PaidStyle.BRACKETS to tr("Amount in brackets"), PaidStyle.TWO_LINES to tr("Two lines")), s.paidStyle, { v -> set { it.copy(paidStyle = v) } }, closeLook) { DrawPaid(it) }
-        }
-
-        SectionLabel(tr("Look"))
-        Card {
-            Text(tr("Theme"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Gap(10.dp)
-            Segmented(listOf(ThemeMode.SYSTEM to tr("System"), ThemeMode.LIGHT to tr("Light"), ThemeMode.DARK to tr("Dark")), s.theme, { t -> set { it.copy(theme = t) } })
-            Gap(6.dp)
-            Text(tr("System follows your phone's light or dark mode."), color = p.muted, fontSize = 12.sp)
-            Gap(16.dp)
+        val accentName = if (s.accent == "custom") tr("Own") else ACCENTS.firstOrNull { it.id == s.accent }?.label?.let { tr(it) } ?: ""
+        FoldSection("col" in openSecs, { flip("col") }, "sparkle", tr("Colours"), "$accentName · ${inName(s.inColor)} / ${outName(s.outColor)}") {
             Text(tr("Accent colour"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
             // Four ready colours and your own, all in one row.
@@ -227,42 +260,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Text(if (own) tr("Yours") else tr("Own"), color = if (own) p.text else p.muted, fontSize = 12.sp, fontWeight = if (own) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
                 }
             }
-            if (accentPick) AccentPicker(s.accentHue, s.accentBright, onUse = { h, b -> set { it.copy(accent = "custom", accentHue = h, accentBright = b) } }, onClose = { accentPick = false })
-        }
-
-        SectionLabel(tr("What you see"))
-        Card {
-            TitleInfo(tr("Home shows")) { look = "home" }
-            Segmented(listOf(HomeShows.BOTH to tr("Both"), HomeShows.TOTAL to tr("Total"), HomeShows.ACCOUNTS to tr("Accounts")), s.homeShows, { h -> set { it.copy(homeShows = h) } })
-            Gap(6.dp)
-            Text(tr("Hide single accounts from Home in each account. They still count in the total."), color = p.muted, fontSize = 12.sp)
-            ToggleRow(tr("Show money owed to you"), tr("Off: hidden on Home and Money. Still one tap away, and counted when it arrives."), s.showOwed, { set { it.copy(showOwed = !it.showOwed) }; ui.owedPeek = false })
-        }
-
-        SectionLabel(tr("Lists and colours"))
-        Card {
-            TitleInfo(tr("Coming up on Home")) { look = "coming" }
-            Segmented(listOf(ComingStyle.TILES to tr("Tiles"), ComingStyle.COMPACT to tr("Compact"), ComingStyle.DATES to tr("Dates")), s.comingStyle, { v -> set { it.copy(comingStyle = v) } })
             Gap(16.dp)
-            TitleInfo(tr("Recurring total")) { look = "rec" }
-            Segmented(listOf(RecurringTotalStyle.TILES to tr("Tiles"), RecurringTotalStyle.SPLIT to tr("Split bar"), RecurringTotalStyle.DAYS30 to tr("30 days")), s.recurringTotalStyle, { v -> set { it.copy(recurringTotalStyle = v) } })
-            Gap(16.dp)
-            TitleInfo(tr("Money summary")) { look = "sum" }
-            Segmented(listOf(MoneySummaryStyle.TILES to tr("Tiles"), MoneySummaryStyle.SPLIT to tr("Split bar")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } })
-            Gap(16.dp)
-            TitleInfo(tr("Money lists")) { look = "list" }
-            Segmented(listOf(MoneyListStyle.BUTTONS to tr("Buttons"), MoneyListStyle.TICK to tr("Tick off")), s.moneyListStyle, { v -> set { it.copy(moneyListStyle = v) } })
-            Gap(6.dp)
-            Text(tr("For planned payments and money coming to you."), color = p.muted, fontSize = 13.sp)
-            Gap(16.dp)
-            TitleInfo(tr("“Paid” button")) { look = "paid" }
-            Segmented(listOf(PaidStyle.BRACKETS to tr("Amount in brackets"), PaidStyle.TWO_LINES to tr("Two lines")), s.paidStyle, { v -> set { it.copy(paidStyle = v) } })
-            Gap(6.dp)
-            Text(tr("In a planned payment or money owed to you."), color = p.muted, fontSize = 13.sp)
-            Gap(4.dp)
-            ToggleRow(tr("Show account in Recent"), tr("Under each amount, e.g. “Konto 1”"), s.recentAccount, { set { it.copy(recentAccount = !it.recentAccount) } })
-            Divider()
-            Gap(12.dp)
             Text(tr("Money in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -298,8 +296,39 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
-        SectionLabel(tr("Rounding"))
-        Card {
+        val homeName = when (s.homeShows) { HomeShows.BOTH -> tr("Both"); HomeShows.TOTAL -> tr("Total"); HomeShows.ACCOUNTS -> tr("Accounts") }
+        val comingName = when (s.comingStyle) { ComingStyle.TILES -> tr("Tiles"); ComingStyle.COMPACT -> tr("Compact"); ComingStyle.DATES -> tr("Dates") }
+        val roundName = if (s.roundBig == Rounding.EXACT) tr("exact") else tr("rounded to %1\$s", Money.format(when (s.roundBig) { Rounding.EURO -> 100L; Rounding.TEN -> 1000L; else -> 10000L }))
+        FoldSection("home" in openSecs, { flip("home") }, "home", tr("Home and lists"), "$homeName · $comingName · $roundName") {
+            TitleInfo(tr("Home shows")) { look = "home" }
+            Segmented(listOf(HomeShows.BOTH to tr("Both"), HomeShows.TOTAL to tr("Total"), HomeShows.ACCOUNTS to tr("Accounts")), s.homeShows, { h -> set { it.copy(homeShows = h) } })
+            Gap(6.dp)
+            Text(tr("Hide single accounts from Home in each account. They still count in the total."), color = p.muted, fontSize = 12.sp)
+            ToggleRow(tr("Show money owed to you"), tr("Off: hidden on Home and Money. Still one tap away, and counted when it arrives."), s.showOwed, { set { it.copy(showOwed = !it.showOwed) }; ui.owedPeek = false })
+            Divider()
+            Gap(12.dp)
+            TitleInfo(tr("Coming up on Home")) { look = "coming" }
+            Segmented(listOf(ComingStyle.TILES to tr("Tiles"), ComingStyle.COMPACT to tr("Compact"), ComingStyle.DATES to tr("Dates")), s.comingStyle, { v -> set { it.copy(comingStyle = v) } })
+            Gap(16.dp)
+            TitleInfo(tr("Recurring total")) { look = "rec" }
+            Segmented(listOf(RecurringTotalStyle.TILES to tr("Tiles"), RecurringTotalStyle.SPLIT to tr("Split bar"), RecurringTotalStyle.DAYS30 to tr("30 days")), s.recurringTotalStyle, { v -> set { it.copy(recurringTotalStyle = v) } })
+            Gap(16.dp)
+            TitleInfo(tr("Money summary")) { look = "sum" }
+            Segmented(listOf(MoneySummaryStyle.TILES to tr("Tiles"), MoneySummaryStyle.SPLIT to tr("Split bar")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } })
+            Gap(16.dp)
+            TitleInfo(tr("Money lists")) { look = "list" }
+            Segmented(listOf(MoneyListStyle.BUTTONS to tr("Buttons"), MoneyListStyle.TICK to tr("Tick off")), s.moneyListStyle, { v -> set { it.copy(moneyListStyle = v) } })
+            Gap(6.dp)
+            Text(tr("For planned payments and money coming to you."), color = p.muted, fontSize = 13.sp)
+            Gap(16.dp)
+            TitleInfo(tr("“Paid” button")) { look = "paid" }
+            Segmented(listOf(PaidStyle.BRACKETS to tr("Amount in brackets"), PaidStyle.TWO_LINES to tr("Two lines")), s.paidStyle, { v -> set { it.copy(paidStyle = v) } })
+            Gap(6.dp)
+            Text(tr("In a planned payment or money owed to you."), color = p.muted, fontSize = 13.sp)
+            Gap(4.dp)
+            ToggleRow(tr("Show account in Recent"), tr("Under each amount, e.g. “Konto 1”"), s.recentAccount, { set { it.copy(recentAccount = !it.recentAccount) } })
+            Divider()
+            Gap(12.dp)
             Text(tr("Everyday amounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Segmented(listOf(Rounding.EXACT to Money.format(1249), Rounding.EURO to Money.format(1200)), s.roundSmall, { r -> set { it.copy(roundSmall = r) } })
@@ -311,29 +340,14 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Segmented(listOf(Rounding.EXACT to tr("Exact"), Rounding.EURO to Money.format(100), Rounding.TEN to Money.format(1000), Rounding.HUNDRED to Money.format(10000)), s.roundBig, { r -> set { it.copy(roundBig = r) } })
             Gap(6.dp)
             Text(tr("Example: %1\$s shows as %2\$s · %3\$s as %4\$s", Money.format(3_328_456), Money.format(3_328_456, s.roundBig), Money.format(1249), Money.format(1249, s.roundSmall)), color = p.muted, fontSize = 12.sp)
+            Gap(4.dp)
+                val hiddenCount = d.hidden.size
+                ToggleRow(tr("Show hidden items"), if (hiddenCount == 0) tr("Nothing is hidden. Hide single entries, planned payments or people from their row.") else tr("%1\$s hidden. They always count in your totals.", hiddenCount), ui.showHidden, { ui.showHidden = !ui.showHidden })
         }
 
-        SectionLabel(tr("Money"))
-        Card(padding = 0.dp) {
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                if (s.limitMode == LimitMode.KEEP) NavRow(tr("Monthly budget"), fmt.plain(s.keepCents), tr("Keep at least this · spend what is above"), p.acc) { ui.entry = Entry.Limit }
-                else NavRow(tr("Monthly budget"), fmt.plain(s.monthlyLimitCents), tr("Spend up to this · recurring not counted"), p.acc) { ui.entry = Entry.Limit }
-                Divider()
-                NavRow(tr("Monthly savings goal"), if (s.savingsGoalCents > 0) fmt.plain(s.savingsGoalCents) else tr("None")) { ui.entry = Entry.Goal }
-                Divider()
-                NavRow(tr("Categories"), "${d.categories.count { !it.isIncome }}", tr("Pictures, colours and limits")) { ui.page = Page.CATEGORIES }
-                Divider()
-                NavRow(tr("Accounts"), "${d.accounts.size}", tr("Rename, add, choose the default")) { ui.page = Page.ACCOUNTS }
-                Divider()
-                NavRow(tr("Recurring & income"), "${d.recurring.size}", tr("Subscriptions, rent, paychecks")) { openRecurring(ui, vm.data.settings) }
-            }
-        }
-
-        SectionLabel(tr("General"))
-        Card(padding = 0.dp) {
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                ToggleRow(tr("Hide amounts"), tr("Shows •••• for your money. The eye on Home does the same."), s.hideAmounts, { set { it.copy(hideAmounts = !it.hideAmounts) } })
-                Divider()
+        FoldSection("add" in openSecs, { flip("add") }, "plus", tr("Adding entries"), listOf(
+            if (s.plusFollowsPage) tr("Fits the page") else tr("Always spending"),
+            if (s.recognise) tr("recognition on") else tr("recognition off")).joinToString(" · ")) {
                 ToggleRow(tr("+ fits the page you're on"), if (s.plusFollowsPage) tr("On: on Recurring + adds a recurring payment or income, on Money a planned payment or money owed. Everywhere else: spending.") else tr("Off: + always adds spending."), s.plusFollowsPage, { set { it.copy(plusFollowsPage = !it.plusFollowsPage) } })
                 Divider()
                 ToggleRow(tr("+ opens on the type you used last"), if (s.plusRemembers) tr("On: starts on Received if you last added income, Spent if you last spent.") else tr("Off: always starts on Spent."), s.plusRemembers, { set { it.copy(plusRemembers = !it.plusRemembers) } })
@@ -345,15 +359,9 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Divider()
                     NavRow(tr("Forget learned words"), "${d.learned.size}") { vm.update(tr("Forgot %1\$s learned words", d.learned.size)) { it.copy(learned = emptyMap()) } }
                 }
-                Divider()
-                val hiddenCount = d.hidden.size
-                ToggleRow(tr("Show hidden items"), if (hiddenCount == 0) tr("Nothing is hidden. Hide single entries, planned payments or people from their row.") else tr("%1\$s hidden. They always count in your totals.", hiddenCount), ui.showHidden, { ui.showHidden = !ui.showHidden })
-            }
         }
 
-        SectionLabel(tr("Your data"))
-        Card(padding = 0.dp) {
-            Column(Modifier.padding(horizontal = 16.dp)) {
+        FoldSection("bak" in openSecs, { flip("bak") }, "down", tr("Backup"), if (s.backupHistory) tr("History included") else tr("Without history")) {
                 ToggleRow(tr("Include history in backups"), if (s.backupHistory) tr("On: every entry in Recent is in the backup file.") else tr("Off: the backup keeps balances, accounts, recurring, upcoming items and settings, but not what you bought."), s.backupHistory, { set { it.copy(backupHistory = !it.backupHistory) } })
                 Divider()
                 NavRow(tr("Back up"), sub = if (s.backupHistory) tr("Saves a file with everything to your Downloads folder") else tr("Saves a file without your history to your Downloads folder")) {
@@ -374,11 +382,14 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Divider()
                 NavRow(tr("Restore a backup"), sub = tr("Replaces what's in the app now")) { importer() }
-            }
         }
-        Text(tr("Everything stays on your phone. Android's own backup includes it too."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+
         val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { "" }
-        Text(tr("SimpleWallet %1\$s", version), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        FoldSection("abt" in openSecs, { flip("abt") }, "book", tr("About"), tr("Version %1\$s · privacy", version)) {
+            Text(tr("Everything stays on your phone. Android's own backup includes it too."), color = p.muted, fontSize = 13.sp)
+            Gap(8.dp)
+            Text(tr("SimpleWallet %1\$s", version), color = p.muted, fontSize = 13.sp)
+        }
     }
     }
 
@@ -444,3 +455,28 @@ fun rememberBackupPicker(vm: WalletViewModel, onText: (String) -> Unit): () -> U
 private fun warnName(v: WarnColor): String = when (v) {
     WarnColor.PLAIN -> tr("Plain"); WarnColor.GREY -> tr("Grey"); WarnColor.RED -> tr("Red")
 }
+
+/** A Settings section: header with icon, title, a one-line summary and a chevron; tap to open or close. */
+@Composable
+private fun FoldSection(open: Boolean, onToggle: () -> Unit, icon: String, title: String, summary: String, content: @Composable ColumnScope.() -> Unit) {
+    val p = P
+    Card(padding = 0.dp) {
+        Row(Modifier.fillMaxWidth().tap(onToggle).semanticsLabel(title).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Chip(icon, p.accSoft, p.acc, 40.dp, 20.dp, 12.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(summary, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            LineIcon(if (open) "up" else "down", p.muted, 18.dp)
+        }
+        if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            Divider()
+            Gap(12.dp)
+            content()
+        }
+    }
+}
+
+private fun inName(v: InColor): String = when (v) { InColor.PLAIN -> tr("Plain"); InColor.BLUE -> tr("Blue"); InColor.GREEN -> tr("Green") }
+private fun outName(v: OutColor): String = when (v) { OutColor.PLAIN -> tr("Plain"); OutColor.GREY -> tr("Grey"); OutColor.RED -> tr("Red") }
