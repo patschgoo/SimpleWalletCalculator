@@ -126,13 +126,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (s.limitMode == LimitMode.KEEP) NavRow(tr("Monthly budget"), fmt.plain(s.keepCents), tr("Keep at least this · spend what is above"), p.acc) { ui.entry = Entry.Limit }
                 else NavRow(tr("Monthly budget"), fmt.plain(s.monthlyLimitCents), tr("Spend up to this · recurring not counted"), p.acc) { ui.entry = Entry.Limit }
                 Divider()
-                NavRow(tr("Monthly savings goal"), if (s.savingsGoalCents > 0) fmt.plain(s.savingsGoalCents) else tr("None")) { ui.entry = Entry.Goal }
-                Divider()
                 NavRow(tr("Categories"), "${d.categories.count { !it.isIncome }}", tr("Pictures, colours and limits")) { ui.page = Page.CATEGORIES }
                 Divider()
                 NavRow(tr("Accounts"), "${d.accounts.size}", tr("Rename, add, choose the default")) { ui.page = Page.ACCOUNTS }
-                Divider()
-                NavRow(tr("Recurring & income"), "${d.recurring.size}", tr("Subscriptions, rent, paychecks")) { openRecurring(ui, vm.data.settings) }
+
             }
         }
 
@@ -369,8 +366,6 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 ToggleRow(tr("+ fits the page you're on"), if (s.plusFollowsPage) tr("On: on Recurring + adds a recurring payment or income, on Money a planned payment or money owed. Everywhere else: spending.") else tr("Off: + always adds spending."), s.plusFollowsPage, { set { it.copy(plusFollowsPage = !it.plusFollowsPage) } })
                 Divider()
                 ToggleRow(tr("+ opens on the type you used last"), if (s.plusRemembers) tr("On: starts on Received if you last added income, Spent if you last spent.") else tr("Off: always starts on Spent."), s.plusRemembers, { set { it.copy(plusRemembers = !it.plusRemembers) } })
-                Divider()
-                ToggleRow(tr("Recurring payments in the Budget tab"), if (s.recurringInBudget) tr("On: listed in the Budget tab, and + there adds a recurring payment or income.") else tr("Off: they have their own page (Money > Recurring)."), s.recurringInBudget, { set { it.copy(recurringInBudget = !it.recurringInBudget) } })
                 Divider()
                 ToggleRow(tr("Recognise category from text"), tr("Type “Lidl”, “tanken” or “Amazon” and the category is picked for you. German and English. It learns when you change it."), s.recognise, { set { it.copy(recognise = !it.recognise) } })
                 if (d.learned.isNotEmpty()) {

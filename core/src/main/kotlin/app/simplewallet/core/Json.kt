@@ -45,7 +45,7 @@ object WalletJson {
         }))
         o.put("goals", JSONArray(d.goals.map { g ->
             JSONObject().put("id", g.id).put("name", g.name).put("target", g.targetCents).putOpt("by", g.by?.toString())
-                .putOpt("acct", g.accountId).put("pot", g.potCents).put("color", g.color)
+                .putOpt("acct", g.accountId).put("pot", g.potCents).put("color", g.color).put("monthly", g.monthly)
         }))
         o.put("owed", JSONArray(d.owed.map { w ->
             JSONObject().put("id", w.id).put("name", w.name).put("amt", w.amountCents).put("acct", w.accountId)
@@ -157,7 +157,7 @@ object WalletJson {
         }
         val goals = o.optJSONArray("goals").list(c) { g ->
             Goal(g.getString("id"), g.getString("name"), g.getLong("target").coerceAtLeast(0), g.str("by")?.let { day(it) }, g.str("acct"),
-                g.optLong("pot").coerceAtLeast(0), g.optLong("color", 0xFFF472B6))
+                g.optLong("pot").coerceAtLeast(0), g.optLong("color", 0xFFF472B6), g.optBoolean("monthly"))
         }
         val owed = o.optJSONArray("owed").list(c) { w ->
             Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),
@@ -217,6 +217,6 @@ object WalletJson {
             nextId = maxOf(o.optLong("nextId", 1), maxId + 1),
             goals = goals
         )
-        return Report(data, c.skipped)
+        return Report(Goals.migrateMonthly(data), c.skipped)
     }
 }

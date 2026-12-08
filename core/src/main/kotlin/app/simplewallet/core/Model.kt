@@ -321,7 +321,9 @@ data class Goal(
     val by: LocalDate? = null,
     val accountId: String? = null,
     val potCents: Cents = 0,
-    val color: Long = 0xFFF472B6
+    val color: Long = 0xFFF472B6,
+    /** "Save every month": counts what was saved this month and starts again each month. */
+    val monthly: Boolean = false
 )
 
 data class WalletData(

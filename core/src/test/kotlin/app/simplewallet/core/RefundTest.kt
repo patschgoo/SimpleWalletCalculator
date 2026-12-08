@@ -23,3 +23,30 @@ class RefundTest {
         assertEquals(100_000L - 3_000 + 180_000, l.balance("k1"))
     }
 }
+
+class MonthlyGoalTest {
+    private val day = LocalDate.of(2026, 12, 7)
+
+    @Test fun oldMonthlySavingsGoalBecomesGoal() {
+        var d = WalletData.fresh(day)
+        d = d.copy(settings = d.settings.copy(savingsGoalCents = 30_000))
+        val back = WalletJson.read(WalletJson.write(d), day)
+        assertEquals(0L, back.settings.savingsGoalCents)
+        val g = back.goals.single()
+        assertEquals(true, g.monthly)
+        assertEquals(30_000L, g.targetCents)
+        // Reading again doesn't add a second one.
+        assertEquals(1, WalletJson.read(WalletJson.write(back), day).goals.size)
+    }
+
+    @Test fun monthlyGoalCountsThisMonthsSaving() {
+        var d = WalletData.fresh(day)
+        d = Ops.setBalance(d, "k1", 100_000, day)
+        d = Goals.add(d, "Save every month", 30_000, null, null, 0, monthly = true)
+        d = Ops.putAside(d, "k1", 12_000, day)
+        val l = Ledger(d, day)
+        val g = d.goals.single()
+        assertEquals(l.monthStats(YearMonth.from(day)).savedCents, Goals.progress(l, g))
+        assertEquals(l.savingsTotal, Goals.potRoom(l))
+    }
+}

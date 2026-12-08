@@ -59,7 +59,8 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     ) {
         Text(tr("Money"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
 
-        TravelCard(vm, ui)
+        // A trip on: the full Travel card on top. Off: a slim row under net worth.
+        if (d.settings.travelMode) TravelCard(vm, ui)
 
         val after = l.afterAll(d.settings.showOwed)
         val afterLabel = if (d.settings.showOwed) tr("After planned & owed") else tr("After planned payments")
@@ -107,6 +108,8 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
+
+        if (!d.settings.travelMode) TravelCard(vm, ui)
 
         var cashPick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         var cashRate by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -360,6 +363,20 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
     val p = P
     val on = vm.data.settings.travelMode
     val l = Ledger(vm.data, vm.today)
+    if (!on) {
+        // Off: one slim row. Starting a trip asks first, since it makes savings spendable.
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap {
+            vm.ask(tr("Start a trip?"), tr("Savings become spendable until you end it. Trip spending starts at 0."), tr("Start trip")) {
+                val (next, _) = Ops.setTravel(vm.data, true, vm.today)
+                vm.update(tr("Travel mode on · your savings count as spendable")) { next }
+            }
+        }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LineIcon("plane", p.muted, 18.dp)
+            Text(tr("Travel mode · off"), color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Text(tr("Start trip ›"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+        return
+    }
     // Only the top row switches travel mode, so a tap near the trip budget field can't turn it off.
     Card {
         Row(Modifier.clip(RoundedCornerShape(14.dp)).tap {

@@ -77,13 +77,13 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
                         Text("${Math.round(frac * 100)}%", style = num(12.sp, FontWeight.SemiBold, p.text))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(g.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(goalName(g), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(tr("%1\$s of %2\$s", fmt.inCur(have, cur), fmt.inCur(g.targetCents, cur)), style = num(14.sp, FontWeight.Medium, p.text))
-                        val where = g.accountId?.let { id -> l.account(id)?.let { tr("Follows %1\$s", it.name) } ?: tr("Its account was removed") } ?: tr("Pot")
+                        val where = if (g.monthly) tr("Resets each month") else g.accountId?.let { id -> l.account(id)?.let { tr("Follows %1\$s", it.name) } ?: tr("Its account was removed") } ?: tr("Pot")
                         val pace = Goals.perMonth(l, g)?.let { tr("≈ %1\$s a month", fmt.inCur(it, cur)) } ?: if (have >= g.targetCents && g.targetCents > 0) tr("Reached") else null
                         Text(listOfNotNull(where, pace).joinToString(" · "), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Goals.potShort(l, g).takeIf { it > 0 }?.let { Text(tr("%1\$s of it was spent from your savings", fmt.inCur(it, cur)), color = p.muted, fontSize = 12.sp) }
-                        val canMove = g.accountId == null || l.account(g.accountId) != null
+                        val canMove = !g.monthly && (g.accountId == null || l.account(g.accountId) != null)
                         if (canMove) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SmallButton(tr("+ Put in"), filled = true) { money = g to true }
                             SmallButton(tr("Take out"), filled = false) { money = g to false }
@@ -119,10 +119,12 @@ private fun DialogCard(content: @Composable androidx.compose.foundation.layout.C
 private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
     val p = P
     val d = vm.data
-    var name by remember { mutableStateOf(g?.name ?: "") }
+    var name by remember { mutableStateOf(g?.let { goalName(it) } ?: "") }
     var target by remember { mutableStateOf(g?.let { Money.toInput(it.targetCents) } ?: "") }
     var by by remember { mutableStateOf(g?.by) }
-    var linked by remember { mutableStateOf(g?.accountId != null) }
+    // 0 own pot, 1 follows an account, 2 every month
+    var mode by remember { mutableStateOf(if (g?.monthly == true) 2 else if (g?.accountId != null) 1 else 0) }
+    val linked = mode == 1
     val savers = d.accounts.filter { it.kind != AccountKind.CARD && (it.savings != SavingsMode.NONE || it.kind == AccountKind.DEPOT) }.ifEmpty { d.accounts.filter { it.kind != AccountKind.CARD } }
     var acct by remember { mutableStateOf(g?.accountId ?: savers.firstOrNull()?.id) }
     var color by remember { mutableStateOf(g?.color ?: GOAL_COLORS[d.goals.size % GOAL_COLORS.size]) }
@@ -136,7 +138,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
             val goalCur = if (linked) d.accounts.firstOrNull { it.id == acct }?.currency?.takeIf { it != d.settings.currency } else null
             InputField(target, { target = it }, tr("Target amount") + " (" + app.simplewallet.core.Currency.of(goalCur ?: d.settings.currency).symbol + ")", numeric = true, bg = p.surface)
             Gap(10.dp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (mode != 2) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("By (optional)"), color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 TextButtonSmall(by?.let { String.format("%02d.%02d.%d", it.dayOfMonth, it.monthValue, it.year) } ?: tr("Pick a date")) { pickDate = true }
                 if (by != null) TextButtonSmall("✕", p.muted) { by = null }
@@ -144,9 +146,13 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
             Gap(6.dp)
             Text(tr("How it fills"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
-            Segmented(listOf(false to tr("Own pot"), true to tr("Follows an account")), linked, { linked = it })
+            Segmented(listOf(0 to tr("Own pot"), 1 to tr("Follows an account"), 2 to tr("Every month")), mode, { mode = it })
             Gap(6.dp)
-            Text(if (linked) tr("Progress is that account's savings. Put in moves money there.") else tr("You give it part of the money you've saved. Nothing moves."), color = p.muted, fontSize = 12.sp)
+            Text(when (mode) {
+                1 -> tr("Progress is that account's savings. Put in moves money there.")
+                2 -> tr("Counts what you put aside or move to savings this month. Starts again each month.")
+                else -> tr("You give it part of the money you've saved. Nothing moves.")
+            }, color = p.muted, fontSize = 12.sp)
             if (linked) {
                 Gap(8.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,8 +175,11 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
                 TextButtonSmall(tr("Save"), if (ok) p.acc else p.muted) {
                     if (!ok) return@TextButtonSmall
                     val a = if (linked) acct else null
-                    if (g == null) vm.update { Goals.add(it, name, amount!!, by, a, color) }
-                    else vm.update { Goals.update(it, g.copy(name = name.trim(), targetCents = amount!!, by = by, accountId = a, color = color)) }
+                    val monthly = mode == 2
+                    // The default name stays untranslated in the data, so it follows the language.
+                    val saveName = if (monthly && name.trim() == tr(Goals.MONTHLY_NAME)) Goals.MONTHLY_NAME else name
+                    if (g == null) vm.update { Goals.add(it, saveName, amount!!, by, a, color, monthly) }
+                    else vm.update { Goals.update(it, g.copy(name = saveName.trim(), targetCents = amount!!, by = if (monthly) null else by, accountId = if (monthly) null else a, color = color, monthly = monthly)) }
                     onClose()
                 }
             }
@@ -232,3 +241,6 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
         }
     }
 }
+
+/** The goal's name; the one made from the old monthly savings goal follows the app language. */
+internal fun goalName(g: Goal): String = if (g.monthly && g.name == Goals.MONTHLY_NAME) tr(Goals.MONTHLY_NAME) else g.name

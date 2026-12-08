@@ -87,12 +87,14 @@ class Ui {
     var recurringForm by mutableStateOf<RecurringForm?>(null)
     var itemForm by mutableStateOf<ItemForm?>(null)
     var stockForm by mutableStateOf<StockForm?>(null)
+    /** One month for the whole Budget tab: the list, the donut and the calendar all follow it. */
     var budgetMonth by mutableStateOf<YearMonth?>(null)
     // Budget tab: List or Calendar, and where the calendar stands.
     var budgetView by mutableStateOf(0)
-    var chartMonth by mutableStateOf<YearMonth?>(null)
     var calMode by mutableStateOf(1)
-    var calMonth by mutableStateOf<YearMonth?>(null)
+    var calMonth: YearMonth?
+        get() = budgetMonth
+        set(v) { budgetMonth = v }
     var calDay by mutableStateOf<java.time.LocalDate?>(null)
     var calPicked by mutableStateOf<java.time.LocalDate?>(null)
     var calYear by mutableStateOf<Int?>(null)
@@ -256,7 +258,7 @@ private fun plus(ui: Ui, vm: WalletViewModel) {
     val s = vm.data.settings
     val acct = s.defaultAccountId
     when {
-        s.plusFollowsPage && (ui.page == Page.RECURRING || (ui.page == null && ui.tab == Tab.BUDGET && s.recurringInBudget)) ->
+        s.plusFollowsPage && ui.page == Page.RECURRING ->
             ui.recurringForm = RecurringForm.new(acct, vm.today)
         s.plusFollowsPage && ui.page == null && ui.tab == Tab.MONEY -> ui.itemForm = ItemForm.new(acct)
         else -> ui.entry = Entry.New(fromPlus = true)
