@@ -69,9 +69,9 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Settings", color = p.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        Text("Settings", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
 
         SectionLabel("Look")
         Card {
@@ -165,8 +165,8 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         SectionLabel("Money")
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                if (s.limitMode == LimitMode.KEEP) NavRow("Monthly budget", "Keep ${fmt.plain(s.keepCents)}", "You can spend what is above this", p.acc) { ui.entry = Entry.Limit }
-                else NavRow("Monthly budget", "Spend ${fmt.plain(s.monthlyLimitCents)}", "Recurring payments are not counted", p.acc) { ui.entry = Entry.Limit }
+                if (s.limitMode == LimitMode.KEEP) NavRow("Monthly budget", fmt.plain(s.keepCents), "Keep at least this · spend what is above", p.acc) { ui.entry = Entry.Limit }
+                else NavRow("Monthly budget", fmt.plain(s.monthlyLimitCents), "Spend up to this · recurring not counted", p.acc) { ui.entry = Entry.Limit }
                 Divider()
                 NavRow("Monthly savings goal", if (s.savingsGoalCents > 0) fmt.plain(s.savingsGoalCents) else "None") { ui.entry = Entry.Goal }
                 Divider()
@@ -174,7 +174,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Divider()
                 NavRow("Accounts", "${d.accounts.size}", "Rename, add, choose the default") { ui.page = Page.ACCOUNTS }
                 Divider()
-                NavRow("Recurring payments & income", "${d.recurring.size}", "Subscriptions, rent, paychecks") { openRecurring(ui, vm.data.settings) }
+                NavRow("Recurring & income", "${d.recurring.size}", "Subscriptions, rent, paychecks") { openRecurring(ui, vm.data.settings) }
             }
         }
 
@@ -242,7 +242,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 private val SETTINGS_ICONS = mapOf(
     "Show money owed to you" to "user", "Show account in Recent" to "eye",
     "Monthly budget" to "nav_budget", "Monthly savings goal" to "piggy", "Categories" to "grid", "Accounts" to "bank",
-    "Recurring payments & income" to "repeat", "Hide amounts" to "eyeOff", "+ fits the page you're on" to "plus",
+    "Recurring & income" to "repeat", "Hide amounts" to "eyeOff", "+ fits the page you're on" to "plus",
     "+ opens on the type you used last" to "repeat", "Recurring payments in the Budget tab" to "nav_budget",
     "Recognise category from text" to "sparkle", "Forget learned words" to "close", "Show hidden items" to "eye",
     "Back up" to "down", "Save backup elsewhere" to "move", "Send a backup" to "share", "Restore a backup" to "up"

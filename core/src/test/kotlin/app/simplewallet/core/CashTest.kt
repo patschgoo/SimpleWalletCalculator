@@ -18,7 +18,7 @@ class CashTest {
         assertEquals(15_100L, l.balance(cash))
         assertEquals(10_000L, l.savingsOf(cash))
         assertEquals(5_100L, l.free(cash))
-        // Moving one 20 € bill to savings changes the saved part, not the balance.
+        // Moving one 20\u00A0€ bill to savings changes the saved part, not the balance.
         d = Cash.move(d, cash, mapOf(2000 to 1, 1000 to 3), true, day)
         l = Ledger(d, day)
         assertEquals(15_100L, l.balance(cash))

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -92,11 +93,16 @@ class Ui {
     fun go(t: Tab) { tab = t; page = null }
 }
 
+private val AMOUNT = Regex("(≈\\u00A0)?[−+-]?\\d{1,3}(\\.\\d{3})*(,\\d{2})?\\u00A0€")
+
+/** With "Hide amounts" on, every amount in [text] becomes •••• €. */
+fun maskAmounts(text: String, hide: Boolean): String = if (hide) AMOUNT.replace(text, "••••\u00A0€") else text
+
 /** Formats money with the user's rounding and the hide-amounts switch. */
 class Fmt(private val s: Settings) {
     val hidden = s.hideAmounts
-    fun small(c: Cents): String = if (hidden) "•••• €" else Money.format(c, s.roundSmall)
-    fun big(c: Cents): String = if (hidden) "•••• €" else Money.format(c, s.roundBig)
+    fun small(c: Cents): String = if (hidden) "••••\u00A0€" else Money.format(c, s.roundSmall)
+    fun big(c: Cents): String = if (hidden) "••••\u00A0€" else Money.format(c, s.roundBig)
     /** Not affected by hiding (e.g. limits you set yourself). */
     fun plain(c: Cents): String = Money.format(c, s.roundSmall)
 }
@@ -123,12 +129,26 @@ fun WalletApp(vm: WalletViewModel) {
 
     // Plain text defaults: no extra letter spacing or tall line boxes from Material's body style.
     val base = androidx.compose.ui.text.TextStyle(fontFamily = Inter, fontSize = 16.sp, letterSpacing = 0.sp, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
-    val typography = androidx.compose.material3.Typography(bodyLarge = base, bodyMedium = base.copy(fontSize = 14.sp), bodySmall = base.copy(fontSize = 12.sp))
+    // Dialogs and the date picker use the other text styles, so they get Inter too.
+    val typography = androidx.compose.material3.Typography().let { t ->
+        fun androidx.compose.ui.text.TextStyle.inter() = copy(fontFamily = Inter, letterSpacing = 0.sp)
+        t.copy(
+            displayLarge = t.displayLarge.inter(), displayMedium = t.displayMedium.inter(), displaySmall = t.displaySmall.inter(),
+            headlineLarge = t.headlineLarge.inter(), headlineMedium = t.headlineMedium.inter(), headlineSmall = t.headlineSmall.inter().copy(fontWeight = FontWeight.SemiBold),
+            titleLarge = t.titleLarge.inter(), titleMedium = t.titleMedium.inter(), titleSmall = t.titleSmall.inter(),
+            labelLarge = t.labelLarge.inter().copy(fontWeight = FontWeight.SemiBold), labelMedium = t.labelMedium.inter(), labelSmall = t.labelSmall.inter(),
+            bodyLarge = base, bodyMedium = base.copy(fontSize = 14.sp), bodySmall = base.copy(fontSize = 12.sp)
+        )
+    }
     MaterialTheme(colorScheme = scheme, typography = typography) {
         CompositionLocalProvider(LocalPalette provides pal) {
             val fmt = Fmt(d.settings)
             if (!d.settings.setupDone) {
-                SetupScreen(vm)
+                // Messages (like "That file isn't a SimpleWallet backup") show on the first-start screen too.
+                Box(Modifier.fillMaxSize()) {
+                    SetupScreen(vm)
+                    ToastBar(vm, top = false)
+                }
                 return@CompositionLocalProvider
             }
             Box(Modifier.fillMaxSize().background(pal.bg)) {
@@ -159,7 +179,9 @@ fun WalletApp(vm: WalletViewModel) {
                 ItemFormSheet(vm, ui)
                 StockFormSheet(vm, ui)
                 EntrySheet(vm, ui, fmt)
-                ToastBar(vm)
+                // While a sheet is open, messages show at the top so they don't cover its buttons or the number pad.
+                val sheetOpen = ui.entry != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null
+                ToastBar(vm, top = sheetOpen)
             }
         }
     }
@@ -210,15 +232,17 @@ private fun androidx.compose.foundation.layout.RowScope.NavItem(label: String, i
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
     ) {
         LineIcon(icon, if (on) p.acc else p.muted, 22.dp)
-        Text(label, color = if (on) p.acc else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+        Text(label, color = if (on) p.acc else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun ToastBar(vm: WalletViewModel) {
+private fun ToastBar(vm: WalletViewModel, top: Boolean) {
     val p = P
     val t = vm.toast
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, bottom = 88.dp), contentAlignment = Alignment.BottomCenter) {
+    val place = if (top) Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = 16.dp, end = 16.dp, top = 8.dp)
+    else Modifier.windowInsetsPadding(WindowInsets.navigationBars).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 88.dp)
+    Box(Modifier.fillMaxSize().then(place), contentAlignment = if (top) Alignment.TopCenter else Alignment.BottomCenter) {
         AnimatedVisibility(t != null, enter = fadeIn(), exit = fadeOut()) {
             val shown = t ?: return@AnimatedVisibility
             Row(
@@ -226,9 +250,9 @@ private fun ToastBar(vm: WalletViewModel) {
                     .padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(shown.text, color = p.bg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(maskAmounts(shown.text, vm.data.settings.hideAmounts), color = p.bg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (shown.undo != null) {
-                    Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).tap { vm.undoToast() }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).tap { vm.undoToast() }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                         Text("Undo", color = p.bg.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }

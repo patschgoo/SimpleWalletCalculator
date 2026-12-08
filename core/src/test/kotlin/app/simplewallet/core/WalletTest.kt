@@ -11,21 +11,21 @@ import java.time.YearMonth
 
 class MoneyTest {
     @Test fun formatsGerman() {
-        assertEquals("12.277 €", Money.format(1_227_700))
-        assertEquals("12,49 €", Money.format(1249))
-        assertEquals("−8 €", Money.format(-800))
-        assertEquals("0 €", Money.format(0))
-        assertEquals("1.000.000,05 €", Money.format(100_000_005))
+        assertEquals("12.277\u00A0€", Money.format(1_227_700))
+        assertEquals("12,49\u00A0€", Money.format(1249))
+        assertEquals("−8\u00A0€", Money.format(-800))
+        assertEquals("0\u00A0€", Money.format(0))
+        assertEquals("1.000.000,05\u00A0€", Money.format(100_000_005))
     }
 
     @Test fun rounding() {
-        assertEquals("12 €", Money.format(1249, Rounding.EURO))
-        assertEquals("≈ 33.300 €", Money.format(3_328_456, Rounding.HUNDRED))
-        assertEquals("≈ 33.280 €", Money.format(3_328_456, Rounding.TEN))
-        assertEquals("38 €", Money.format(3_800, Rounding.HUNDRED))
-        assertEquals("900 €", Money.format(90_000, Rounding.HUNDRED))
-        assertEquals("1.200 €", Money.format(120_000, Rounding.HUNDRED))
-        assertEquals("≈ −1.200 €", Money.format(-123_000, Rounding.HUNDRED))
+        assertEquals("12\u00A0€", Money.format(1249, Rounding.EURO))
+        assertEquals("≈\u00A033.300\u00A0€", Money.format(3_328_456, Rounding.HUNDRED))
+        assertEquals("≈\u00A033.280\u00A0€", Money.format(3_328_456, Rounding.TEN))
+        assertEquals("38\u00A0€", Money.format(3_800, Rounding.HUNDRED))
+        assertEquals("900\u00A0€", Money.format(90_000, Rounding.HUNDRED))
+        assertEquals("1.200\u00A0€", Money.format(120_000, Rounding.HUNDRED))
+        assertEquals("≈\u00A0−1.200\u00A0€", Money.format(-123_000, Rounding.HUNDRED))
     }
 
     @Test fun parsesAndPresses() {

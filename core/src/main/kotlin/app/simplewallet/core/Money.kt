@@ -4,7 +4,8 @@ import kotlin.math.abs
 
 object Money {
     /**
-     * German format: 12.277,50 €. Whole amounts drop the cents (12 €).
+     * German format: 12.277,50 €, with no-break spaces so a line never splits the number from "€" or "≈".
+     * Whole amounts drop the cents (12 €).
      * Rounding TEN/HUNDRED marks a changed value with "≈" and leaves amounts below
      * ten steps (e.g. under 1.000 € for HUNDRED) at whole euros, so small balances never show 0.
      */
@@ -30,11 +31,11 @@ object Money {
         val euros = v / 100
         val rest = v % 100
         val sb = StringBuilder()
-        if (approx) sb.append("≈ ")
+        if (approx) sb.append("≈\u00A0")
         if (cents < 0 && v != 0L) sb.append('−')
         sb.append(group(euros))
         if (showCents) sb.append(',').append(rest.toString().padStart(2, '0'))
-        sb.append(" €")
+        sb.append("\u00A0€")
         return sb.toString()
     }
 

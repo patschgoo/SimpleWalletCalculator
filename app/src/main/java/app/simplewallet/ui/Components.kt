@@ -40,6 +40,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -66,6 +67,19 @@ fun num(size: TextUnit, weight: FontWeight = FontWeight.SemiBold, color: Color =
     TextStyle(fontFamily = Inter, fontSize = size, fontWeight = weight, color = color, fontFeatureSettings = "tnum", letterSpacing = 0.sp)
 
 fun Modifier.tap(onClick: () -> Unit): Modifier = this.clickable(onClick = onClick)
+
+/** Reserves a 48 dp finger-sized area around something drawn smaller. */
+fun Modifier.touch48(): Modifier = this.minimumInteractiveComponentSize()
+
+/**
+ * Font size for a big amount: [max] while the text has at most [fits] characters,
+ * then smaller in steps so it stays on one line (never below 60 %).
+ */
+fun fitSize(text: String, max: TextUnit, fits: Int): TextUnit {
+    if (text.length <= fits) return max
+    val f = (fits.toFloat() / text.length).coerceAtLeast(0.6f)
+    return (max.value * f).sp
+}
 
 @Composable
 fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
@@ -109,8 +123,7 @@ fun LetterChip(letter: String, bg: Color, fg: Color, size: Dp = 40.dp) {
 @Composable
 fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, height: Dp = 44.dp, fontSize: TextUnit = 13.sp, onSheet: Boolean = false) {
     val p = P
-    // Light: white segment with a soft shadow on a grey track. Dark: darker segment on a lighter track.
-    val track = if (onSheet && !p.dark) p.surface2 else p.surface2
+    val track = p.surface2
     val selBg = p.accSoft
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(track).padding(4.dp),
@@ -154,7 +167,7 @@ fun ToggleRow(label: String, sub: String?, on: Boolean, onFlip: () -> Unit, modi
         RowIcon(label)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            if (sub != null) Text(sub, color = P.muted, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (sub != null) Text(sub, color = P.muted, fontSize = 13.sp, lineHeight = 17.sp)
         }
         Switch(on)
     }
@@ -162,13 +175,13 @@ fun ToggleRow(label: String, sub: String?, on: Boolean, onFlip: () -> Unit, modi
 
 @Composable
 fun NavRow(label: String, value: String = "", sub: String? = null, valueColor: Color = P.muted, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().tap(onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (LocalRowIcons.current.containsKey(label)) { RowIcon(label); Spacer(Modifier.width(4.dp)) }
+    Row(Modifier.fillMaxWidth().tap(onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        RowIcon(label)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             if (sub != null) Text(sub, color = P.muted, fontSize = 12.sp)
         }
-        if (value.isNotEmpty()) Text(value, style = num(15.sp, FontWeight.SemiBold, valueColor))
+        if (value.isNotEmpty()) Text(value, style = num(15.sp, FontWeight.SemiBold, valueColor), maxLines = 1, softWrap = false)
         LineIcon("chevron", P.muted, 16.dp)
     }
 }
@@ -182,40 +195,43 @@ fun Divider() {
 fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
     val p = P
     Box(
-        Modifier.height(36.dp).clip(CircleShape)
+        Modifier.touch48().height(36.dp).clip(CircleShape)
             .background(if (on) p.accSoft else Color.Transparent)
             .then(if (on) Modifier else Modifier.border(1.dp, p.line, CircleShape))
             .tap(onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (on) p.acc else p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(text, color = if (on) p.acc else p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-fun BigButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, bg: Color = P.acc, fg: Color = P.accInk, onClick: () -> Unit) {
+fun BigButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, bg: Color = P.acc, fg: Color = P.accInk, sub: String? = null, onClick: () -> Unit) {
     val p = P
-    Box(
+    val ink = if (enabled) fg else p.muted
+    Column(
         modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp))
             .background(if (enabled) bg else p.surface2)
-            .then(if (enabled) Modifier.tap(onClick) else Modifier),
-        contentAlignment = Alignment.Center
+            .then(if (enabled) Modifier.tap(onClick) else Modifier)
+            .padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)
     ) {
-        Text(text, color = if (enabled) fg else p.muted, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(text, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (sub != null) Text(sub, color = ink.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-fun SoftButton(text: String, modifier: Modifier = Modifier, bg: Color = P.surface2, fg: Color = P.text, height: Dp = 44.dp, onClick: () -> Unit) {
-    Box(modifier.height(height).clip(RoundedCornerShape(12.dp)).background(bg).tap(onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+fun SoftButton(text: String, modifier: Modifier = Modifier, bg: Color = P.surface2, fg: Color = P.text, height: Dp = 48.dp, onClick: () -> Unit) {
+    Box(modifier.touch48().height(height).clip(RoundedCornerShape(12.dp)).background(bg).tap(onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 fun IconButtonBox(icon: String, description: String, bg: Color = P.surface, tint: Color = P.text, size: Dp = 48.dp, onClick: () -> Unit) {
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(bg).tap(onClick)
+        Modifier.touch48().size(size).clip(RoundedCornerShape(14.dp)).background(bg).tap(onClick)
             .then(Modifier.semanticsLabel(description)),
         contentAlignment = Alignment.Center
     ) { LineIcon(icon, tint, 20.dp) }
@@ -253,13 +269,15 @@ fun InputField(
 /**
  * A sheet that slides up from the bottom over a dimmed screen.
  * [full] makes it reach almost to the top (used for the entry keypad).
+ * [dim] darkens the screen behind it; off when it opens on top of another sheet.
  */
 @Composable
-fun Sheet(visible: Boolean, onClose: () -> Unit, full: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(visible: Boolean, onClose: () -> Unit, full: Boolean = false, dim: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val p = P
     if (visible) BackHandler(onBack = onClose)
     AnimatedVisibility(visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
-        Box(Modifier.fillMaxSize().background(p.scrim).clickable(interactionSource = MutableInteractionSource(), indication = null, onClick = onClose))
+        // [dim] is off when another sheet is already open below, so the screen isn't darkened twice.
+        Box(Modifier.fillMaxSize().background(if (dim) p.scrim else Color.Transparent).clickable(interactionSource = MutableInteractionSource(), indication = null, onClick = onClose))
     }
     AnimatedVisibility(
         visible,

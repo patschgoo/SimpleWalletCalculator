@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -61,9 +63,9 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Budget", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Row(Modifier.clip(CircleShape).background(p.surface), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).alpha(if (idx > 0) 1f else 0.3f).tap { if (idx > 0) ui.budgetMonth = months[idx - 1] }.semanticsLabel("Earlier month"), contentAlignment = Alignment.Center) { LineIcon("back", p.text, 16.dp) }
-                Text(if (month.year == current.year) monthName(month) else "${monthName(month)} ${month.year}", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 80.dp))
-                Box(Modifier.size(40.dp).alpha(if (!isNow) 1f else 0.3f).tap { if (!isNow) ui.budgetMonth = months[idx + 1] }.semanticsLabel("Later month"), contentAlignment = Alignment.Center) { LineIcon("chevron", p.text, 16.dp) }
+                Box(Modifier.size(48.dp).alpha(if (idx > 0) 1f else 0.3f).tap { if (idx > 0) ui.budgetMonth = months[idx - 1] }.semanticsLabel("Earlier month"), contentAlignment = Alignment.Center) { LineIcon("back", p.text, 16.dp) }
+                Text(if (month.year == current.year) monthName(month) else "${monthName(month)} ${month.year}", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(112.dp))
+                Box(Modifier.size(48.dp).alpha(if (!isNow) 1f else 0.3f).tap { if (!isNow) ui.budgetMonth = months[idx + 1] }.semanticsLabel("Later month"), contentAlignment = Alignment.Center) { LineIcon("chevron", p.text, 16.dp) }
             }
         }
 
@@ -72,9 +74,9 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Text("${monthName(month)} is closed · read only", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Gap(10.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat("Spent", fmt.small(st.spentCents), p.text, Modifier.weight(1f), 16.sp)
-                    Stat("Limit", fmt.plain(st.limitCents), p.text, Modifier.weight(1f), 16.sp)
-                    Stat("Saved", fmt.small(st.savedCents), p.pos, Modifier.weight(1f), 16.sp)
+                    Stat("Spent", fmt.small(st.spentCents), p.text, Modifier.weight(1f), 14.sp)
+                    Stat("Limit", fmt.plain(st.limitCents), p.text, Modifier.weight(1f), 14.sp)
+                    Stat("Saved", fmt.small(st.savedCents), p.pos, Modifier.weight(1f), 14.sp)
                 }
                 Gap(10.dp)
                 val diff = st.leftCents
@@ -115,11 +117,10 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 IconButtonBox("pencil", "Change the limit", bg = if (over) Color.Transparent else p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
             }
             val big = fmt.small(if (over) -st.leftCents else st.leftCents)
-            Text(big, style = num(if (big.length <= 9) 40.sp else 34.sp, FontWeight.SemiBold, if (over) p.warn else p.text), maxLines = 1)
+            Text(big, style = num(fitSize(big, 40.sp, 10), FontWeight.SemiBold, if (over) p.warn else p.text), maxLines = 1, softWrap = false)
             Gap(14.dp)
-            if (over) Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(p.track)) {
-                Box(Modifier.size(12.dp).clip(CircleShape).background(p.warn))
-            } else ProgressBar(drain, p.acc, p.track, height = 12.dp)
+            if (over) Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).border(2.dp, p.warn, CircleShape))
+            else ProgressBar(drain, p.acc, p.track, height = 12.dp)
             Gap(10.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Spent ", color = p.muted, fontSize = 14.sp)
@@ -134,12 +135,12 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card(onClick = { ui.entry = Entry.Goal }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip("piggy", p.posSoft, p.pos, 32.dp, 18.dp, 10.dp)
-                Text("Saved this month", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(fmt.small(st.savedCents) + if (goal > 0) " of ${fmt.plain(goal)}" else "", style = num(14.sp, FontWeight.SemiBold, p.text))
+                Text("Saved this month", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(fmt.small(st.savedCents), style = num(14.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
             }
             if (goal > 0) { Gap(12.dp); ProgressBar(st.savedCents.toFloat() / goal, p.pos, p.track, height = 4.dp) }
             Gap(8.dp)
-            Text(if (goal > 0) "Counts money you put aside or move to a savings account." else "Counts money you put aside or move to a savings account. Tap to set a goal.", color = p.muted, fontSize = 12.sp)
+            Text(if (goal > 0) "Goal ${fmt.plain(goal)} · counts money you put aside or move to a savings account." else "Counts money you put aside or move to a savings account. Tap to set a goal.", color = p.muted, fontSize = 12.sp)
         }
 
         // Recurring, outside the limit: the whole list here, or a link to its own page.
@@ -176,7 +177,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 private fun Stat(label: String, value: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.TextUnit = 18.sp) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, color = P.muted, fontSize = 12.sp)
-        Text(value, style = num(size, FontWeight.SemiBold, color), maxLines = 1)
+        Text(value, style = num(size, FontWeight.SemiBold, color), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -192,20 +193,24 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt) {
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Chip(c.category.icon, col.copy(alpha = if (p.dark) 0.18f else 0.12f), col)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(c.category.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            // The name gets the whole top line; "left" or "over" sits in the line under the bar.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(c.category.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (near) Box(Modifier.size(7.dp).clip(CircleShape).background(p.warn))
+                if (lim == 0L) Text(fmt.small(sp), style = num(15.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
+            }
+            if (lim > 0) {
+                ProgressBar(w, if (over) p.warn else col, p.track, height = 8.dp)
                 val note = when {
-                    lim == 0L -> fmt.small(sp)
                     over -> fmt.small(sp - lim) + " over"
                     sp == 0L -> "Nothing yet"
                     else -> fmt.small(lim - sp) + " left"
                 }
-                if (near) Box(Modifier.padding(end = 6.dp).size(7.dp).clip(CircleShape).background(p.warn))
-                Text(note, style = num(15.sp, FontWeight.SemiBold, if (over) p.warn else p.text))
-            }
-            if (lim > 0) {
-                ProgressBar(w, if (over) p.warn else col, p.track, height = 8.dp)
-                Text("${fmt.small(sp)} of ${fmt.plain(lim)}", color = p.muted, fontSize = 13.sp)
+                Text(androidx.compose.ui.text.buildAnnotatedString {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = if (over) p.warn else p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
+                    append(note); pop()
+                    if (sp > 0) append(" · ${fmt.small(sp)} of ${fmt.plain(lim)}") else append(" · limit ${fmt.plain(lim)}")
+                }, color = p.muted, fontSize = 13.sp)
             } else {
                 Text("No limit", color = p.muted, fontSize = 13.sp)
             }
