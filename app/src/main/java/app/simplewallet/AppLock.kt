@@ -43,9 +43,9 @@ class AppLock(ctx: Context) {
     }
 
     fun turnOff() { prefs.edit().putBoolean("on", false).remove("hash").remove("salt").apply(); on = false; locked = false }
-    fun setBio(v: Boolean) { prefs.edit().putBoolean("bio", v).apply(); useBio = v }
-    fun setAfter(v: Int) { prefs.edit().putInt("after", v).apply(); afterSec = v }
-    fun setHideRecents(v: Boolean) { prefs.edit().putBoolean("secure", v).apply(); hideRecents = v }
+    fun changeBio(v: Boolean) { prefs.edit().putBoolean("bio", v).apply(); useBio = v }
+    fun changeAfter(v: Int) { prefs.edit().putInt("after", v).apply(); afterSec = v }
+    fun changeHideRecents(v: Boolean) { prefs.edit().putBoolean("secure", v).apply(); hideRecents = v }
 
     /** True when [pin] is right; unlocks. */
     fun tryPin(pin: String): Boolean {

@@ -372,14 +372,14 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (lock.on) { lock.turnOff(); act?.applySecure(); vm.showToast(tr("App lock is off")) } else pinSetup = true
             })
             if (lock.on) {
-                if (act?.canUseBiometric() == true) ToggleRow(tr("Fingerprint or face"), tr("The PIN still works when it doesn't."), lock.useBio, { lock.setBio(!lock.useBio) })
+                if (act?.canUseBiometric() == true) ToggleRow(tr("Fingerprint or face"), tr("The PIN still works when it doesn't."), lock.useBio, { lock.changeBio(!lock.useBio) })
                 Gap(6.dp)
                 Text(tr("Lock after"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
-                Segmented(listOf(0 to tr("Right away"), 60 to tr("1 min"), 300 to tr("5 min")), lock.afterSec, { v -> lock.setAfter(v) })
+                Segmented(listOf(0 to tr("Right away"), 60 to tr("1 min"), 300 to tr("5 min")), lock.afterSec, { v -> lock.changeAfter(v) })
                 Gap(6.dp)
                 Text(tr("How long you can be in another app before it asks again."), color = p.muted, fontSize = 12.sp)
-                ToggleRow(tr("Hide content in recent apps"), tr("Blank preview in the app switcher; screenshots are blocked too."), lock.hideRecents, { lock.setHideRecents(!lock.hideRecents); act?.applySecure() })
+                ToggleRow(tr("Hide content in recent apps"), tr("Blank preview in the app switcher; screenshots are blocked too."), lock.hideRecents, { lock.changeHideRecents(!lock.hideRecents); act?.applySecure() })
                 NavRow(tr("Change PIN")) { pinSetup = true }
                 Text(tr("Forgot the PIN? Your phone's screen lock opens the app and turns the lock off. Nothing is deleted."), color = p.muted, fontSize = 12.sp)
             }
