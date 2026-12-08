@@ -47,11 +47,6 @@ private class CalColors(val out: Color, val inn: Color) {
     val comingIn = inn.copy(alpha = 0.6f)
 }
 
-/** Short whole amount for the small day cells, e.g. 1.800. */
-private fun shortAmount(c: Cents, hidden: Boolean): String =
-    if (hidden) "••" else app.simplewallet.core.Money.format(c, app.simplewallet.core.Rounding.EURO)
-        .replace(app.simplewallet.core.Money.currency.symbol, "").replace('\u00A0', ' ').trim()
-
 /** Past spending and income, and what is still coming, by day, month and year (Budget › Calendar). */
 @Composable
 fun MoneyCalendarView(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
@@ -133,7 +128,7 @@ private fun MonthView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, toda
                     val n = r * 7 + c - lead + 1
                     if (n < 1 || n > m.lengthOfMonth()) { Box(Modifier.weight(1f)); continue }
                     val date = m.atDay(n)
-                    DayCell(date, days[date], date == today, date == ui.calPicked, fmt.hidden, col, Modifier.weight(1f)) {
+                    DayCell(date, days[date], date == today, date == ui.calPicked, fmt, col, Modifier.weight(1f)) {
                         ui.calPicked = if (ui.calPicked == date) null else date
                     }
                 }
@@ -148,7 +143,7 @@ private fun MonthView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, toda
 }
 
 @Composable
-private fun DayCell(date: LocalDate, s: CalSum?, isToday: Boolean, picked: Boolean, hidden: Boolean, col: CalColors, modifier: Modifier, onClick: () -> Unit) {
+private fun DayCell(date: LocalDate, s: CalSum?, isToday: Boolean, picked: Boolean, fmt: Fmt, col: CalColors, modifier: Modifier, onClick: () -> Unit) {
     val p = P
     val shape = RoundedCornerShape(8.dp)
     Column(
@@ -160,10 +155,10 @@ private fun DayCell(date: LocalDate, s: CalSum?, isToday: Boolean, picked: Boole
         Text("${date.dayOfMonth}", color = if (isToday) p.acc else p.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         if (s != null) {
             val lines = listOfNotNull(
-                s.spent.takeIf { it > 0 }?.let { "−" + shortAmount(it, hidden) to col.out },
-                s.received.takeIf { it > 0 }?.let { "+" + shortAmount(it, hidden) to col.inn },
-                s.comingOut.takeIf { it > 0 }?.let { shortAmount(it, hidden) to col.comingOut },
-                s.comingIn.takeIf { it > 0 }?.let { "+" + shortAmount(it, hidden) to col.comingIn }
+                s.spent.takeIf { it > 0 }?.let { "−" + fmt.short(it) to col.out },
+                s.received.takeIf { it > 0 }?.let { "+" + fmt.short(it) to col.inn },
+                s.comingOut.takeIf { it > 0 }?.let { fmt.short(it) to col.comingOut },
+                s.comingIn.takeIf { it > 0 }?.let { "+" + fmt.short(it) to col.comingIn }
             ).take(2)
             lines.forEach { (t, c) -> Text(t, style = num(9.5.sp, FontWeight.SemiBold, c), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
         }
@@ -267,9 +262,9 @@ private fun MonthTile(m: YearMonth, s: CalSum, now: Boolean, fmt: Fmt, col: CalC
         Text(m.month.getDisplayName(TextStyle.SHORT, appLocale()), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         @Composable fun line(t: String, c: Color, size: TextUnit = 13.sp) = Text(t, style = num(size, FontWeight.SemiBold, c), maxLines = 1, softWrap = false)
         if (s.isEmpty) line("–", p.muted)
-        if (s.spent > 0) line("−" + shortAmount(s.spent, fmt.hidden), col.out)
-        if (s.comingOut > 0) line(shortAmount(s.comingOut, fmt.hidden), col.comingOut, 12.sp)
-        if (s.received + s.comingIn > 0) line("+" + shortAmount(s.received + s.comingIn, fmt.hidden), if (s.comingIn > s.received) col.comingIn else col.inn, 12.sp)
+        if (s.spent > 0) line("−" + fmt.short(s.spent), col.out)
+        if (s.comingOut > 0) line(fmt.short(s.comingOut), col.comingOut, 12.sp)
+        if (s.received + s.comingIn > 0) line("+" + fmt.short(s.received + s.comingIn), if (s.comingIn > s.received) col.comingIn else col.inn, 12.sp)
     }
 }
 

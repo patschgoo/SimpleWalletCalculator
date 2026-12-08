@@ -57,4 +57,36 @@ class GoalsTest {
         val back = WalletJson.read(WalletJson.write(d), day)
         assertEquals(d.goals, back.goals)
     }
+
+    @Test fun goalOnAYenAccountCountsInYen() {
+        var d = setUp()
+        d = d.copy(settings = d.settings.copy(rates = mapOf("JPY" to 160.0)))
+        d = Ops.addAccount(d, "Cash ¥", AccountKind.CASH, SavingsMode.WHOLE, "JPY")
+        d = Ops.addAccount(d, "Suica", AccountKind.CASH, SavingsMode.WHOLE, "JPY")
+        val cash = d.accounts.first { it.name == "Cash ¥" }.id
+        val suica = d.accounts.first { it.name == "Suica" }.id
+        d = Ops.addTx(d, Ops.nativeTx(d, TxKind.IN, 3_000_000, "Exchange", suica, day)).first // ¥30.000
+        d = Goals.add(d, "Tokyo", 5_000_000, null, cash, 0) // ¥50.000
+        val g = d.goals[0]
+        var l = Ledger(d, day)
+        assertEquals("JPY", Goals.currencyOf(l, g))
+        assertEquals(0L, Goals.progress(l, g))
+        assertEquals(listOf(suica), Goals.sources(d, g).map { it.id })
+        d = Goals.putIn(d, g.id, 2_000_000, suica, day) // ¥20.000 from Suica
+        l = Ledger(d, day)
+        assertEquals(2_000_000L, Goals.progress(l, d.goals[0]))
+        assertEquals(1_000_000L, l.nativeBalance(suica))
+        // In the main currency that is 125 €.
+        assertEquals(12_500L, l.balance(cash))
+        d = Goals.takeOut(d, g.id, 500_000, suica, day)
+        assertEquals(1_500_000L, Goals.progress(Ledger(d, day), d.goals[0]))
+    }
+
+    @Test fun calendarConvertsForeignRecurring() {
+        var d = setUp()
+        d = d.copy(settings = d.settings.copy(rates = mapOf("USD" to 1.25)),
+            recurring = listOf(Recurring("r", "Cloud", 1_000, 1, RepeatUnit.MONTH, LocalDate.of(2026, 12, 20), d.accounts[0].id, 0, startDate = LocalDate.of(2026, 1, 20), currency = "USD")))
+        val days = MoneyCalendar(Ledger(d, day)).days(java.time.YearMonth.of(2026, 12))
+        assertEquals(800L, days[LocalDate.of(2026, 12, 20)]!!.comingOut) // $10 = 8 €
+    }
 }

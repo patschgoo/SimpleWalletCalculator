@@ -8,8 +8,24 @@ import kotlin.math.min
 
 /** Savings goals: a pot of your savings, or following an account. */
 object Goals {
-    /** How far a goal is: the pot, or the linked account's savings (0 if that account is gone). */
-    fun progress(l: Ledger, g: Goal): Cents = g.accountId?.let { id -> if (l.account(id) != null) l.savingsOf(id) else 0 } ?: g.potCents
+    /**
+     * The currency a goal counts in: a goal following an account kept in another currency (e.g. yen cash)
+     * counts, targets and fills in that currency; everything else in the main currency (null).
+     */
+    fun currencyOf(l: Ledger, g: Goal): String? = g.accountId?.let { l.curOf(l.account(it)) }
+
+    /** How far a goal is, in [currencyOf]: the pot, or the linked account's savings (0 if that account is gone). */
+    fun progress(l: Ledger, g: Goal): Cents {
+        val id = g.accountId ?: return g.potCents
+        val a = l.account(id) ?: return 0
+        if (l.curOf(a) == null) return l.savingsOf(id)
+        val bal = l.nativeBalance(id)
+        return when (a.savings) {
+            SavingsMode.WHOLE -> max(0, bal)
+            SavingsMode.PART -> max(0, min(l.nativeSavedPart(id), bal))
+            SavingsMode.NONE -> 0
+        }
+    }
 
     /** Savings not given to any pot yet: what Put in can still use for pots. */
     fun potRoom(l: Ledger): Cents = max(0, l.savingsTotal - l.data.goals.filter { it.accountId == null }.sumOf { it.potCents })
@@ -40,8 +56,8 @@ object Goals {
 
     /**
      * Put money into a goal. Pot: up to [potRoom] of your savings is set aside for it (nothing moves).
-     * Linked: moves [amount] from [fromId] to the goal's account (none = money already there), and in an
-     * everyday account also puts it aside as saved.
+     * Linked: moves [amount] (in [currencyOf]) from [fromId] to the goal's account (none = money already there),
+     * and in an everyday account also puts it aside as saved.
      */
     fun putIn(d: WalletData, goalId: String, amount: Cents, fromId: String?, date: LocalDate): WalletData {
         val g = d.goals.firstOrNull { it.id == goalId } ?: return d
@@ -53,7 +69,7 @@ object Goals {
         }
         val acct = d.accounts.firstOrNull { it.id == linked } ?: return d
         var out = d
-        if (fromId != null && fromId != linked) out = Ops.addTx(out, Tx(0, TxKind.MOVE, amount, g.name, fromId, date, toAccountId = linked, sourceId = g.id)).first
+        if (fromId != null && fromId != linked) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, amount, g.name, linked, date).copy(accountId = fromId, toAccountId = linked, sourceId = g.id)).first
         if (acct.savings == SavingsMode.PART) out = Ops.putAside(out, linked, amount, date)
         return out
     }
@@ -66,8 +82,8 @@ object Goals {
         if (linked == null) return d.copy(goals = d.goals.map { if (it.id == goalId) it.copy(potCents = max(0, it.potCents - amount)) else it })
         val acct = d.accounts.firstOrNull { it.id == linked } ?: return d
         var out = d
-        if (acct.savings == SavingsMode.PART) out = Ops.putAside(out, linked, -min(amount, Ledger(out, date).savingsOf(linked)), date)
-        if (toId != null && toId != linked) out = Ops.addTx(out, Tx(0, TxKind.MOVE, amount, g.name, linked, date, toAccountId = toId, sourceId = g.id)).first
+        if (acct.savings == SavingsMode.PART) out = Ops.putAside(out, linked, -min(amount, Ops.asideRoom(out, linked).second), date)
+        if (toId != null && toId != linked) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, amount, g.name, linked, date).copy(toAccountId = toId, sourceId = g.id)).first
         return out
     }
 }
