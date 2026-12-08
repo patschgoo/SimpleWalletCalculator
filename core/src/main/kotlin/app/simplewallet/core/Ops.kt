@@ -381,6 +381,7 @@ object Ops {
                 currency = code, rates = rates, ratesDate = if (rates.isEmpty()) null else s.ratesDate,
                 currencies = s.currencies - code + old,
                 lastForeign = s.lastForeign?.takeIf { it != code }, tripCurrency = trip,
+                plusFixed = s.plusFixed?.takeIf { it != code }, lastPicked = s.lastPicked?.takeIf { it != code },
                 showIn = s.showIn?.takeIf { it != code },
                 monthlyLimitCents = conv(s.monthlyLimitCents), keepCents = conv(s.keepCents), savingsGoalCents = conv(s.savingsGoalCents),
                 travelSavingsStart = conv(s.travelSavingsStart), lastSaveCents = conv(s.lastSaveCents),
