@@ -31,10 +31,17 @@ class AppLock(ctx: Context) {
         private set
 
     private var leftAt = 0L
-    private var wrong = 0
-    /** After 5 wrong PINs: no tries until this time (elapsed ms). */
-    var waitUntil by mutableStateOf(0L)
+    /** Wrong PINs in a row; kept across restarts, so closing the app doesn't reset the wait. */
+    private var wrong = prefs.getInt("wrong", 0)
+    /** After 5 wrong PINs: no tries until this time (elapsed ms). Saved as clock time, so it survives a restart. */
+    var waitUntil by mutableStateOf(
+        (prefs.getLong("waitWall", 0L) - System.currentTimeMillis()).takeIf { it > 0 }?.let { SystemClock.elapsedRealtime() + it } ?: 0L
+    )
         private set
+    /** How long the current wait is, in seconds. */
+    val waitSeconds: Int get() = waitFor(prefs.getInt("rounds", 1))
+
+    private fun waitFor(round: Int): Int = when { round <= 1 -> 30; round == 2 -> 60; round == 3 -> 300; else -> 900 }
 
     fun setPin(pin: String) {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
@@ -42,7 +49,10 @@ class AppLock(ctx: Context) {
         on = true
     }
 
-    fun turnOff() { prefs.edit().putBoolean("on", false).remove("hash").remove("salt").apply(); on = false; locked = false }
+    fun turnOff() { prefs.edit().putBoolean("on", false).remove("hash").remove("salt").remove("wrong").remove("rounds").remove("waitWall").apply(); on = false; locked = false; waitUntil = 0L; wrong = 0 }
+
+    /** Checks [pin] without changing whether the app is locked (for Settings changes). */
+    fun checkPin(pin: String): Boolean { val was = locked; val ok = tryPin(pin); if (ok) locked = was; return ok }
     fun changeBio(v: Boolean) { prefs.edit().putBoolean("bio", v).apply(); useBio = v }
     fun changeAfter(v: Int) { prefs.edit().putInt("after", v).apply(); afterSec = v }
     fun changeHideRecents(v: Boolean) { prefs.edit().putBoolean("secure", v).apply(); hideRecents = v }
@@ -53,18 +63,40 @@ class AppLock(ctx: Context) {
         val salt = prefs.getString("salt", null)?.let { unb64(it) } ?: return false
         val want = prefs.getString("hash", null)?.let { unb64(it) } ?: return false
         val ok = MessageDigest.isEqual(hash(pin, salt), want)
-        if (ok) { wrong = 0; unlock() } else if (++wrong >= 5) { wrong = 0; waitUntil = SystemClock.elapsedRealtime() + 30_000 }
+        if (ok) {
+            wrong = 0; prefs.edit().putInt("wrong", 0).putInt("rounds", 0).remove("waitWall").apply(); unlock()
+        } else if (++wrong >= 5) {
+            // Every round of 5 wrong tries waits longer: 30 s, 1 min, 5 min, then 15 min.
+            wrong = 0
+            val round = prefs.getInt("rounds", 0) + 1
+            val ms = waitFor(round) * 1000L
+            waitUntil = SystemClock.elapsedRealtime() + ms
+            prefs.edit().putInt("wrong", 0).putInt("rounds", round).putLong("waitWall", System.currentTimeMillis() + ms).apply()
+        } else prefs.edit().putInt("wrong", wrong).apply()
         return ok
     }
 
     fun unlock() { locked = false; leftAt = 0 }
 
+    /** Set just before the app itself opens a file picker, share sheet or permission box. */
+    private var ownScreen = false
+    private var graceSec = 0
+
+    /** The app opens one of Android's own screens (file picker, share, installer…): don't lock on the way back. */
+    fun openingOwnScreen() { ownScreen = true }
+
     /** The app went to the background. */
-    fun left() { if (!locked) leftAt = SystemClock.elapsedRealtime() }
+    fun left() {
+        if (locked) return
+        leftAt = SystemClock.elapsedRealtime()
+        // Up to 10 minutes in a picker the app opened itself; longer than that locks as usual.
+        graceSec = if (ownScreen) maxOf(afterSec, 600) else afterSec
+        ownScreen = false
+    }
 
     /** The app came back: lock again when it was away long enough. */
     fun cameBack() {
-        if (on && !locked && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt >= afterSec * 1000L) locked = true
+        if (on && !locked && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt >= graceSec * 1000L) locked = true
     }
 
     private fun hash(pin: String, salt: ByteArray): ByteArray =

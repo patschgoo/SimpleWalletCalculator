@@ -291,7 +291,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (travel) Box(Modifier.touch48().heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap {
                 val spent = Ledger(vm.data, today).tripSpent
                 val (next, used) = Ops.setTravel(vm.data, false, today)
-                vm.update(tr("Travel mode off · trip spending %1\$s", Money.format(spent)) + (if (used > 0) tr(" · used %1\$s of savings", Money.format(used)) else tr(" · savings locked again"))) { next }
+                vm.update(tr("Travel mode off · trip spending %1\$s", fmt.plain(spent)) + (if (used > 0) tr(" · used %1\$s of savings", fmt.plain(used)) else tr(" · savings locked again"))) { next }
             }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                 Text(tr("Turn off"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             } else IconButtonBox("pencil", tr("Change the limit"), bg = p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }

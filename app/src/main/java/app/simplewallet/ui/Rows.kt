@@ -108,8 +108,33 @@ fun TxRow(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, onClick
     }
 }
 
+/**
+ * Names the app gives entries itself are stored in English ("Lent to Anna", "Balance corrected") and shown in the
+ * app's language, so switching the language changes them too.
+ */
+fun sysTitle(title: String): String {
+    fun after(prefix: String) = title.takeIf { it.startsWith(prefix) && it.length > prefix.length }?.removePrefix(prefix)
+    fun before(suffix: String) = title.takeIf { it.endsWith(suffix) && it.length > suffix.length }?.removeSuffix(suffix)
+    return when (title) {
+        "Balance corrected" -> tr("Balance corrected")
+        "Put aside" -> trAs("entry.putAside", "Put aside")
+        "Taken from savings" -> tr("Taken from savings")
+        "Cash put aside" -> tr("Cash put aside")
+        "Cash taken from savings" -> tr("Cash taken from savings")
+        else -> after("Lent to ")?.let { tr("Lent to %1\$s", it) }
+            ?: after("Saved from ")?.let { tr("Saved from %1\$s", if (it == "income") tr("income") else it) }
+            ?: before(" paid back part")?.let { tr("%1\$s paid back part", it) }
+            ?: before(" paid back")?.let { tr("%1\$s paid back", it) }
+            ?: before(" paid off")?.let { tr("%1\$s paid off", it) }
+            ?: title
+    }
+}
+
+/** The person in a lend entry's name, in either language ("Lent to Anna" / "Verliehen an Anna" -> "Anna"). */
+fun lentName(title: String): String = title.removePrefix("Lent to ").removePrefix(tr("Lent to ")).trim()
+
 /** An entry's name; without one, its category (e.g. "Tanken", "Family & friends"), else its kind. */
-fun txName(t: Tx, l: Ledger): String = t.title.ifBlank {
+fun txName(t: Tx, l: Ledger): String = sysTitle(t.title).ifBlank {
     (if (t.kind == TxKind.OUT || t.kind == TxKind.IN) t.categoryId?.let { l.category(it)?.name } else null) ?: kindName(t.kind)
 }
 

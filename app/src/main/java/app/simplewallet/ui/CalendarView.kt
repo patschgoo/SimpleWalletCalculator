@@ -149,7 +149,10 @@ private fun DayCell(date: LocalDate, s: CalSum?, isToday: Boolean, picked: Boole
     Column(
         modifier.height(54.dp).clip(shape).background(if (picked) p.accSoft else p.surface2)
             .then(if (isToday) Modifier.border(2.dp, p.acc, shape) else Modifier)
-            .tap(onClick).semanticsLabel(date.toString()).padding(vertical = 3.dp),
+            .tap(onClick).semanticsLabel(
+                date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d. MMMM", appLocale())) +
+                    (s?.let { x -> listOfNotNull(x.spent.takeIf { it > 0 }?.let { tr("spent %1\$s", fmt.short(it)) }, x.received.takeIf { it > 0 }?.let { tr("received %1\$s", fmt.short(it)) }).joinToString(", ").takeIf { it.isNotEmpty() }?.let { ", $it" } } ?: "")
+            ).padding(vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text("${date.dayOfMonth}", color = if (isToday) p.acc else p.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)

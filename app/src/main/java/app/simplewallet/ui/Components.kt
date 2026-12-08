@@ -1,5 +1,10 @@
 package app.simplewallet.ui
 
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -132,12 +137,15 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
         options.forEach { (value, label) ->
             val on = value == selected
             Box(
-                Modifier.weight(1f).height(height)
+                Modifier.weight(1f).heightIn(min = height)
                     .clip(RoundedCornerShape(9.dp))
-                    .background(if (on) selBg else Color.Transparent).tap { onSelect(value) },
+                    .background(if (on) selBg else Color.Transparent)
+                    .semantics { selected = on; role = Role.Tab }
+                    .tap { onSelect(value) },
                 contentAlignment = Alignment.Center
             ) {
-                Text(label, color = if (on) p.acc else p.muted, fontSize = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Long words (German, big text sizes) wrap to a second line instead of being cut off.
+                Text(label, color = if (on) p.acc else p.muted, fontSize = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, lineHeight = fontSize * 1.15f, modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp))
             }
         }
     }
@@ -163,7 +171,8 @@ private fun RowIcon(label: String) {
 
 @Composable
 fun ToggleRow(label: String, sub: String?, on: Boolean, onFlip: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().tap(onFlip).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Read out as one switch with its state ("on" / "off") by TalkBack.
+    Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Switch; toggleableState = ToggleableState(on) }.tap(onFlip).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RowIcon(label)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -198,6 +207,7 @@ fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
         Modifier.touch48().height(36.dp).clip(CircleShape)
             .background(if (on) p.accSoft else Color.Transparent)
             .then(if (on) Modifier else Modifier.border(1.dp, p.line, CircleShape))
+            .semantics { selected = on; role = Role.Button }
             .tap(onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -210,10 +220,10 @@ fun BigButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifi
     val p = P
     val ink = if (enabled) fg else p.muted
     Column(
-        modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp))
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp))
             .background(if (enabled) bg else p.surface2)
             .then(if (enabled) Modifier.tap(onClick) else Modifier)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)
     ) {
         Text(text, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)

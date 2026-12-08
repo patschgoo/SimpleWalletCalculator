@@ -135,7 +135,7 @@ fun LockScreen(vm: WalletViewModel) {
             if (waitSec > 0) tr("Too many tries. Wait %1\$s s.", waitSec) else error,
             if (bio) ({ act?.promptBiometric() }) else null) { pin ->
             val ok = lock.tryPin(pin)
-            if (!ok) error = if (lock.waitUntil > android.os.SystemClock.elapsedRealtime()) tr("Too many tries. Wait %1\$s s.", 30) else tr("Wrong PIN")
+            if (!ok) error = if (lock.waitUntil > android.os.SystemClock.elapsedRealtime()) tr("Too many tries. Wait %1\$s s.", lock.waitSeconds) else tr("Wrong PIN")
             ok
         }
         Spacer(Modifier.weight(1f))
@@ -156,6 +156,27 @@ fun PinSetupDialog(onDone: (String?) -> Unit) {
             if (first == null) PinPad(tr("Choose a 4-digit PIN"), tr("You'll use it when your fingerprint doesn't work."), error, null) { pin -> first = pin; error = null; true }
             else PinPad(tr("Type it once more"), null, error, null) { pin ->
                 if (pin == first) { onDone(pin); true } else { first = null; error = tr("The PINs didn't match. Start again."); false }
+            }
+            Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+/** Asks for the current PIN before a lock setting is loosened (turning it off, a longer wait, a new PIN). */
+@Composable
+fun PinCheckDialog(vm: WalletViewModel, onDone: (Boolean) -> Unit) {
+    val p = P
+    val lock = vm.lock
+    var error by remember { mutableStateOf<String?>(null) }
+    Dialog(onDismissRequest = { onDone(false) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(p.bg).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth()) { TextButtonSmall(tr("Cancel"), p.muted) { onDone(false) } }
+            Spacer(Modifier.weight(0.5f))
+            PinPad(tr("Enter your PIN"), tr("To change the app lock"), error, null) { pin ->
+                val ok = lock.checkPin(pin)
+                if (ok) onDone(true)
+                else error = if (lock.waitUntil > android.os.SystemClock.elapsedRealtime()) tr("Too many tries. Wait %1\$s s.", lock.waitSeconds) else tr("Wrong PIN")
+                ok
             }
             Spacer(Modifier.weight(1f))
         }

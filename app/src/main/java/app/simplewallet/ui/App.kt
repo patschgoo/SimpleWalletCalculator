@@ -127,8 +127,8 @@ class Fmt(private val s: Settings) {
     }
     fun small(c: Cents): String = if (hidden) Money.withSymbol("••••", view ?: Money.currency) else shown(c, s.roundSmall)
     fun big(c: Cents): String = if (hidden) Money.withSymbol("••••", view ?: Money.currency) else shown(c, s.roundBig)
-    /** Not affected by hiding (e.g. limits you set yourself). */
-    fun plain(c: Cents): String = shown(c, s.roundSmall)
+    /** Limits, goals and amounts in messages: hidden too when amounts are hidden (limits can tell what you have). */
+    fun plain(c: Cents): String = small(c)
     /** A short whole number without the symbol, in the shown currency (calendar day cells and tiles). */
     fun short(c: Cents): String {
         if (hidden) return "••"
@@ -147,6 +147,9 @@ class Fmt(private val s: Settings) {
 @Composable
 fun WalletApp(vm: WalletViewModel) {
     val d = vm.data
+    // Setup just finished: now is the time to ask about notifications (not on top of the first screen).
+    val actx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(d.settings.setupDone) { if (d.settings.setupDone) (actx as? app.simplewallet.MainActivity)?.reminders() }
     // Every amount in the app is shown in the chosen currency.
     Money.currency = app.simplewallet.core.Currency.of(d.settings.currency)
     if (Tr.lang != d.settings.language) Tr.lang = d.settings.language
@@ -296,7 +299,7 @@ private fun ToastBar(vm: WalletViewModel, top: Boolean) {
                     .padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(maskAmounts(shown.text, vm.data.settings.hideAmounts), color = p.bg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(maskAmounts(shown.text, vm.data.settings.hideAmounts), color = p.bg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 12.dp), maxLines = 4, overflow = TextOverflow.Ellipsis)
                 if (shown.undo != null) {
                     Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).tap { vm.undoToast() }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                         Text(tr("Undo"), color = p.bg.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Bold)

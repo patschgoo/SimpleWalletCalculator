@@ -369,22 +369,25 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val lock = vm.lock
         val act = ctx as? app.simplewallet.MainActivity
         var pinSetup by remember { mutableStateOf(false) }
+        // Loosening the lock (off, a longer wait, a new PIN) asks for the current PIN first.
+        var pinCheck by remember { mutableStateOf<(() -> Unit)?>(null) }
+        pinCheck?.let { then -> PinCheckDialog(vm) { ok -> pinCheck = null; if (ok) then() } }
         if (pinSetup) PinSetupDialog { pin -> pinSetup = false; if (pin != null) { lock.setPin(pin); act?.applySecure(); vm.showToast(tr("App lock is on")) } }
         val afterName = when (lock.afterSec) { 0 -> tr("right away"); 300 -> tr("after 5 min"); else -> tr("after 1 min") }
         FoldSection("lock" in openSecs, { flip("lock") }, "lock", tr("Privacy"), if (lock.on) tr("App lock on · %1\$s", afterName) else tr("App lock off")) {
             ToggleRow(tr("App lock"), if (lock.on) tr("Opens with your PIN, or your fingerprint or face.") else tr("Off: anyone holding your phone can open the app."), lock.on, {
-                if (lock.on) { lock.turnOff(); act?.applySecure(); vm.showToast(tr("App lock is off")) } else pinSetup = true
+                if (lock.on) pinCheck = { lock.turnOff(); act?.applySecure(); vm.showToast(tr("App lock is off")) } else pinSetup = true
             })
             if (lock.on) {
                 if (act?.canUseBiometric() == true) ToggleRow(tr("Fingerprint or face"), tr("The PIN still works when it doesn't."), lock.useBio, { lock.changeBio(!lock.useBio) })
                 Gap(6.dp)
                 Text(tr("Lock after"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
-                Segmented(listOf(0 to tr("Right away"), 60 to tr("1 min"), 300 to tr("5 min")), lock.afterSec, { v -> lock.changeAfter(v) })
+                Segmented(listOf(0 to tr("Right away"), 60 to tr("1 min"), 300 to tr("5 min")), lock.afterSec, { v -> if (v > lock.afterSec) pinCheck = { lock.changeAfter(v) } else lock.changeAfter(v) })
                 Gap(6.dp)
                 Text(tr("How long you can be in another app before it asks again."), color = p.muted, fontSize = 12.sp)
                 ToggleRow(tr("Hide content in recent apps"), tr("Blank preview in the app switcher; screenshots are blocked too."), lock.hideRecents, { lock.changeHideRecents(!lock.hideRecents); act?.applySecure() })
-                NavRow(tr("Change PIN")) { pinSetup = true }
+                NavRow(tr("Change PIN")) { pinCheck = { pinSetup = true } }
                 Text(tr("Forgot the PIN? Your phone's screen lock opens the app and turns the lock off. Nothing is deleted."), color = p.muted, fontSize = 12.sp)
             }
         }
@@ -412,10 +415,11 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 NavRow(tr("Back up"), sub = if (s.backupHistory) tr("Saves a file with everything to your Downloads folder") else tr("Saves a file without your history to your Downloads folder")) {
                     val name = vm.saveToDownloads()
                     if (name != null) vm.showToast(tr("Saved to Downloads · %1\$s", name))
-                    else saver.launch("simplewallet-backup-${java.time.LocalDate.now()}.json")
+                    else { vm.lock.openingOwnScreen(); saver.launch("simplewallet-backup-${java.time.LocalDate.now()}.json") }
                 }
                 Divider()
                 NavRow(tr("Save backup elsewhere"), sub = tr("Pick a folder or drive yourself")) {
+                    vm.lock.openingOwnScreen()
                     saver.launch("simplewallet-backup-${java.time.LocalDate.now()}.json")
                 }
                 Divider()
@@ -423,6 +427,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val f = vm.exportFile()
                     val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
                     val send = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    vm.lock.openingOwnScreen()
                     ctx.startActivity(Intent.createChooser(send, tr("Back up SimpleWallet")))
                 }
                 Divider()
@@ -433,7 +438,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val upd = vm.updater.state
         FoldSection("abt" in openSecs, { flip("abt") }, "book", tr("About"),
             if (upd is app.simplewallet.UpdateState.Available) tr("Version %1\$s · %2\$s is ready", version, upd.version) else tr("Version %1\$s · updates · privacy", version)) {
-            Text(tr("Everything stays on your phone. Android's own backup includes it too."), color = p.muted, fontSize = 13.sp)
+            Text(tr("Kept only in this app on your phone. Android's backup to your Google account copies it too (encrypted with your screen lock), so a new phone can get it back. Your PIN is never in it."), color = p.muted, fontSize = 13.sp)
             Gap(8.dp)
             Text(tr("SimpleWallet %1\$s", version), color = p.muted, fontSize = 13.sp)
             Gap(10.dp)
@@ -500,7 +505,7 @@ fun rememberBackupPicker(vm: WalletViewModel, onText: (String) -> Unit): () -> U
             if (text == null) vm.showToast(tr("Couldn't read that file")) else onText(text)
         }
     }
-    return { launcher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+    return { vm.lock.openingOwnScreen(); launcher.launch(arrayOf("application/json", "text/plain", "*/*")) }
 }
 
 private fun warnName(v: WarnColor): String = when (v) {

@@ -81,21 +81,28 @@ object PaymentReminders {
         for (it in due) {
             val key = "${it.date}|${it.source}|${it.id}"
             if (key in sent) continue
-            post(ctx, it, d.settings.remindDays)
+            post(ctx, d, it, d.settings.remindDays)
             sent += key
         }
         // Not marked paid yet: reminded once, and again a week later while it stays open.
         for (it in late) {
             val key = "${today.minusDays(today.dayOfWeek.value - 1L)}|overdue|${it.id}"
             if (key in sent) continue
-            show(ctx, tr("Not marked paid yet: %1\$s %2\$s", it.title, amountText(d, it.cents)), tr("Planned for %1\$s", it.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))), "overdue:${it.id}", it.id)
+            show(ctx, tr("Not marked paid yet: %1\$s %2\$s", it.title, amountText(d, it.cents)).trim(), tr("Planned for %1\$s", it.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))), "overdue:${it.id}", it.id,
+                if (lockOn(ctx)) tr("Not marked paid yet: %1\$s %2\$s", it.title, "").trim() else null)
             sent += key
         }
         prefs.edit().putStringSet("sent", sent).apply()
     }
 
-    private fun title(it: CalItem, days: Int): String {
-        val amt = Money.format(it.cents)
+    /** The amount for a note, or nothing when amounts are hidden in the app. */
+    private fun amountText(d: app.simplewallet.core.WalletData, cents: Long): String = if (d.settings.hideAmounts) "" else Money.format(cents)
+
+    private fun lockOn(ctx: Context): Boolean = ctx.getSharedPreferences("lock", Context.MODE_PRIVATE).let { it.getBoolean("on", false) && it.getString("hash", null) != null }
+
+    private fun title(it: CalItem, days: Int, amt: String): String = titleWith(it, days, amt).trim()
+
+    private fun titleWith(it: CalItem, days: Int, amt: String): String {
         return when {
             it.income && days == 0 -> tr("Coming in today: %1\$s %2\$s", it.title, amt)
             it.income && days == 1 -> tr("Coming in tomorrow: %1\$s %2\$s", it.title, amt)
@@ -113,20 +120,26 @@ object PaymentReminders {
         else -> tr("Entry dated later")
     }
 
-    private fun post(ctx: Context, it: CalItem, days: Int) = show(ctx, title(it, days), body(it), "${it.source}:${it.id}:${it.date}", if (it.source == "planned") it.id else null)
+    private fun post(ctx: Context, d: app.simplewallet.core.WalletData, it: CalItem, days: Int) {
+        // With the app lock on, the lock screen shows the note without its amount.
+        val pub = if (lockOn(ctx)) title(it, days, "") else null
+        show(ctx, title(it, days, amountText(d, it.cents)), body(it), "${it.source}:${it.id}:${it.date}", if (it.source == "planned") it.id else null, pub)
+    }
 
     /** Posts one note. [plannedId] adds “Mark paid”. */
-    fun show(ctx: Context, title: String, body: String, tag: String, plannedId: String?) {
+    fun show(ctx: Context, title: String, body: String, tag: String, plannedId: String?, publicTitle: String? = null) {
         if (!canNotify(ctx)) return
         channel(ctx)
         val code = tag.hashCode()
         val open = PendingIntent.getActivity(ctx, code, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val snooze = PendingIntent.getBroadcast(ctx, code, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SNOOZE)
-            .putExtra("title", title).putExtra("body", body).putExtra("tag", tag).putExtra("planned", plannedId), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            .putExtra("title", title).putExtra("body", body).putExtra("tag", tag).putExtra("planned", plannedId).putExtra("ptitle", publicTitle), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title).setContentText(body)
             .setContentIntent(open).setAutoCancel(true)
+        if (publicTitle != null) b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_notify).setContentTitle(publicTitle).setContentText(tr("Unlock to see the amount")).build())
         if (plannedId != null) {
             val pay = PendingIntent.getActivity(ctx, code + 1, Intent(ctx, MainActivity::class.java).putExtra(EXTRA_PAY_PLANNED, plannedId).putExtra("tag", tag)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -143,7 +156,7 @@ object PaymentReminders {
         val tag = i.getStringExtra("tag") ?: return
         cancel(ctx, tag)
         val again = Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SHOW)
-            .putExtra("title", i.getStringExtra("title")).putExtra("body", i.getStringExtra("body")).putExtra("tag", tag).putExtra("planned", i.getStringExtra("planned"))
+            .putExtra("title", i.getStringExtra("title")).putExtra("body", i.getStringExtra("body")).putExtra("tag", tag).putExtra("planned", i.getStringExtra("planned")).putExtra("ptitle", i.getStringExtra("ptitle"))
         val pi = PendingIntent.getBroadcast(ctx, tag.hashCode() + 2, again, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         ctx.getSystemService(AlarmManager::class.java)?.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 3 * 3600_000L, pi)
     }
@@ -157,7 +170,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 Thread { try { PaymentReminders.check(ctx) } finally { r.finish() } }.start()
             }
             PaymentReminders.ACTION_SNOOZE -> PaymentReminders.snooze(ctx, i)
-            PaymentReminders.ACTION_SHOW -> PaymentReminders.show(ctx, i.getStringExtra("title") ?: return, i.getStringExtra("body") ?: "", i.getStringExtra("tag") ?: return, i.getStringExtra("planned"))
+            PaymentReminders.ACTION_SHOW -> PaymentReminders.show(ctx, i.getStringExtra("title") ?: return, i.getStringExtra("body") ?: "", i.getStringExtra("tag") ?: return, i.getStringExtra("planned"), i.getStringExtra("ptitle"))
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 // The alarm is gone after a restart or update; the app sets it again (it is on unless you turned reminders off).
                 val on = try {

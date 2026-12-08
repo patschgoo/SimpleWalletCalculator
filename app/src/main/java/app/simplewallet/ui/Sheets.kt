@@ -141,7 +141,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         val ok = f.name.isNotBlank() && amt != null && amt > 0
         BigButton(if (f.editId != null) tr("Save") else if (f.owed) tr("Add money owed") else tr("Add planned payment"), ok) {
             val cents = amt ?: return@BigButton
-            vm.update(if (f.editId == null) tr("Added %1\$s", f.name.trim()) else tr("Saved")) { data -> saveItem(f, data, cents, vm.today) }
+            vm.update(if (f.editId == null) tr("Added %1\$s", f.name.trim()) else trAs("toast.saved", "Saved")) { data -> saveItem(f, data, cents, vm.today) }
             ui.itemForm = null
         }
         val open = f.editId != null && (if (f.owed) d.owed.any { it.id == f.editId && !it.done } else d.planned.any { it.id == f.editId && !it.done })
@@ -202,7 +202,7 @@ private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents:
                         // Lent money: the lend entry follows the new amount (paybacks keep what really came back).
                         if (old != null && old.lent) nd = nd.copy(txs = nd.txs.map { t ->
                             if (t.sourceId == old.id && t.kind == app.simplewallet.core.TxKind.LEND)
-                                t.copy(amountCents = cents, accountId = f.accountId, title = tr("Lent to %1\$s", f.name.trim()))
+                                t.copy(amountCents = cents, accountId = f.accountId, title = "Lent to ${f.name.trim()}")
                             else t
                         })
                         nd

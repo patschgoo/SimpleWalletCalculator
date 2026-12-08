@@ -104,10 +104,12 @@ class MainActivity : FragmentActivity() {
     fun reminders() {
         val on = vm.data.settings.remindOn
         PaymentReminders.schedule(this, on)
-        if (on && Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) {
+        // Not during first setup: the question comes once the app is set up.
+        if (on && vm.data.settings.setupDone && Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) {
             val prefs = getSharedPreferences("reminders", MODE_PRIVATE)
             if (!prefs.getBoolean("asked", false)) {
                 prefs.edit().putBoolean("asked", true).apply()
+                vm.lock.openingOwnScreen()
                 askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
@@ -116,6 +118,6 @@ class MainActivity : FragmentActivity() {
     /** Settings turned reminders on: ask again even if asked before (Android decides whether to show it). */
     fun askNotifyNow() {
         PaymentReminders.schedule(this, vm.data.settings.remindOn)
-        if (Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) { vm.lock.openingOwnScreen(); askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
 }

@@ -355,8 +355,8 @@ object Defaults {
         Account("k1", "Konto 1", AccountKind.BANK, SavingsMode.PART),
         Account("k2", "Konto 2", AccountKind.BANK, SavingsMode.WHOLE),
         Account("k3", "Konto 3", AccountKind.BANK, SavingsMode.WHOLE),
-        Account("cash", "Cash", AccountKind.CASH, SavingsMode.PART),
-        Account("tr", "Trade Republic", AccountKind.DEPOT, SavingsMode.NONE)
+        Account("cash", "Cash 1", AccountKind.CASH, SavingsMode.PART),
+        Account("tr", "Stocks 1", AccountKind.DEPOT, SavingsMode.NONE)
     )
     val categories = listOf(
         Category("groc", "Groceries", 0xFF16A34A, "bag", 0),

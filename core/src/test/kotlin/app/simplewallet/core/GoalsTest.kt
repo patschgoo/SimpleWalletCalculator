@@ -90,3 +90,47 @@ class GoalsTest {
         assertEquals(800L, days[LocalDate.of(2026, 12, 20)]!!.comingOut) // $10 = 8 €
     }
 }
+
+class ReviewRound1Test {
+    private val day = LocalDate.of(2026, 12, 8)
+    private fun setUp(): WalletData = Ops.finishSetup(
+        WalletData.fresh(day),
+        listOf(Ops.SetupAccount("Giro", AccountKind.BANK, SavingsMode.PART, 300_000), Ops.SetupAccount("Tagesgeld", AccountKind.BANK, SavingsMode.WHOLE, 500_000)),
+        LimitMode.SPEND, 100_000
+    )
+
+    @Test fun potShowsOnlySavingsThatAreStillThere() {
+        var d = setUp()
+        val tg = d.accounts[1].id
+        d = Goals.add(d, "Japan", 300_000, null, null, 0)
+        d = Goals.putIn(d, d.goals[0].id, 300_000, null, day)
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 400_000, "Car repair", tg, day)).first
+        val l = Ledger(d, day)
+        assertEquals(100_000L, Goals.progress(l, d.goals[0]))
+        assertEquals(200_000L, Goals.potShort(l, d.goals[0]))
+    }
+
+    @Test fun payDaySetBeforeItsDayIsCaughtUpNextMonth() {
+        var d = setUp()
+        d = Ops.addAccount(d, "Card", AccountKind.CARD, SavingsMode.NONE)
+        val card = d.accounts.last().id
+        d = Ops.setPayDay(d, card, 20, LocalDate.of(2026, 10, 5))
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 5_000, "Shop", card, LocalDate.of(2026, 10, 6))).first
+        // Not opened between 20 Oct and 10 Nov: October's pay-off is still made.
+        d = Ops.processCards(d, LocalDate.of(2026, 11, 10))
+        assertEquals(0L, Ledger(d, LocalDate.of(2026, 11, 10)).balance(card))
+        assertEquals(LocalDate.of(2026, 10, 20), d.txs.last().date)
+    }
+
+    @Test fun moveBetweenTwoForeignAccountsSurvivesJson() {
+        var d = setUp().let { it.copy(settings = it.settings.copy(rates = mapOf("USD" to 1.10, "GBP" to 0.85))) }
+        d = Ops.addAccount(d, "Dollars", AccountKind.BANK, SavingsMode.PART, "USD")
+        val usd = d.accounts.last().id
+        d = Ops.addAccount(d, "Pounds", AccountKind.BANK, SavingsMode.PART, "GBP")
+        val gbp = d.accounts.last().id
+        d = Ops.addTx(d, Tx(0, TxKind.MOVE, 10_000, "Swap", usd, day, toAccountId = gbp)).first
+        val back = WalletJson.read(WalletJson.write(d), day)
+        assertEquals(8_500L, back.txs.last().toFx?.cents)
+        assertEquals(11_000L, back.txs.last().fx?.cents)
+    }
+}
