@@ -57,6 +57,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -124,28 +127,56 @@ fun LetterChip(letter: String, bg: Color, fg: Color, size: Dp = 40.dp) {
     }
 }
 
-/** Segmented control. */
+/**
+ * Segmented control with equal pills. With fitLabels, and only when a label doesn't fit its equal pill,
+ * each pill gets room for its own label instead (so "Everyday" never breaks mid-word); text shrinks a little
+ * only if the whole row still doesn't fit.
+ */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, height: Dp = 44.dp, fontSize: TextUnit = 13.sp, onSheet: Boolean = false) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, height: Dp = 44.dp, fontSize: TextUnit = 13.sp, onSheet: Boolean = false, fitLabels: Boolean = false) {
     val p = P
     val track = p.surface2
     val selBg = p.accSoft
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(track).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        options.forEach { (value, label) ->
-            val on = value == selected
-            Box(
-                Modifier.weight(1f).heightIn(min = height)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (on) selBg else Color.Transparent)
-                    .semantics { this.selected = on; role = Role.Tab }
-                    .tap { onSelect(value) },
-                contentAlignment = Alignment.Center
-            ) {
-                // Long words (German, big text sizes) wrap to a second line instead of being cut off.
-                Text(label, color = if (on) p.acc else p.muted, fontSize = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, lineHeight = fontSize * 1.15f, modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp))
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val n = options.size.coerceAtLeast(1)
+        val style = TextStyle(fontSize = fontSize, fontWeight = FontWeight.SemiBold)
+        val widths = options.map { (_, label) ->
+            // Longest single word decides the minimum; measure the whole label on one line.
+            measurer.measure(label, style, softWrap = false, maxLines = 1).size.width.toFloat() + 1f
+        }
+        val gapsPx = with(density) { (8.dp + 4.dp * (n - 1)).toPx() }
+        // When every label already fits on one line in equal pills, keep the equal look as it always was.
+        val equalArea = (constraints.maxWidth - gapsPx) / n - with(density) { 4.dp.toPx() }
+        val equal = !fitLabels || widths.max() <= equalArea
+        val fixed = gapsPx + with(density) { (12.dp * n).toPx() }
+        val avail = (constraints.maxWidth - fixed).coerceAtLeast(1f)
+        val total = widths.sum().coerceAtLeast(1f)
+        val scale = if (equal || total <= avail) 1f else (avail * 0.97f / total).coerceAtLeast(0.72f)
+        val fits = equal || total * scale <= avail + 0.5f
+        val slack = ((avail - total * scale) / n).coerceAtLeast(0f)
+        val fs = fontSize * scale
+        val padPx = with(density) { 12.dp.toPx() }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(track).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            options.forEachIndexed { i, (value, label) ->
+                val on = value == selected
+                Box(
+                    Modifier.weight(if (equal || !fits) 1f else widths[i] * scale + slack + padPx).heightIn(min = height)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (on) selBg else Color.Transparent)
+                        .semantics { this.selected = on; role = Role.Tab }
+                        .tap { onSelect(value) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = if (on) p.acc else p.muted, fontSize = fs, fontWeight = FontWeight.SemiBold,
+                        maxLines = if (fits) (if (equal) 2 else 1) else 2, softWrap = equal || !fits, overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center, lineHeight = fs * 1.15f,
+                        modifier = Modifier.padding(horizontal = if (equal) 2.dp else 6.dp, vertical = 4.dp))
+                }
             }
         }
     }

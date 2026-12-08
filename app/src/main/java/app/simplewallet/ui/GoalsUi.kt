@@ -146,7 +146,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
             Gap(6.dp)
             Text(tr("How it fills"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
-            Segmented(listOf(0 to tr("Own pot"), 1 to tr("Follows an account"), 2 to tr("Every month")), mode, { mode = it })
+            Segmented(listOf(0 to tr("Own pot"), 1 to tr("Follows an account"), 2 to tr("Every month")), mode, { mode = it }, fitLabels = true)
             Gap(6.dp)
             Text(when (mode) {
                 1 -> tr("Progress is that account's savings. Put in moves money there.")
