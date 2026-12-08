@@ -287,6 +287,8 @@ data class Settings(
     val overColor: WarnColor = WarnColor.RED,
     val minusColor: WarnColor = WarnColor.RED,
     /** Currency calculator: quick buttons on the Travel card and Home (both off by default), price list open, last picked currencies. */
+    /** Show amounts in another currency (display only, at the saved rate); null = the main currency. */
+    val showIn: String? = null,
     val calcTravel: Boolean = false,
     val calcHome: Boolean = false,
     val calcList: Boolean = false,

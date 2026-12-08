@@ -65,8 +65,19 @@ fun Fmt.inCur(cents: Long, code: String?): String {
 }
 
 /** An account's balance as shown on tiles and lists: in its own currency when it is kept in another one. */
-fun Fmt.acctShown(l: app.simplewallet.core.Ledger, a: app.simplewallet.core.Account): String =
-    l.curOf(a)?.let { inCur(l.nativeShown(a.id), it) } ?: big(l.shown(a.id))
+fun Fmt.acctShown(l: app.simplewallet.core.Ledger, a: app.simplewallet.core.Account): String {
+    val code = l.curOf(a)
+    // Showing amounts in another currency: the account's balance in it (exact when the account is kept in it).
+    if (showing) return if (code == view?.code) inCur(l.nativeShown(a.id), code) else big(l.shown(a.id))
+    return code?.let { inCur(l.nativeShown(a.id), it) } ?: big(l.shown(a.id))
+}
+
+/** What the account really holds, small under the shown amount; null when that is already what's shown. */
+fun Fmt.acctReal(l: app.simplewallet.core.Ledger, a: app.simplewallet.core.Account): String? {
+    if (!showing) return null
+    val code = l.curOf(a) ?: Money.currency.code
+    return if (code == view?.code) null else inCur(l.nativeShown(a.id), code)
+}
 
 /**
  * The list of all currencies. With [multi], each row ticks on and off (your favourites); otherwise a tap picks

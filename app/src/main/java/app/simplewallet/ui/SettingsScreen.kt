@@ -81,6 +81,15 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         vm.updateRatesNow(code) { if (vm.data.settings.rates[code] != null) doSwitch(code) else switchAsk = code }
     }
     switchAsk?.let { code -> RateDialog(vm, code) { r -> switchAsk = null; if (r != null) doSwitch(code) } }
+    // "Show amounts in" needs a rate too.
+    var showAsk by remember { mutableStateOf<String?>(null) }
+    fun applyShow(code: String) = vm.update(tr("Amounts shown in %1\$s", curLabel(code))) { it.copy(settings = it.settings.copy(showIn = code.takeIf { c -> c != it.settings.currency })) }
+    fun setShow(code: String) {
+        val st = vm.data.settings
+        if (code == st.currency || st.rates[code] != null) { applyShow(code); return }
+        vm.updateRatesNow(code) { if (vm.data.settings.rates[code] != null) applyShow(code) else showAsk = code }
+    }
+    showAsk?.let { code -> RateDialog(vm, code) { r -> showAsk = null; if (r != null) applyShow(code) } }
     val importer = rememberBackupPicker(vm) { pendingImport = it }
     // Older Android can't write to Downloads directly, so it asks where to save instead.
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -113,6 +122,16 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             OneRowChips(mainRow.size, { i -> Pill(curLabel(mainRow[i]), s.currency == mainRow[i]) { switchMain(mainRow[i]) } }) { n -> Pill("+$n", false) { curDialog = "mainAll" } }
             Gap(6.dp)
             Text(tr("Your main currency: amounts, number style and cash bills and coins follow it. Switching doesn't convert what you have, but saved rates are worked out again."), color = p.muted, fontSize = 12.sp)
+            Gap(14.dp)
+            // Display only: amounts shown in another currency at the saved rate; accounts keep what they hold.
+            Text(tr("Show amounts in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Gap(8.dp)
+            val showRow = (listOf(s.currency) + s.quickCurrencies + s.currencies + listOfNotNull(s.showIn, s.tripCurrency)).filter { it != s.currency }.distinct().sorted().let { listOf(s.currency) + it }
+            val shownNow = s.showIn?.takeIf { it != s.currency && s.rates[it] != null } ?: s.currency
+            OneRowChips(showRow.size, { i -> Pill(curLabel(showRow[i]), shownNow == showRow[i]) { setShow(showRow[i]) } }) { n -> Pill("+$n", false) { curDialog = "showAll" } }
+            Gap(6.dp)
+            Text(if (shownNow == s.currency) tr("Only changes what you see. Your accounts keep the currency they hold.")
+                else tr("Shown in %1\$s at 1 %2\$s = %3\$s %1\$s. Your accounts keep what they hold.", shownNow, s.currency, s.rates[shownNow]?.let { rateText(it) } ?: "?"), color = p.muted, fontSize = 12.sp)
             Gap(8.dp)
             ToggleRow(tr("Other currencies on +"), tr("Type an amount in another currency and it's converted to your main one."), s.multiCurrency, {
                 set { it.copy(multiCurrency = !it.multiCurrency) }; vm.refreshRates()
@@ -153,6 +172,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             QuickSwitch(tr("Button on Home"), s.calcHome, { look = "calcHome" }) { set { it.copy(calcHome = !it.calcHome) } }
         }
         when (curDialog) {
+            "showAll" -> CurrencyListDialog(tr("Show amounts in"), setOf(s.showIn ?: s.currency), multi = false, first = (listOf(s.currency) + s.quickCurrencies + s.currencies).distinct(), onPick = { setShow(it) }, onClose = { curDialog = null })
             "mainAll" -> PickedListDialog(tr("Main currency"), listOf(s.currency) + s.quickCurrencies.filter { it != s.currency }.sorted(), setOf(s.currency), { switchMain(it) }) { curDialog = null }
             "favAll" -> PickedListDialog(tr("On +"), s.currencies.filter { it != s.currency }.sorted(), emptySet(), { curDialog = "fav" }) { if (curDialog == "favAll") curDialog = null }
             "main" -> CurrencyListDialog(tr("Main currency"), setOf(s.currency), multi = false, first = s.quickCurrencies.sorted(), onPick = { code ->

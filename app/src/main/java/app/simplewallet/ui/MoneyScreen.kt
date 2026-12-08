@@ -67,6 +67,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Text(tr("Net worth today"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             val big = fmt.big(l.total)
             Text(big, style = num(fitSize(big, 40.sp, 11), FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
+            if (fmt.showing) Text("= " + fmt.main(l.total) + " · " + tr("1 %1\$s = %2\$s %3\$s", Money.currency.code, d.settings.rates[fmt.view?.code]?.let { rateText(it) } ?: "?", fmt.view?.code ?: ""), color = p.muted, fontSize = 13.sp)
             Text(tr("Accounts, cash and stocks. Money owed to you counts when it arrives."), color = p.muted, fontSize = 13.sp)
             Gap(14.dp)
             if (d.settings.moneySummaryStyle == MoneySummaryStyle.TILES) {
@@ -107,6 +108,16 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
+        var cashPick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        var cashRate by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        if (cashPick) CurrencyListDialog(tr("Cash in"), emptySet(), multi = false, exclude = d.settings.currency,
+            first = (d.settings.quickCurrencies + d.settings.currencies + listOfNotNull(d.settings.tripCurrency, d.settings.showIn)).distinct(),
+            onPick = { code ->
+                val name = tr("Cash") + " " + app.simplewallet.core.Currency.of(code).symbol
+                vm.update(tr("%1\$s added", name)) { Ops.addAccount(it, name, AccountKind.CASH, app.simplewallet.core.SavingsMode.PART, code) }
+                if (d.settings.rates[code] == null) vm.updateRatesNow(code) { if (vm.data.settings.rates[code] == null) cashRate = code }
+            }, onClose = { cashPick = false })
+        cashRate?.let { rc -> RateDialog(vm, rc) { cashRate = null } }
         SectionLabel(tr("Accounts")) { TextButtonSmall(tr("Manage")) { ui.page = Page.ACCOUNTS } }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -122,9 +133,15 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                 if (a.locked && a.kind != AccountKind.CARD && !d.settings.travelMode) LineIcon("lock", p.muted, 13.dp)
                                 Text(fmt.acctShown(l, a), style = num(16.sp, FontWeight.SemiBold, if (bal < 0) p.minus else p.text), maxLines = 1, softWrap = false)
                             }
+                            fmt.acctReal(l, a)?.let { Text(tr("Holds %1\$s", it), color = p.muted, fontSize = 13.sp, maxLines = 1) }
                             Text(accountSub(l, a.id, fmt), color = p.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
                         }
                     }
+                }
+                // Cash in another currency: its own account with that currency's bills and coins.
+                Divider()
+                Row(Modifier.fillMaxWidth().tap { cashPick = true }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("+ Cash in another currency"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
