@@ -177,7 +177,8 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (withLimit.isEmpty() && noLimit.isEmpty()) Text(tr("No category limits yet. Tap Edit limits to add some."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
                 (withLimit + noLimit).forEachIndexed { i, c ->
                     if (i > 0) Divider()
-                    CategoryBar(c, fmt)
+                    // Tap: the entries behind this bar, for the month shown.
+                    Box(Modifier.tap { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(month), categoryId = c.category.id, from = month.atDay(1), to = month.atEndOfMonth())) }) { CategoryBar(c, fmt) }
                 }
             }
         }

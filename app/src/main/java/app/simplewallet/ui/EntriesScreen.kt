@@ -1,0 +1,76 @@
+package app.simplewallet.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.simplewallet.WalletViewModel
+import app.simplewallet.core.Ledger
+import app.simplewallet.core.Tx
+import app.simplewallet.core.TxKind
+import java.time.LocalDate
+
+/**
+ * What the entries page lists: spending in one category, everything in one account, or one day.
+ * [from]..[to] limits the dates (a month for a category, one day for a day).
+ */
+data class EntryFilter(val title: String, val accountId: String? = null, val categoryId: String? = null, val from: LocalDate? = null, val to: LocalDate? = null) {
+    fun matches(t: Tx): Boolean =
+        (accountId == null || t.accountId == accountId || (t.kind == TxKind.MOVE && t.toAccountId == accountId)) &&
+            (categoryId == null || (t.kind == TxKind.OUT && t.categoryId == categoryId)) &&
+            (from == null || !t.date.isBefore(from)) && (to == null || !t.date.isAfter(to))
+}
+
+/** The entries behind an account, a category or a calendar day; tap one to change it. */
+@Composable
+fun EntriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val p = P
+    val f = ui.entriesFilter ?: run { ui.page = null; return }
+    val d = vm.data
+    val l = Ledger(d)
+    val list = sortedTxs(l, ui.showHidden).filter { f.matches(it) && !it.date.isAfter(vm.today) }
+    LazyColumn(
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
+    ) {
+        item { PageHeader(f.title) { ui.page = null; ui.entriesFilter = null } }
+        item {
+            val spent = list.sumOf { if (it.kind == TxKind.OUT || it.kind == TxKind.BILL) it.amountCents else 0L }
+            Text(
+                (if (list.size == 1) tr("1 entry") else tr("%1\$s entries", list.size)) + if (f.categoryId != null && spent > 0) " · " + fmt.small(spent) else "",
+                color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp)
+            )
+        }
+        if (list.isEmpty()) item { Card { Text(tr("No entries here yet."), color = p.muted, fontSize = 14.sp) } }
+        itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
+            val top = if (i == 0) 20.dp else 0.dp
+            val bottom = if (i == list.lastIndex) 20.dp else 0.dp
+            Box(Modifier.clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)).background(p.surface).padding(horizontal = 16.dp)) {
+                Column {
+                    val newDay = i == 0 || list[i - 1].date != t.date
+                    if (newDay && f.from != f.to) Text(dayLabel(t.date, vm.today), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = if (i == 0) 12.dp else 10.dp, bottom = 2.dp))
+                    else if (i > 0) Divider()
+                    TxRowCompact(t, l, fmt, vm.today, "t:${t.id}" in d.hidden, f.accountId == null && d.settings.recentAccount) { ui.entry = Entry.Edit(t.id) }
+                }
+            }
+        }
+    }
+}

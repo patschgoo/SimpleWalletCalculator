@@ -137,7 +137,7 @@ private fun MonthView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, toda
     }
     Legend(col)
     ui.calPicked?.takeIf { YearMonth.from(it) == m }?.let { d ->
-        DayList(cal.items(d, d), d, today, fmt, col, header = true)
+        DayList(cal.items(d, d), d, today, fmt, col, header = true) { ui.showEntries(EntryFilter(dayTitle(d), from = d, to = d)) }
     }
     Totals(days.values.fold(CalSum()) { a, b -> a + b }, fmt, col, if (m == YearMonth.from(today)) tr("Paid so far, bills too") else tr("Paid, bills too"))
 }
@@ -184,6 +184,7 @@ private fun DayView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today:
     StepHeader(dayTitle(d), sub, { ui.calDay = d.minusDays(1) }, { ui.calDay = d.plusDays(1) })
     val items = cal.items(d, d)
     DayList(items, d, today, fmt, col, header = false)
+    if (items.any { !it.coming }) TextButtonSmall(tr("See entries")) { ui.showEntries(EntryFilter(dayTitle(d), from = d, to = d)) }
     Legend(col)
 }
 
@@ -191,11 +192,15 @@ private fun dayTitle(d: LocalDate): String =
     d.dayOfWeek.getDisplayName(TextStyle.SHORT, appLocale()) + " " + String.format("%02d.%02d.", d.dayOfMonth, d.monthValue)
 
 @Composable
-private fun DayList(items: List<CalItem>, d: LocalDate, today: LocalDate, fmt: Fmt, col: CalColors, header: Boolean) {
+private fun DayList(items: List<CalItem>, d: LocalDate, today: LocalDate, fmt: Fmt, col: CalColors, header: Boolean, onOpen: (() -> Unit)? = null) {
     val p = P
     Card(padding = 0.dp) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-            if (header) Text(dayTitle(d) + if (d.isAfter(today)) " · " + tr("coming") else "", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp))
+            if (header) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(dayTitle(d) + if (d.isAfter(today)) " · " + tr("coming") else "", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+                // Booked entries of the day open on their own page, where each can be changed.
+                if (onOpen != null && items.any { !it.coming }) TextButtonSmall(tr("See entries"), onClick = onOpen)
+            }
             if (items.isEmpty()) Text(if (d.isAfter(today)) tr("Nothing due on this day.") else tr("Nothing spent or received on this day."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 10.dp))
             items.forEachIndexed { i, it ->
                 if (i > 0 || header) Divider()

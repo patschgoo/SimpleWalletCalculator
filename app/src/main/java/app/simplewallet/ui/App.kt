@@ -58,7 +58,7 @@ import app.simplewallet.core.TxKind
 import java.time.YearMonth
 
 enum class Tab { HOME, BUDGET, MONEY, SETTINGS }
-enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC }
+enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC, ENTRIES }
 
 /** What the entry sheet is doing. */
 sealed class Entry {
@@ -79,6 +79,9 @@ class Ui {
     var tab by mutableStateOf(Tab.HOME)
     var page by mutableStateOf<Page?>(null)
     var entry by mutableStateOf<Entry?>(null)
+    /** What the entries page shows (an account, a category in a month, or a day). */
+    var entriesFilter by mutableStateOf<EntryFilter?>(null)
+    fun showEntries(f: EntryFilter) { entriesFilter = f; page = Page.ENTRIES; accountOpen = null }
     var accountOpen by mutableStateOf<String?>(null)
     var recurringOpen by mutableStateOf<String?>(null)
     var recurringForm by mutableStateOf<RecurringForm?>(null)
@@ -210,6 +213,7 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.ACCOUNTS -> AccountsScreen(vm, ui, fmt)
                             Page.RATES -> RatesScreen(vm, ui)
                             Page.CALC -> CalculatorScreen(vm, ui)
+                            Page.ENTRIES -> EntriesScreen(vm, ui, fmt)
                             null -> when (ui.tab) {
                                 Tab.HOME -> HomeScreen(vm, ui, fmt)
                                 Tab.BUDGET -> BudgetScreen(vm, ui, fmt)
