@@ -119,7 +119,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val missing = Ops.missingRates(d)
         if (missing.isNotEmpty()) block {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.warnSoft).tap { ui.page = Page.RATES }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("⚠ " + (if (missing.size == 1) tr("No rate for %1\$s yet", curLabel(missing[0])) else tr("%1\$s currencies have no rate", missing.size)), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                EvenText("⚠ " + (if (missing.size == 1) tr("No rate for %1\$s yet", curLabel(missing[0])) else tr("%1\$s currencies have no rate", missing.size)), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 EvenText(tr("Set rates"), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -221,7 +221,7 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
     val p = P
     val acct = vm.ledger.account(vm.data.settings.defaultAccountId)
     Card {
-        Text(tr("%1\$s is done", monthName(w.month)), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        EvenText(tr("%1\$s is done", monthName(w.month)), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Gap(4.dp)
         val line = if (w.stats.over) tr("You spent %1\$s of %2\$s, %3\$s over.", fmt.small(w.stats.spentCents), fmt.plain(w.stats.limitCents), fmt.small(-w.stats.leftCents))
         else tr("You spent %1\$s of %2\$s. %3\$s left over.", fmt.small(w.stats.spentCents), fmt.plain(w.stats.limitCents), fmt.small(w.leftover))
@@ -286,7 +286,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     }
     Card(onClick = { ui.go(Tab.BUDGET) }, padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (trip) (if (over) tr("Over trip budget") else tr("Left of trip budget")) else if (travel) tr("Travel mode") else if (over) tr("Over budget in %1\$s", monthName(month)) else tr("Left to spend in %1\$s", monthName(month)),
+            EvenText(if (trip) (if (over) tr("Over trip budget") else tr("Left of trip budget")) else if (travel) tr("Travel mode") else if (over) tr("Over budget in %1\$s", monthName(month)) else tr("Left to spend in %1\$s", monthName(month)),
                 color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (travel) Box(Modifier.touch48().heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap {
                 val spent = Ledger(vm.data, today).tripSpent

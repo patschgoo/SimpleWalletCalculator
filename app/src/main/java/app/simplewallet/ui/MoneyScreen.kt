@@ -172,7 +172,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Box(Modifier.fillMaxWidth().tap {
                     ui.recurringForm = RecurringForm.new(d.settings.defaultAccountId, today).copy(income = true, color = REC_COLORS[5])
                 }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                    Text(if (incomes.isEmpty()) tr("+ Add income") else tr("+ Add another income"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    EvenText(if (incomes.isEmpty()) tr("+ Add income") else tr("+ Add another income"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
@@ -199,7 +199,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         SectionLabel(tr("Planned one-time payments"))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                if (plannedShown.isEmpty()) Text(if (plannedHidden > 0) tr("All hidden.") else tr("Nothing planned. Add something you'll buy or pay later."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
+                if (plannedShown.isEmpty()) EvenText(if (plannedHidden > 0) tr("All hidden.") else tr("Nothing planned. Add something you'll buy or pay later."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
                 plannedShown.forEachIndexed { i, pl ->
                     if (i > 0) Divider()
                     val hidden = "p:${pl.id}" in d.hidden
@@ -235,7 +235,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             SectionLabel(tr("Money coming to you"))
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    if (owedShown.isEmpty()) Text(if (owedHidden > 0) tr("All hidden.") else tr("Nobody owes you anything. Use “Lent” when you lend money."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
+                    if (owedShown.isEmpty()) EvenText(if (owedHidden > 0) tr("All hidden.") else tr("Nobody owes you anything. Use “Lent” when you lend money."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
                     owedShown.forEachIndexed { i, o ->
                         if (i > 0) Divider()
                         val hidden = "o:${o.id}" in d.hidden
@@ -387,7 +387,7 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
             Chip("plane", if (on) TRAVEL.copy(alpha = 0.18f) else p.surface2, if (on) TRAVEL else p.muted)
             Column(Modifier.weight(1f)) {
                 EvenText(tr("Travel mode"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Text(if (on) tr("On · savings and locked accounts count as spendable") else tr("Make your savings spendable for a while"), color = p.muted, fontSize = 13.sp, lineHeight = 17.sp)
+                EvenText(if (on) tr("On · savings and locked accounts count as spendable") else tr("Make your savings spendable for a while"), color = p.muted, fontSize = 13.sp, lineHeight = 17.sp)
             }
             Switch(on)
         }
@@ -402,7 +402,7 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
                 vm.update { it.copy(settings = it.settings.copy(tripBudgetOn = !it.settings.tripBudgetOn)) }
             }, Modifier.padding(top = 6.dp))
             var text by androidx.compose.runtime.saveable.rememberSaveable(budget, tc.code) { androidx.compose.runtime.mutableStateOf(if (budget > 0) Money.toInput(budget) else "") }
-            Text(maskAmounts(if (budgetOn && budget > 0) tr("Trip: %1\$s of %2\$s spent · %3\$s left", tf(l.tripSpentNative), tf(budget), tf(maxOf(0, l.tripLeftNative))) else tr("Trip so far: %1\$s", tf(l.tripSpentNative)) + if (budgetOn) tr(" · set a trip budget to count down from it") else "", vm.data.settings.hideAmounts),
+            EvenText(maskAmounts(if (budgetOn && budget > 0) tr("Trip: %1\$s of %2\$s spent · %3\$s left", tf(l.tripSpentNative), tf(budget), tf(maxOf(0, l.tripLeftNative))) else tr("Trip so far: %1\$s", tf(l.tripSpentNative)) + if (budgetOn) tr(" · set a trip budget to count down from it") else "", vm.data.settings.hideAmounts),
                 color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
             if (budgetOn) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 InputField(text, { v -> text = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("Trip budget (%1\$s)", tc.symbol), icon = "plane", numeric = true, modifier = Modifier.weight(1f), bg = p.surface2)

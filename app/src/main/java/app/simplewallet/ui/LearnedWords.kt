@@ -62,7 +62,7 @@ fun LearnedScreen(vm: WalletViewModel, ui: Ui) {
                 if (i > 0) { Gap(10.dp); Divider(); Gap(10.dp) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (c != null) Chip(c.icon, p.cat(c.color).copy(alpha = 0.18f), p.cat(c.color), 28.dp, 16.dp, 8.dp)
-                    Text(c?.name ?: tr("Removed category"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    EvenText(c?.name ?: tr("Removed category"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Text("${words.size}", color = p.muted, fontSize = 13.sp)
                 }
                 Gap(8.dp)
@@ -87,7 +87,7 @@ fun LearnedScreen(vm: WalletViewModel, ui: Ui) {
                     }
                 },
             contentAlignment = Alignment.Center
-        ) { Text(tr("Forget all learned words"), color = danger, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+        ) { EvenText(tr("Forget all learned words"), color = danger, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
     }
     picked?.let { w ->
         val now = d.learned[w]

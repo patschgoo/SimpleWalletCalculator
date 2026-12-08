@@ -64,7 +64,7 @@ fun DatePickDialog(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: (
                 onDismiss()
             }) { Text("OK") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } }
+        dismissButton = { TextButton(onClick = onDismiss) { EvenText(tr("Cancel")) } }
     ) { DatePicker(state = state) }
 }
 
@@ -153,7 +153,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
             val paid = if (f.owed) d.owed.firstOrNull { it.id == f.editId }?.let { vm.ledger.owedPaid(it) } ?: 0L else 0L
             val left = maxOf(0L, (amt ?: 0L) - paid)
             val hide = d.settings.hideAmounts
-            if (f.owed && paid > 0) Text(maskAmounts(tr("%1\$s of %2\$s paid back so far · %3\$s left", Money.format(paid), Money.format(amt ?: 0), Money.format(left)), hide), color = P.muted, fontSize = 13.sp)
+            if (f.owed && paid > 0) EvenText(maskAmounts(tr("%1\$s of %2\$s paid back so far · %3\$s left", Money.format(paid), Money.format(amt ?: 0), Money.format(left)), hide), color = P.muted, fontSize = 13.sp)
             val acctName = d.accounts.firstOrNull { it.id == f.accountId }?.name ?: ""
             val money = if (f.owed) "+${Money.format(left)}" else "−${Money.format(amt ?: 0)}"
             // Two looks, chosen in Settings: amount in brackets, or a small second line saying what happens.
@@ -211,12 +211,12 @@ fun plannedCategory(d: app.simplewallet.core.WalletData, name: String, picked: S
 @Composable
 fun PlannedCategoryRow(d: app.simplewallet.core.WalletData, name: String, picked: String?, onPick: (String?) -> Unit) {
     val now = plannedCategory(d, name, picked)
-    Text(if (picked == null && now != null) tr("Category · guessed from the name") else tr("Category (optional)"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    EvenText(if (picked == null && now != null) tr("Category · guessed from the name") else tr("Category (optional)"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         d.categories.filter { !it.isIncome }.forEach { c -> Pill(c.name, now == c.id) { onPick(if (now == c.id && picked != null) null else c.id) } }
         Pill(tr("None"), now == null) { onPick("") }
     }
-    Text(if (now == null) tr("No category: a bill, not counted in the budget.") else tr("Counts in the budget once paid."), color = P.muted, fontSize = 12.sp)
+    EvenText(if (now == null) tr("No category: a bill, not counted in the budget.") else tr("Counts in the budget once paid."), color = P.muted, fontSize = 12.sp)
 }
 
 /** Adds or saves a planned payment / money owed from the form. */
@@ -273,7 +273,7 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
         val shares = parseShares(f.shares)
         val price = Money.parse(f.price)
         val ok = f.name.isNotBlank() && shares != null && shares >= 0 && price != null
-        if (ok) Text(tr("Worth %1\$s", Money.format(Math.round(shares!! * price!!))), color = P.muted, fontSize = 14.sp)
+        if (ok) EvenText(tr("Worth %1\$s", Money.format(Math.round(shares!! * price!!))), color = P.muted, fontSize = 14.sp)
         BigButton(tr("Save"), ok) {
             vm.update(tr("Saved %1\$s", f.name.trim())) { d ->
                 val (id, d1) = if (f.id != null) f.id to d else Ops.newStockId(d)
@@ -322,13 +322,13 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             tr("≈ %1\$s at 1 %2\$s = %3\$s %4\$s. Totals and your budget count it like this.", fmt.big(bal), Money.currency.code, d.settings.rates[code]?.let { rateText(it) } ?: "?", code),
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp
         )
-        if (!isCard && l.cardDebtOf(a.id) < 0) Text(
+        if (!isCard && l.cardDebtOf(a.id) < 0) EvenText(
             tr("%1\$s are on the account. %2\$s of it is owed on your card, so it's already taken off.", fmt.big(l.balance(a.id)), fmt.big(-l.cardDebtOf(a.id))),
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp
         )
         if (isCard) {
             val payers = d.accounts.filter { it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT && !it.archived }
-            Text(if (bal < 0) tr("You owe %1\$s on this card. It's already taken off %2\$s.", fmt.big(-bal), l.account(a.payFromId)?.name ?: tr("the paying account")) else tr("Nothing owed on this card."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            EvenText(if (bal < 0) tr("You owe %1\$s on this card. It's already taken off %2\$s.", fmt.big(-bal), l.account(a.payFromId)?.name ?: tr("the paying account")) else tr("Nothing owed on this card."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
             AccountPills(tr("Paid from"), payers.map { it.id to it.name }, a.payFromId) { pid -> vm.update { Ops.updateAccount(it, a.copy(payFromId = pid)) } }
             BigButton(if (bal < 0) tr("Pay off card") else tr("Nothing to pay off"), bal < 0 && a.payFromId != null) { ui.entry = Entry.PayCard(a.id) }
             EvenText(tr("Pay off in full by itself each month"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -340,7 +340,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        if (bal < 0 && !isCard) Text(
+        if (bal < 0 && !isCard) EvenText(
             if (a.kind == AccountKind.CASH) tr("Cash can't be below 0. You probably took money from an ATM without logging it: use Move money from your bank, or correct the balance.")
             else tr("This account is below 0. If that's not right, correct the balance."),
             color = p.warn, fontSize = 13.sp, lineHeight = 18.sp
@@ -449,7 +449,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         rateFor?.let { rc -> RateDialog(vm, rc) { rateFor = null } }
         if (feeEdit) androidx.compose.material3.AlertDialog(
             onDismissRequest = { feeEdit = false },
-            title = { Text(tr("Fee on other currencies")) },
+            title = { EvenText(tr("Fee on other currencies")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     EvenText(tr("Many bank cards add 1 to 2 %% when you pay in another currency. It's added to what you pay in other currencies from %1\$s, unless you type what the bank charged. 0 = no fee.", a.name), color = p.muted, fontSize = 13.sp)
@@ -462,8 +462,8 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             confirmButton = { TextButton(onClick = {
                 val v = feeText.trim().replace(',', '.').ifEmpty { "0" }.toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..20.0 }
                 if (v != null) { vm.update(if (v > 0) tr("Fee set") else tr("No fee")) { Ops.updateAccount(it, a.copy(feePercent = v)) }; feeEdit = false }
-            }) { Text(tr("Save")) } },
-            dismissButton = { TextButton(onClick = { feeEdit = false }) { Text(tr("Cancel")) } }
+            }) { EvenText(tr("Save")) } },
+            dismissButton = { TextButton(onClick = { feeEdit = false }) { EvenText(tr("Cancel")) } }
         )
     }
 }

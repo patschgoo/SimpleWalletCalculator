@@ -345,7 +345,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     }
     if (e is Entry.Limit) {
         Segmented(listOf(LimitMode.SPEND to tr("Spend up to"), LimitMode.KEEP to tr("Keep at least")), f.limitMode, { f.limitMode = it }, height = 40.dp, fontSize = 13.sp, onSheet = true)
-        Text(
+        EvenText(
             if (f.limitMode == LimitMode.KEEP) tr("Of all your money, how much should always stay? The rest is what you can spend.")
             else tr("How much you may spend each month. Recurring payments are not counted."),
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
@@ -423,7 +423,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         if (e is Entry.New && !locked && d.settings.plusStart == PlusStart.FIXED && d.settings.plusFixed != null) {
             val shownCode = d.settings.showIn ?: main.code
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Default: %1\$s", d.settings.plusFixed!!) + " · ", color = p.muted, fontSize = 13.sp)
+                EvenText(tr("Default: %1\$s", d.settings.plusFixed!!) + " · ", color = p.muted, fontSize = 13.sp)
                 Text(tr("Back to shown (%1\$s)", shownCode), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).tap {
                         vm.update(tr("New entries start in the shown currency again")) { it.copy(settings = it.settings.copy(plusStart = PlusStart.SHOWN)) }
@@ -448,7 +448,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tap { rateOpen = !rateOpen }.padding(vertical = 6.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Text(line, color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
-                    Text("  " + if (rateOpen) tr("done") else tr("change"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    EvenText("  " + if (rateOpen) tr("done") else tr("change"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (rateOpen || !hasRate) {
@@ -504,8 +504,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         if (!arrOpen && f.arrived.isBlank() && est != null) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tap { arrOpen = true }.padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Arrives ≈ %1\$s in %2\$s", Money.format(est, c = arrCur), toName), color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
-                Text("  " + tr("change"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                EvenText(tr("Arrives ≈ %1\$s in %2\$s", Money.format(est, c = arrCur), toName), color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                EvenText("  " + tr("change"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -524,7 +524,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Box(Modifier.semanticsLabel(tr("Flip rate"))) { Pill("⇄", flipView) { flipView = !flipView } }
         }
-        Text(if (amt != null && amt > 0) tr("Kept as %1\$s (your main currency)", Money.format(amt)) else tr("Kept in %1\$s, your main currency", Money.currency.code),
+        EvenText(if (amt != null && amt > 0) tr("Kept as %1\$s (your main currency)", Money.format(amt)) else tr("Kept in %1\$s, your main currency", Money.currency.code),
             color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 
@@ -575,9 +575,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             Column(Modifier.weight(1f)) {
                 if (!open) Text(listOfNotNull((if (f.kind == TxKind.IN) tr("To") else tr("From")) + " " + acctName, whenText, foreignCur?.code, f.note.trim().takeIf { it.isNotEmpty() }).joinToString(" · "),
                     color = p.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text(if (open) tr("Fewer options") else tr("note, date, account, split…"), color = p.muted, fontSize = 12.sp)
+                EvenText(if (open) tr("Fewer options") else tr("note, date, account, split…"), color = p.muted, fontSize = 12.sp)
             }
-            Text(if (open) tr("Less ▴") else tr("More ▾"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            EvenText(if (open) tr("Less ▴") else tr("More ▾"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 
@@ -603,7 +603,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             val c = validCats.firstOrNull { it.id == g.categoryId }
             if (c != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
                 LineIcon("sparkle", p.cat(c.color), 14.dp)
-                Text((if (g.learned) tr("Remembered from last time: ") else tr("Recognised: ")) + c.name + tr(" · tap another to change"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                EvenText((if (g.learned) tr("Remembered from last time: ") else tr("Recognised: ")) + c.name + tr(" · tap another to change"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
         }
         val canLater = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN)
@@ -621,7 +621,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     }
 
     if (e is Entry.New && f.kind == TxKind.IN && !f.refund && !folded) {
-        Text(tr("Repeats, like a paycheck? Make it recurring income →"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        EvenText(tr("Repeats, like a paycheck? Make it recurring income →"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tap {
                 ui.recurringForm = RecurringForm.new(f.acct, if (f.noDate) vm.today else f.date).copy(
                     income = true, name = f.note.trim(), amount = f.amount, color = REC_COLORS[5], save = f.save
@@ -769,11 +769,11 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     val toComingUp = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && (f.noDate || f.date.isAfter(vm.today))
     val laterEdit = editTx != null && f.date.isAfter(vm.today)
     BigButton(if (toComingUp && amt != null && amt > 0) tr("Add to Coming up · ") + (if (f.kind == TxKind.IN) "+" else "−") + shownAmt(amt) else label, ok, sub = if (toComingUp) approx else labelSub) { save(vm, ui, e, f, editTx, amt ?: 0) }
-    if (toComingUp) Text(
+    if (toComingUp) EvenText(
         (if (f.noDate) tr("No date yet.") else tr("Due %1\$s.", dateText(f.date, vm.today))) + tr(" It waits under Coming up and doesn't touch your balance until you mark it ") + (if (f.kind == TxKind.IN) tr("received.") else tr("paid.")),
         color = p.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
     )
-    if (laterEdit) Text(tr("Counts on %1\$s. Until then it waits under Coming up.", dateText(f.date, vm.today)), color = p.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    if (laterEdit) EvenText(tr("Counts on %1\$s. Until then it waits under Coming up.", dateText(f.date, vm.today)), color = p.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
 }
 
 private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, amt: Long) {

@@ -483,7 +483,7 @@ private val DE: Map<String, String> = hashMapOf(
     "Spending, lists and budgets" to "Ausgaben, Listen und Budgets",
     "Balances and totals" to "Kontostände und Summen",
     "Exact" to "Genau",
-    "Example: %1\$s shows as %2\$s · %3\$s as %4\$s" to "Beispiel: %1\$s wird zu %2\$s · %3\$s zu %4\$s",
+    "Example: %1\$s shows as %2\$s ·\n%3\$s as %4\$s" to "Beispiel: %1\$s wird zu %2\$s ·\n%3\$s zu %4\$s",
     "Keep at least this · spend what is above" to "Das mindestens behalten · Rest ausgeben",
     "Spend up to this · recurring not counted" to "Bis dahin ausgeben · ohne Wiederkehrendes",
     "Pictures, colours and limits" to "Bilder, Farben und Limits",

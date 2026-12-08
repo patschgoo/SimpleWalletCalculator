@@ -88,12 +88,12 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     if (!counting) {
         val savedNow = when (a.savings) { SavingsMode.WHOLE -> bal; SavingsMode.PART -> l.nativeSavedPart(a.id); SavingsMode.NONE -> 0L }
         val hide = vm.data.settings.hideAmounts
-        if (a.savings == SavingsMode.PART) Text(maskAmounts(tr("To spend %1\$s · Saved %2\$s", cf(bal - savedNow), cf(savedNow)), hide), color = p.muted, fontSize = 13.sp)
+        if (a.savings == SavingsMode.PART) EvenText(maskAmounts(tr("To spend %1\$s · Saved %2\$s", cf(bal - savedNow), cf(savedNow)), hide), color = p.muted, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap { counting = true; spend = a.cashSpend; saved = a.cashSaved }.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 EvenText(tr("Count my cash"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Text(a.cashCountedOn?.let { maskAmounts(tr("Last counted %1\$s · %2\$s", dateText(it, vm.today), cf(countedNow)), hide) } ?: tr("Tap the bills and coins you have; Save sets your cash to it."),
+                EvenText(a.cashCountedOn?.let { maskAmounts(tr("Last counted %1\$s · %2\$s", dateText(it, vm.today), cf(countedNow)), hide) } ?: tr("Tap the bills and coins you have; Save sets your cash to it."),
                     color = p.muted, fontSize = 13.sp)
             }
             LineIcon("chevron", p.muted, 16.dp)
@@ -113,7 +113,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
                     .border(2.dp, if (on) p.acc else p.line, RoundedCornerShape(18.dp))
                     .tap { pocketSaved = isSaved; moving = false; picked = emptyMap() }.padding(14.dp)
             ) {
-                Text(if (isSaved) tr("Saved") else tr("To spend"), color = p.muted, fontSize = 13.sp)
+                EvenText(if (isSaved) tr("Saved") else tr("To spend"), color = p.muted, fontSize = 13.sp)
                 val total = if (fmt.hidden) Money.withSymbol("••••", cc) else cf(Cash.total(m))
                 Text(total, style = num(fitSize(total, 22.sp, 9), FontWeight.SemiBold, if (isSaved) p.pos else p.text), maxLines = 1, softWrap = false)
                 Text(piecesText(m, cc), color = p.muted, fontSize = 12.sp)
@@ -128,7 +128,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
             if (pocketSaved) saved = next else spend = next
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (pocketSaved) tr("Count: saved") else tr("Count: to spend"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            EvenText(if (pocketSaved) tr("Count: saved") else tr("Count: to spend"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.widthIn(max = 170.dp)) { Segmented(listOf(false to tr("Bills"), true to tr("Coins")), coins, { coinsView = if (it) 1 else 0 }) }
         }
         val list = if (coins) cc.coins else cc.bills
@@ -141,7 +141,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
             }
         }
         Row(Modifier.padding(horizontal = 4.dp)) {
-            Text(if (coins) tr("Coins in this pocket") else tr("Bills in this pocket"), color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            EvenText(if (coins) tr("Coins in this pocket") else tr("Bills in this pocket"), color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
             Text(maskAmounts(cf(list.sumOf { v -> v.toLong() * (m[v] ?: 0) }), vm.data.settings.hideAmounts), style = num(13.sp, FontWeight.SemiBold, p.text))
         }
         if (changed) BigButton(maskAmounts(tr("Save count · cash is %1\$s", cf(Cash.total(spend) + Cash.total(saved))), vm.data.settings.hideAmounts)) {
@@ -155,7 +155,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     } else {
         val from = if (toSaved) a.cashSpend else a.cashSaved
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (toSaved) tr("Put aside into savings") else tr("Take out of savings"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            EvenText(if (toSaved) tr("Put aside into savings") else tr("Take out of savings"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             SoftButton(tr("⇄ Other way"), height = 40.dp, fg = p.acc) { toSaved = !toSaved; picked = emptyMap() }
         }
         EvenText(tr("Pick which bills and coins go over. You can only move what's there."), color = p.muted, fontSize = 13.sp)
