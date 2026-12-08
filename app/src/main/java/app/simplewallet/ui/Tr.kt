@@ -648,6 +648,8 @@ private val DE: Map<String, String> = hashMapOf(
     "note, date, account, split…" to "Notiz, Datum, Konto, Aufteilung…",
     "Change currency" to "Währung ändern",
     "Shown currency" to "Anzeigewährung",
+    "Main" to "Haupt",
+    "Shown" to "Anzeige",
     "Last used" to "Zuletzt benutzt",
     "Choose…" to "Wählen…",
     "New entries start in" to "Neue Einträge starten in",

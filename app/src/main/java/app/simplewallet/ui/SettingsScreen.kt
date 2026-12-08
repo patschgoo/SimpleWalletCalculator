@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.Color
 import app.simplewallet.core.OutColor
+import app.simplewallet.core.PlusStart as PS
 import app.simplewallet.core.InColor
 import app.simplewallet.core.MoneyListStyle
 import app.simplewallet.core.PaidStyle
@@ -231,13 +232,32 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Gap(8.dp)
             }
             // Which currency a new entry on + starts in. Cash accounts and moves keep their accounts' currency.
-            Text(tr("New entries start in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Gap(8.dp)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Pill(tr("Main currency"), s.plusStart == app.simplewallet.core.PlusStart.MAIN) { set { it.copy(plusStart = app.simplewallet.core.PlusStart.MAIN) } }
-                Pill(tr("Shown currency"), s.plusStart == app.simplewallet.core.PlusStart.SHOWN) { set { it.copy(plusStart = app.simplewallet.core.PlusStart.SHOWN) } }
-                Pill(tr("Last used"), s.plusStart == app.simplewallet.core.PlusStart.LAST) { set { it.copy(plusStart = app.simplewallet.core.PlusStart.LAST) } }
-                Pill(if (s.plusStart == app.simplewallet.core.PlusStart.FIXED && s.plusFixed != null) curLabel(s.plusFixed!!) + " ▾" else tr("Choose…"), s.plusStart == app.simplewallet.core.PlusStart.FIXED) { curDialog = "plusFixed" }
+            // One row with a drop-down: Main / Shown / Last used / a currency you choose.
+            Box {
+                var startOpen by remember { mutableStateOf(false) }
+                val startLabel = when (s.plusStart) {
+                    PS.MAIN -> tr("Main")
+                    PS.SHOWN -> tr("Shown")
+                    PS.LAST -> tr("Last used")
+                    PS.FIXED -> s.plusFixed?.let { curLabel(it) } ?: tr("Choose…")
+                }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap { startOpen = true }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("New entries start in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text("$startLabel ▾", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                androidx.compose.material3.DropdownMenu(startOpen, { startOpen = false }, Modifier.background(p.surface)) {
+                    listOf(
+                        Triple(tr("Main currency") + " (" + s.currency + ")", s.plusStart == PS.MAIN) { set { it.copy(plusStart = PS.MAIN) } },
+                        Triple(tr("Shown currency") + " (" + (s.showIn ?: s.currency) + ")", s.plusStart == PS.SHOWN) { set { it.copy(plusStart = PS.SHOWN) } },
+                        Triple(tr("Last used") + (s.lastPicked?.let { " ($it)" } ?: ""), s.plusStart == PS.LAST) { set { it.copy(plusStart = PS.LAST) } },
+                        Triple(tr("Choose…") + (s.plusFixed?.takeIf { s.plusStart == PS.FIXED }?.let { " ($it)" } ?: ""), s.plusStart == PS.FIXED) { curDialog = "plusFixed" }
+                    ).forEach { (text, on, click) ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(text, color = if (on) p.acc else p.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) },
+                            onClick = { startOpen = false; click() })
+                    }
+                }
             }
             Gap(6.dp)
             Text(tr("Now: %1\$s. Cash accounts always use their own currency, moves the currency of the From account. Hold the sign on + to make a currency the default.", curLabel(app.simplewallet.core.PlusCurrency.default(s))), color = p.muted, fontSize = 12.sp)
