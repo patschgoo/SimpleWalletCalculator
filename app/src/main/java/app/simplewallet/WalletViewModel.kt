@@ -136,6 +136,38 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         return f
     }
 
+    /**
+     * Saves a backup straight into the phone's Downloads folder (Android 10 and newer).
+     * Returns the file name, or null if it couldn't be saved there.
+     */
+    fun saveToDownloads(): String? {
+        if (android.os.Build.VERSION.SDK_INT < 29) return null
+        val app = getApplication<Application>()
+        val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm"))
+        val name = "simplewallet-backup-$stamp.json"
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json")
+            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+            put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val resolver = app.contentResolver
+        val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
+        return try {
+            resolver.openOutputStream(uri)?.use { it.write(WalletJson.write(data).toByteArray(Charsets.UTF_8)) } ?: throw java.io.IOException()
+            resolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            name
+        } catch (e: Exception) {
+            try { resolver.delete(uri, null, null) } catch (_: Exception) {}
+            null
+        }
+    }
+
+    /** Writes a backup to a place the user picked (used where Downloads can't be written directly). */
+    fun saveTo(uri: android.net.Uri): Boolean = try {
+        getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(WalletJson.write(data).toByteArray(Charsets.UTF_8)) } != null
+    } catch (e: Exception) { false }
+
     /** Replaces everything with a backup. Returns false if the file could not be read. */
     fun importText(text: String, fromSetup: Boolean = false): Boolean {
         if (!WalletJson.looksLikeBackup(text)) return false
