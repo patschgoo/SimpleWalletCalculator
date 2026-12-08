@@ -146,6 +146,9 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
+        // ---- savings goals: pots and goals that follow an account ----
+        GoalsSection(vm, fmt)
+
         // ---- income: each job or source on its own ----
         val incomes = d.recurring.filter { it.income }.sortedBy { it.nextDate }
         SectionLabel(tr("Income")) { if (incomes.isNotEmpty()) Text("+" + fmt.small(l.incomePerMonth) + tr(" a month"), style = num(13.sp, FontWeight.SemiBold, p.moneyIn)) }

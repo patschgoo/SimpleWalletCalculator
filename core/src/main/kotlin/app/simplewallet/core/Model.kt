@@ -303,6 +303,21 @@ data class Settings(
     val remindIncome: Boolean = false
 )
 
+/**
+ * A savings goal. With [accountId] it follows that account (its savings: the whole balance of a savings
+ * account, or the saved part of an everyday one). Without it, it is a pot: [potCents] of your savings set
+ * aside for it by Put in / Take out (no money moves).
+ */
+data class Goal(
+    val id: String,
+    val name: String,
+    val targetCents: Cents,
+    val by: LocalDate? = null,
+    val accountId: String? = null,
+    val potCents: Cents = 0,
+    val color: Long = 0xFFF472B6
+)
+
 data class WalletData(
     val accounts: List<Account>,
     val categories: List<Category>,
@@ -317,7 +332,9 @@ data class WalletData(
     val learned: Map<String, String> = emptyMap(),
     /** The last month the user saw; used for the month wrap-up card. Format yyyy-MM. */
     val lastSeenMonth: String? = null,
-    val nextId: Long = 1
+    val nextId: Long = 1,
+    /** Named savings goals (Money › Goals). */
+    val goals: List<Goal> = emptyList()
 ) {
     companion object {
         fun fresh(today: LocalDate): WalletData = WalletData(
