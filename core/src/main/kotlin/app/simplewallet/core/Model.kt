@@ -123,7 +123,9 @@ data class Tx(
      * [amountCents] is always the value in the main currency. For a move, it is the amount on the side whose
      * account is in [Fx.code].
      */
-    val fx: Fx? = null
+    val fx: Fx? = null,
+    /** A move touching two other currencies: the amount in the one [fx] doesn't cover. */
+    val toFx: Fx? = null
 )
 
 enum class RepeatUnit { WEEK, MONTH, YEAR }
@@ -275,6 +277,8 @@ data class Settings(
     val ratesFetched: String? = null,
     /** Off: backups leave out the history of single entries (privacy), see [Backup]. */
     val backupHistory: Boolean = true,
+    /** Without history: still keep this month's entries (so the budget keeps what you spent). */
+    val backupMonth: Boolean = true,
     /** Other currencies also for recurring payments, money lent and moves (each can be turned off). */
     val fxRecurring: Boolean = false,
     val fxLent: Boolean = false,
@@ -353,8 +357,8 @@ object Defaults {
         Account("k1", "Konto 1", AccountKind.BANK, SavingsMode.PART),
         Account("k2", "Konto 2", AccountKind.BANK, SavingsMode.WHOLE),
         Account("k3", "Konto 3", AccountKind.BANK, SavingsMode.WHOLE),
-        Account("cash", "Cash", AccountKind.CASH, SavingsMode.PART),
-        Account("tr", "Trade Republic", AccountKind.DEPOT, SavingsMode.NONE)
+        Account("cash", "Cash 1", AccountKind.CASH, SavingsMode.PART),
+        Account("tr", "Stocks 1", AccountKind.DEPOT, SavingsMode.NONE)
     )
     val categories = listOf(
         Category("groc", "Groceries", 0xFF16A34A, "bag", 0),

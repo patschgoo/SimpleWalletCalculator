@@ -35,6 +35,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         applySecure()
+        vm.lock.onUnlock = { pendingPay?.let { pendingPay = null; payNow(it) } }
         setContent { WalletApp(vm) }
         handle(intent)
     }
@@ -90,6 +91,14 @@ class MainActivity : FragmentActivity() {
         val id = i?.getStringExtra(PaymentReminders.EXTRA_PAY_PLANNED) ?: return
         i.removeExtra(PaymentReminders.EXTRA_PAY_PLANNED)
         i.getStringExtra("tag")?.let { PaymentReminders.cancel(this, it) }
+        // Locked: it waits until the app is unlocked, unless Settings allow paying without unlocking.
+        if (vm.lock.on && vm.lock.locked && !vm.lock.payUnlocked) { pendingPay = id; return }
+        payNow(id)
+    }
+
+    private var pendingPay: String? = null
+
+    private fun payNow(id: String) {
         val p = vm.data.planned.firstOrNull { it.id == id && !it.done } ?: return
         vm.update(tr("Marked paid: %1\$s", p.name)) { Ops.payPlanned(it, id, vm.today) }
     }
@@ -104,10 +113,12 @@ class MainActivity : FragmentActivity() {
     fun reminders() {
         val on = vm.data.settings.remindOn
         PaymentReminders.schedule(this, on)
-        if (on && Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) {
+        // Not during first setup: the question comes once the app is set up.
+        if (on && vm.data.settings.setupDone && Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) {
             val prefs = getSharedPreferences("reminders", MODE_PRIVATE)
             if (!prefs.getBoolean("asked", false)) {
                 prefs.edit().putBoolean("asked", true).apply()
+                vm.lock.openingOwnScreen()
                 askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
@@ -116,6 +127,6 @@ class MainActivity : FragmentActivity() {
     /** Settings turned reminders on: ask again even if asked before (Android decides whether to show it). */
     fun askNotifyNow() {
         PaymentReminders.schedule(this, vm.data.settings.remindOn)
-        if (Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) { vm.lock.openingOwnScreen(); askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
 }

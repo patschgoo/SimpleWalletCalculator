@@ -43,9 +43,10 @@ jobs:
           name: SimpleWallet-apk
           path: SimpleWallet-*.apk
 
-      # One download link that always has the newest APK: the "latest" release.
+      # One download link that always has the newest APK: the "latest" release. Only main publishes there,
+      # so the in-app updater never offers a work-in-progress build; branches keep the APK as a build artifact.
       - name: Publish as the latest release
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

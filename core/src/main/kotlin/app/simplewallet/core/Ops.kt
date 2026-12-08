@@ -36,11 +36,16 @@ object Ops {
      */
     fun withFx(d: WalletData, t: Tx): Tx {
         val l = Ledger(d)
-        val codes = listOfNotNull(l.curOf(l.account(t.accountId)), if (t.kind == TxKind.MOVE) l.curOf(l.account(t.toAccountId)) else null)
-        if (codes.isEmpty() || t.fx != null) return t
-        val code = codes.first()
-        val r = l.rate(code) ?: return t
-        return t.copy(fx = Fx(code, Math.round(t.amountCents * r), r))
+        val from = l.curOf(l.account(t.accountId))
+        val to = if (t.kind == TxKind.MOVE) l.curOf(l.account(t.toAccountId)) else null
+        if (from == null && to == null) return t.copy(toFx = null)
+        fun fxFor(code: String) = l.rate(code)?.let { r -> Fx(code, Math.round(t.amountCents * r), r) }
+        val fx = t.fx ?: fxFor(from ?: to!!)
+        // A move between two accounts kept in two different other currencies: the second side keeps its own amount
+        // too (at the rate it had), so neither balance drifts when rates change later.
+        val other = listOfNotNull(from, to).distinct().firstOrNull { it != fx?.code }
+        val toFx = other?.let { o -> t.toFx?.takeIf { it.code == o }?.let { Fx(o, Math.round(t.amountCents * it.rate), it.rate) } ?: fxFor(o) }
+        return t.copy(fx = fx, toFx = toFx)
     }
 
     /** An entry of [native] cents in [accountId]'s own currency: the main amount is converted, the exact one kept. */
@@ -292,26 +297,72 @@ object Ops {
         val m = YearMonth.from(today)
         val passed = day > 0 && !today.isBefore(m.atDay(minOf(day, m.lengthOfMonth())))
         return d.copy(accounts = d.accounts.map {
-            if (it.id == cardId) it.copy(payDay = day, paidMonth = if (passed) MonthKey.of(today) else null) else it
+            // Not passed yet: last month counts as done, so a missed pay day this month is still caught up later.
+            if (it.id == cardId) it.copy(payDay = day, paidMonth = if (day == 0) null else if (passed) MonthKey.of(today) else MonthKey.of(m.minusMonths(1).atDay(1))) else it
         })
     }
 
     /**
-     * Makes [code] the main currency. Nothing you have is converted, but the saved rates are worked out again
-     * for the new main currency, and the old one becomes one of your other currencies.
+     * Makes [code] the main currency. Accounts keep the money they really hold: an account in the old main
+     * currency becomes an account kept in it (and one kept in [code] becomes a main one). Every amount stored in
+     * the old main currency (entries, limits, planned and owed money, pots) is converted at the saved rate, and
+     * entries keep their exact amount in the old currency, so no balance changes. Needs a rate for [code].
      */
     fun switchMainCurrency(d: WalletData, code: String): WalletData {
         val s = d.settings
         if (code == s.currency || !Currency.known(code)) return d
-        // Without a rate for the new currency the saved rates can't be worked out again: don't lose them.
-        if (s.rates.isNotEmpty() && s.rates[code]?.let { it > 0 && it.isFinite() } != true) return d
-        val rates = Currency.rebase(s.rates, s.currency, code)
-        return d.copy(settings = s.copy(
-            currency = code, rates = rates, ratesDate = if (rates.isEmpty()) null else s.ratesDate,
-            currencies = s.currencies - code + s.currency,
-            lastForeign = s.lastForeign?.takeIf { it != code }, tripCurrency = s.tripCurrency?.takeIf { it != code },
-            showIn = s.showIn?.takeIf { it != code }
-        ))
+        val r = s.rates[code]?.takeIf { it > 0 && it.isFinite() } ?: return d
+        val old = s.currency
+        fun conv(c: Cents): Cents = Math.round(c * r)
+        val accts = d.accounts.map { a ->
+            when (a.currency) {
+                null, old -> a.copy(currency = old)
+                code -> a.copy(currency = null)
+                else -> a
+            }
+        }
+        val acctCur = accts.associate { it.id to it.currency }
+        val txs = d.txs.map { t ->
+            // Exact amounts known for this entry, by currency, and their rate against the new main currency.
+            val exact = LinkedHashMap<String, Fx>()
+            exact[old] = Fx(old, t.amountCents, 1.0 / r)
+            t.fx?.let { exact[it.code] = Fx(it.code, it.cents, it.rate / r, conv(it.feeCents)) }
+            t.toFx?.let { exact[it.code] = Fx(it.code, it.cents, it.rate / r) }
+            val amount = t.fx?.takeIf { it.code == code }?.let { f -> (if (t.amountCents < 0) -1 else 1) * kotlin.math.abs(f.cents) + conv(f.feeCents) }
+                ?: t.toFx?.takeIf { it.code == code }?.cents ?: conv(t.amountCents)
+            val sides = listOfNotNull(acctCur[t.accountId], if (t.kind == TxKind.MOVE) acctCur[t.toAccountId] else null).distinct()
+            // Keep what was typed (fx), then make sure every account side has its exact amount.
+            val keep = mutableListOf<Fx>()
+            t.fx?.takeIf { it.code != code }?.let { keep += exact.getValue(it.code) }
+            sides.filter { c -> keep.none { it.code == c } }.forEach { c -> exact[c]?.let { keep += it } }
+            if (keep.size > 2) keep.removeAt(0)
+            t.copy(amountCents = amount, fx = keep.getOrNull(0), toFx = keep.getOrNull(1))
+        }
+        val trip = s.tripCurrency?.takeIf { it != code }
+        val rates = Currency.rebase(s.rates, old, code)
+        return d.copy(
+            accounts = accts, txs = txs,
+            categories = d.categories.map { it.copy(limitCents = conv(it.limitCents)) },
+            recurring = d.recurring.map { rc ->
+                when (rc.currency) {
+                    null, old -> rc.copy(currency = old, saveCents = conv(rc.saveCents))
+                    code -> rc.copy(currency = null, saveCents = conv(rc.saveCents))
+                    else -> rc.copy(saveCents = conv(rc.saveCents))
+                }
+            },
+            planned = d.planned.map { it.copy(amountCents = conv(it.amountCents)) },
+            owed = d.owed.map { it.copy(amountCents = conv(it.amountCents)) },
+            goals = d.goals.map { g -> if (g.accountId == null) g.copy(targetCents = conv(g.targetCents), potCents = conv(g.potCents)) else g },
+            settings = s.copy(
+                currency = code, rates = rates, ratesDate = if (rates.isEmpty()) null else s.ratesDate,
+                currencies = s.currencies - code + old,
+                lastForeign = s.lastForeign?.takeIf { it != code }, tripCurrency = trip,
+                showIn = s.showIn?.takeIf { it != code },
+                monthlyLimitCents = conv(s.monthlyLimitCents), keepCents = conv(s.keepCents), savingsGoalCents = conv(s.savingsGoalCents),
+                travelSavingsStart = conv(s.travelSavingsStart), lastSaveCents = conv(s.lastSaveCents),
+                travelBudgetCents = if (s.tripCurrency == null) conv(s.travelBudgetCents) else s.travelBudgetCents
+            )
+        )
     }
 
     /** A rate typed by hand ("1 main = [rate] of [code]"), noted as typed; [pin] keeps it from live rates. */

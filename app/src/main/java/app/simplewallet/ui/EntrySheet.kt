@@ -161,7 +161,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (t == null) { ui.entry = null; return@LaunchedEffect }
                 // Corrections and savings changes can be negative: keep the sign.
                 f.kind = t.kind; f.amount = Money.toInput(t.amountCents, signed = t.kind == TxKind.ADJ || t.kind == TxKind.SAVE)
-                f.note = t.title; f.acct = t.accountId; f.to = t.toAccountId ?: f.to; f.date = t.date
+                f.note = if (t.kind == TxKind.LEND) lentName(t.title) else sysTitle(t.title); f.acct = t.accountId; f.to = t.toAccountId ?: f.to; f.date = t.date
                 // Paid in another currency: open it in that currency with its rate, so either can be changed.
                 t.fx?.takeIf { it.code != d.settings.currency }?.let { fx ->
                     f.foreign = fx.code; f.rate = rateText(fx.rate)
@@ -637,17 +637,23 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                 e is Entry.New && f.kind == TxKind.LEND ->
                     vm.update(tr("Lent %1\$s to %2\$s · added to money owed to you", Money.format(amt), title)) { Ops.lend(it, title, amt, f.acct, f.date, fx) }
                 e is Entry.Edit && editTx == null -> Unit // it was removed meanwhile (e.g. by Undo): nothing to save
-                editTx != null -> vm.update(tr("Saved")) { d0 ->
+                editTx != null -> vm.update(trAs("toast.saved", "Saved")) { d0 ->
                     var d1 = d0
+                    // A lend keeps "Lent to <name>" (stored in English, shown translated); an unchanged app-made name stays as stored.
+                    val storedTitle = when {
+                        f.kind == TxKind.LEND -> "Lent to ${lentName(title)}"
+                        title == sysTitle(editTx.title) -> editTx.title
+                        else -> title
+                    }
                     val changed = editTx.copy(
-                        kind = f.kind, amountCents = amt, title = title, accountId = f.acct, date = f.date, fx = fx,
+                        kind = f.kind, amountCents = amt, title = storedTitle, accountId = f.acct, date = f.date, fx = fx,
                         categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> "income"; else -> editTx.categoryId?.takeIf { f.kind == editTx.kind } },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null
                     )
                     d1 = Ops.updateTx(d1, changed)
                     // Keep a lend and its "owes you" entry in step.
                     if (editTx.kind == TxKind.LEND && editTx.sourceId != null) {
-                        d1 = d1.copy(owed = d1.owed.map { o -> if (o.id == editTx.sourceId && !o.done) o.copy(amountCents = amt, accountId = f.acct, name = title.removePrefix(tr("Lent to ")).ifBlank { o.name }) else o })
+                        d1 = d1.copy(owed = d1.owed.map { o -> if (o.id == editTx.sourceId && !o.done) o.copy(amountCents = amt, accountId = f.acct, name = lentName(title).ifBlank { o.name }) else o })
                     }
                     if (f.kind == TxKind.OUT && f.note.isNotBlank() && f.catTouched) d1 = Ops.learn(d1, f.note.trim(), f.cat)
                     d1

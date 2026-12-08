@@ -31,6 +31,7 @@ object WalletJson {
                 .put("acct", t.accountId).put("date", t.date.toString())
                 .putOpt("cat", t.categoryId).putOpt("to", t.toAccountId).putOpt("src", t.sourceId)
                 .putOpt("fx", t.fx?.takeIf { it.rate > 0 && it.rate.isFinite() }?.let { JSONObject().put("code", it.code).put("amt", it.cents).put("rate", it.rate).put("fee", it.feeCents) })
+                .putOpt("toFx", t.toFx?.takeIf { it.rate > 0 && it.rate.isFinite() }?.let { JSONObject().put("code", it.code).put("amt", it.cents).put("rate", it.rate) })
         }))
         o.put("recurring", JSONArray(d.recurring.map { r ->
             JSONObject().put("id", r.id).put("name", r.name).put("amt", r.amountCents).put("every", r.every)
@@ -63,7 +64,7 @@ object WalletJson {
             .put("moneyList", s.moneyListStyle.name).put("recentAccount", s.recentAccount).put("inColor", s.inColor.name).put("outColor", s.outColor.name)
             .put("paidStyle", s.paidStyle.name).put("currency", s.currency).put("language", s.language.name)
             .put("rates", JSONObject().also { o -> s.rates.forEach { (k, v) -> if (v > 0 && v.isFinite()) o.put(k, v) } }).put("lastForeign", s.lastForeign ?: JSONObject.NULL)
-            .put("multiCurrency", s.multiCurrency).put("currencies", JSONArray(s.currencies.sorted())).put("liveRates", s.liveRates).put("ratesDate", s.ratesDate ?: JSONObject.NULL).put("ratesFetched", s.ratesFetched ?: JSONObject.NULL).put("backupHistory", s.backupHistory)
+            .put("multiCurrency", s.multiCurrency).put("currencies", JSONArray(s.currencies.sorted())).put("liveRates", s.liveRates).put("ratesDate", s.ratesDate ?: JSONObject.NULL).put("ratesFetched", s.ratesFetched ?: JSONObject.NULL).put("backupHistory", s.backupHistory).put("backupMonth", s.backupMonth)
             .put("fxRecurring", s.fxRecurring).put("fxLent", s.fxLent).put("fxMove", s.fxMove).putOpt("tripCurrency", s.tripCurrency).put("fxStyle", s.fxStyle.name)
             .put("ratesTyped", JSONObject(s.ratesTyped as Map<*, *>)).put("pinnedRates", JSONArray(s.pinnedRates.sorted()))
             .put("quickCurrencies", JSONArray(s.quickCurrencies.sorted())).put("overColor", s.overColor.name).put("minusColor", s.minusColor.name)
@@ -134,6 +135,10 @@ object WalletJson {
                 fx = t.optJSONObject("fx")?.let { f ->
                     val code = f.str("code"); val rate = f.optDouble("rate", 0.0)
                     if (code != null && Currency.known(code) && rate > 0 && rate.isFinite()) Fx(code, f.optLong("amt"), rate, f.optLong("fee").coerceAtLeast(0)) else null
+                },
+                toFx = t.optJSONObject("toFx")?.let { f ->
+                    val code = f.str("code"); val rate = f.optDouble("rate", 0.0)
+                    if (code != null && Currency.known(code) && rate > 0 && rate.isFinite()) Fx(code, f.optLong("amt"), rate) else null
                 }
             )
         }
@@ -178,7 +183,7 @@ object WalletJson {
             paidStyle = enumOr(so.str("paidStyle"), def.paidStyle), currency = so.str("currency") ?: def.currency, language = enumOr(so.str("language"), def.language),
             rates = so.optJSONObject("rates")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optDouble(k, 0.0).takeIf { it > 0 && it.isFinite() }?.let { k to it } }.toMap() } ?: emptyMap(),
             lastForeign = so.str("lastForeign"),
-            multiCurrency = so.optBoolean("multiCurrency", false), liveRates = so.optBoolean("liveRates", false), ratesDate = so.str("ratesDate"), ratesFetched = so.str("ratesFetched"), backupHistory = so.optBoolean("backupHistory", true),
+            multiCurrency = so.optBoolean("multiCurrency", false), liveRates = so.optBoolean("liveRates", false), ratesDate = so.str("ratesDate"), ratesFetched = so.str("ratesFetched"), backupHistory = so.optBoolean("backupHistory", true), backupMonth = so.optBoolean("backupMonth", true),
             fxRecurring = so.optBoolean("fxRecurring", false), fxLent = so.optBoolean("fxLent", false), fxMove = so.optBoolean("fxMove", false),
             ratesTyped = so.optJSONObject("ratesTyped")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optString(k).takeIf { it.isNotEmpty() }?.let { k to it } }.toMap() } ?: emptyMap(),
             pinnedRates = so.optJSONArray("pinnedRates")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet() } ?: emptySet(),

@@ -110,11 +110,13 @@ data class ItemForm(
     val owed: Boolean, val editId: String?, val name: String, val amount: String,
     val accountId: String, val date: LocalDate?, val note: String,
     /** A partial payback being typed in. */
-    val part: String = ""
+    val part: String = "",
+    /** Category picked by hand for a planned payment: null = guess from the name, "" = none (a bill). */
+    val cat: String? = null
 ) {
     companion object {
         fun new(acct: String) = ItemForm(false, null, "", "", acct, null, "")
-        fun edit(p: Planned) = ItemForm(false, p.id, p.name, Money.toInput(p.amountCents), p.accountId, p.date, "")
+        fun edit(p: Planned) = ItemForm(false, p.id, p.name, Money.toInput(p.amountCents), p.accountId, p.date, "", cat = p.categoryId ?: "")
         fun edit(o: Owed) = ItemForm(true, o.id, o.name, Money.toInput(o.amountCents), o.accountId, o.expected, o.note)
     }
 }
@@ -132,6 +134,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         InputField(f.amount, { v -> ui.itemForm = f.copy(amount = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Amount in %1\$s", Money.currency.symbol), icon = "cash", numeric = true)
         AccountPills(if (f.owed) tr("To") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT }.map { it.id to it.name }, f.accountId) { ui.itemForm = f.copy(accountId = it) }
         if (f.owed) InputField(f.note, { ui.itemForm = f.copy(note = it) }, tr("Note, e.g. Return 1 of 3"), icon = "pencil")
+        if (!f.owed) PlannedCategoryRow(d, f.name, f.cat) { ui.itemForm = f.copy(cat = it) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (f.owed) tr("Expected") else tr("When"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W))
             Pill(tr("No date"), f.date == null) { ui.itemForm = f.copy(date = null) }
@@ -141,7 +144,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         val ok = f.name.isNotBlank() && amt != null && amt > 0
         BigButton(if (f.editId != null) tr("Save") else if (f.owed) tr("Add money owed") else tr("Add planned payment"), ok) {
             val cents = amt ?: return@BigButton
-            vm.update(if (f.editId == null) tr("Added %1\$s", f.name.trim()) else tr("Saved")) { data -> saveItem(f, data, cents, vm.today) }
+            vm.update(if (f.editId == null) tr("Added %1\$s", f.name.trim()) else trAs("toast.saved", "Saved")) { data -> saveItem(f, data, cents, vm.today) }
             ui.itemForm = null
         }
         val open = f.editId != null && (if (f.owed) d.owed.any { it.id == f.editId && !it.done } else d.planned.any { it.id == f.editId && !it.done })
@@ -191,28 +194,70 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
     if (picking && f != null) DatePickDialog(f.date ?: vm.today, { ui.itemForm = ui.itemForm?.copy(date = it) }) { picking = false }
 }
 
+/**
+ * The category a planned payment gets: the one picked by hand ("" = none, a bill outside the budget),
+ * else guessed from its name like on +. With a category it counts as spending once paid.
+ */
+fun plannedCategory(d: app.simplewallet.core.WalletData, name: String, picked: String?): String? {
+    val spend = d.categories.filter { !it.isIncome }
+    if (picked != null) return picked.takeIf { id -> spend.any { it.id == id } }
+    return app.simplewallet.core.Recognition.guess(name, d.learned, spend.map { it.id }.toSet())?.categoryId
+}
+
+/** Category row for planned payments: guessed from the name until one is picked; "None" makes it a bill. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun PlannedCategoryRow(d: app.simplewallet.core.WalletData, name: String, picked: String?, onPick: (String?) -> Unit) {
+    val now = plannedCategory(d, name, picked)
+    Text(if (picked == null && now != null) tr("Category · guessed from the name") else tr("Category (optional)"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        d.categories.filter { !it.isIncome }.forEach { c -> Pill(c.name, now == c.id) { onPick(if (now == c.id && picked != null) null else c.id) } }
+        Pill(tr("None"), now == null) { onPick("") }
+    }
+    Text(if (now == null) tr("No category: a bill, not counted in the budget.") else tr("Counts in the budget once paid."), color = P.muted, fontSize = 12.sp)
+}
+
 /** Adds or saves a planned payment / money owed from the form. */
 private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents: Long, today: java.time.LocalDate): app.simplewallet.core.WalletData =
                 when {
                     f.editId == null && f.owed -> Ops.addOwed(data, f.name, cents, f.accountId, f.note.trim(), today, f.date)
-                    f.editId == null -> Ops.addPlanned(data, f.name, cents, f.accountId, f.date)
+                    f.editId == null -> Ops.addPlanned(data, f.name, cents, f.accountId, f.date, plannedCategory(data, f.name, f.cat))
                     f.owed -> {
                         val old = data.owed.firstOrNull { it.id == f.editId }
                         var nd = data.copy(owed = data.owed.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, note = f.note.trim(), expected = f.date) else it })
                         // Lent money: the lend entry follows the new amount (paybacks keep what really came back).
                         if (old != null && old.lent) nd = nd.copy(txs = nd.txs.map { t ->
                             if (t.sourceId == old.id && t.kind == app.simplewallet.core.TxKind.LEND)
-                                t.copy(amountCents = cents, accountId = f.accountId, title = tr("Lent to %1\$s", f.name.trim()))
+                                t.copy(amountCents = cents, accountId = f.accountId, title = "Lent to ${f.name.trim()}")
                             else t
                         })
                         nd
                     }
-                    else -> data.copy(planned = data.planned.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, date = f.date) else it })
+                    else -> data.copy(planned = data.planned.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, date = f.date, categoryId = plannedCategory(data, f.name, f.cat)) else it })
                 }
 
 // ---------------- stocks ----------------
 
 data class StockForm(val accountId: String, val id: String?, val name: String, val shares: String, val price: String)
+
+/** Share counts the German way, never as 1.0E-4: 0,0001 · 2,5 · 1.500 */
+internal fun sharesText(x: Double): String {
+    val bd = java.math.BigDecimal(x).setScale(6, java.math.RoundingMode.HALF_UP).stripTrailingZeros()
+    val whole = bd.toBigInteger().toString().reversed().chunked(3).joinToString(".").reversed()
+    val frac = bd.remainder(java.math.BigDecimal.ONE).abs().toPlainString().removePrefix("0").removePrefix(".")
+    return if (frac.isEmpty() || frac == "0") whole else "$whole,$frac"
+}
+
+/** Reads a share count: "2,5", "1.500,25", "1.500" (thousands) or "0.5". */
+internal fun parseShares(t: String): Double? {
+    val v = t.trim()
+    val plain = when {
+        ',' in v -> v.replace(".", "").replace(',', '.')
+        Regex("^\\d{1,3}(\\.\\d{3})+$").matches(v) -> v.replace(".", "")
+        else -> v
+    }
+    return plain.toDoubleOrNull()?.takeIf { it.isFinite() }
+}
 
 @Composable
 fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
@@ -223,7 +268,7 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
         InputField(f.name, { ui.stockForm = f.copy(name = it) }, tr("Name, e.g. Microsoft"), icon = "trend")
         InputField(f.shares, { v -> ui.stockForm = f.copy(shares = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Shares, e.g. 3 or 0,5"), icon = "grid", numeric = true)
         InputField(f.price, { v -> ui.stockForm = f.copy(price = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Price per share in %1\$s", Money.currency.symbol), icon = "cash", numeric = true)
-        val shares = f.shares.replace(',', '.').toDoubleOrNull()
+        val shares = parseShares(f.shares)
         val price = Money.parse(f.price)
         val ok = f.name.isNotBlank() && shares != null && shares >= 0 && price != null
         if (ok) Text(tr("Worth %1\$s", Money.format(Math.round(shares!! * price!!))), color = P.muted, fontSize = 14.sp)
@@ -332,10 +377,10 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                     a.stocks.forEach { s ->
                         Divider()
-                        Row(Modifier.fillMaxWidth().tap { ui.stockForm = StockForm(a.id, s.id, s.name, s.shares.toString().removeSuffix(".0").replace('.', ','), Money.toInput(s.priceCents)) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().tap { ui.stockForm = StockForm(a.id, s.id, s.name, sharesText(s.shares), Money.toInput(s.priceCents)) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                Text(tr("%1\$s shares × %2\$s · tap to update price", s.shares.toString().removeSuffix(".0").replace('.', ','), if (fmt.hidden) Money.withSymbol("••••") else Money.format(s.priceCents)), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tr("%1\$s shares × %2\$s · tap to update price", sharesText(s.shares), if (fmt.hidden) Money.withSymbol("••••") else Money.format(s.priceCents)), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(fmt.big(s.valueCents), style = num(16.sp, color = p.text))
                         }

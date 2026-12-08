@@ -17,7 +17,7 @@ class BackupTest {
         d = d.copy(learned = mapOf("amazon" to "shop"))
         val before = Ledger(d, today).balance(acct)
 
-        val slim = WalletJson.read(Backup.text(d.copy(settings = d.settings.copy(backupHistory = false)), today), today)
+        val slim = WalletJson.read(Backup.text(d.copy(settings = d.settings.copy(backupHistory = false, backupMonth = false)), today), today)
         assertEquals(before, Ledger(slim, today).balance(acct))
         assertEquals(listOf("later"), slim.txs.map { it.title })
         assertEquals(mapOf("amazon" to "shop"), slim.learned)

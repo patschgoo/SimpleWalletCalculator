@@ -52,7 +52,8 @@ private enum class SetupType(private val labelEn: String, val icon: String, val 
     ;
     val label get() = if (this == SAVINGS) trAs("setup.savings", labelEn) else tr(labelEn)
     val sub get() = tr(subEn)
-    val base get() = if (baseEn == "Konto") baseEn else tr(baseEn)
+    // Bank accounts are "Konto 1" in German and "Account 1" in English.
+    val base get() = if (baseEn == "Konto") trAs("setup.bankBase", "Account") else tr(baseEn)
 }
 
 private class SetupRow(type: SetupType) {

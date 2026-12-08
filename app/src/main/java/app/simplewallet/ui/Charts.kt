@@ -50,7 +50,7 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
             val track = p.surface2
             val colors = cats.map { p.cat(it.category.color) }
-            Canvas(Modifier.size(190.dp)) {
+            Canvas(Modifier.size(190.dp).semanticsLabel(tr("Spending by category: %1\$s", cats.joinToString(", ") { "${it.category.name} ${fmt.small(it.spentCents)}" }))) {
                 val w = 26.dp.toPx()
                 val inset = w / 2
                 val arc = Size(size.width - w, size.height - w)

@@ -73,13 +73,27 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var curDialog by remember { mutableStateOf<String?>(null) }
     var look by remember { mutableStateOf<String?>(null) }
     var accentPick by remember { mutableStateOf(false) }
-    // Switching the main currency needs a rate for it, so saved rates can be worked out again.
+    // Switching the main currency needs a rate for it: amounts are converted with it and saved rates worked out again.
     var switchAsk by remember { mutableStateOf<String?>(null) }
-    fun doSwitch(code: String) { vm.update(tr("Main currency: %1\$s", curLabel(code))) { Ops.switchMainCurrency(it, code) }; vm.refreshRates(force = true) }
+    fun reallySwitch(code: String) { vm.update(tr("Main currency: %1\$s", curLabel(code))) { Ops.switchMainCurrency(it, code) }; vm.refreshRates(force = true) }
+    // Asks first: totals, budget and limits change currency, accounts keep what they hold.
+    var confirmSwitch by remember { mutableStateOf<String?>(null) }
+    fun doSwitch(code: String) { confirmSwitch = code }
+    confirmSwitch?.let { code ->
+        val st = vm.data.settings
+        val r = st.rates[code]
+        AlertDialog(
+            onDismissRequest = { confirmSwitch = null },
+            title = { Text(tr("Switch main currency to %1\$s?", app.simplewallet.core.Currency.of(code).symbol)) },
+            text = { Text(tr("Your accounts keep what they really hold. Totals, budget and limits switch to %1\$s at %2\$s = %3\$s.", code, Money.withSymbol("1"), r?.let { Money.withSymbol(rateText(it), app.simplewallet.core.Currency.of(code)) } ?: "?")) },
+            confirmButton = { TextButton(onClick = { confirmSwitch = null; reallySwitch(code) }) { Text(tr("Switch to %1\$s", app.simplewallet.core.Currency.of(code).symbol)) } },
+            dismissButton = { TextButton(onClick = { confirmSwitch = null }) { Text(tr("Cancel")) } }
+        )
+    }
     fun switchMain(code: String) {
         val st = vm.data.settings
         if (code == st.currency) return
-        if (st.rates.isEmpty() || st.rates[code] != null) { doSwitch(code); return }
+        if (st.rates[code] != null) { doSwitch(code); return }
         vm.updateRatesNow(code) { if (vm.data.settings.rates[code] != null) doSwitch(code) else switchAsk = code }
     }
     switchAsk?.let { code -> RateDialog(vm, code) { r -> switchAsk = null; if (r != null) doSwitch(code) } }
@@ -187,7 +201,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val mainRow = listOf(s.currency) + s.quickCurrencies.filter { it != s.currency }.sorted()
             OneRowChips(mainRow.size, { i -> Pill(curLabel(mainRow[i]), s.currency == mainRow[i]) { switchMain(mainRow[i]) } }) { n -> Pill("+$n", false) { curDialog = "mainAll" } }
             Gap(6.dp)
-            Text(tr("Your main currency: amounts, number style and cash bills and coins follow it. Switching doesn't convert what you have, but saved rates are worked out again."), color = p.muted, fontSize = 12.sp)
+            Text(tr("Your main currency: totals, budget and number style follow it. Switching converts at the saved rate; accounts keep what they really hold."), color = p.muted, fontSize = 12.sp)
             Gap(14.dp)
             // Display only: amounts shown in another currency at the saved rate; accounts keep what they hold.
             Text(tr("Show amounts in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -369,22 +383,27 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val lock = vm.lock
         val act = ctx as? app.simplewallet.MainActivity
         var pinSetup by remember { mutableStateOf(false) }
+        // Loosening the lock (off, a longer wait, a new PIN) asks for the current PIN first.
+        var pinCheck by remember { mutableStateOf<(() -> Unit)?>(null) }
+        pinCheck?.let { then -> PinCheckDialog(vm) { ok -> pinCheck = null; if (ok) then() } }
         if (pinSetup) PinSetupDialog { pin -> pinSetup = false; if (pin != null) { lock.setPin(pin); act?.applySecure(); vm.showToast(tr("App lock is on")) } }
         val afterName = when (lock.afterSec) { 0 -> tr("right away"); 300 -> tr("after 5 min"); else -> tr("after 1 min") }
         FoldSection("lock" in openSecs, { flip("lock") }, "lock", tr("Privacy"), if (lock.on) tr("App lock on · %1\$s", afterName) else tr("App lock off")) {
             ToggleRow(tr("App lock"), if (lock.on) tr("Opens with your PIN, or your fingerprint or face.") else tr("Off: anyone holding your phone can open the app."), lock.on, {
-                if (lock.on) { lock.turnOff(); act?.applySecure(); vm.showToast(tr("App lock is off")) } else pinSetup = true
+                if (lock.on) pinCheck = { lock.turnOff(); act?.applySecure(); vm.showToast(tr("App lock is off")) } else pinSetup = true
             })
             if (lock.on) {
                 if (act?.canUseBiometric() == true) ToggleRow(tr("Fingerprint or face"), tr("The PIN still works when it doesn't."), lock.useBio, { lock.changeBio(!lock.useBio) })
                 Gap(6.dp)
                 Text(tr("Lock after"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
-                Segmented(listOf(0 to tr("Right away"), 60 to tr("1 min"), 300 to tr("5 min")), lock.afterSec, { v -> lock.changeAfter(v) })
+                Segmented(listOf(0 to tr("Right away"), 60 to tr("1 min"), 300 to tr("5 min")), lock.afterSec, { v -> if (v > lock.afterSec) pinCheck = { lock.changeAfter(v) } else lock.changeAfter(v) })
                 Gap(6.dp)
                 Text(tr("How long you can be in another app before it asks again."), color = p.muted, fontSize = 12.sp)
+                ToggleRow(tr("Amounts in reminders on the lock screen"), tr("Off: “Tomorrow: Rent”, the amount shows after unlocking."), lock.notifyAmounts, { if (!lock.notifyAmounts) pinCheck = { lock.changeNotifyAmounts(true) } else lock.changeNotifyAmounts(false) })
+                ToggleRow(tr("Mark paid without unlocking"), tr("From a reminder, while the app is locked."), lock.payUnlocked, { if (!lock.payUnlocked) pinCheck = { lock.changePayUnlocked(true) } else lock.changePayUnlocked(false) })
                 ToggleRow(tr("Hide content in recent apps"), tr("Blank preview in the app switcher; screenshots are blocked too."), lock.hideRecents, { lock.changeHideRecents(!lock.hideRecents); act?.applySecure() })
-                NavRow(tr("Change PIN")) { pinSetup = true }
+                NavRow(tr("Change PIN")) { pinCheck = { pinSetup = true } }
                 Text(tr("Forgot the PIN? Your phone's screen lock opens the app and turns the lock off. Nothing is deleted."), color = p.muted, fontSize = 12.sp)
             }
         }
@@ -406,16 +425,28 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
-        FoldSection("bak" in openSecs, { flip("bak") }, "down", tr("Backup"), if (s.backupHistory) tr("History included") else tr("Without history")) {
-                ToggleRow(tr("Include history in backups"), if (s.backupHistory) tr("On: every entry in Recent is in the backup file.") else tr("Off: the backup keeps balances, accounts, recurring, upcoming items and settings, but not what you bought."), s.backupHistory, { set { it.copy(backupHistory = !it.backupHistory) } })
+        // 0 = everything, 1 = balances + this month's entries, 2 = balances only.
+        val scope = if (s.backupHistory) 0 else if (s.backupMonth) 1 else 2
+        FoldSection("bak" in openSecs, { flip("bak") }, "down", tr("Backup"), when (scope) { 0 -> tr("History included"); 1 -> tr("This month only"); else -> tr("Without history") }) {
+                Text(tr("Backups include"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Gap(8.dp)
+                Segmented(listOf(0 to tr("Everything"), 1 to tr("This month"), 2 to tr("Balances")), scope, { v -> set { it.copy(backupHistory = v == 0, backupMonth = v != 2) } })
+                Gap(6.dp)
+                Text(when (scope) {
+                    0 -> tr("On: every entry in Recent is in the backup file.")
+                    1 -> tr("Balances, setup, open items and this month's entries; older entries are left out.")
+                    else -> tr("Off: the backup keeps balances, accounts, recurring, upcoming items and settings, but not what you bought.")
+                }, color = p.muted, fontSize = 12.sp)
+                Gap(8.dp)
                 Divider()
                 NavRow(tr("Back up"), sub = if (s.backupHistory) tr("Saves a file with everything to your Downloads folder") else tr("Saves a file without your history to your Downloads folder")) {
                     val name = vm.saveToDownloads()
                     if (name != null) vm.showToast(tr("Saved to Downloads · %1\$s", name))
-                    else saver.launch("simplewallet-backup-${java.time.LocalDate.now()}.json")
+                    else { vm.lock.openingOwnScreen(); saver.launch("simplewallet-backup-${java.time.LocalDate.now()}.json") }
                 }
                 Divider()
                 NavRow(tr("Save backup elsewhere"), sub = tr("Pick a folder or drive yourself")) {
+                    vm.lock.openingOwnScreen()
                     saver.launch("simplewallet-backup-${java.time.LocalDate.now()}.json")
                 }
                 Divider()
@@ -423,6 +454,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val f = vm.exportFile()
                     val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
                     val send = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    vm.lock.openingOwnScreen()
                     ctx.startActivity(Intent.createChooser(send, tr("Back up SimpleWallet")))
                 }
                 Divider()
@@ -433,7 +465,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val upd = vm.updater.state
         FoldSection("abt" in openSecs, { flip("abt") }, "book", tr("About"),
             if (upd is app.simplewallet.UpdateState.Available) tr("Version %1\$s · %2\$s is ready", version, upd.version) else tr("Version %1\$s · updates · privacy", version)) {
-            Text(tr("Everything stays on your phone. Android's own backup includes it too."), color = p.muted, fontSize = 13.sp)
+            Text(tr("Kept only in this app on your phone. Android's backup to your Google account copies it too (encrypted with your screen lock), so a new phone can get it back. Your PIN is never in it."), color = p.muted, fontSize = 13.sp)
             Gap(8.dp)
             Text(tr("SimpleWallet %1\$s", version), color = p.muted, fontSize = 13.sp)
             Gap(10.dp)
@@ -500,7 +532,7 @@ fun rememberBackupPicker(vm: WalletViewModel, onText: (String) -> Unit): () -> U
             if (text == null) vm.showToast(tr("Couldn't read that file")) else onText(text)
         }
     }
-    return { launcher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+    return { vm.lock.openingOwnScreen(); launcher.launch(arrayOf("application/json", "text/plain", "*/*")) }
 }
 
 private fun warnName(v: WarnColor): String = when (v) {
