@@ -384,7 +384,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 NavRow(tr("Restore a backup"), sub = tr("Replaces what's in the app now")) { importer() }
         }
 
-        val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { "" }
+        val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
         val upd = vm.updater.state
         FoldSection("abt" in openSecs, { flip("abt") }, "book", tr("About"),
             if (upd is app.simplewallet.UpdateState.Available) tr("Version %1\$s · %2\$s is ready", version, upd.version) else tr("Version %1\$s · updates · privacy", version)) {
