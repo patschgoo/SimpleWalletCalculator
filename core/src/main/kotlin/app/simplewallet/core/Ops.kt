@@ -70,11 +70,11 @@ object Ops {
         return d.copy(learned = learned)
     }
 
-    fun lend(d: WalletData, who: String, amount: Cents, accountId: String, date: LocalDate): WalletData {
+    fun lend(d: WalletData, who: String, amount: Cents, accountId: String, date: LocalDate, fx: Fx? = null): WalletData {
         val (oid, d1) = d.takeId()
         val owedId = "o$oid"
         val name = who.trim()
-        val (d2, _) = addTx(d1, Tx(0, TxKind.LEND, amount, "Lent to $name", accountId, date, sourceId = owedId))
+        val (d2, _) = addTx(d1, Tx(0, TxKind.LEND, amount, "Lent to $name", accountId, date, sourceId = owedId, fx = fx))
         return d2.copy(owed = d2.owed + Owed(owedId, name, amount, accountId, lent = true, since = date))
     }
 

@@ -77,8 +77,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun refreshRates(force: Boolean = false) {
         val s = data.settings
-        val codes = s.currencies.filter { it != s.currency }
-        if (!s.multiCurrency || !s.liveRates || codes.isEmpty()) return
+        val codes = usedCurrencies(data)
+        if (!s.liveRates || codes.isEmpty()) return
         if (!force && s.ratesDate == LocalDate.now().toString() && codes.all { it in s.rates }) return
         viewModelScope.launch {
             val got = withContext(Dispatchers.IO) { fetchRates(s.currency, codes) } ?: return@launch
@@ -92,7 +92,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun updateRatesNow(only: String? = null, onDone: (Map<String, Double>?) -> Unit = {}) {
         val s = data.settings
-        val codes = (only?.let { listOf(it) } ?: s.currencies.toList()).filter { it != s.currency }
+        val codes = (only?.let { listOf(it) } ?: usedCurrencies(data)).filter { it != s.currency }
         if (codes.isEmpty()) { onDone(null); return }
         viewModelScope.launch {
             val got = withContext(Dispatchers.IO) { fetchRates(s.currency, codes) }
@@ -104,6 +104,13 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             showToast(app.simplewallet.ui.tr("Rates updated · %1\$s", app.simplewallet.ui.fetchedText(data.settings.ratesFetched)))
             onDone(got.second)
         }
+    }
+
+    /** Every other currency the wallet uses: picked on +, accounts, recurring payments and the trip. */
+    private fun usedCurrencies(d: app.simplewallet.core.WalletData): List<String> {
+        val s = d.settings
+        return ((if (s.multiCurrency) s.currencies else emptySet()) + d.accounts.mapNotNull { it.currency } + d.recurring.mapNotNull { it.currency } + listOfNotNull(s.tripCurrency))
+            .filter { it != s.currency }.distinct()
     }
 
     private fun fetchRates(base: String, codes: List<String>): Pair<String, Map<String, Double>>? {

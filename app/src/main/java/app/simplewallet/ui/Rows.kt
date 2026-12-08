@@ -1,6 +1,8 @@
 package app.simplewallet.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,10 +46,22 @@ fun inDays(n: Long): String = when {
     else -> tr("in %1\$s days", n)
 }
 
-data class TxLook(val icon: String, val color: Color, val meta: String, val amount: String, val amountColor: Color)
+/** [approx]: the main currency amount under a foreign one; [badge]: a small currency mark by the title. */
+data class TxLook(val icon: String, val color: Color, val meta: String, val amount: String, val amountColor: Color, val approx: String? = null, val badge: String? = null)
 
 @Composable
 fun txLook(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
+    val base = txLookMain(t, l, fmt, today)
+    // Paid in another currency: show it the way chosen in Settings.
+    val fx = t.fx?.takeIf { it.code != app.simplewallet.core.Money.currency.code } ?: return base
+    val sign = base.amount.takeWhile { it == '−' || it == '+' }
+    return if (l.data.settings.fxStyle == app.simplewallet.core.FxStyle.BOTH)
+        base.copy(amount = sign + fmt.inCur(kotlin.math.abs(fx.cents), fx.code), approx = "≈ " + sign + fmt.small(kotlin.math.abs(t.amountCents)))
+    else base.copy(badge = app.simplewallet.core.Currency.of(fx.code).symbol)
+}
+
+@Composable
+private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
     val p = P
     val acct = l.account(t.accountId)?.name ?: "?"
     val date = dayLabel(t.date, today)
@@ -83,10 +98,13 @@ fun TxRow(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, onClick
     ) {
         Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(t.title.ifBlank { kindName(t.kind) }, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(t.title.ifBlank { kindName(t.kind) }, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                look.badge?.let { CurBadge(it) }
+            }
             Text((if (hidden) tr("Hidden · ") else "") + look.meta, color = P.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(look.amount, style = num(16.sp, FontWeight.SemiBold, look.amountColor))
+        AmountColumn(look, 16.sp)
     }
 }
 
@@ -108,10 +126,28 @@ fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, 
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(t.title.ifBlank { kindName(t.kind) }, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                look.badge?.let { CurBadge(it) }
                 if (hidden) LineIcon("eyeOff", P.muted, 14.dp)
             }
             if (showAccount) Text(l.account(t.accountId)?.name ?: "", color = P.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(look.amount, style = num(15.sp, FontWeight.SemiBold, look.amountColor), maxLines = 1, softWrap = false)
+        AmountColumn(look, 15.sp)
+    }
+}
+
+/** The amount on the right, with the main currency amount small underneath when it was paid in another one. */
+@Composable
+private fun AmountColumn(look: TxLook, size: androidx.compose.ui.unit.TextUnit) {
+    Column(horizontalAlignment = Alignment.End) {
+        Text(look.amount, style = num(size, FontWeight.SemiBold, look.amountColor), maxLines = 1, softWrap = false)
+        look.approx?.let { Text(it, color = P.muted, fontSize = 12.sp, maxLines = 1, softWrap = false) }
+    }
+}
+
+/** Small currency mark next to a title ("$"). */
+@Composable
+fun CurBadge(symbol: String) {
+    Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).background(P.surface2).padding(horizontal = 6.dp, vertical = 1.dp)) {
+        Text(symbol, color = P.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }

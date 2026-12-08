@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import app.simplewallet.WalletViewModel
 import app.simplewallet.core.HomeShows
+import app.simplewallet.core.FxStyle
+import app.simplewallet.core.Ops
 import app.simplewallet.core.LimitMode
 import app.simplewallet.core.Money
 import app.simplewallet.core.Rounding
@@ -64,6 +66,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val ctx = LocalContext.current
     fun set(change: (Settings) -> Settings) = vm.update { it.copy(settings = change(it.settings)) }
     var pendingImport by remember { mutableStateOf<String?>(null) }
+    var curDialog by remember { mutableStateOf<String?>(null) }
     val importer = rememberBackupPicker(vm) { pendingImport = it }
     // Older Android can't write to Downloads directly, so it asks where to save instead.
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -88,35 +91,55 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(16.dp)
             Text(tr("Main currency"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
+            // Only your main currency and favourites are shown here; the full list opens with "More".
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Currency.ALL.forEach { c ->
-                    Pill(if (c.symbol == c.code) c.code else c.symbol + " " + c.code, s.currency == c.code) { set { it.copy(currency = c.code) } }
+                (listOf(s.currency) + s.currencies.filter { it != s.currency }.sorted()).forEach { code ->
+                    Pill(curLabel(code), s.currency == code) {
+                        if (code != s.currency) { vm.update(tr("Main currency: %1\$s", curLabel(code))) { Ops.switchMainCurrency(it, code) }; vm.refreshRates(force = true) }
+                    }
                 }
+                Pill(tr("More…"), false) { curDialog = "main" }
             }
             Gap(6.dp)
-            Text(tr("Your main currency: amounts, number style and cash bills and coins follow it. Switching doesn't convert what you have."), color = p.muted, fontSize = 12.sp)
+            Text(tr("Your main currency: amounts, number style and cash bills and coins follow it. Switching doesn't convert what you have, but saved rates are worked out again."), color = p.muted, fontSize = 12.sp)
             Gap(8.dp)
             ToggleRow(tr("Other currencies on +"), tr("Type an amount in another currency and it's converted to your main one."), s.multiCurrency, {
                 set { it.copy(multiCurrency = !it.multiCurrency) }; vm.refreshRates()
             })
             if (s.multiCurrency) {
-                Text(tr("Which ones can you pick on +?"), color = p.muted, fontSize = 12.sp)
+                Text(tr("Your currencies (tap one to remove it). Only these show on + and here."), color = p.muted, fontSize = 12.sp)
                 Gap(8.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Currency.ALL.filter { it.code != s.currency }.forEach { c ->
-                        val on = c.code in s.currencies
-                        Pill(if (c.symbol == c.code) c.code else c.symbol + " " + c.code, on) {
-                            set { it.copy(currencies = if (on) it.currencies - c.code else it.currencies + c.code) }; vm.refreshRates(force = true)
-                        }
+                    s.currencies.filter { it != s.currency }.sorted().forEach { code ->
+                        Pill(curLabel(code) + " ✕", true) { set { it.copy(currencies = it.currencies - code) } }
                     }
+                    Pill(tr("+ Add currency"), false) { curDialog = "fav" }
                 }
+                Gap(8.dp)
+                ToggleRow(tr("Also for recurring payments"), tr("E.g. a subscription billed in dollars, converted each time it's paid."), s.fxRecurring, { set { it.copy(fxRecurring = !it.fxRecurring) } })
+                ToggleRow(tr("Also for money lent"), null, s.fxLent, { set { it.copy(fxLent = !it.fxLent) } })
+                ToggleRow(tr("Also for moves"), tr("E.g. changing euros into dollars. Moves to an account kept in another currency always ask."), s.fxMove, { set { it.copy(fxMove = !it.fxMove) } })
+                Gap(8.dp)
+                Text(tr("In lists, entries in another currency show"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Gap(8.dp)
+                Segmented(listOf(FxStyle.BOTH to tr("Both amounts"), FxStyle.BADGE to tr("Small badge")), s.fxStyle, { v -> set { it.copy(fxStyle = v) } })
+                Gap(4.dp)
+                Text(if (s.fxStyle == FxStyle.BOTH) tr("The amount you paid, with the converted amount small underneath.") else tr("Your main currency amount, with a small currency badge by the title."), color = p.muted, fontSize = 12.sp)
                 Gap(8.dp)
                 ToggleRow(tr("Live rates"),
                     if (s.liveRates) (s.ratesDate?.let { tr("On: today's rates when you're online (European Central Bank, via frankfurter.app). Last update: %1\$s.", fetchedText(s.ratesFetched)) } ?: tr("On: today's rates when you're online (European Central Bank, via frankfurter.app)."))
                     else tr("Off: you type each rate yourself once; it's remembered."),
                     s.liveRates, { set { it.copy(liveRates = !it.liveRates) }; vm.refreshRates(force = true) })
-                if (s.currencies.any { it != s.currency }) NavRow(tr("Update rates now"), sub = tr("Once, for all currencies switched on") + "\n" + tr("Last fetched %1\$s · tap to get them again", fetchedText(s.ratesFetched))) { vm.updateRatesNow() }
+                if (s.currencies.any { it != s.currency } || d.accounts.any { it.currency != null }) NavRow(tr("Update rates now"), sub = tr("Once, for all currencies switched on") + "\n" + tr("Last fetched %1\$s · tap to get them again", fetchedText(s.ratesFetched))) { vm.updateRatesNow() }
             }
+        }
+        when (curDialog) {
+            "main" -> CurrencyListDialog(tr("Main currency"), setOf(s.currency), multi = false, first = s.currencies.sorted(), onPick = { code ->
+                if (code != s.currency) { vm.update(tr("Main currency: %1\$s", curLabel(code))) { Ops.switchMainCurrency(it, code) }; vm.refreshRates(force = true) }
+            }, onClose = { curDialog = null })
+            "fav" -> CurrencyListDialog(tr("Your currencies"), s.currencies, multi = true, exclude = s.currency, onPick = { code ->
+                set { it.copy(currencies = if (code in it.currencies) it.currencies - code else it.currencies + code) }
+            }, onClose = { curDialog = null; vm.refreshRates(force = true) })
         }
 
         SectionLabel(tr("Look"))
@@ -294,7 +317,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 }
 
 private val SETTINGS_ICONS get() = mapOf(
-    tr("Show money owed to you") to "user", tr("Other currencies on +") to "cash", tr("Live rates") to "repeat", tr("Update rates now") to "down", tr("Show account in Recent") to "eye",
+    tr("Show money owed to you") to "user", tr("Other currencies on +") to "cash", tr("Live rates") to "repeat", tr("Update rates now") to "down", tr("Also for recurring payments") to "repeat", tr("Also for money lent") to "user", tr("Also for moves") to "move", tr("Show account in Recent") to "eye",
     tr("Monthly budget") to "nav_budget", tr("Monthly savings goal") to "piggy", tr("Categories") to "grid", tr("Accounts") to "bank",
     tr("Recurring & income") to "repeat", tr("Hide amounts") to "eyeOff", tr("+ fits the page you're on") to "plus",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",
