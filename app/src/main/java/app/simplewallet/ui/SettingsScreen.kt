@@ -209,6 +209,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     else saver.launch("simplewallet-backup-${java.time.LocalDate.now()}.json")
                 }
                 Divider()
+                NavRow("Save backup elsewhere", sub = "Pick a folder or drive yourself") {
+                    saver.launch("simplewallet-backup-${java.time.LocalDate.now()}.json")
+                }
+                Divider()
                 NavRow("Send a backup", sub = "Share the file to Drive, mail or a chat") {
                     val f = vm.exportFile()
                     val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
@@ -241,7 +245,7 @@ private val SETTINGS_ICONS = mapOf(
     "Recurring payments & income" to "repeat", "Hide amounts" to "eyeOff", "+ fits the page you're on" to "plus",
     "+ opens on the type you used last" to "repeat", "Recurring payments in the Budget tab" to "nav_budget",
     "Recognise category from text" to "sparkle", "Forget learned words" to "close", "Show hidden items" to "eye",
-    "Back up" to "down", "Send a backup" to "share", "Restore a backup" to "up"
+    "Back up" to "down", "Save backup elsewhere" to "move", "Send a backup" to "share", "Restore a backup" to "up"
 )
 
 /** One choice of the money in/out colour: the sample amount in that colour. */
