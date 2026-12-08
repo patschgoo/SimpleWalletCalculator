@@ -1,0 +1,41 @@
+package app.simplewallet.core
+
+import java.time.LocalDate
+
+/** What goes into a backup file. */
+object Backup {
+    /**
+     * A backup without the history of single entries, for privacy. Each account keeps its balance and saved
+     * part as of [today] (baked into its opening amounts), so a restore shows the same money. Entries dated
+     * after today stay, as do recurring payments, categories and settings. Past budget months, trip spending
+     * are left out; learned shop words stay (user choice). Open planned payments and money owed stay when [keepUpcoming]
+     * (a partly paid-back amount becomes what is still open); finished ones are dropped.
+     */
+    fun withoutHistory(d: WalletData, today: LocalDate, keepUpcoming: Boolean = true, keepLearned: Boolean = true): WalletData {
+        val l = Ledger(d, today)
+        val accounts = d.accounts.map { a ->
+            a.copy(
+                openingCents = l.cashBalance(a.id),
+                openingSavedCents = if (a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT) l.savedPart(a.id) else a.openingSavedCents
+            )
+        }
+        val txs = d.txs.filter { it.date.isAfter(today) }
+        val keptIds = txs.map { it.id }.toSet()
+        val owed = if (!keepUpcoming) emptyList() else d.owed.filter { !it.done }.mapNotNull { o ->
+            val left = o.amountCents - l.owedPaid(o)
+            if (left > 0) o.copy(amountCents = left) else null
+        }
+        val planned = if (!keepUpcoming) emptyList() else d.planned.filter { !it.done }
+        val keys = owed.map { "o:${it.id}" } + planned.map { "p:${it.id}" } + keptIds.map { "t:$it" }
+        return d.copy(
+            accounts = accounts, txs = txs, owed = owed, planned = planned,
+            hidden = d.hidden.filter { it in keys }.toSet(),
+            learned = if (keepLearned) d.learned else emptyMap(),
+            settings = d.settings.copy(travelStartDate = if (d.settings.travelMode) today else d.settings.travelStartDate)
+        )
+    }
+
+    /** The text of a backup file, with or without the history of single entries (Settings > Your data). */
+    fun text(d: WalletData, today: LocalDate): String =
+        WalletJson.write(if (d.settings.backupHistory) d else withoutHistory(d, today))
+}
