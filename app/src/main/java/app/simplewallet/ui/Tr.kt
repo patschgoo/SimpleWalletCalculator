@@ -1086,6 +1086,8 @@ private val DE: Map<String, String> = hashMapOf(
     "Recurring income" to "Wiederkehrende Einnahme",
     "Recurring payment · booked on its day" to "Wiederkehrende Zahlung · wird am Tag gebucht",
     "Recurring payments are not in the donut: %1\$s this month." to "Wiederkehrende Zahlungen sind nicht im Ring: %1\$s diesen Monat.",
+    "Where do I see what I spent per category?" to "Wo sehe ich, was ich pro Kategorie ausgegeben habe?",
+    "On Budget, pick “Chart” at the top: a ring of this month’s spending and each category next to the month before. “List” shows your limits, “Calendar” past and coming money by day. Use ‹ › for other months." to "Wähle unter Budget oben „Diagramm“: ein Ring mit den Ausgaben des Monats und jede Kategorie neben dem Vormonat. „Liste“ zeigt deine Limits, „Kalender“ vergangenes und kommendes Geld pro Tag. Mit ‹ › wechselst du den Monat.",
     "Recurring payments are not in the chart: %1\$s this month." to "Wiederkehrende Zahlungen sind nicht im Diagramm: %1\$s diesen Monat.",
     "spent in %1\$s" to "ausgegeben im %1\$s",
     "%1\$s less than %2\$s" to "%1\$s weniger als im %2\$s",
