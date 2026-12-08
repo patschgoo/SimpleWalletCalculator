@@ -104,13 +104,14 @@ fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, 
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color, 34.dp, 17.dp, 17.dp)
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(t.title.ifBlank { kindName(t.kind) }, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (hidden) LineIcon("eyeOff", P.muted, 14.dp)
+        // The account (if shown) sits under the title, so the amount stays alone on the right and nothing gets squeezed.
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(t.title.ifBlank { kindName(t.kind) }, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (hidden) LineIcon("eyeOff", P.muted, 14.dp)
+            }
+            if (showAccount) Text(l.account(t.accountId)?.name ?: "", color = P.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(look.amount, style = num(15.sp, FontWeight.SemiBold, look.amountColor))
-            if (showAccount) Text(l.account(t.accountId)?.name ?: "", color = P.muted, fontSize = 12.sp, maxLines = 1)
-        }
+        Text(look.amount, style = num(15.sp, FontWeight.SemiBold, look.amountColor), maxLines = 1, softWrap = false)
     }
 }

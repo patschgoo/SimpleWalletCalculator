@@ -151,7 +151,13 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
             val left = maxOf(0L, (amt ?: 0L) - paid)
             val hide = d.settings.hideAmounts
             if (f.owed && paid > 0) Text(maskAmounts("${Money.format(paid)} of ${Money.format(amt ?: 0)} paid back so far · ${Money.format(left)} left", hide), color = P.muted, fontSize = 13.sp)
-            SoftButton(maskAmounts(if (f.owed) "Got it all · add +${Money.format(left)} now" else "Paid · take −${Money.format(amt ?: 0)} off now", hide), Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc) {
+            val acctName = d.accounts.firstOrNull { it.id == f.accountId }?.name ?: ""
+            val money = if (f.owed) "+${Money.format(left)}" else "−${Money.format(amt ?: 0)}"
+            // Two looks, chosen in Settings: amount in brackets, or a small second line saying what happens.
+            val twoLines = d.settings.paidStyle == app.simplewallet.core.PaidStyle.TWO_LINES
+            val main = if (twoLines) (if (f.owed) "Got it all" else "Mark as paid") else maskAmounts(if (f.owed) "Mark as received ($money)" else "Mark as paid ($money)", hide)
+            val sub = if (!twoLines) null else maskAmounts(if (f.owed) "adds $money to $acctName now" else "takes $money off $acctName now", hide)
+            BigButton(main, true, Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc, sub = sub) {
                 val cents = amt?.takeIf { f.name.isNotBlank() && it > 0 }
                 vm.update(if (f.owed) "Received ${f.name}" else "Paid ${f.name}") { d0 ->
                     val d1 = if (cents != null) saveItem(f, d0, cents, vm.today) else d0

@@ -55,7 +55,8 @@ object WalletJson {
             .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("tripBudget", s.travelBudgetCents).putOpt("tripStart", s.travelStartDate?.toString()).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
             .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId)
             .put("comingStyle", s.comingStyle.name).put("recTotal", s.recurringTotalStyle.name).put("moneySummary", s.moneySummaryStyle.name)
-            .put("moneyList", s.moneyListStyle.name).put("recentAccount", s.recentAccount).put("inColor", s.inColor.name).put("outColor", s.outColor.name))
+            .put("moneyList", s.moneyListStyle.name).put("recentAccount", s.recentAccount).put("inColor", s.inColor.name).put("outColor", s.outColor.name)
+            .put("paidStyle", s.paidStyle.name).put("currency", s.currency).put("language", s.language.name))
         o.put("hidden", JSONArray(d.hidden.toList()))
         o.put("learned", JSONObject(d.learned as Map<*, *>))
         return o.toString()
@@ -151,6 +152,7 @@ object WalletJson {
             comingStyle = enumOr(so.str("comingStyle"), def.comingStyle), recurringTotalStyle = enumOr(so.str("recTotal"), def.recurringTotalStyle),
             moneySummaryStyle = enumOr(so.str("moneySummary"), def.moneySummaryStyle), moneyListStyle = enumOr(so.str("moneyList"), def.moneyListStyle),
             recentAccount = so.optBoolean("recentAccount", false), inColor = enumOr(so.str("inColor"), def.inColor), outColor = enumOr(so.str("outColor"), def.outColor),
+            paidStyle = enumOr(so.str("paidStyle"), def.paidStyle), currency = so.str("currency") ?: def.currency, language = enumOr(so.str("language"), def.language),
             travelMode = so.optBoolean("travel", false), travelSavingsStart = so.optLong("travelStart"),
             travelBudgetCents = so.optLong("tripBudget").coerceAtLeast(0), travelStartDate = so.str("tripStart")?.let { runCatching { day(it) }.getOrNull() },
             lastSaveCents = so.optLong("lastSave"), lastSaveTo = so.str("lastSaveTo"), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),

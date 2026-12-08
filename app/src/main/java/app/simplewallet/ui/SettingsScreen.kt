@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import app.simplewallet.core.OutColor
 import app.simplewallet.core.InColor
 import app.simplewallet.core.MoneyListStyle
+import app.simplewallet.core.PaidStyle
 import app.simplewallet.core.MoneySummaryStyle
 import app.simplewallet.core.RecurringTotalStyle
 import app.simplewallet.core.ComingStyle
@@ -124,6 +125,12 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Segmented(listOf(MoneyListStyle.BUTTONS to "Buttons", MoneyListStyle.TICK to "Tick off"), s.moneyListStyle, { v -> set { it.copy(moneyListStyle = v) } })
             Gap(6.dp)
             Text("For planned payments and money coming to you.", color = p.muted, fontSize = 13.sp)
+            Gap(16.dp)
+            Text("“Paid” button", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Gap(10.dp)
+            Segmented(listOf(PaidStyle.BRACKETS to "Amount in brackets", PaidStyle.TWO_LINES to "Two lines"), s.paidStyle, { v -> set { it.copy(paidStyle = v) } })
+            Gap(6.dp)
+            Text("In a planned payment or money owed to you.", color = p.muted, fontSize = 13.sp)
             Gap(4.dp)
             ToggleRow("Show account in Recent", "Under each amount, e.g. “Konto 1”", s.recentAccount, { set { it.copy(recentAccount = !it.recentAccount) } })
             Divider()

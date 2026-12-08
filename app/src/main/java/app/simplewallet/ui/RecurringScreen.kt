@@ -222,9 +222,13 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     r.note.takeIf { it.isNotBlank() }?.let { "Note" to it }
                 ).forEachIndexed { i, (k, v) ->
                     if (i > 0) Divider()
-                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                        Text(k, color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    // Short values sit on the right; long ones (and notes) go under their label, left-aligned.
+                    if (k == "Note" || v.length > 22) Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(k, color = p.muted, fontSize = 14.sp)
                         Text(v, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    } else Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(k, color = p.muted, fontSize = 14.sp, maxLines = 1)
+                        Text(v, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
                     }
                 }
             }

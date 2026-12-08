@@ -163,6 +163,12 @@ enum class ComingStyle { TILES, COMPACT, DATES }
 enum class RecurringTotalStyle { TILES, SPLIT, DAYS30 }
 enum class MoneySummaryStyle { TILES, SPLIT }
 enum class MoneyListStyle { BUTTONS, TICK }
+
+/** The "paid" / "got it" button in a planned payment or money owed: amount in brackets, or a second line saying what happens. */
+enum class PaidStyle { BRACKETS, TWO_LINES }
+
+/** App language. */
+enum class Lang { EN, DE }
 /** Colour of money coming in and going out. */
 enum class InColor { GREEN, BLUE, PLAIN }
 enum class OutColor { PLAIN, RED, GREY }
@@ -217,7 +223,11 @@ data class Settings(
     /** Recent shows the account under each amount. */
     val recentAccount: Boolean = false,
     val inColor: InColor = InColor.GREEN,
-    val outColor: OutColor = OutColor.PLAIN
+    val outColor: OutColor = OutColor.PLAIN,
+    val paidStyle: PaidStyle = PaidStyle.TWO_LINES,
+    /** Currency code shown with every amount, see [Currency]. */
+    val currency: String = "EUR",
+    val language: Lang = Lang.EN
 )
 
 data class WalletData(
