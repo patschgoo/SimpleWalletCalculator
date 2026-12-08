@@ -70,3 +70,22 @@ class OptionalCashCountTest {
         assertEquals(day, WalletJson.read(WalletJson.write(d), day).accounts[1].cashCountedOn)
     }
 }
+
+class PauseSkipTest {
+    private val day = LocalDate.of(2026, 12, 7)
+
+    @Test fun skipPauseResume() {
+        var d = WalletData.fresh(day)
+        d = Ops.addRecurring(d, Recurring("", "Netflix", 1_299, 1, RepeatUnit.MONTH, LocalDate.of(2026, 12, 11), "k1", 0))
+        val id = d.recurring.single().id
+        d = Ops.skipNext(d, id)
+        assertEquals(LocalDate.of(2027, 1, 11), d.recurring.single().nextDate)
+        d = Ops.pauseRecurring(d, id, 3, day)
+        assertEquals(LocalDate.of(2027, 3, 11), d.recurring.single().nextDate)
+        assertEquals(LocalDate.of(2027, 1, 11), d.recurring.single().pausedNext)
+        assertEquals(LocalDate.of(2027, 1, 11), WalletJson.read(WalletJson.write(d), day).recurring.single().pausedNext)
+        d = Ops.resumeRecurring(d, id, day)
+        assertEquals(LocalDate.of(2027, 1, 11), d.recurring.single().nextDate)
+        assertEquals(null, d.recurring.single().pausedNext)
+    }
+}

@@ -149,7 +149,9 @@ data class Recurring(
     val saveCents: Cents = 0,
     val saveTo: String? = null,
     /** Billed in another currency: [amountCents] is in it and is converted at the rate of the day it is paid. */
-    val currency: String? = null
+    val currency: String? = null,
+    /** Paused: the next date it had before pausing (null = not paused). Payments in the pause are not booked. */
+    val pausedNext: LocalDate? = null
 )
 
 /** A one-time payment you plan to make (e.g. "Something for Papa"). */

@@ -201,7 +201,7 @@ object Ops {
                 next = Recur.after(r, next)
                 guard++
             }
-            if (next == r.nextDate) r else r.copy(nextDate = next)
+            if (next == r.nextDate) r else r.copy(nextDate = next, pausedNext = null)
         }
         return out.copy(recurring = recs)
     }
@@ -212,6 +212,30 @@ object Ops {
     }
 
     fun updateRecurring(d: WalletData, r: Recurring): WalletData = d.copy(recurring = d.recurring.map { if (it.id == r.id) r else it })
+
+    /** Leaves out the next payment: the one after it becomes the next. */
+    fun skipNext(d: WalletData, id: String): WalletData =
+        d.copy(recurring = d.recurring.map { if (it.id == id) it.copy(nextDate = Recur.after(it, it.nextDate)) else it })
+
+    /** Pauses for [months]: payments until then are not booked; it starts again on the first date after the pause. */
+    fun pauseRecurring(d: WalletData, id: String, months: Int, today: LocalDate): WalletData = d.copy(recurring = d.recurring.map { r ->
+        if (r.id != id) return@map r
+        val until = today.plusMonths(months.toLong())
+        var x = r.nextDate
+        var guard = 0
+        while (x.isBefore(until) && guard++ < 10_000) x = Recur.after(r, x)
+        r.copy(nextDate = x, pausedNext = r.pausedNext ?: r.nextDate)
+    })
+
+    /** Ends a pause now: the next date is the first one from today on. */
+    fun resumeRecurring(d: WalletData, id: String, today: LocalDate): WalletData = d.copy(recurring = d.recurring.map { r ->
+        val from = r.pausedNext
+        if (r.id != id || from == null) return@map r
+        var x: LocalDate = from
+        var guard = 0
+        while (x.isBefore(today) && guard++ < 10_000) x = Recur.after(r, x)
+        r.copy(nextDate = x, pausedNext = null)
+    })
 
     /** Deletes a recurring payment. Payments already booked stay in the history. */
     fun deleteRecurring(d: WalletData, id: String): WalletData = d.copy(recurring = d.recurring.filter { it.id != id })

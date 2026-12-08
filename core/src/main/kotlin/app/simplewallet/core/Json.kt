@@ -37,7 +37,7 @@ object WalletJson {
             JSONObject().put("id", r.id).put("name", r.name).put("amt", r.amountCents).put("every", r.every)
                 .put("unit", r.unit.name).put("next", r.nextDate.toString()).put("acct", r.accountId)
                 .put("color", r.color).put("note", r.note).put("start", r.startDate.toString())
-                .put("income", r.income).put("save", r.saveCents).putOpt("saveTo", r.saveTo).putOpt("cur", r.currency)
+                .put("income", r.income).put("save", r.saveCents).putOpt("saveTo", r.saveTo).putOpt("cur", r.currency).putOpt("pausedNext", r.pausedNext?.toString())
         }))
         o.put("planned", JSONArray(d.planned.map { p ->
             JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
@@ -149,7 +149,8 @@ object WalletJson {
                 enumOr(r.str("unit"), RepeatUnit.MONTH), next, r.getString("acct"), r.optLong("color", 0xFF3447D4),
                 r.optString("note"), r.str("start")?.let { day(it) } ?: next,
                 income = r.optBoolean("income"), saveCents = r.optLong("save").coerceAtLeast(0), saveTo = r.str("saveTo"),
-                currency = r.str("cur")?.takeIf { Currency.known(it) }
+                currency = r.str("cur")?.takeIf { Currency.known(it) },
+                pausedNext = r.str("pausedNext")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             )
         }
         val planned = o.optJSONArray("planned").list(c) { p ->
