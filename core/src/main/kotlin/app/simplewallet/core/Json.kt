@@ -60,7 +60,9 @@ object WalletJson {
             .put("paidStyle", s.paidStyle.name).put("currency", s.currency).put("language", s.language.name)
             .put("rates", JSONObject().also { o -> s.rates.forEach { (k, v) -> if (v > 0 && v.isFinite()) o.put(k, v) } }).put("lastForeign", s.lastForeign ?: JSONObject.NULL)
             .put("multiCurrency", s.multiCurrency).put("currencies", JSONArray(s.currencies.sorted())).put("liveRates", s.liveRates).put("ratesDate", s.ratesDate ?: JSONObject.NULL).put("ratesFetched", s.ratesFetched ?: JSONObject.NULL).put("backupHistory", s.backupHistory)
-            .put("fxRecurring", s.fxRecurring).put("fxLent", s.fxLent).put("fxMove", s.fxMove).putOpt("tripCurrency", s.tripCurrency).put("fxStyle", s.fxStyle.name))
+            .put("fxRecurring", s.fxRecurring).put("fxLent", s.fxLent).put("fxMove", s.fxMove).putOpt("tripCurrency", s.tripCurrency).put("fxStyle", s.fxStyle.name)
+            .put("ratesTyped", JSONObject(s.ratesTyped as Map<*, *>)).put("pinnedRates", JSONArray(s.pinnedRates.sorted()))
+            .put("quickCurrencies", JSONArray(s.quickCurrencies.sorted())).put("overColor", s.overColor.name).put("minusColor", s.minusColor.name))
         o.put("hidden", JSONArray(d.hidden.toList()))
         o.put("learned", JSONObject(d.learned as Map<*, *>))
         return o.toString()
@@ -167,7 +169,11 @@ object WalletJson {
             rates = so.optJSONObject("rates")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optDouble(k, 0.0).takeIf { it > 0 && it.isFinite() }?.let { k to it } }.toMap() } ?: emptyMap(),
             lastForeign = so.str("lastForeign"),
             multiCurrency = so.optBoolean("multiCurrency", false), liveRates = so.optBoolean("liveRates", false), ratesDate = so.str("ratesDate"), ratesFetched = so.str("ratesFetched"), backupHistory = so.optBoolean("backupHistory", true),
-            fxRecurring = so.optBoolean("fxRecurring", true), fxLent = so.optBoolean("fxLent", true), fxMove = so.optBoolean("fxMove", true),
+            fxRecurring = so.optBoolean("fxRecurring", false), fxLent = so.optBoolean("fxLent", false), fxMove = so.optBoolean("fxMove", false),
+            ratesTyped = so.optJSONObject("ratesTyped")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optString(k).takeIf { it.isNotEmpty() }?.let { k to it } }.toMap() } ?: emptyMap(),
+            pinnedRates = so.optJSONArray("pinnedRates")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet() } ?: emptySet(),
+            quickCurrencies = so.optJSONArray("quickCurrencies")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> Currency.known(s) } }.toSet() } ?: emptySet(),
+            overColor = enumOr(so.str("overColor"), def.overColor), minusColor = enumOr(so.str("minusColor"), def.minusColor),
             tripCurrency = so.str("tripCurrency")?.takeIf { Currency.known(it) }, fxStyle = enumOr(so.str("fxStyle"), def.fxStyle),
             currencies = so.optJSONArray("currencies")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet() } ?: emptySet(),
             travelMode = so.optBoolean("travel", false), travelSavingsStart = so.optLong("travelStart"),

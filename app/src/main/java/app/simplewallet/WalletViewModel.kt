@@ -82,7 +82,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (!force && s.ratesDate == LocalDate.now().toString() && codes.all { it in s.rates }) return
         viewModelScope.launch {
             val got = withContext(Dispatchers.IO) { fetchRates(s.currency, codes) } ?: return@launch
-            remember { d -> d.copy(settings = d.settings.copy(rates = d.settings.rates + got.second, ratesDate = got.first, ratesFetched = java.time.LocalDateTime.now().withSecond(0).withNano(0).toString())) }
+            remember { d -> app.simplewallet.core.Ops.applyFetched(d, got.second, got.first, nowText()) }
         }
     }
 
@@ -100,11 +100,14 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 showToast(app.simplewallet.ui.tr("Couldn't get rates. Are you online?"))
                 onDone(null); return@launch
             }
-            remember { d -> d.copy(settings = d.settings.copy(rates = d.settings.rates + got.second, ratesDate = got.first, ratesFetched = java.time.LocalDateTime.now().withSecond(0).withNano(0).toString())) }
+            remember { d -> app.simplewallet.core.Ops.applyFetched(d, got.second, got.first, nowText()) }
             showToast(app.simplewallet.ui.tr("Rates updated · %1\$s", app.simplewallet.ui.fetchedText(data.settings.ratesFetched)))
             onDone(got.second)
         }
     }
+
+    /** Local date-time to the minute, "2026-12-08T12:58". */
+    fun nowText(): String = java.time.LocalDateTime.now().withSecond(0).withNano(0).toString()
 
     /** Every other currency the wallet uses: picked on +, accounts, recurring payments and the trip. */
     private fun usedCurrencies(d: app.simplewallet.core.WalletData): List<String> {

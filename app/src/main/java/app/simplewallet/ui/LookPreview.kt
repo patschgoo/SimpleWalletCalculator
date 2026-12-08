@@ -1,0 +1,202 @@
+package app.simplewallet.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.simplewallet.core.ComingStyle
+import app.simplewallet.core.FxStyle
+import app.simplewallet.core.HomeShows
+import app.simplewallet.core.MoneyListStyle
+import app.simplewallet.core.MoneySummaryStyle
+import app.simplewallet.core.PaidStyle
+import app.simplewallet.core.RecurringTotalStyle
+import app.simplewallet.core.Money
+
+/** A setting's title with a small (i) that opens a picture of every option. */
+@Composable
+fun TitleInfo(title: String, onInfo: () -> Unit) {
+    val p = P
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f, fill = false))
+        Box(Modifier.size(40.dp).clip(CircleShape).tap(onInfo).semanticsLabel(tr("Show what each option looks like")), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(20.dp).border(1.5.dp, p.muted, CircleShape), contentAlignment = Alignment.Center) {
+                Text("i", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Every option of a look setting drawn small, side by side; tapping one picks it. */
+@Composable
+fun <T> LookPreviewDialog(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit, onClose: () -> Unit, draw: @Composable ColumnScope.(T) -> Unit) {
+    val p = P
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = {
+            Column {
+                Text(tr("Tap one to use it."), color = p.muted, fontSize = 13.sp)
+                Gap(10.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.forEach { (v, name) ->
+                        val on = v == selected
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(p.bg)
+                                .border(if (on) 2.dp else 1.dp, if (on) p.acc else p.line, RoundedCornerShape(12.dp))
+                                .tap { onPick(v); onClose() }.semanticsLabel(name).padding(6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Column(Modifier.fillMaxWidth().height(118.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { draw(v) }
+                            Gap(6.dp)
+                            Text((if (on) "✓ " else "") + name, color = if (on) p.acc else p.text, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 2)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(tr("Close")) } }
+    )
+}
+
+// Small drawing pieces: grey lines stand for text, boxes for cards.
+@Composable private fun Ln(frac: Float, h: Dp = 5.dp, c: Color = P.muted.copy(alpha = 0.45f)) =
+    Box(Modifier.fillMaxWidth(frac).height(h).clip(RoundedCornerShape(3.dp)).background(c))
+
+@Composable private fun Tile(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit = { Ln(0.6f); Ln(0.85f, 7.dp, P.text) }) =
+    Column(modifier.clip(RoundedCornerShape(7.dp)).background(P.surface).padding(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp), content = content)
+
+@Composable private fun Tiny(t: String, c: Color = P.text, w: FontWeight = FontWeight.SemiBold, size: Int = 10) =
+    Text(t, color = c, fontSize = size.sp, fontWeight = w, maxLines = 1)
+
+@Composable
+fun ColumnScope.DrawComing(v: ComingStyle) {
+    val p = P
+    when (v) {
+        ComingStyle.TILES -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(2) { i -> Tile(Modifier.weight(1f)) { Box(Modifier.size(12.dp).clip(CircleShape).background(if (i == 0) p.acc else p.moneyIn)); Ln(0.8f); Ln(0.6f, 7.dp, p.text); Ln(0.5f) } }
+        }
+        ComingStyle.COMPACT -> Tile(Modifier.fillMaxWidth()) {
+            repeat(4) { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).clip(CircleShape).background(p.acc)); Box(Modifier.width(4.dp)); Ln(0.5f); Box(Modifier.weight(1f)); Ln(0.6f, 5.dp, p.text) } }
+        }
+        ComingStyle.DATES -> repeat(3) { i ->
+            Row(Modifier.clip(RoundedCornerShape(7.dp)).background(p.surface).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.clip(RoundedCornerShape(5.dp)).background(p.accSoft).padding(horizontal = 4.dp, vertical = 1.dp), horizontalAlignment = Alignment.CenterHorizontally) { Tiny("${12 + i * 5}", p.acc) }
+                Box(Modifier.width(4.dp)); Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Ln(0.8f); Ln(0.5f, 4.dp) }
+            }
+        }
+    }
+}
+
+@Composable
+fun ColumnScope.DrawRecurringTotal(v: RecurringTotalStyle) {
+    val p = P
+    when (v) {
+        RecurringTotalStyle.TILES -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { Tile(Modifier.weight(1f)); Tile(Modifier.weight(1f)) }
+        RecurringTotalStyle.SPLIT -> Tile(Modifier.fillMaxWidth()) {
+            Ln(0.5f, 7.dp, p.text)
+            Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
+                listOf(0.4f to p.acc, 0.25f to p.moneyIn, 0.2f to p.over, 0.15f to p.muted).forEach { (w, c) -> Box(Modifier.weight(w).height(8.dp).background(c)) }
+            }
+            Ln(0.8f, 4.dp)
+        }
+        RecurringTotalStyle.DAYS30 -> Tile(Modifier.fillMaxWidth()) {
+            Ln(0.5f, 4.dp); Ln(0.6f, 7.dp, p.text)
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.height(16.dp)) {
+                listOf(4, 0, 10, 0, 0, 6, 0, 14, 0, 3).forEach { h -> Box(Modifier.weight(1f).height((2 + h).dp).clip(RoundedCornerShape(1.dp)).background(if (h > 0) p.acc else p.line)) }
+            }
+        }
+    }
+    Tile(Modifier.fillMaxWidth()) { Ln(0.7f); Ln(0.4f, 4.dp) }
+}
+
+@Composable
+fun ColumnScope.DrawMoneySummary(v: MoneySummaryStyle) {
+    val p = P
+    when (v) {
+        MoneySummaryStyle.TILES -> repeat(2) { Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { Tile(Modifier.weight(1f)); Tile(Modifier.weight(1f)) } }
+        MoneySummaryStyle.SPLIT -> Tile(Modifier.fillMaxWidth()) {
+            Ln(0.6f, 8.dp, p.text)
+            Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))) {
+                listOf(0.45f to p.acc, 0.3f to p.moneyIn, 0.25f to p.muted).forEach { (w, c) -> Box(Modifier.weight(w).height(10.dp).background(c)) }
+            }
+            repeat(3) { Ln(0.75f, 4.dp) }
+        }
+    }
+}
+
+@Composable
+fun ColumnScope.DrawMoneyList(v: MoneyListStyle) {
+    val p = P
+    repeat(2) {
+        Tile(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (v == MoneyListStyle.TICK) { Box(Modifier.size(12.dp).border(1.5.dp, p.acc, CircleShape)); Box(Modifier.width(4.dp)) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Ln(0.8f); Ln(0.5f, 4.dp) }
+            }
+            if (v == MoneyListStyle.BUTTONS) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(p.surface2))
+                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(p.acc))
+            }
+        }
+    }
+}
+
+@Composable
+fun ColumnScope.DrawPaid(v: PaidStyle) {
+    val p = P
+    Tile(Modifier.fillMaxWidth()) { Ln(0.8f); Ln(0.5f, 4.dp) }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(p.acc).padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (v == PaidStyle.BRACKETS) Tiny(tr("Paid") + " (" + Money.format(4700) + ")", p.accInk)
+        else { Tiny(tr("Paid"), p.accInk); Tiny(Money.format(4700), p.accInk, FontWeight.Normal, 9) }
+    }
+}
+
+@Composable
+fun ColumnScope.DrawHomeShows(v: HomeShows) {
+    val p = P
+    if (v != HomeShows.ACCOUNTS) Tile(Modifier.fillMaxWidth()) { Ln(0.4f, 4.dp); Ln(0.75f, 10.dp, p.text); Ln(0.55f, 4.dp) }
+    if (v != HomeShows.TOTAL) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { Tile(Modifier.weight(1f)); Tile(Modifier.weight(1f)) }
+    Tile(Modifier.fillMaxWidth()) { Ln(0.8f); Ln(0.6f) }
+}
+
+@Composable
+fun ColumnScope.DrawFxStyle(v: FxStyle) {
+    val p = P
+    repeat(2) { i ->
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(p.surface).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Tiny(if (i == 0) "Taxi" else "7-Eleven", p.text, FontWeight.Medium, 9)
+                    if (v == FxStyle.BADGE) { Box(Modifier.width(2.dp)); Box(Modifier.clip(RoundedCornerShape(3.dp)).background(p.surface2).padding(horizontal = 2.dp)) { Tiny("$", p.muted, FontWeight.Bold, 8) } }
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                if (v == FxStyle.BOTH) { Tiny("−" + (if (i == 0) "12,00" else "4,50") + " $", p.moneyOut, size = 9); Tiny("≈ " + Money.format(if (i == 0) -1104 else -414), p.muted, FontWeight.Normal, 8) }
+                else Tiny(Money.format(if (i == 0) -1104 else -414), p.moneyOut, size = 9)
+            }
+        }
+    }
+}

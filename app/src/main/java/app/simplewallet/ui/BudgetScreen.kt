@@ -80,7 +80,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Gap(10.dp)
                 val diff = st.leftCents
-                Text(if (diff >= 0) tr("Stayed %1\$s under the limit", fmt.small(diff)) else tr("Went %1\$s over the limit", fmt.small(-diff)), color = if (diff >= 0) p.pos else p.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (diff >= 0) tr("Stayed %1\$s under the limit", fmt.small(diff)) else tr("Went %1\$s over the limit", fmt.small(-diff)), color = if (diff >= 0) p.pos else p.over, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(tr("Uses today's limit. Recurring payments: %1\$s · Income: %2\$s", fmt.small(st.billsCents), fmt.small(st.incomeCents)), color = p.muted, fontSize = 12.sp)
             }
             Card(padding = 0.dp) {
@@ -108,18 +108,18 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val limitLabel = if (d.settings.travelMode) tr("Travel mode") else if (d.settings.limitMode == LimitMode.KEEP) tr("Keeping") else tr("Limit")
         val limitValue = if (d.settings.travelMode) tr("All money") else if (d.settings.limitMode == LimitMode.KEEP) fmt.plain(d.settings.keepCents) else fmt.plain(st.limitCents)
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (over) p.warnSoft else p.surface)
-                .then(if (over) Modifier.border(1.5.dp, p.warn, RoundedCornerShape(20.dp)) else if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(20.dp)) else Modifier)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (over) p.overSoft else p.surface)
+                .then(if (over) Modifier.border(1.5.dp, p.over, RoundedCornerShape(20.dp)) else if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(20.dp)) else Modifier)
                 .tap { ui.entry = Entry.Limit }.padding(18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (over) tr("Over budget by") else tr("Left this month"), color = if (over) p.warn else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Text(if (over) tr("Over budget by") else tr("Left this month"), color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 IconButtonBox("pencil", tr("Change the limit"), bg = if (over) Color.Transparent else p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
             }
             val big = fmt.small(if (over) -st.leftCents else st.leftCents)
-            Text(big, style = num(fitSize(big, 40.sp, 10), FontWeight.SemiBold, if (over) p.warn else p.text), maxLines = 1, softWrap = false)
+            Text(big, style = num(fitSize(big, 40.sp, 10), FontWeight.SemiBold, if (over) p.over else p.text), maxLines = 1, softWrap = false)
             Gap(14.dp)
-            if (over) Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).border(2.dp, p.warn, CircleShape))
+            if (over) Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).border(2.dp, p.over, CircleShape))
             else ProgressBar(drain, p.acc, p.track, height = 12.dp)
             Gap(10.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -196,18 +196,18 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt) {
             // The name gets the whole top line; "left" or "over" sits in the line under the bar.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(c.category.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (near) Box(Modifier.size(7.dp).clip(CircleShape).background(p.warn))
+                if (near) Box(Modifier.size(7.dp).clip(CircleShape).background(p.over))
                 if (lim == 0L) Text(fmt.small(sp), style = num(15.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
             }
             if (lim > 0) {
-                ProgressBar(w, if (over) p.warn else col, p.track, height = 8.dp)
+                ProgressBar(w, if (over) p.over else col, p.track, height = 8.dp)
                 val note = when {
                     over -> fmt.small(sp - lim) + tr(" over")
                     sp == 0L -> tr("Nothing yet")
                     else -> fmt.small(lim - sp) + tr(" left")
                 }
                 Text(androidx.compose.ui.text.buildAnnotatedString {
-                    pushStyle(androidx.compose.ui.text.SpanStyle(color = if (over) p.warn else p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = if (over) p.over else p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
                     append(note); pop()
                     if (sp > 0) append(tr(" · %1\$s of %2\$s", fmt.small(sp), fmt.plain(lim))) else append(tr(" · limit %1\$s", fmt.plain(lim)))
                 }, color = p.muted, fontSize = 13.sp)

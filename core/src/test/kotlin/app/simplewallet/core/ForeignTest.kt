@@ -99,7 +99,7 @@ class ForeignTest {
         assertEquals("USD", back.accounts[1].currency)
         assertEquals("GBP", back.recurring[0].currency)
         assertEquals(false, back.settings.fxMove)
-        assertEquals(true, back.settings.fxLent)
+        assertEquals(false, back.settings.fxLent)
         assertEquals("THB", back.settings.tripCurrency)
     }
 
@@ -166,5 +166,31 @@ class SwitchMainTest {
         assertEquals(0.86 / 1.08, d.settings.rates.getValue("GBP"), 1e-9)
         assertNull(d.settings.tripCurrency)
         assertEquals(FxStyle.BOTH, WalletJson.read(WalletJson.write(d), day).settings.fxStyle)
+    }
+}
+
+class RatesTest {
+    private val day = LocalDate.of(2026, 12, 8)
+
+    @Test fun typedPinnedAndFetched() {
+        var d = WalletData.fresh(day)
+        d = Ops.setRate(d, "USD", 1.10, "2026-12-08T12:00", pin = true)
+        d = Ops.setRate(d, "GBP", 0.9, "2026-12-08T12:00")
+        d = Ops.applyFetched(d, mapOf("USD" to 1.08, "GBP" to 0.86, "EUR" to 1.0), "2026-12-08", "2026-12-08T13:00")
+        assertEquals(1.10, d.settings.rates.getValue("USD"), 1e-9)
+        assertEquals(0.86, d.settings.rates.getValue("GBP"), 1e-9)
+        assertEquals(setOf("USD"), d.settings.ratesTyped.keys)
+        assertNull(d.settings.rates["EUR"])
+        val back = WalletJson.read(WalletJson.write(d.copy(settings = d.settings.copy(overColor = WarnColor.RED))), day).settings
+        assertEquals(setOf("USD"), back.pinnedRates)
+        assertEquals(WarnColor.RED, back.overColor)
+        assertEquals(false, back.fxLent)
+    }
+
+    @Test fun missingRatesListsUsedCurrenciesWithoutRate() {
+        var d = WalletData.fresh(day)
+        d = d.copy(settings = d.settings.copy(multiCurrency = true, currencies = setOf("USD", "CZK"), rates = mapOf("USD" to 1.08)))
+        d = Ops.updateAccount(d, d.accounts[0].copy(currency = "THB"))
+        assertEquals(listOf("CZK", "THB"), Ops.missingRates(d))
     }
 }

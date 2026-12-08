@@ -43,7 +43,11 @@ data class Palette(
     val edge: Color = Color.Transparent,
     /** Colours of money coming in and going out, chosen in Settings. */
     val moneyIn: Color = pos,
-    val moneyOut: Color = text
+    val moneyOut: Color = text,
+    /** Over budget, and balances below 0 / card debt, chosen in Settings. */
+    val over: Color = warn,
+    val overSoft: Color = warnSoft,
+    val minus: Color = warn
 ) {
     /** Category colours get lighter in dark mode so they stay readable. */
     fun cat(c: Long): Color {
@@ -95,6 +99,21 @@ val TRAVEL = Color(0xFFB45309)
 fun Palette.withMoney(inc: InColor, out: OutColor): Palette = copy(
     moneyIn = when (inc) { InColor.GREEN -> pos; InColor.BLUE -> if (dark) Color(0xFF60A5FA) else Color(0xFF1D4ED8); InColor.PLAIN -> text },
     moneyOut = when (out) { OutColor.PLAIN -> text; OutColor.RED -> if (dark) Color(0xFFF87171) else Color(0xFFB91C1C); OutColor.GREY -> muted }
+)
+
+/** The colour of a warning choice ([WarnColor]); orange is the app's own warning colour. */
+fun Palette.warnColor(w: app.simplewallet.core.WarnColor): Color = when (w) {
+    app.simplewallet.core.WarnColor.ORANGE -> warn
+    app.simplewallet.core.WarnColor.RED -> if (dark) Color(0xFFF87171) else Color(0xFFB91C1C)
+    app.simplewallet.core.WarnColor.PLUM -> if (dark) Color(0xFFF472B6) else Color(0xFF9D174D)
+    app.simplewallet.core.WarnColor.PLAIN -> text
+}
+
+/** Applies the over-budget and minus colours chosen in Settings. */
+fun Palette.withWarn(over: app.simplewallet.core.WarnColor, minus: app.simplewallet.core.WarnColor): Palette = copy(
+    over = warnColor(over),
+    overSoft = if (over == app.simplewallet.core.WarnColor.ORANGE) warnSoft else warnColor(over).copy(alpha = if (dark) 0.16f else 0.08f),
+    minus = warnColor(minus)
 )
 
 val LocalPalette = staticCompositionLocalOf { palette(false, "cobalt") }
