@@ -228,7 +228,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 ToggleRow(tr("+ compares with the shown currency"), tr("The + sheet shows rates and the Add amount in %1\$s. Entries are still kept in %2\$s.", shownNow, s.currency), s.plusFollowsShown, { set { it.copy(plusFollowsShown = !it.plusFollowsShown) } })
                 Gap(8.dp)
             }
-            ToggleRow(tr("Other currencies on +"), tr("Type an amount in another currency and it's converted to your main one."), s.multiCurrency, {
+            ToggleRow(tr("Favourite currencies on +"), tr("Tap € on + for any currency. Your favourites show first."), s.multiCurrency, {
                 set { it.copy(multiCurrency = !it.multiCurrency) }; vm.refreshRates()
             })
             if (s.multiCurrency) {
@@ -243,8 +243,6 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 else OneRowChips(on.size, { i -> Pill(curLabel(on[i]), true) { curDialog = "fav" } }) { n -> Pill("+$n", false) { curDialog = "favAll" } }
                 Gap(8.dp)
                 ToggleRow(tr("Also for recurring payments"), tr("E.g. a subscription billed in dollars, converted each time it's paid."), s.fxRecurring, { set { it.copy(fxRecurring = !it.fxRecurring) } })
-                ToggleRow(tr("Also for money lent"), null, s.fxLent, { set { it.copy(fxLent = !it.fxLent) } })
-                ToggleRow(tr("Also for moves"), tr("E.g. changing euros into dollars. Moves to an account kept in another currency always ask."), s.fxMove, { set { it.copy(fxMove = !it.fxMove) } })
                 Gap(8.dp)
                 TitleInfo(tr("In lists, entries in another currency show")) { look = "fx" }
                 Segmented(listOf(FxStyle.BOTH to tr("Both amounts"), FxStyle.BADGE to tr("Small badge")), s.fxStyle, { v -> set { it.copy(fxStyle = v) } })
@@ -579,7 +577,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 }
 
 private val SETTINGS_ICONS get() = mapOf(
-    tr("Show money owed to you") to "user", tr("Other currencies on +") to "cash", tr("Live rates") to "repeat", tr("Update rates now") to "down", tr("Exchange rates") to "repeat", tr("Also for recurring payments") to "repeat", tr("Also for money lent") to "user", tr("Also for moves") to "move", tr("Show account in Recent") to "eye",
+    tr("Show money owed to you") to "user", tr("Favourite currencies on +") to "cash", tr("Live rates") to "repeat", tr("Update rates now") to "down", tr("Exchange rates") to "repeat", tr("Also for recurring payments") to "repeat", tr("Show account in Recent") to "eye",
     tr("Monthly budget") to "nav_budget", tr("Monthly savings goal") to "piggy", tr("Categories") to "grid", tr("Accounts") to "bank",
     tr("Recurring & income") to "repeat", tr("Hide amounts") to "eyeOff", tr("+ fits the page you're on") to "plus",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",
