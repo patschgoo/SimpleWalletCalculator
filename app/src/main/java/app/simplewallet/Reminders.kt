@@ -1,0 +1,163 @@
+package app.simplewallet
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import app.simplewallet.core.CalItem
+import app.simplewallet.core.Currency
+import app.simplewallet.core.Ledger
+import app.simplewallet.core.Money
+import app.simplewallet.core.Reminders
+import app.simplewallet.core.WalletJson
+import app.simplewallet.ui.Tr
+import app.simplewallet.ui.tr
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/**
+ * Payment reminders: once a day around 9:00 the app looks at your wallet file (nothing leaves the phone)
+ * and posts a note for each payment due in the chosen number of days.
+ */
+object PaymentReminders {
+    private const val CHANNEL = "payments"
+    const val ACTION_CHECK = "app.simplewallet.REMIND_CHECK"
+    const val ACTION_SNOOZE = "app.simplewallet.REMIND_SNOOZE"
+    const val ACTION_SHOW = "app.simplewallet.REMIND_SHOW"
+    const val EXTRA_PAY_PLANNED = "payPlanned"
+
+    private fun checkIntent(ctx: Context) =
+        PendingIntent.getBroadcast(ctx, 1, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_CHECK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    /** Starts or stops the daily check. Safe to call often. */
+    fun schedule(ctx: Context, on: Boolean) {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        val pi = checkIntent(ctx)
+        if (!on) { am.cancel(pi); return }
+        val now = LocalDateTime.now()
+        var at = now.toLocalDate().atTime(9, 0)
+        if (!at.isAfter(now)) at = at.plusDays(1)
+        val ms = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        am.setInexactRepeating(AlarmManager.RTC_WAKEUP, ms, AlarmManager.INTERVAL_DAY, pi)
+    }
+
+    fun canNotify(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    private fun channel(ctx: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Payment reminders"), NotificationManager.IMPORTANCE_DEFAULT))
+        }
+    }
+
+    /** Reads the wallet and posts what is due; each payment is only announced once. */
+    fun check(ctx: Context) {
+        val dir = ctx.filesDir
+        val text = listOf(File(dir, "wallet.json"), File(dir, "wallet.json.bak")).firstNotNullOfOrNull { f ->
+            try { f.takeIf { it.exists() && it.length() > 0 }?.readText()?.takeIf { it.isNotBlank() } } catch (e: Exception) { null }
+        } ?: return
+        val today = LocalDate.now()
+        val d = try { WalletJson.read(text, today) } catch (e: Exception) { return }
+        if (!d.settings.remindOn) return
+        Money.currency = Currency.of(d.settings.currency)
+        Tr.lang = d.settings.language
+        val due = Reminders.due(Ledger(d, today), today)
+        if (due.isEmpty()) return
+        val prefs = ctx.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+        val sent = prefs.getStringSet("sent", emptySet())!!.filter { k -> k.substringBefore('|').let { runCatching { !LocalDate.parse(it).isBefore(today.minusDays(7)) }.getOrDefault(false) } }.toMutableSet()
+        for (it in due) {
+            val key = "${it.date}|${it.source}|${it.id}"
+            if (key in sent) continue
+            post(ctx, it, d.settings.remindDays)
+            sent += key
+        }
+        prefs.edit().putStringSet("sent", sent).apply()
+    }
+
+    private fun title(it: CalItem, days: Int): String {
+        val amt = Money.format(it.cents)
+        return when {
+            it.income && days == 0 -> tr("Coming in today: %1\$s %2\$s", it.title, amt)
+            it.income && days == 1 -> tr("Coming in tomorrow: %1\$s %2\$s", it.title, amt)
+            it.income -> tr("Coming in in %1\$s days: %2\$s %3\$s", days, it.title, amt)
+            days == 0 -> tr("Today: %1\$s %2\$s", it.title, amt)
+            days == 1 -> tr("Tomorrow: %1\$s %2\$s", it.title, amt)
+            else -> tr("In %1\$s days: %2\$s %3\$s", days, it.title, amt)
+        }
+    }
+
+    private fun body(it: CalItem): String = when (it.source) {
+        "recurring" -> if (it.income) tr("Recurring income") else tr("Recurring payment · booked on its day")
+        "planned" -> tr("Planned payment")
+        "owed" -> tr("Money you expect")
+        else -> tr("Entry dated later")
+    }
+
+    private fun post(ctx: Context, it: CalItem, days: Int) = show(ctx, title(it, days), body(it), "${it.source}:${it.id}:${it.date}", if (it.source == "planned") it.id else null)
+
+    /** Posts one note. [plannedId] adds “Mark paid”. */
+    fun show(ctx: Context, title: String, body: String, tag: String, plannedId: String?) {
+        if (!canNotify(ctx)) return
+        channel(ctx)
+        val code = tag.hashCode()
+        val open = PendingIntent.getActivity(ctx, code, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val snooze = PendingIntent.getBroadcast(ctx, code, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SNOOZE)
+            .putExtra("title", title).putExtra("body", body).putExtra("tag", tag).putExtra("planned", plannedId), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val b = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle(title).setContentText(body)
+            .setContentIntent(open).setAutoCancel(true)
+        if (plannedId != null) {
+            val pay = PendingIntent.getActivity(ctx, code + 1, Intent(ctx, MainActivity::class.java).putExtra(EXTRA_PAY_PLANNED, plannedId).putExtra("tag", tag)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            b.addAction(0, tr("Mark paid"), pay)
+        }
+        b.addAction(0, tr("Snooze 3 h"), snooze)
+        try { NotificationManagerCompat.from(ctx).notify(tag, 1, b.build()) } catch (e: SecurityException) { }
+    }
+
+    fun cancel(ctx: Context, tag: String) = NotificationManagerCompat.from(ctx).cancel(tag, 1)
+
+    /** Shows the same note again in three hours. */
+    fun snooze(ctx: Context, i: Intent) {
+        val tag = i.getStringExtra("tag") ?: return
+        cancel(ctx, tag)
+        val again = Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SHOW)
+            .putExtra("title", i.getStringExtra("title")).putExtra("body", i.getStringExtra("body")).putExtra("tag", tag).putExtra("planned", i.getStringExtra("planned"))
+        val pi = PendingIntent.getBroadcast(ctx, tag.hashCode() + 2, again, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        ctx.getSystemService(AlarmManager::class.java)?.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 3 * 3600_000L, pi)
+    }
+}
+
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, i: Intent) {
+        when (i.action) {
+            PaymentReminders.ACTION_CHECK -> {
+                val r = goAsync()
+                Thread { try { PaymentReminders.check(ctx) } finally { r.finish() } }.start()
+            }
+            PaymentReminders.ACTION_SNOOZE -> PaymentReminders.snooze(ctx, i)
+            PaymentReminders.ACTION_SHOW -> PaymentReminders.show(ctx, i.getStringExtra("title") ?: return, i.getStringExtra("body") ?: "", i.getStringExtra("tag") ?: return, i.getStringExtra("planned"))
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                // The alarm is gone after a restart or update; the app sets it again (it is on unless you turned reminders off).
+                val on = try {
+                    val f = File(ctx.filesDir, "wallet.json")
+                    !f.exists() || org.json.JSONObject(f.readText()).optJSONObject("settings")?.optBoolean("remindOn", true) != false
+                } catch (e: Exception) { true }
+                PaymentReminders.schedule(ctx, on)
+            }
+        }
+    }
+}

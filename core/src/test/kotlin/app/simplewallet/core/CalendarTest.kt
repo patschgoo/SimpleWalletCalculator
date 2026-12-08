@@ -48,4 +48,18 @@ class CalendarTest {
         assertEquals(1_000L + 1_399 + 28_000, dec.comingOut)
         assertTrue(2026 in c.years() && 2027 in c.years())
     }
+
+    @Test fun remindersPickTheRightDay() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        d = d.copy(recurring = listOf(Recurring("r", "Netflix", 1_399, 1, RepeatUnit.MONTH, LocalDate.of(2026, 12, 9), giro, 0, startDate = LocalDate.of(2026, 1, 9)),
+            Recurring("p", "Lohn", 180_000, 1, RepeatUnit.MONTH, LocalDate.of(2026, 12, 9), giro, 0, startDate = LocalDate.of(2026, 1, 9), income = true)))
+        assertEquals(listOf("Netflix"), Reminders.due(Ledger(d, day)).map { it.title })
+        val withIncome = d.copy(settings = d.settings.copy(remindIncome = true))
+        assertEquals(setOf("Netflix", "Lohn"), Reminders.due(Ledger(withIncome, day)).map { it.title }.toSet())
+        val sameDay = d.copy(settings = d.settings.copy(remindDays = 0))
+        assertEquals(listOf("Netflix"), Reminders.due(Ledger(sameDay, day.plusDays(1))).map { it.title })
+        val off = d.copy(settings = d.settings.copy(remindOn = false))
+        assertTrue(Reminders.due(Ledger(off, day)).isEmpty())
+    }
 }

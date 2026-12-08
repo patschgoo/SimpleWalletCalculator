@@ -68,7 +68,7 @@ fun RecurringScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
 /** Opens the recurring list where the user wants it: its own page, or the Budget tab. */
 fun openRecurring(ui: Ui, s: app.simplewallet.core.Settings) {
-    if (s.recurringInBudget) { ui.budgetCal = false; ui.go(Tab.BUDGET) } else ui.page = Page.RECURRING
+    if (s.recurringInBudget) { ui.budgetView = 0; ui.go(Tab.BUDGET) } else ui.page = Page.RECURRING
 }
 
 /** The recurring payments and income list, used on its own page and in the Budget tab. */

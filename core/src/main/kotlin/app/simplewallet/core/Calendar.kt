@@ -14,7 +14,9 @@ data class CalItem(
     val coming: Boolean,
     val categoryId: String? = null,
     /** "tx", "recurring", "planned" or "owed". */
-    val source: String = "tx"
+    val source: String = "tx",
+    /** The entry, recurring payment, planned payment or owed entry it comes from. */
+    val id: String = ""
 )
 
 /** Totals for one day, month or year. */
@@ -41,26 +43,26 @@ class MoneyCalendar(private val l: Ledger) {
                 else -> continue
             }
             val title = t.title.ifBlank { l.category(t.categoryId)?.name ?: "" }
-            out += CalItem(t.date, title, t.amountCents, income, t.date.isAfter(today), t.categoryId)
+            out += CalItem(t.date, title, t.amountCents, income, t.date.isAfter(today), t.categoryId, id = t.id.toString())
         }
         // Recurring payments and income not booked yet: from their next date on, only after today.
         for (r in l.data.recurring) {
             var d = r.nextDate
             var guard = 0
             while (!d.isAfter(to) && guard < 2000) {
-                if (d.isAfter(today) && inRange(d)) out += CalItem(d, r.name, l.mainAmount(r), r.income, true, source = "recurring")
+                if (d.isAfter(today) && inRange(d)) out += CalItem(d, r.name, l.mainAmount(r), r.income, true, source = "recurring", id = r.id)
                 d = Recur.after(r, d); guard++
             }
         }
         // Open planned payments and money you expect; an overdue one shows on today.
         for (p in l.openPlanned) {
             val d = p.date?.let { maxOf(it, today) } ?: continue
-            if (inRange(d)) out += CalItem(d, p.name, p.amountCents, false, true, p.categoryId, "planned")
+            if (inRange(d)) out += CalItem(d, p.name, p.amountCents, false, true, p.categoryId, "planned", p.id)
         }
         for (o in l.data.owed) {
             val left = l.owedLeft(o)
             val d = o.expected?.let { maxOf(it, today) } ?: continue
-            if (left > 0 && inRange(d)) out += CalItem(d, o.name, left, true, true, source = "owed")
+            if (left > 0 && inRange(d)) out += CalItem(d, o.name, left, true, true, source = "owed", id = o.id)
         }
         return out.sortedWith(compareBy<CalItem>({ it.date }, { it.coming }, { it.income }))
     }
@@ -86,4 +88,16 @@ class MoneyCalendar(private val l: Ledger) {
 
     /** Years that have entries, plus this year and next. */
     fun years(): List<Int> = (l.data.txs.map { it.date.year } + today.year + (today.year + 1)).distinct().sorted()
+}
+
+/** What a payment reminder on [today] is about: payments (and, if asked, money you expect) due in remindDays. */
+object Reminders {
+    fun due(l: Ledger, today: LocalDate = l.today): List<CalItem> {
+        val s = l.data.settings
+        if (!s.remindOn) return emptyList()
+        val day = today.plusDays(s.remindDays.toLong())
+        // Seen from the day before, so a payment due today still counts as coming; entries already logged for today don't.
+        return MoneyCalendar(Ledger(l.data, today.minusDays(1))).items(day, day)
+            .filter { it.coming && (!it.income || s.remindIncome) && it.date == day && !(day == today && it.source == "tx") }
+    }
 }

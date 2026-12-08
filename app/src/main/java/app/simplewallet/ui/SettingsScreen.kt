@@ -361,6 +361,23 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
         }
 
+        val daysName = when (s.remindDays) { 0 -> tr("Same day"); 3 -> tr("3 days before"); else -> tr("1 day before") }
+        FoldSection("rem" in openSecs, { flip("rem") }, "calendar", tr("Reminders"), if (s.remindOn) tr("On · %1\$s", daysName) else tr("Off")) {
+            ToggleRow(tr("Payment reminders"), if (s.remindOn) tr("A note before each planned or recurring payment, around 9:00.") else tr("Off: no notes about payments."), s.remindOn, {
+                set { it.copy(remindOn = !it.remindOn) }
+                (ctx as? app.simplewallet.MainActivity)?.let { a -> if (vm.data.settings.remindOn) a.askNotifyNow() else app.simplewallet.PaymentReminders.schedule(a, false) }
+            })
+            if (s.remindOn) {
+                if (!app.simplewallet.PaymentReminders.canNotify(ctx)) Text(tr("Notifications are off for SimpleWallet. Allow them in Android's settings to get reminders."), color = p.warn, fontSize = 12.sp)
+                Gap(6.dp)
+                Text(tr("How early"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Gap(8.dp)
+                Segmented(listOf(0 to tr("Same day"), 1 to tr("1 day before"), 3 to tr("3 days before")), s.remindDays, { v -> set { it.copy(remindDays = v) } })
+                Gap(4.dp)
+                ToggleRow(tr("Also money you expect"), tr("E.g. your paycheck or a tax refund."), s.remindIncome, { set { it.copy(remindIncome = !it.remindIncome) } })
+            }
+        }
+
         FoldSection("bak" in openSecs, { flip("bak") }, "down", tr("Backup"), if (s.backupHistory) tr("History included") else tr("Without history")) {
                 ToggleRow(tr("Include history in backups"), if (s.backupHistory) tr("On: every entry in Recent is in the backup file.") else tr("Off: the backup keeps balances, accounts, recurring, upcoming items and settings, but not what you bought."), s.backupHistory, { set { it.copy(backupHistory = !it.backupHistory) } })
                 Divider()
