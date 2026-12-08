@@ -19,6 +19,9 @@ fun tr(en: String, vararg args: Any?): String {
     return if (args.isEmpty()) t else String.format(Locale.ROOT, t, *args)
 }
 
+/** "08.12. 11:32" for when rates were fetched; "never" if not yet. */
+fun fetchedText(iso: String?): String = iso?.let { runCatching { java.time.LocalDateTime.parse(it).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm")) }.getOrNull() } ?: tr("never")
+
 /** Locale for month and day names. */
 fun appLocale(): Locale = if (Tr.lang == Lang.DE) Locale.GERMANY else Locale.ENGLISH
 
@@ -636,6 +639,9 @@ private val DE: Map<String, String> = hashMapOf(
     "Which ones can you pick on +?" to "Welche kannst du bei + wählen?",
     "Live rates" to "Live-Kurse",
     "Update rates now" to "Kurse jetzt holen",
+    "never" to "noch nie",
+    "Last fetched %1\$s · tap to get them again" to "Zuletzt geholt %1\$s · tippen, um sie neu zu holen",
+    " · rate from %1\$s" to " · Kurs von %1\$s",
     "Once, for all currencies switched on" to "Einmalig, für alle eingeschalteten Währungen",
     "Live" to "Live",
     "Couldn't get rates. Are you online?" to "Kurse konnten nicht geladen werden. Bist du online?",

@@ -81,7 +81,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (!force && s.ratesDate == LocalDate.now().toString() && codes.all { it in s.rates }) return
         viewModelScope.launch {
             val got = withContext(Dispatchers.IO) { fetchRates(s.currency, codes) } ?: return@launch
-            remember { d -> d.copy(settings = d.settings.copy(rates = d.settings.rates + got.second, ratesDate = got.first)) }
+            remember { d -> d.copy(settings = d.settings.copy(rates = d.settings.rates + got.second, ratesDate = got.first, ratesFetched = java.time.LocalDateTime.now().withSecond(0).withNano(0).toString())) }
         }
     }
 
@@ -99,8 +99,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 showToast(app.simplewallet.ui.tr("Couldn't get rates. Are you online?"))
                 onDone(null); return@launch
             }
-            remember { d -> d.copy(settings = d.settings.copy(rates = d.settings.rates + got.second, ratesDate = got.first)) }
-            showToast(app.simplewallet.ui.tr("Rates updated · %1\$s", got.first))
+            remember { d -> d.copy(settings = d.settings.copy(rates = d.settings.rates + got.second, ratesDate = got.first, ratesFetched = java.time.LocalDateTime.now().withSecond(0).withNano(0).toString())) }
+            showToast(app.simplewallet.ui.tr("Rates updated · %1\$s", app.simplewallet.ui.fetchedText(data.settings.ratesFetched)))
             onDone(got.second)
         }
     }

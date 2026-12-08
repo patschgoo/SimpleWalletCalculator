@@ -112,10 +112,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Gap(8.dp)
                 ToggleRow(tr("Live rates"),
-                    if (s.liveRates) (s.ratesDate?.let { tr("On: today's rates when you're online (European Central Bank, via frankfurter.app). Last update: %1\$s.", it) } ?: tr("On: today's rates when you're online (European Central Bank, via frankfurter.app)."))
+                    if (s.liveRates) (s.ratesDate?.let { tr("On: today's rates when you're online (European Central Bank, via frankfurter.app). Last update: %1\$s.", fetchedText(s.ratesFetched)) } ?: tr("On: today's rates when you're online (European Central Bank, via frankfurter.app)."))
                     else tr("Off: you type each rate yourself once; it's remembered."),
                     s.liveRates, { set { it.copy(liveRates = !it.liveRates) }; vm.refreshRates(force = true) })
-                if (s.currencies.any { it != s.currency }) NavRow(tr("Update rates now"), sub = tr("Once, for all currencies switched on")) { vm.updateRatesNow() }
+                if (s.currencies.any { it != s.currency }) NavRow(tr("Update rates now"), sub = tr("Once, for all currencies switched on") + "\n" + tr("Last fetched %1\$s · tap to get them again", fetchedText(s.ratesFetched))) { vm.updateRatesNow() }
             }
         }
 

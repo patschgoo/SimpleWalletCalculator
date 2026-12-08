@@ -237,7 +237,9 @@ data class Settings(
     val currencies: Set<String> = emptySet(),
     /** Fetches today's rates for [currencies] when online; [ratesDate] is the day they are from. */
     val liveRates: Boolean = false,
-    val ratesDate: String? = null
+    val ratesDate: String? = null,
+    /** When rates were last fetched, as local date-time "2026-12-08T11:32". */
+    val ratesFetched: String? = null
 )
 
 data class WalletData(

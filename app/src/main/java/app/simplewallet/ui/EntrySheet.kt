@@ -256,7 +256,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 }
             }
             Text(
-                if (amt != null && amt > 0) tr("≈ %1\$s, booked in %2\$s", Money.format(amt), main.code) + (d.settings.ratesDate?.takeIf { d.settings.liveRates }?.let { tr(" · live rate of %1\$s", it) } ?: "") else tr("Type the rate once: it's remembered for next time."),
+                if (amt != null && amt > 0) tr("≈ %1\$s, booked in %2\$s", Money.format(amt), main.code) + (d.settings.ratesFetched?.takeIf { d.settings.rates[foreignCur.code]?.let { r -> Money.parseRate(f.rate)?.let { kotlin.math.abs(it - r) < 1e-6 } } == true }?.let { tr(" · rate from %1\$s", fetchedText(it)) } ?: "") else tr("Type the rate once: it's remembered for next time."),
                 color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
             )
         }
