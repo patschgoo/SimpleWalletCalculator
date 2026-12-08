@@ -745,6 +745,7 @@ private val DE: Map<String, String> = hashMapOf(
     "Rates you keep stay as you typed them" to "Behaltene Kurse bleiben, wie du sie eingegeben hast",
     "Red" to "Rot",
     "Grey" to "Grau",
+    "Your main currency: amounts, number style and cash bills and coins follow it. Switching doesn't convert what you have, but saved rates are worked out again." to "Deine Hauptwährung: Beträge, Zahlenformat und Scheine und Münzen folgen ihr. Wechseln rechnet nichts um, aber gespeicherte Kurse werden neu berechnet.",
     "Cobalt" to "Kobalt",
     "Teal" to "Petrol",
     "Amber" to "Bernstein",

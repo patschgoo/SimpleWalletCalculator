@@ -71,6 +71,16 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var curDialog by remember { mutableStateOf<String?>(null) }
     var look by remember { mutableStateOf<String?>(null) }
     var accentPick by remember { mutableStateOf(false) }
+    // Switching the main currency needs a rate for it, so saved rates can be worked out again.
+    var switchAsk by remember { mutableStateOf<String?>(null) }
+    fun doSwitch(code: String) { vm.update(tr("Main currency: %1\$s", curLabel(code))) { Ops.switchMainCurrency(it, code) }; vm.refreshRates(force = true) }
+    fun switchMain(code: String) {
+        val st = vm.data.settings
+        if (code == st.currency) return
+        if (st.rates.isEmpty() || st.rates[code] != null) { doSwitch(code); return }
+        vm.updateRatesNow(code) { if (vm.data.settings.rates[code] != null) doSwitch(code) else switchAsk = code }
+    }
+    switchAsk?.let { code -> RateDialog(vm, code) { r -> switchAsk = null; if (r != null) doSwitch(code) } }
     val importer = rememberBackupPicker(vm) { pendingImport = it }
     // Older Android can't write to Downloads directly, so it asks where to save instead.
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -98,15 +108,9 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 TextButtonSmall(tr("Edit")) { curDialog = "quick" }
             }
             Gap(10.dp)
-            // Your main currency and its quick buttons (Edit); any other one is under "More".
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                (listOf(s.currency) + s.quickCurrencies.filter { it != s.currency }.sorted()).forEach { code ->
-                    Pill(curLabel(code), s.currency == code) {
-                        if (code != s.currency) { vm.update(tr("Main currency: %1\$s", curLabel(code))) { Ops.switchMainCurrency(it, code) }; vm.refreshRates(force = true) }
-                    }
-                }
-                Pill(tr("More…"), false) { curDialog = "main" }
-            }
+            // Your main currency and its quick buttons (Edit). What doesn't fit in one row is behind "+N".
+            val mainRow = listOf(s.currency) + s.quickCurrencies.filter { it != s.currency }.sorted()
+            OneRowChips(mainRow.size, { i -> Pill(curLabel(mainRow[i]), s.currency == mainRow[i]) { switchMain(mainRow[i]) } }) { n -> Pill("+$n", false) { curDialog = "mainAll" } }
             Gap(6.dp)
             Text(tr("Your main currency: amounts, number style and cash bills and coins follow it. Switching doesn't convert what you have, but saved rates are worked out again."), color = p.muted, fontSize = 12.sp)
             Gap(8.dp)
@@ -120,11 +124,9 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Text(tr("The currencies you can pick when you add something."), color = p.muted, fontSize = 12.sp)
                 Gap(8.dp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val on = s.currencies.filter { it != s.currency }.sorted()
-                    on.forEach { code -> Pill(curLabel(code), true) { curDialog = "fav" } }
-                    if (on.isEmpty()) Pill(tr("+ Add"), false) { curDialog = "fav" }
-                }
+                val on = s.currencies.filter { it != s.currency }.sorted()
+                if (on.isEmpty()) Pill(tr("+ Add"), false) { curDialog = "fav" }
+                else OneRowChips(on.size, { i -> Pill(curLabel(on[i]), true) { curDialog = "fav" } }) { n -> Pill("+$n", false) { curDialog = "favAll" } }
                 Gap(8.dp)
                 ToggleRow(tr("Also for recurring payments"), tr("E.g. a subscription billed in dollars, converted each time it's paid."), s.fxRecurring, { set { it.copy(fxRecurring = !it.fxRecurring) } })
                 ToggleRow(tr("Also for money lent"), null, s.fxLent, { set { it.copy(fxLent = !it.fxLent) } })
@@ -151,8 +153,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             QuickSwitch(tr("Button on Home"), s.calcHome, { look = "calcHome" }) { set { it.copy(calcHome = !it.calcHome) } }
         }
         when (curDialog) {
+            "mainAll" -> PickedListDialog(tr("Main currency"), listOf(s.currency) + s.quickCurrencies.filter { it != s.currency }.sorted(), setOf(s.currency), { switchMain(it) }) { curDialog = null }
+            "favAll" -> PickedListDialog(tr("On +"), s.currencies.filter { it != s.currency }.sorted(), emptySet(), { curDialog = "fav" }) { if (curDialog == "favAll") curDialog = null }
             "main" -> CurrencyListDialog(tr("Main currency"), setOf(s.currency), multi = false, first = s.quickCurrencies.sorted(), onPick = { code ->
-                if (code != s.currency) { vm.update(tr("Main currency: %1\$s", curLabel(code))) { Ops.switchMainCurrency(it, code) }; vm.refreshRates(force = true) }
+                switchMain(code)
             }, onClose = { curDialog = null })
             "quick" -> CurrencyListDialog(tr("Next to main currency"), s.quickCurrencies, multi = true, exclude = s.currency, first = s.quickCurrencies.sorted(), onPick = { code ->
                 set { it.copy(quickCurrencies = if (code in it.quickCurrencies) it.quickCurrencies - code else it.quickCurrencies + code) }
