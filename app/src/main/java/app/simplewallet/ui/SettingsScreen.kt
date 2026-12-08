@@ -255,7 +255,9 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         SectionLabel(tr("Your data"))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                NavRow(tr("Back up"), sub = tr("Saves a file with everything to your Downloads folder")) {
+                ToggleRow(tr("Include history in backups"), if (s.backupHistory) tr("On: every entry in Recent is in the backup file.") else tr("Off: the backup keeps balances, accounts, recurring, upcoming items and settings, but not what you bought."), s.backupHistory, { set { it.copy(backupHistory = !it.backupHistory) } })
+                Divider()
+                NavRow(tr("Back up"), sub = if (s.backupHistory) tr("Saves a file with everything to your Downloads folder") else tr("Saves a file without your history to your Downloads folder")) {
                     val name = vm.saveToDownloads()
                     if (name != null) vm.showToast(tr("Saved to Downloads · %1\$s", name))
                     else saver.launch("simplewallet-backup-${java.time.LocalDate.now()}.json")
@@ -297,7 +299,7 @@ private val SETTINGS_ICONS get() = mapOf(
     tr("Recurring & income") to "repeat", tr("Hide amounts") to "eyeOff", tr("+ fits the page you're on") to "plus",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",
     tr("Recognise category from text") to "sparkle", tr("Forget learned words") to "close", tr("Show hidden items") to "eye",
-    tr("Back up") to "down", tr("Save backup elsewhere") to "move", tr("Send a backup") to "share", tr("Restore a backup") to "up"
+    tr("Include history in backups") to "eye", tr("Back up") to "down", tr("Save backup elsewhere") to "move", tr("Send a backup") to "share", tr("Restore a backup") to "up"
 )
 
 /** One choice of the money in/out colour: the sample amount in that colour. */

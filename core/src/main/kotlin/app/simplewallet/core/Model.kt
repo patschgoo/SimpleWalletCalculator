@@ -239,7 +239,9 @@ data class Settings(
     val liveRates: Boolean = false,
     val ratesDate: String? = null,
     /** When rates were last fetched, as local date-time "2026-12-08T11:32". */
-    val ratesFetched: String? = null
+    val ratesFetched: String? = null,
+    /** Off: backups leave out the history of single entries (privacy), see [Backup]. */
+    val backupHistory: Boolean = true
 )
 
 data class WalletData(

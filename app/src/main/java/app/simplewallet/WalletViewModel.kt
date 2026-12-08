@@ -191,7 +191,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         // Old exports hold old money data: only the newest one is kept.
         dir.listFiles()?.forEach { it.delete() }
         val f = File(dir, "simplewallet-backup-$today.json")
-        f.writeText(WalletJson.write(data))
+        f.writeText(app.simplewallet.core.Backup.text(data, today))
         return f
     }
 
@@ -213,7 +213,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val resolver = app.contentResolver
         val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
         return try {
-            resolver.openOutputStream(uri)?.use { it.write(WalletJson.write(data).toByteArray(Charsets.UTF_8)) } ?: throw java.io.IOException()
+            resolver.openOutputStream(uri)?.use { it.write(app.simplewallet.core.Backup.text(data, today).toByteArray(Charsets.UTF_8)) } ?: throw java.io.IOException()
             resolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             name
         } catch (e: Exception) {
@@ -224,7 +224,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Writes a backup to a place the user picked (used where Downloads can't be written directly). */
     fun saveTo(uri: android.net.Uri): Boolean = try {
-        getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(WalletJson.write(data).toByteArray(Charsets.UTF_8)) } != null
+        getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(app.simplewallet.core.Backup.text(data, today).toByteArray(Charsets.UTF_8)) } != null
     } catch (e: Exception) { false }
 
     /** Replaces everything with a backup. Returns false if the file could not be read. */
