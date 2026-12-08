@@ -106,6 +106,8 @@ private val FAQ = listOf(
     "How do I count my cash?" to "In Money, tap your cash and then “Count my cash”. Saving the count sets your cash to what you counted.",
     "How do I pause a subscription?" to "Open it in Money › “Recurring & income” and tap “Pause”. “Skip next” leaves out just one payment.",
     "How do I move to a new phone?" to "Settings › “Backup” › “Back up”, and put the file on the new phone. There, tap “Restore from a backup” on the first screen.",
+    "How do I save a fixed amount each month in one account?" to "Money › “+ New goal”, pick “Every month” and the account. Turn on “Protect it in my budget”: once the account has grown by the target this month, that amount is set aside there, so it no longer counts as money you can spend.",
+    "How do I see or change what the app learned?" to "Settings › “Adding entries” › “Learned words” lists each word under its category. Tap a word to give it another category or forget it. “Forget all learned words” asks first.",
     "What is travel mode?" to "A switch in Money. While it's on, your savings count as spendable, with an optional trip budget. When you end it, the app says how much savings you used."
 )
 
@@ -125,7 +127,7 @@ fun HelpScreen(vm: WalletViewModel, ui: Ui) {
         val q = query.trim()
         val shown = FAQ.mapIndexed { i, (k, v) -> Triple(i, tr(k), tr(v)) }
             .filter { (_, k, v) -> q.isEmpty() || k.contains(q, ignoreCase = true) || v.contains(q, ignoreCase = true) }
-        if (shown.isEmpty()) Text(tr("Nothing found. Try another word."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        if (shown.isEmpty()) EvenText(tr("Nothing found. Try another word."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
         shown.forEach { (i, k, v) ->
             val isOpen = i in open || (q.isNotEmpty() && shown.size == 1)
             val state = if (isOpen) tr("Expanded") else tr("Collapsed")
@@ -144,7 +146,7 @@ fun HelpScreen(vm: WalletViewModel, ui: Ui) {
         Card(Modifier.semantics { role = Role.Button }, onClick = { ui.tourAgain = true }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LineIcon("sparkle", p.acc, 20.dp)
-                Text(tr("Show the tour again"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                EvenText(tr("Show the tour again"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 LineIcon("chevron", p.muted, 16.dp)
             }
         }

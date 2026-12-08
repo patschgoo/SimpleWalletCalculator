@@ -354,8 +354,13 @@ data class Goal(
     val accountId: String? = null,
     val potCents: Cents = 0,
     val color: Long = 0xFFF472B6,
-    /** "Save every month": counts what was saved this month and starts again each month. */
-    val monthly: Boolean = false
+    /**
+     * "Save every month": counts what was saved this month and starts again each month. With [accountId] it
+     * counts how much that account grew this month instead.
+     */
+    val monthly: Boolean = false,
+    /** Monthly goal on an everyday + savings account: once reached, the target is set aside there so it can't be spent. */
+    val protect: Boolean = false
 )
 
 data class WalletData(

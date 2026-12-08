@@ -314,7 +314,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         fun own(x: Long): String = code?.let { fmt.inCur(x, it) } ?: fmt.big(x)
         val balText = fmt.acctShown(l, a)
         Text(balText, style = num(fitSize(balText, 40.sp, 11), androidx.compose.ui.text.font.FontWeight.Medium, if (bal < 0) p.minus else p.text), maxLines = 1, softWrap = false)
-        fmt.acctReal(l, a)?.let { Text(tr("Holds %1\$s", it), color = p.muted, fontSize = 14.sp) }
+        fmt.acctReal(l, a)?.let { EvenText(tr("Holds %1\$s", it), color = p.muted, fontSize = 14.sp) }
         // Everything booked in or out of this account, on its own page.
         if (d.txs.any { it.accountId == a.id || it.toAccountId == a.id }) TextButtonSmall(tr("See entries")) { ui.showEntries(EntryFilter(a.name, accountId = a.id)) }
         if (code != null && d.settings.rates[code] == null) NoRateNote(vm, code, tr("left out of totals until it has one")) { rateFor = code }
@@ -331,7 +331,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Text(if (bal < 0) tr("You owe %1\$s on this card. It's already taken off %2\$s.", fmt.big(-bal), l.account(a.payFromId)?.name ?: tr("the paying account")) else tr("Nothing owed on this card."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
             AccountPills(tr("Paid from"), payers.map { it.id to it.name }, a.payFromId) { pid -> vm.update { Ops.updateAccount(it, a.copy(payFromId = pid)) } }
             BigButton(if (bal < 0) tr("Pay off card") else tr("Nothing to pay off"), bal < 0 && a.payFromId != null) { ui.entry = Entry.PayCard(a.id) }
-            Text(tr("Pay off in full by itself each month"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Pay off in full by itself each month"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(0, 1, 5, 10, 15, 20, 25, 28).forEach { day ->
                     Pill(if (day == 0) tr("Off") else tr("On the %1\$s.", day), a.payDay == day) {
@@ -356,11 +356,11 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Card {
                 Row {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("Saved in this account"), color = p.muted, fontSize = 13.sp)
+                        EvenText(tr("Saved in this account"), color = p.muted, fontSize = 13.sp)
                         Text(own(saved), style = num(20.sp, color = p.pos))
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(tr("Free to use"), color = p.muted, fontSize = 13.sp)
+                        EvenText(tr("Free to use"), color = p.muted, fontSize = 13.sp)
                         Text(own(room), style = num(20.sp, color = p.text))
                     }
                 }
@@ -376,8 +376,8 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Row(Modifier.fillMaxWidth().tap { ui.entry = Entry.SetBalance(a.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(tr("Cash in depot"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                            Text(tr("Not invested · tap to correct"), color = p.muted, fontSize = 13.sp)
+                            EvenText(tr("Cash in depot"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                            EvenText(tr("Not invested · tap to correct"), color = p.muted, fontSize = 13.sp)
                         }
                         Text(fmt.big(l.cashBalance(a.id)), style = num(16.sp, color = p.text))
                     }
@@ -393,7 +393,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                     Divider()
                     Box(Modifier.fillMaxWidth().tap { ui.stockForm = StockForm(a.id, null, "", "", "") }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                        Text(tr("+ Add a stock"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        EvenText(tr("+ Add a stock"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -410,8 +410,8 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             ui.accountOpen = null
         }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("Archive account"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Text(tr("Hidden from lists; history kept; bring it back in Settings › Accounts"), color = p.muted, fontSize = 12.sp)
+                EvenText(tr("Archive account"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Hidden from lists; history kept; bring it back in Settings › Accounts"), color = p.muted, fontSize = 12.sp)
             }
             LineIcon("chevron", p.muted, 16.dp)
         }
@@ -452,7 +452,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             title = { Text(tr("Fee on other currencies")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Many bank cards add 1 to 2 %% when you pay in another currency. It's added to what you pay in other currencies from %1\$s, unless you type what the bank charged. 0 = no fee.", a.name), color = p.muted, fontSize = 13.sp)
+                    EvenText(tr("Many bank cards add 1 to 2 %% when you pay in another currency. It's added to what you pay in other currencies from %1\$s, unless you type what the bank charged. 0 = no fee.", a.name), color = p.muted, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         InputField(feeText, { v -> feeText = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("e.g. 1,75"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface2)
                         Text("%", color = p.text, fontSize = 15.sp)
@@ -483,7 +483,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader(tr("Accounts")) { ui.page = null }
-        Text(tr("Tap an account to rename it, use it for new entries, or remove it. Use the arrows to sort: Home shows them in this order."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        EvenText(tr("Tap an account to rename it, use it for new entries, or remove it. Use the arrows to sort: Home shows them in this order."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 val live = d.accounts.filter { !it.archived }
@@ -529,7 +529,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        Text(tr("Accounts with entries can't be removed, so your history stays right. An empty one can be archived instead."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        EvenText(tr("Accounts with entries can't be removed, so your history stays right. An empty one can be archived instead."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
         val archived = d.accounts.filter { it.archived }
         if (archived.isNotEmpty()) {
             SectionLabel(tr("Archived"))
@@ -541,7 +541,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Chip(a.icon, p.surface2, p.muted)
                             Column(Modifier.weight(1f)) {
                                 Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                Text(tr("Hidden from lists · history kept"), color = p.muted, fontSize = 13.sp)
+                                EvenText(tr("Hidden from lists · history kept"), color = p.muted, fontSize = 13.sp)
                             }
                             TextButtonSmall(tr("Bring back"), p.acc) { vm.update(tr("%1\$s is back", a.name)) { Ops.setArchived(it, a.id, false) } }
                         }

@@ -61,7 +61,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Budget"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            EvenText(tr("Budget"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (ui.budgetView != 1) Row(Modifier.clip(CircleShape).background(p.surface), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).alpha(if (idx > 0) 1f else 0.3f).tap { if (idx > 0) ui.budgetMonth = months[idx - 1] }.semanticsLabel(tr("Earlier month")), contentAlignment = Alignment.Center) { LineIcon("back", p.text, 16.dp) }
                 Text(if (month.year == current.year) monthName(month) else "${monthName(month)} ${month.year}", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(112.dp))
@@ -136,7 +136,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             else ProgressBar(drain, p.acc, p.track, height = 12.dp)
             Gap(10.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Spent "), color = p.muted, fontSize = 14.sp)
+                EvenText(tr("Spent "), color = p.muted, fontSize = 14.sp)
                 Text(fmt.small(st.spentCents), style = num(14.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
                 Text("${limitLabel} ", color = p.muted, fontSize = 14.sp)
                 Text(limitValue, style = num(14.sp, FontWeight.SemiBold, p.text))
@@ -148,7 +148,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 val withLimit = st.byCategory.filter { it.category.limitCents > 0 }
                 val noLimit = st.byCategory.filter { it.category.limitCents == 0L && it.spentCents > 0 }
-                if (withLimit.isEmpty() && noLimit.isEmpty()) Text(tr("No category limits yet. Tap Edit limits to add some."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
+                if (withLimit.isEmpty() && noLimit.isEmpty()) EvenText(tr("No category limits yet. Tap Edit limits to add some."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
                 (withLimit + noLimit).forEachIndexed { i, c ->
                     if (i > 0) Divider()
                     // Tap: the entries behind this bar, for the month shown.
@@ -198,7 +198,7 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt) {
                     if (sp > 0) append(tr(" · %1\$s of %2\$s", fmt.small(sp), fmt.plain(lim))) else append(tr(" · limit %1\$s", fmt.plain(lim)))
                 }, color = p.muted, fontSize = 13.sp)
             } else {
-                Text(tr("No limit"), color = p.muted, fontSize = 13.sp)
+                EvenText(tr("No limit"), color = p.muted, fontSize = 13.sp)
             }
         }
     }

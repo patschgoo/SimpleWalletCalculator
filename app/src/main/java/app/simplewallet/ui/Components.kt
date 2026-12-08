@@ -48,6 +48,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -206,8 +209,8 @@ fun ToggleRow(label: String, sub: String?, on: Boolean, onFlip: () -> Unit, modi
     Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Switch; toggleableState = ToggleableState(on) }.tap(onFlip).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RowIcon(label)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            if (sub != null) Text(sub, color = P.muted, fontSize = 13.sp, lineHeight = 17.sp)
+            EvenText(label, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            if (sub != null) EvenText(sub, color = P.muted, fontSize = 13.sp, lineHeight = 17.sp)
         }
         Switch(on)
     }
@@ -218,8 +221,8 @@ fun NavRow(label: String, value: String = "", sub: String? = null, valueColor: C
     Row(Modifier.fillMaxWidth().tap(onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RowIcon(label)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            if (sub != null) Text(sub, color = P.muted, fontSize = 12.sp)
+            EvenText(label, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            if (sub != null) EvenText(sub, color = P.muted, fontSize = 12.sp)
         }
         if (value.isNotEmpty()) Text(value, style = num(15.sp, FontWeight.SemiBold, valueColor), maxLines = 1, softWrap = false)
         LineIcon("chevron", P.muted, 16.dp)
@@ -377,4 +380,43 @@ fun Gap(h: Dp) = Spacer(Modifier.height(h))
 @Composable
 fun BoxScope.Centered(content: @Composable () -> Unit) {
     Box(Modifier.align(Alignment.Center)) { content() }
+}
+
+/**
+ * Text that never leaves one word (or symbol) alone on its last line: when that would happen, the text
+ * gets a little smaller (down to 86%) so it fits on fewer lines. Otherwise it is plain [Text].
+ */
+@Composable
+fun EvenText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    textAlign: androidx.compose.ui.text.style.TextAlign? = null,
+    lineHeight: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified
+) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val base = if (fontSize != androidx.compose.ui.unit.TextUnit.Unspecified) fontSize else androidx.compose.material3.LocalTextStyle.current.fontSize
+    var scale by remember(text) { mutableFloatStateOf(1f) }
+    val lh = if (lineHeight != androidx.compose.ui.unit.TextUnit.Unspecified) lineHeight * scale else lineHeight
+    Text(text, modifier, color = color, fontSize = base * scale, fontWeight = fontWeight, textAlign = textAlign, lineHeight = lh, onTextLayout = { r ->
+        if (scale == 1f && loneLastWord(r)) {
+            val w = r.layoutInput.constraints.maxWidth
+            var f = 0.97f
+            while (f >= 0.86f) {
+                val style = r.layoutInput.style.copy(fontSize = base * f, lineHeight = if (lineHeight != androidx.compose.ui.unit.TextUnit.Unspecified) lineHeight * f else lineHeight)
+                val m = measurer.measure(r.layoutInput.text, style, constraints = androidx.compose.ui.unit.Constraints(maxWidth = w))
+                if (!loneLastWord(m)) { scale = f; break }
+                f -= 0.03f
+            }
+        }
+    })
+}
+
+private fun loneLastWord(r: androidx.compose.ui.text.TextLayoutResult): Boolean {
+    if (r.lineCount < 2) return false
+    val last = r.lineCount - 1
+    val t = r.layoutInput.text.text.substring(r.getLineStart(last), r.getLineEnd(last)).trim()
+    return t.isNotEmpty() && !t.contains(' ')
 }

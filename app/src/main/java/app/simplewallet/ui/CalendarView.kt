@@ -251,7 +251,7 @@ private fun YearView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today
             val top = past.maxBy { it.value.spent }
             Row { Text(tr("Highest: %1\$s", monthName(top.key)), color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f)); Text(fmt.small(top.value.spent), style = num(14.sp, FontWeight.SemiBold, col.out)) }
             Gap(6.dp)
-            Row { Text(tr("Average month"), color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f)); Text(fmt.small(past.values.sumOf { it.spent } / past.size), style = num(14.sp, FontWeight.SemiBold, p.text)) }
+            Row { EvenText(tr("Average month"), color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f)); Text(fmt.small(past.values.sumOf { it.spent } / past.size), style = num(14.sp, FontWeight.SemiBold, p.text)) }
         }
     }
     Legend(col)

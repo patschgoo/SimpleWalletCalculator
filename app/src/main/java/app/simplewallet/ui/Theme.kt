@@ -102,16 +102,19 @@ fun palette(dark: Boolean, accentId: String, hue: Float = 140f, bright: Float = 
 /** Travel mode colour (warm amber), dark enough for white text. */
 val TRAVEL = Color(0xFFB45309)
 
+/** The "Grey" money colour: clearly darker (or lighter on white) than Plain text, so the two never look alike. */
+val Palette.moneyGrey: Color get() = if (dark) Color(0xFF737983) else Color(0xFF8A8E96)
+
 /** Applies the money in/out colours chosen in Settings. */
 fun Palette.withMoney(inc: InColor, out: OutColor): Palette = copy(
     moneyIn = when (inc) { InColor.GREEN -> pos; InColor.BLUE -> if (dark) Color(0xFF60A5FA) else Color(0xFF1D4ED8); InColor.PLAIN -> text },
-    moneyOut = when (out) { OutColor.PLAIN -> text; OutColor.RED -> if (dark) Color(0xFFF87171) else Color(0xFFB91C1C); OutColor.GREY -> muted }
+    moneyOut = when (out) { OutColor.PLAIN -> text; OutColor.RED -> if (dark) Color(0xFFF87171) else Color(0xFFB91C1C); OutColor.GREY -> moneyGrey }
 )
 
 /** The colour of a warning choice ([WarnColor]); orange is the app's own warning colour. */
 fun Palette.warnColor(w: app.simplewallet.core.WarnColor): Color = when (w) {
     app.simplewallet.core.WarnColor.PLAIN -> text
-    app.simplewallet.core.WarnColor.GREY -> muted
+    app.simplewallet.core.WarnColor.GREY -> moneyGrey
     app.simplewallet.core.WarnColor.RED -> if (dark) Color(0xFFF87171) else Color(0xFFB91C1C)
 }
 

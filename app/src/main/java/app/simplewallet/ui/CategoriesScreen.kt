@@ -53,7 +53,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader(tr("Categories")) { ui.page = null }
-        Text(tr("Tap a category to change it. Limits per category are optional; the monthly limit is in Settings."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        EvenText(tr("Tap a category to change it. Limits per category are optional; the monthly limit is in Settings."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         if (c != null) {
             val col = p.cat(c.color)
             Card {
@@ -71,7 +71,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                 }
                 Gap(14.dp)
-                Text(tr("Picture"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Picture"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Gap(6.dp)
                 Ic.categoryChoices.chunked(6).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
@@ -86,7 +86,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                 }
                 Gap(8.dp)
-                Text(tr("Colour"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Colour"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Gap(6.dp)
                 CAT_COLORS.chunked(5).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 8.dp)) {
@@ -100,7 +100,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Gap(14.dp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f).tap { ui.entry = Entry.CategoryLimit(c.id) }) {
-                        Text(tr("Monthly limit · tap to type"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        EvenText(tr("Monthly limit · tap to type"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(if (c.limitCents > 0) fmt.plain(c.limitCents) else tr("No limit"), style = num(18.sp, color = p.acc))
                     }
                     IconButtonBox("minus", tr("Lower limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = maxOf(0, c.limitCents - 1_000))) } }
@@ -128,7 +128,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Chip("plus", p.surface2, p.muted, 36.dp, 18.dp, 11.dp)
-                            Text(tr("New"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            EvenText(tr("New"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text(" ", fontSize = 11.sp)
                         }
                     } else {
