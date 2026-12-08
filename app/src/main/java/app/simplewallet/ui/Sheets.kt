@@ -132,7 +132,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         if (f.editId == null) Segmented(listOf(false to tr("I'll pay"), true to tr("I'll get money")), f.owed, { ui.itemForm = f.copy(owed = it) })
         InputField(f.name, { ui.itemForm = f.copy(name = it) }, if (f.owed) tr("Who or what? e.g. Hans") else tr("What for? e.g. Gift for Papa"), icon = "pencil")
         InputField(f.amount, { v -> ui.itemForm = f.copy(amount = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Amount in %1\$s", Money.currency.symbol), icon = "cash", numeric = true)
-        AccountPills(if (f.owed) tr("To") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT }.map { it.id to it.name }, f.accountId) { ui.itemForm = f.copy(accountId = it) }
+        AccountPills(if (f.owed) tr("To") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT && (!it.archived || it.id == f.accountId) }.map { it.id to it.name }, f.accountId) { ui.itemForm = f.copy(accountId = it) }
         if (f.owed) InputField(f.note, { ui.itemForm = f.copy(note = it) }, tr("Note, e.g. Return 1 of 3"), icon = "pencil")
         if (!f.owed) PlannedCategoryRow(d, f.name, f.cat) { ui.itemForm = f.copy(cat = it) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -150,7 +150,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         val open = f.editId != null && (if (f.owed) d.owed.any { it.id == f.editId && !it.done } else d.planned.any { it.id == f.editId && !it.done })
         if (open && f.editId != null) {
             // Edits made in the form (amount, account) are saved first, so the booked amount is the one shown.
-            val paid = if (f.owed) d.owed.firstOrNull { it.id == f.editId }?.let { app.simplewallet.core.Ledger(d, vm.today).owedPaid(it) } ?: 0L else 0L
+            val paid = if (f.owed) d.owed.firstOrNull { it.id == f.editId }?.let { vm.ledger.owedPaid(it) } ?: 0L else 0L
             val left = maxOf(0L, (amt ?: 0L) - paid)
             val hide = d.settings.hideAmounts
             if (f.owed && paid > 0) Text(maskAmounts(tr("%1\$s of %2\$s paid back so far · %3\$s left", Money.format(paid), Money.format(amt ?: 0), Money.format(left)), hide), color = P.muted, fontSize = 13.sp)
@@ -186,8 +186,10 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         }
         if (f.editId != null) {
             SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = P.warn) {
-                vm.update(tr("Deleted %1\$s", f.name)) { if (f.owed) Ops.deleteOwed(it, f.editId) else Ops.deletePlanned(it, f.editId) }
-                ui.itemForm = null
+                vm.ask(tr("Delete %1\$s?", f.name), null, tr("Delete")) {
+                    vm.update(tr("Deleted %1\$s", f.name)) { if (f.owed) Ops.deleteOwed(it, f.editId) else Ops.deletePlanned(it, f.editId) }
+                    ui.itemForm = null
+                }
             }
         }
     }
@@ -280,8 +282,10 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
             ui.stockForm = null
         }
         if (f.id != null) SoftButton(tr("Remove stock"), Modifier.fillMaxWidth(), fg = P.warn) {
-            vm.update(tr("Removed %1\$s", f.name)) { Ops.deleteStock(it, f.accountId, f.id) }
-            ui.stockForm = null
+            vm.ask(tr("Remove %1\$s?", f.name), null, tr("Remove")) {
+                vm.update(tr("Removed %1\$s", f.name)) { Ops.deleteStock(it, f.accountId, f.id) }
+                ui.stockForm = null
+            }
         }
     }
 }
@@ -299,7 +303,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var feeText by remember(id) { mutableStateOf("") }
     Sheet(id != null, onClose = { ui.accountOpen = null }) {
         val d = vm.data
-        val l = Ledger(d)
+        val l = vm.ledger
         val a = l.account(id) ?: return@Sheet
         val p = P
         val bal = l.shown(a.id)
@@ -311,7 +315,9 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val balText = fmt.acctShown(l, a)
         Text(balText, style = num(fitSize(balText, 40.sp, 11), androidx.compose.ui.text.font.FontWeight.Medium, if (bal < 0) p.minus else p.text), maxLines = 1, softWrap = false)
         fmt.acctReal(l, a)?.let { Text(tr("Holds %1\$s", it), color = p.muted, fontSize = 14.sp) }
-        if (code != null && d.settings.rates[code] == null) NoRateNote(vm, code, tr("counted 1:1 in totals")) { rateFor = code }
+        // Everything booked in or out of this account, on its own page.
+        if (d.txs.any { it.accountId == a.id || it.toAccountId == a.id }) TextButtonSmall(tr("See entries")) { ui.showEntries(EntryFilter(a.name, accountId = a.id)) }
+        if (code != null && d.settings.rates[code] == null) NoRateNote(vm, code, tr("left out of totals until it has one")) { rateFor = code }
         else if (code != null) Text(
             tr("≈ %1\$s at 1 %2\$s = %3\$s %4\$s. Totals and your budget count it like this.", fmt.big(bal), Money.currency.code, d.settings.rates[code]?.let { rateText(it) } ?: "?", code),
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp
@@ -321,7 +327,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp
         )
         if (isCard) {
-            val payers = d.accounts.filter { it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT }
+            val payers = d.accounts.filter { it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT && !it.archived }
             Text(if (bal < 0) tr("You owe %1\$s on this card. It's already taken off %2\$s.", fmt.big(-bal), l.account(a.payFromId)?.name ?: tr("the paying account")) else tr("Nothing owed on this card."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
             AccountPills(tr("Paid from"), payers.map { it.id to it.name }, a.payFromId) { pid -> vm.update { Ops.updateAccount(it, a.copy(payFromId = pid)) } }
             BigButton(if (bal < 0) tr("Pay off card") else tr("Nothing to pay off"), bal < 0 && a.payFromId != null) { ui.entry = Entry.PayCard(a.id) }
@@ -396,7 +402,18 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(tr("Correct balance"), Modifier.weight(1f)) { ui.entry = Entry.SetBalance(a.id) }
-            SoftButton(tr("Move money"), Modifier.weight(1f)) { ui.entry = Entry.New(app.simplewallet.core.TxKind.MOVE, a.id, d.accounts.firstOrNull { it.id != a.id }?.id) }
+            SoftButton(tr("Move money"), Modifier.weight(1f)) { ui.entry = Entry.New(app.simplewallet.core.TxKind.MOVE, a.id, d.accounts.firstOrNull { it.id != a.id && !it.archived }?.id) }
+        }
+        // An empty account you no longer use: hidden from lists, its history stays.
+        if (!a.archived && Ops.canArchive(d, a.id, vm.today)) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap {
+            vm.update(tr("%1\$s archived · history kept", a.name)) { Ops.setArchived(it, a.id, true) }
+            ui.accountOpen = null
+        }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Archive account"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(tr("Hidden from lists; history kept; bring it back in Settings › Accounts"), color = p.muted, fontSize = 12.sp)
+            }
+            LineIcon("chevron", p.muted, 16.dp)
         }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
@@ -469,7 +486,8 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Text(tr("Tap an account to rename it, use it for new entries, or remove it. Use the arrows to sort: Home shows them in this order."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                d.accounts.forEachIndexed { i, a ->
+                val live = d.accounts.filter { !it.archived }
+                live.forEachIndexed { i, a ->
                     if (i > 0) Divider()
                     if (renaming == a.id) {
                         var name by remember(a.id) { mutableStateOf(a.name) }
@@ -486,8 +504,11 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                 if (a.id != d.settings.defaultAccountId) SoftButton(tr("Make default"), Modifier.weight(1f)) {
                                     vm.update(tr("New entries use %1\$s", a.name)) { it.copy(settings = it.settings.copy(defaultAccountId = a.id)) }; renaming = null
                                 }
+                                if (!Ops.canDeleteAccount(d, a.id) && Ops.canArchive(d, a.id, vm.today)) SoftButton(tr("Archive"), Modifier.weight(1f)) {
+                                    vm.update(tr("%1\$s archived · history kept", a.name)) { Ops.setArchived(it, a.id, true) }; renaming = null
+                                }
                                 if (Ops.canDeleteAccount(d, a.id)) SoftButton(tr("Remove"), Modifier.weight(1f), fg = p.warn) {
-                                    vm.update(tr("Removed %1\$s", a.name)) { Ops.deleteAccount(it, a.id) }; renaming = null
+                                    vm.ask(tr("Remove %1\$s?", a.name), null, tr("Remove")) { vm.update(tr("Removed %1\$s", a.name)) { Ops.deleteAccount(it, a.id) }; renaming = null }
                                 }
                             }
                         }
@@ -501,14 +522,33 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             // An empty space stands in for a missing arrow, so the arrows stay in two straight columns.
                             if (i > 0) IconButtonBox("up", tr("Move %1\$s up", a.name), bg = p.surface2, size = 36.dp) { vm.update { Ops.moveAccount(it, a.id, -1) } }
                             else Spacer(Modifier.size(48.dp))
-                            if (i < d.accounts.lastIndex) IconButtonBox("down", tr("Move %1\$s down", a.name), bg = p.surface2, size = 36.dp) { vm.update { Ops.moveAccount(it, a.id, 1) } }
+                            if (i < live.lastIndex) IconButtonBox("down", tr("Move %1\$s down", a.name), bg = p.surface2, size = 36.dp) { vm.update { Ops.moveAccount(it, a.id, 1) } }
                             else Spacer(Modifier.size(48.dp))
                         }
                     }
                 }
             }
         }
-        Text(tr("Accounts with entries can't be removed, so your history stays right."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(tr("Accounts with entries can't be removed, so your history stays right. An empty one can be archived instead."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        val archived = d.accounts.filter { it.archived }
+        if (archived.isNotEmpty()) {
+            SectionLabel(tr("Archived"))
+            Card(padding = 0.dp) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    archived.forEachIndexed { i, a ->
+                        if (i > 0) Divider()
+                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Chip(a.icon, p.surface2, p.muted)
+                            Column(Modifier.weight(1f)) {
+                                Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                                Text(tr("Hidden from lists · history kept"), color = p.muted, fontSize = 13.sp)
+                            }
+                            TextButtonSmall(tr("Bring back"), p.acc) { vm.update(tr("%1\$s is back", a.name)) { Ops.setArchived(it, a.id, false) } }
+                        }
+                    }
+                }
+            }
+        }
         SectionLabel(tr("Add an account"))
         Card {
             InputField(newName, { newName = it }, tr("Name, e.g. Tagesgeld"), bg = p.surface2)

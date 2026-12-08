@@ -15,9 +15,9 @@ object WalletJson {
         d.lastSeenMonth?.let { o.put("lastSeenMonth", it) }
         o.put("accounts", JSONArray(d.accounts.map { a ->
             JSONObject().put("id", a.id).put("name", a.name).put("kind", a.kind.name).put("savings", a.savings.name)
-                .put("opening", a.openingCents).put("openingSaved", a.openingSavedCents).put("showOnHome", a.showOnHome)
+                .put("opening", a.openingCents).put("openingSaved", a.openingSavedCents).put("showOnHome", a.showOnHome).put("archived", a.archived)
                 .put("locked", a.locked).putOpt("payFrom", a.payFromId).put("payDay", a.payDay).putOpt("paidMonth", a.paidMonth)
-                .put("cashSpend", Cash.toJson(a.cashSpend)).put("cashSaved", Cash.toJson(a.cashSaved)).putOpt("cur", a.currency).put("fee", if (a.feePercent.isFinite()) a.feePercent else 0.0)
+                .put("cashSpend", Cash.toJson(a.cashSpend)).put("cashSaved", Cash.toJson(a.cashSaved)).putOpt("countedOn", a.cashCountedOn?.toString()).putOpt("cur", a.currency).put("fee", if (a.feePercent.isFinite()) a.feePercent else 0.0)
                 .put("stocks", JSONArray(a.stocks.map { s ->
                     JSONObject().put("id", s.id).put("name", s.name).put("shares", if (s.shares.isFinite()) s.shares else 0.0).put("price", s.priceCents)
                 }))
@@ -37,7 +37,7 @@ object WalletJson {
             JSONObject().put("id", r.id).put("name", r.name).put("amt", r.amountCents).put("every", r.every)
                 .put("unit", r.unit.name).put("next", r.nextDate.toString()).put("acct", r.accountId)
                 .put("color", r.color).put("note", r.note).put("start", r.startDate.toString())
-                .put("income", r.income).put("save", r.saveCents).putOpt("saveTo", r.saveTo).putOpt("cur", r.currency)
+                .put("income", r.income).put("save", r.saveCents).putOpt("saveTo", r.saveTo).putOpt("cur", r.currency).putOpt("pausedNext", r.pausedNext?.toString())
         }))
         o.put("planned", JSONArray(d.planned.map { p ->
             JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
@@ -45,7 +45,7 @@ object WalletJson {
         }))
         o.put("goals", JSONArray(d.goals.map { g ->
             JSONObject().put("id", g.id).put("name", g.name).put("target", g.targetCents).putOpt("by", g.by?.toString())
-                .putOpt("acct", g.accountId).put("pot", g.potCents).put("color", g.color)
+                .putOpt("acct", g.accountId).put("pot", g.potCents).put("color", g.color).put("monthly", g.monthly)
         }))
         o.put("owed", JSONArray(d.owed.map { w ->
             JSONObject().put("id", w.id).put("name", w.name).put("amt", w.amountCents).put("acct", w.accountId)
@@ -64,11 +64,11 @@ object WalletJson {
             .put("moneyList", s.moneyListStyle.name).put("recentAccount", s.recentAccount).put("inColor", s.inColor.name).put("outColor", s.outColor.name)
             .put("paidStyle", s.paidStyle.name).put("currency", s.currency).put("language", s.language.name)
             .put("rates", JSONObject().also { o -> s.rates.forEach { (k, v) -> if (v > 0 && v.isFinite()) o.put(k, v) } }).put("lastForeign", s.lastForeign ?: JSONObject.NULL)
-            .put("multiCurrency", s.multiCurrency).put("currencies", JSONArray(s.currencies.sorted())).put("liveRates", s.liveRates).put("ratesDate", s.ratesDate ?: JSONObject.NULL).put("ratesFetched", s.ratesFetched ?: JSONObject.NULL).put("backupHistory", s.backupHistory).put("backupMonth", s.backupMonth)
+            .put("multiCurrency", s.multiCurrency).put("currencies", JSONArray(s.currencies.sorted())).put("liveRates", s.liveRates).put("ratesDate", s.ratesDate ?: JSONObject.NULL).put("ratesFetched", s.ratesFetched ?: JSONObject.NULL).put("backupHistory", s.backupHistory).put("backupMonth", s.backupMonth).put("safetyOn", s.safetyOn).put("safetyEvery", s.safetyEvery).put("safetyKeep", s.safetyKeep).put("safetyScope", s.safetyScope).put("backupRemind", s.backupRemind).putOpt("lastBackupAt", s.lastBackupAt)
             .put("fxRecurring", s.fxRecurring).put("fxLent", s.fxLent).put("fxMove", s.fxMove).putOpt("tripCurrency", s.tripCurrency).put("fxStyle", s.fxStyle.name)
             .put("ratesTyped", JSONObject(s.ratesTyped as Map<*, *>)).put("pinnedRates", JSONArray(s.pinnedRates.sorted()))
             .put("quickCurrencies", JSONArray(s.quickCurrencies.sorted())).put("overColor", s.overColor.name).put("minusColor", s.minusColor.name)
-            .putOpt("showIn", s.showIn).put("plusFollowsShown", s.plusFollowsShown).put("calcTravel", s.calcTravel).put("calcHome", s.calcHome).put("calcList", s.calcList).putOpt("calcFrom", s.calcFrom).putOpt("calcTo", s.calcTo)
+            .putOpt("showIn", s.showIn).put("plusFollowsShown", s.plusFollowsShown).put("plusMoreOpen", s.plusMoreOpen).putOpt("dateStyle", s.dateStyle).put("calcTravel", s.calcTravel).put("calcHome", s.calcHome).put("calcList", s.calcList).putOpt("calcFrom", s.calcFrom).putOpt("calcTo", s.calcTo)
             .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome))
         o.put("hidden", JSONArray(d.hidden.toList()))
         o.put("learned", JSONObject(d.learned as Map<*, *>))
@@ -112,9 +112,9 @@ object WalletJson {
                 id = a.getString("id"), name = a.getString("name"),
                 kind = enumOr(a.str("kind"), AccountKind.BANK), savings = enumOr(a.str("savings"), SavingsMode.PART),
                 openingCents = a.optLong("opening"), openingSavedCents = a.optLong("openingSaved"),
-                showOnHome = a.optBoolean("showOnHome", true),
+                showOnHome = a.optBoolean("showOnHome", true), archived = a.optBoolean("archived", false),
                 payFromId = a.str("payFrom"), payDay = a.optInt("payDay", 0).coerceIn(0, 31), paidMonth = a.str("paidMonth"),
-                cashSpend = Cash.fromJson(a.optJSONObject("cashSpend")), cashSaved = Cash.fromJson(a.optJSONObject("cashSaved")),
+                cashSpend = Cash.fromJson(a.optJSONObject("cashSpend")), cashSaved = Cash.fromJson(a.optJSONObject("cashSaved")), cashCountedOn = a.str("countedOn")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 currency = a.str("cur")?.takeIf { Currency.known(it) },
                 feePercent = a.optDouble("fee", 0.0).takeIf { it.isFinite() }?.coerceIn(0.0, 20.0) ?: 0.0,
                 stocks = a.optJSONArray("stocks").list(c) { s -> Stock(s.getString("id"), s.getString("name"), s.optDouble("shares", 0.0).takeIf { it.isFinite() } ?: 0.0, s.optLong("price")) }
@@ -149,7 +149,8 @@ object WalletJson {
                 enumOr(r.str("unit"), RepeatUnit.MONTH), next, r.getString("acct"), r.optLong("color", 0xFF3447D4),
                 r.optString("note"), r.str("start")?.let { day(it) } ?: next,
                 income = r.optBoolean("income"), saveCents = r.optLong("save").coerceAtLeast(0), saveTo = r.str("saveTo"),
-                currency = r.str("cur")?.takeIf { Currency.known(it) }
+                currency = r.str("cur")?.takeIf { Currency.known(it) },
+                pausedNext = r.str("pausedNext")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             )
         }
         val planned = o.optJSONArray("planned").list(c) { p ->
@@ -157,7 +158,7 @@ object WalletJson {
         }
         val goals = o.optJSONArray("goals").list(c) { g ->
             Goal(g.getString("id"), g.getString("name"), g.getLong("target").coerceAtLeast(0), g.str("by")?.let { day(it) }, g.str("acct"),
-                g.optLong("pot").coerceAtLeast(0), g.optLong("color", 0xFFF472B6))
+                g.optLong("pot").coerceAtLeast(0), g.optLong("color", 0xFFF472B6), g.optBoolean("monthly"))
         }
         val owed = o.optJSONArray("owed").list(c) { w ->
             Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),
@@ -183,13 +184,13 @@ object WalletJson {
             paidStyle = enumOr(so.str("paidStyle"), def.paidStyle), currency = so.str("currency") ?: def.currency, language = enumOr(so.str("language"), def.language),
             rates = so.optJSONObject("rates")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optDouble(k, 0.0).takeIf { it > 0 && it.isFinite() }?.let { k to it } }.toMap() } ?: emptyMap(),
             lastForeign = so.str("lastForeign"),
-            multiCurrency = so.optBoolean("multiCurrency", false), liveRates = so.optBoolean("liveRates", false), ratesDate = so.str("ratesDate"), ratesFetched = so.str("ratesFetched"), backupHistory = so.optBoolean("backupHistory", true), backupMonth = so.optBoolean("backupMonth", true),
+            multiCurrency = so.optBoolean("multiCurrency", false), liveRates = so.optBoolean("liveRates", false), ratesDate = so.str("ratesDate"), ratesFetched = so.str("ratesFetched"), backupHistory = so.optBoolean("backupHistory", true), backupMonth = so.optBoolean("backupMonth", true), safetyOn = so.optBoolean("safetyOn", true), safetyEvery = so.optInt("safetyEvery", 7).takeIf { it in listOf(1, 7, 30) } ?: 7, safetyKeep = so.optInt("safetyKeep", 7).coerceIn(1, 60), safetyScope = so.optInt("safetyScope", 0).coerceIn(0, 2), backupRemind = so.optInt("backupRemind", 30).takeIf { it in listOf(0, 7, 30) } ?: 30, lastBackupAt = so.str("lastBackupAt"),
             fxRecurring = so.optBoolean("fxRecurring", false), fxLent = so.optBoolean("fxLent", false), fxMove = so.optBoolean("fxMove", false),
             ratesTyped = so.optJSONObject("ratesTyped")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optString(k).takeIf { it.isNotEmpty() }?.let { k to it } }.toMap() } ?: emptyMap(),
             pinnedRates = so.optJSONArray("pinnedRates")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet() } ?: emptySet(),
             quickCurrencies = so.optJSONArray("quickCurrencies")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> Currency.known(s) } }.toSet() } ?: emptySet(),
             overColor = enumOr(so.str("overColor"), def.overColor), minusColor = enumOr(so.str("minusColor"), def.minusColor),
-            showIn = so.str("showIn")?.takeIf { Currency.known(it) }, plusFollowsShown = so.optBoolean("plusFollowsShown", true), calcTravel = so.optBoolean("calcTravel", false), calcHome = so.optBoolean("calcHome", false), calcList = so.optBoolean("calcList", false),
+            showIn = so.str("showIn")?.takeIf { Currency.known(it) }, plusFollowsShown = so.optBoolean("plusFollowsShown", true), plusMoreOpen = so.optBoolean("plusMoreOpen", false), dateStyle = so.str("dateStyle")?.takeIf { it in listOf("dmy", "mdy", "name") }, calcTravel = so.optBoolean("calcTravel", false), calcHome = so.optBoolean("calcHome", false), calcList = so.optBoolean("calcList", false),
             calcFrom = so.str("calcFrom")?.takeIf { Currency.known(it) }, calcTo = so.str("calcTo")?.takeIf { Currency.known(it) },
             remindOn = so.optBoolean("remindOn", true), remindDays = so.optInt("remindDays", 1).takeIf { it in listOf(0, 1, 3) } ?: 1, remindIncome = so.optBoolean("remindIncome", false),
             tripCurrency = so.str("tripCurrency")?.takeIf { Currency.known(it) }, fxStyle = enumOr(so.str("fxStyle"), def.fxStyle),
@@ -217,6 +218,6 @@ object WalletJson {
             nextId = maxOf(o.optLong("nextId", 1), maxId + 1),
             goals = goals
         )
-        return Report(data, c.skipped)
+        return Report(Goals.migrateMonthly(data), c.skipped)
     }
 }

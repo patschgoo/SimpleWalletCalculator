@@ -74,7 +74,7 @@ fun sortedTxs(l: Ledger, showHidden: Boolean): List<Tx> =
 fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val d = vm.data
-    val l = Ledger(d)
+    val l = vm.ledger
     val today = vm.today
     val s = d.settings
     val wrap = Ops.pendingWrapUp(d, today)
@@ -125,7 +125,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         block { HeroCard(vm, ui, fmt) }
         if (s.homeShows != HomeShows.TOTAL) {
-            val accts = d.accounts.filter { it.showOnHome }
+            val accts = d.accounts.filter { it.showOnHome && !it.archived }
             if (accts.isNotEmpty()) block {
                 Row(Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     accts.forEach { a ->
@@ -219,7 +219,7 @@ private fun LazyListScope.block(content: @Composable () -> Unit) {
 @Composable
 private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
     val p = P
-    val acct = Ledger(vm.data).account(vm.data.settings.defaultAccountId)
+    val acct = vm.ledger.account(vm.data.settings.defaultAccountId)
     Card {
         Text(tr("%1\$s is done", monthName(w.month)), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Gap(4.dp)
@@ -245,7 +245,7 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
 @Composable
 private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
-    val l = Ledger(vm.data)
+    val l = vm.ledger
     val today = vm.today
     val month = YearMonth.from(today)
     val st = l.monthStats(month)
@@ -348,7 +348,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val d = vm.data
-    val l = Ledger(d)
+    val l = vm.ledger
     val today = vm.today
     data class Row3(val name: String, val sub: String, val icon: String?, val letter: String?, val chipBg: Color, val chipFg: Color, val amount: String, val tone: Color, val date: java.time.LocalDate? = null, val tile: Color? = null, val acct: String = "", val onClick: () -> Unit)
     val rows = ArrayList<Row3>()
@@ -459,7 +459,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 @Composable
 private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
-    val l = Ledger(vm.data)
+    val l = vm.ledger
     val recs = vm.data.recurring
     Card(onClick = { openRecurring(ui, vm.data.settings) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

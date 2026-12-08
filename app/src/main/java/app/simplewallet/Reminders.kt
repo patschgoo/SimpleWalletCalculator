@@ -88,7 +88,7 @@ object PaymentReminders {
         for (it in late) {
             val key = "${today.minusDays(today.dayOfWeek.value - 1L)}|overdue|${it.id}"
             if (key in sent) continue
-            show(ctx, tr("Not marked paid yet: %1\$s %2\$s", it.title, amountText(d, it.cents)).trim(), tr("Planned for %1\$s", it.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))), "overdue:${it.id}", it.id,
+            show(ctx, tr("Not marked paid yet: %1\$s %2\$s", it.title, amountText(d, it.cents)).trim(), tr("Planned for %1\$s", app.simplewallet.ui.shortDate(it.date, style = app.simplewallet.ui.Dates.of(d.settings))), "overdue:${it.id}", it.id,
                 if (lockOn(ctx)) tr("Not marked paid yet: %1\$s %2\$s", it.title, "").trim() else null)
             sent += key
         }

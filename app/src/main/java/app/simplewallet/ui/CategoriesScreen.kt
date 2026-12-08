@@ -109,8 +109,10 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (c.id != "other") {
                     Gap(12.dp)
                     SoftButton(tr("Delete category"), Modifier.fillMaxWidth(), fg = p.warn) {
-                        vm.update(tr("Deleted %1\$s · its entries moved to Other", c.name)) { Ops.deleteCategory(it, c.id) }
-                        sel = null
+                        vm.ask(tr("Delete %1\$s?", c.name), tr("Its entries move to Other."), tr("Delete")) {
+                            vm.update(tr("Deleted %1\$s · its entries moved to Other", c.name)) { Ops.deleteCategory(it, c.id) }
+                            sel = null
+                        }
                     }
                 }
             }

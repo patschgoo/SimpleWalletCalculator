@@ -29,17 +29,11 @@ import java.time.YearMonth
 
 /** Budget › Charts: a donut of this month's spending by category, with ‹ › through earlier months. */
 @Composable
-fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger) {
     val p = P
-    val l = Ledger(vm.data)
     val current = YearMonth.from(vm.today)
-    val months = l.monthsWithData(current)
-    val m = ui.chartMonth?.takeIf { it in months } ?: current
-    val idx = months.indexOf(m)
     val st = l.monthStats(m)
-    val prev = if (idx > 0) l.monthStats(months[idx - 1]) else null
-    StepHeader(if (m.year == current.year) monthName(m) else "${monthName(m)} ${m.year}", if (m == current) tr("so far") else null,
-        { if (idx > 0) ui.chartMonth = months[idx - 1] }, { if (idx < months.size - 1) ui.chartMonth = months[idx + 1] })
+    val prev = l.monthStats(m.minusMonths(1)).takeIf { it.txCount > 0 }
     val cats = st.byCategory.filter { it.spentCents > 0 }.sortedByDescending { it.spentCents }
     val total = cats.sumOf { it.spentCents }
     Card {

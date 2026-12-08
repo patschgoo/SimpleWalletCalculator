@@ -60,6 +60,8 @@ data class Account(
     val openingSavedCents: Cents = 0,
     val stocks: List<Stock> = emptyList(),
     val showOnHome: Boolean = true,
+    /** Archived: hidden from lists and pickers, history kept (only empty accounts). */
+    val archived: Boolean = false,
     /** Locked accounts are not for spending: they never count towards what you can spend (except in travel mode). */
     val locked: Boolean = savings == SavingsMode.WHOLE || kind == AccountKind.DEPOT,
     /** For a card: the account that pays it off. */
@@ -71,6 +73,8 @@ data class Account(
     /** For cash: how many of each bill and coin (value in cents -> count), in the "to spend" and "saved" pockets. */
     val cashSpend: Map<Int, Int> = emptyMap(),
     val cashSaved: Map<Int, Int> = emptyMap(),
+    /** When the cash was last counted (counting is optional; spending on + doesn't change the counts). */
+    val cashCountedOn: LocalDate? = null,
     /**
      * The currency this account is kept in, null = the main currency. Its opening amounts, saved part, cash
      * counts and stock prices are in this currency; totals convert it with the saved rate.
@@ -147,7 +151,9 @@ data class Recurring(
     val saveCents: Cents = 0,
     val saveTo: String? = null,
     /** Billed in another currency: [amountCents] is in it and is converted at the rate of the day it is paid. */
-    val currency: String? = null
+    val currency: String? = null,
+    /** Paused: the next date it had before pausing (null = not paused). Payments in the pause are not booked. */
+    val pausedNext: LocalDate? = null
 )
 
 /** A one-time payment you plan to make (e.g. "Something for Papa"). */
@@ -279,6 +285,15 @@ data class Settings(
     val backupHistory: Boolean = true,
     /** Without history: still keep this month's entries (so the budget keeps what you spent). */
     val backupMonth: Boolean = true,
+    /** Safety copies kept inside the app: on/off, every N days (1, 7, 30), how many to keep, and what goes in (0 all, 1 this month, 2 balances). */
+    val safetyOn: Boolean = true,
+    val safetyEvery: Int = 7,
+    val safetyKeep: Int = 7,
+    val safetyScope: Int = 0,
+    /** Remind to make a real backup (file to Downloads, Drive, mail) after this many days without one; 0 = off. */
+    val backupRemind: Int = 30,
+    /** When a backup file was last made, as local date-time. */
+    val lastBackupAt: String? = null,
     /** Other currencies also for recurring payments, money lent and moves (each can be turned off). */
     val fxRecurring: Boolean = false,
     val fxLent: Boolean = false,
@@ -298,6 +313,10 @@ data class Settings(
     val showIn: String? = null,
     /** With [showIn] set, the + sheet compares with that currency (rate row, Add amount) instead of the main one. */
     val plusFollowsShown: Boolean = true,
+    /** + sheet: the "More" row (currency, note, date, accounts, split) stays open once opened. */
+    val plusMoreOpen: Boolean = false,
+    /** How dates show: "dmy" 08.12., "mdy" 12.08., "name" 8 Dec; null follows the language (German dmy, English name). */
+    val dateStyle: String? = null,
     val calcTravel: Boolean = false,
     val calcHome: Boolean = false,
     val calcList: Boolean = false,
@@ -321,7 +340,9 @@ data class Goal(
     val by: LocalDate? = null,
     val accountId: String? = null,
     val potCents: Cents = 0,
-    val color: Long = 0xFFF472B6
+    val color: Long = 0xFFF472B6,
+    /** "Save every month": counts what was saved this month and starts again each month. */
+    val monthly: Boolean = false
 )
 
 data class WalletData(

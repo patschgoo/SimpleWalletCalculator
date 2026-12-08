@@ -51,8 +51,35 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** Everything typed into the sheet. Reset each time it opens. */
-private class Form {
+/** The half-typed new entry, kept while the + sheet is open, so it survives Android closing the app. */
+object EntryDraft {
+    private fun prefs(ctx: android.content.Context) = ctx.getSharedPreferences("draft", android.content.Context.MODE_PRIVATE)
+    /** A draft from the last 6 hours. */
+    fun has(ctx: android.content.Context): Boolean = prefs(ctx).getLong("time", 0L).let { it > 0 && System.currentTimeMillis() - it < 6 * 3600_000L }
+    fun clear(ctx: android.content.Context) { prefs(ctx).edit().clear().apply() }
+    internal fun save(ctx: android.content.Context, f: Form) {
+        prefs(ctx).edit().putLong("time", System.currentTimeMillis()).putString("kind", f.kind.name).putString("amount", f.amount).putString("note", f.note)
+            .putString("cat", f.cat).putBoolean("catTouched", f.catTouched).putString("acct", f.acct).putString("to", f.to).putString("date", f.date.toString())
+            .putBoolean("noDate", f.noDate).putString("foreign", f.foreign).putString("rate", f.rate).putBoolean("flip", f.flip).apply()
+    }
+    internal fun apply(ctx: android.content.Context, f: Form, d: app.simplewallet.core.WalletData) {
+        val p = prefs(ctx)
+        p.getString("kind", null)?.let { k -> runCatching { TxKind.valueOf(k) }.getOrNull() }?.let { f.kind = it }
+        f.amount = p.getString("amount", "") ?: ""; f.note = p.getString("note", "") ?: ""
+        p.getString("cat", null)?.takeIf { c -> d.categories.any { it.id == c } }?.let { f.cat = it }
+        f.catTouched = p.getBoolean("catTouched", false)
+        p.getString("acct", null)?.takeIf { a -> d.accounts.any { it.id == a } }?.let { f.acct = it }
+        p.getString("to", null)?.takeIf { a -> d.accounts.any { it.id == a } }?.let { f.to = it }
+        p.getString("date", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let { f.date = it }
+        f.noDate = p.getBoolean("noDate", false)
+        f.foreign = p.getString("foreign", null); f.rate = p.getString("rate", "") ?: ""; f.flip = p.getBoolean("flip", false)
+    }
+}
+
+internal class Form {
     var kind by mutableStateOf(TxKind.OUT)
+    /** Received money that gives back spending (a refund): booked in a spending category. */
+    var refund by mutableStateOf(false)
     var amount by mutableStateOf("")
     var note by mutableStateOf("")
     var cat by mutableStateOf("groc")
@@ -140,12 +167,13 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val e = ui.entry
     val f = remember { Form() }
     val d = vm.data
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     // Fill the form whenever a new request opens the sheet.
     LaunchedEffect(e) {
         if (e == null) return@LaunchedEffect
         vm.refreshDay()
         val def = d.settings.defaultAccountId
-        f.amount = ""; f.note = ""; f.catTouched = false; f.guess = null; f.moreCats = false; f.date = vm.today
+        f.amount = ""; f.note = ""; f.refund = false; f.catTouched = false; f.guess = null; f.moreCats = false; f.date = vm.today
         f.cat = d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def }?.id ?: def
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
@@ -155,6 +183,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 e.accountId?.let { f.acct = it }
                 e.toAccountId?.let { f.to = it }
                 f.autoCur(d)
+                if (e.draft) EntryDraft.apply(ctx, f, d)
             }
             is Entry.Edit -> {
                 val t = d.txs.firstOrNull { it.id == e.txId }
@@ -168,7 +197,8 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     f.amount = Money.toInput(fx.cents, signed = t.kind == TxKind.ADJ || t.kind == TxKind.SAVE)
                     if (Math.round(fx.cents / fx.rate) + fx.feeCents != t.amountCents && t.kind != TxKind.ADJ && t.kind != TxKind.SAVE) f.bank = Money.toInput(t.amountCents)
                 }
-                if (t.kind == TxKind.OUT) {
+                if (t.kind == TxKind.IN && t.categoryId != null && d.categories.any { it.id == t.categoryId && !it.isIncome }) f.refund = true
+                if (t.kind == TxKind.OUT || f.refund) {
                     f.cat = t.categoryId ?: "other"; f.catTouched = true
                     f.moreCats = d.categories.filter { !it.isIncome }.indexOfFirst { it.id == f.cat } >= 7
                 }
@@ -179,13 +209,22 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Entry.Goal -> f.kind = TxKind.OUT
             is Entry.PayCard -> {
                 f.kind = TxKind.MOVE; f.acct = e.cardId
-                val owed = -Ledger(d).balance(e.cardId)
+                val owed = -vm.ledger.balance(e.cardId)
                 if (owed > 0) f.amount = Money.toInput(owed)
             }
             is Entry.CategoryLimit -> f.kind = TxKind.OUT
         }
     }
-    Sheet(e != null, onClose = { ui.entry = null }, full = true, dim = ui.accountOpen == null && ui.recurringOpen == null) {
+    // Keep the half-typed new entry until it's saved or closed (Android may close the app meanwhile).
+    LaunchedEffect(e, f.amount, f.note, f.kind, f.cat, f.acct, f.to, f.date, f.noDate, f.foreign, f.rate, f.flip) {
+        if (e is Entry.New && ((Money.parse(f.amount) ?: 0L) != 0L || f.note.isNotBlank())) EntryDraft.save(ctx, f) else EntryDraft.clear(ctx)
+    }
+    // Closing a new entry with something typed asks first, so a stray tap doesn't lose it.
+    val close = {
+        if (e is Entry.New && ((Money.parse(f.amount) ?: 0L) != 0L || f.note.isNotBlank())) vm.ask(tr("Discard what you typed?"), null, tr("Discard")) { ui.entry = null }
+        else ui.entry = null
+    }
+    Sheet(e != null, onClose = close, full = true, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (e == null) return@Sheet
         EntryContent(vm, ui, fmt, e, f)
     }
@@ -196,7 +235,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: Entry, f: Form) {
     val p = P
     val d = vm.data
-    val l = Ledger(d)
+    val l = vm.ledger
     val editTx = (e as? Entry.Edit)?.let { ed -> d.txs.firstOrNull { it.id == ed.txId } }
     val isNewOrEdit = e is Entry.New || e is Entry.Edit
     // Kinds you can switch between. Special entries (lend, bill…) keep their kind when edited.
@@ -243,7 +282,10 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         } else {
             Text(title ?: "", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2)
         }
-        IconButtonBox("close", tr("Close")) { ui.entry = null }
+        IconButtonBox("close", tr("Close")) {
+            if (e is Entry.New && ((Money.parse(f.amount) ?: 0L) != 0L || f.note.isNotBlank())) vm.ask(tr("Discard what you typed?"), null, tr("Discard")) { ui.entry = null }
+            else ui.entry = null
+        }
     }
 
     // Everything between the header and the keypad scrolls, so Save never gets pushed off small screens.
@@ -297,7 +339,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     val favs = if (d.settings.multiCurrency) d.settings.currencies else emptySet()
     val acctCurs = listOfNotNull(l.curOf(l.account(f.acct)), if (f.kind == TxKind.MOVE) l.curOf(l.account(f.to)) else null)
     val others = app.simplewallet.core.Currency.ALL.filter { (it.code in favs || it.code in acctCurs || it.code == f.foreign) && it.code != Money.currency.code }
-    if (f.fxAllowed(e, d) && (others.isNotEmpty() || foreignCur != null)) {
+    // A new spend or income starts light: currency, note, date, accounts and the split sit behind "More".
+    val folded = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && !d.settings.plusMoreOpen
+    if (!folded && f.fxAllowed(e, d) && (others.isNotEmpty() || foreignCur != null)) {
         val main = Money.currency
         val shown = foreignCur ?: main
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -375,8 +419,14 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 
-    // ---- category grid (spending only) ----
-    if (isNewOrEdit && f.kind == TxKind.OUT) {
+    // ---- received: income or a refund of spending ----
+    if (isNewOrEdit && f.kind == TxKind.IN) {
+        Segmented(listOf(false to tr("Income"), true to tr("Refund")), f.refund, { f.refund = it }, height = 40.dp, fontSize = 13.sp, onSheet = true)
+        if (f.refund) Text(tr("A refund goes back to its category and lowers what you spent."), color = p.muted, fontSize = 12.sp)
+    }
+
+    // ---- category grid (spending and refunds) ----
+    if (isNewOrEdit && (f.kind == TxKind.OUT || (f.kind == TxKind.IN && f.refund))) {
         val shown = if (f.moreCats) validCats else validCats.take(7)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             (shown.map { it.id } + if (!f.moreCats) listOf("__more") else emptyList()).chunked(4).forEach { rowIds ->
@@ -405,8 +455,25 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         }
     }
 
+    // ---- "More" row: what sits behind it, and it remembers being open ----
+    if (e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN)) {
+        val open = d.settings.plusMoreOpen
+        val acctName = l.account(f.acct)?.name ?: ""
+        val whenText = if (f.noDate) tr("Later, no date") else if (f.date == vm.today) tr("today") else dateText(f.date, vm.today)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap {
+            vm.update { it.copy(settings = it.settings.copy(plusMoreOpen = !it.settings.plusMoreOpen)) }
+        }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                if (!open) Text(listOfNotNull((if (f.kind == TxKind.IN) tr("To") else tr("From")) + " " + acctName, whenText, foreignCur?.code, f.note.trim().takeIf { it.isNotEmpty() }).joinToString(" · "),
+                    color = p.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(if (open) tr("Fewer options") else tr("currency, note, date, split…"), color = p.muted, fontSize = 12.sp)
+            }
+            Text(if (open) tr("Less ▴") else tr("More ▾"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+
     // ---- note ----
-    if (isNewOrEdit) {
+    if (isNewOrEdit && !folded) {
         InputField(
             f.note,
             { v ->
@@ -435,16 +502,16 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     }
 
     // ---- accounts ----
-    val usable = d.accounts.filter { it.kind != AccountKind.DEPOT || f.kind == TxKind.MOVE || f.kind == TxKind.IN }
-    if (isNewOrEdit) {
+    val usable = d.accounts.filter { !it.archived || it.id == f.acct }.filter { it.kind != AccountKind.DEPOT || f.kind == TxKind.MOVE || f.kind == TxKind.IN }
+    if (isNewOrEdit && !folded) {
         AccountPills(if (f.kind == TxKind.IN) tr("To") else tr("From"), usable.map { it.id to it.name }, f.acct) { f.acct = it }
         if (f.kind == TxKind.MOVE) {
-            AccountPills(tr("To"), d.accounts.filter { it.id != f.acct }.map { it.id to it.name }, f.to) { f.to = it }
+            AccountPills(tr("To"), d.accounts.filter { it.id != f.acct && (!it.archived || it.id == f.to) }.map { it.id to it.name }, f.to) { f.to = it }
             Text(tr("Moving money between your accounts never counts as spending."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 2.dp))
         }
     }
 
-    if (e is Entry.New && f.kind == TxKind.IN) {
+    if (e is Entry.New && f.kind == TxKind.IN && !f.refund && !folded) {
         Text(tr("Repeats, like a paycheck? Make it recurring income →"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tap {
                 ui.recurringForm = RecurringForm.new(f.acct, if (f.noDate) vm.today else f.date).copy(
@@ -455,7 +522,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     }
 
     // ---- received money: how much goes to savings ----
-    if (e is Entry.New && f.kind == TxKind.IN && !f.noDate && !f.date.isAfter(vm.today)) {
+    if (e is Entry.New && f.kind == TxKind.IN && !f.refund && !folded && !f.noDate && !f.date.isAfter(vm.today)) {
         val got = amt ?: 0L
         val targets = d.accounts.filter { a ->
             (a.id == f.acct && a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT && a.kind != AccountKind.CARD) ||
@@ -507,8 +574,10 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 ui.entry = null
             }
             SoftButton(tr("Delete"), Modifier.weight(1f), bg = p.surface, fg = p.warn) {
-                vm.update(tr("Deleted")) { Ops.deleteTx(it, editTx.id) }
-                ui.entry = null
+                vm.ask(tr("Delete this entry?"), sysTitle(editTx.title).ifBlank { null }, tr("Delete")) {
+                    vm.update(tr("Deleted")) { Ops.deleteTx(it, editTx.id) }
+                    ui.entry = null
+                }
             }
         }
     }
@@ -569,6 +638,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         amt == null || amt <= 0 -> tr("Enter an amount")
         f.kind == TxKind.LEND -> if (f.note.isBlank()) tr("Type who you lent it to") else tr("Lend %1\$s", shownAmt(amt))
         f.kind == TxKind.MOVE -> if (f.acct == f.to) tr("Pick two different accounts") else tr("Move %1\$s", shownAmt(amt))
+        f.kind == TxKind.IN && f.refund -> tr("Add refund +%1\$s", shownAmt(amt)) + (validCats.firstOrNull { it.id == f.cat }?.let { " · " + it.name } ?: "")
         f.kind == TxKind.IN -> tr("Add +%1\$s", shownAmt(amt))
         else -> tr("Add −%1\$s", shownAmt(amt))
     }
@@ -602,7 +672,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
     if (e is Entry.New && f.kind != vm.data.settings.lastKind) vm.remember { it.copy(settings = it.settings.copy(lastKind = f.kind)) }
     val acctName = { d: WalletData, id: String -> d.accounts.firstOrNull { it.id == id }?.name ?: "" }
     // Amounts of an account kept in another currency are shown in it.
-    val acctFm = { id: String, x: Long -> Money.format(x, c = Ledger(vm.data).let { l -> l.curOf(l.account(id)) }?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency) }
+    val acctFm = { id: String, x: Long -> Money.format(x, c = vm.ledger.let { l -> l.curOf(l.account(id)) }?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency) }
     when (e) {
         is Entry.SetBalance -> vm.update(tr("%1\$s set to %2\$s", acctName(vm.data, e.accountId), acctFm(e.accountId, amt))) { Ops.setBalance(it, e.accountId, amt, today) }
         is Entry.Aside -> {
@@ -647,7 +717,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     }
                     val changed = editTx.copy(
                         kind = f.kind, amountCents = amt, title = storedTitle, accountId = f.acct, date = f.date, fx = fx,
-                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> "income"; else -> editTx.categoryId?.takeIf { f.kind == editTx.kind } },
+                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> if (f.refund) f.cat else "income"; else -> editTx.categoryId?.takeIf { f.kind == editTx.kind } },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null
                     )
                     d1 = Ops.updateTx(d1, changed)
@@ -669,7 +739,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                 else -> {
                     val tx = Tx(
                         0, f.kind, amt, title, f.acct, f.date,
-                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> "income"; else -> null },
+                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> if (f.refund) f.cat else "income"; else -> null },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null, fx = fx
                     )
                     val laterNote = if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else ""
@@ -678,7 +748,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         TxKind.MOVE -> tr("Moved %1\$s", Money.format(amt))
                         else -> tr("Added −%1\$s", Money.format(amt)) + (title.takeIf { it.isNotEmpty() }?.let { " · ${it}" } ?: "")
                     } + laterNote
-                    val saveTargetOk = f.kind == TxKind.IN && e is Entry.New
+                    val saveTargetOk = f.kind == TxKind.IN && !f.refund && e is Entry.New
                     val saveAmt = if (saveTargetOk) (Money.parse(f.save) ?: 0L).coerceIn(0, amt) else 0L
                     val d00 = vm.data
                     val saveTo = if (saveAmt > 0) f.saveTo?.takeIf { id -> d00.accounts.any { it.id == id } }

@@ -40,4 +40,15 @@ object Backup {
     /** The text of a backup file, with or without the history of single entries (Settings > Your data). */
     fun text(d: WalletData, today: LocalDate): String =
         WalletJson.write(if (d.settings.backupHistory) d else withoutHistory(d, today, keepMonth = d.settings.backupMonth))
+
+    /** A backup with its own scope: 0 everything, 1 balances + this month, 2 balances only (safety copies). */
+    fun text(d: WalletData, today: LocalDate, scope: Int): String =
+        WalletJson.write(if (scope == 0) d else withoutHistory(d, today, keepMonth = scope == 1))
+
+    /** Is a new safety copy due, after the last one on [last] and copies every [everyDays] days? */
+    fun safetyDue(last: LocalDate?, everyDays: Int, today: LocalDate): Boolean = when {
+        last == null -> true
+        everyDays >= 30 -> java.time.YearMonth.from(last) != java.time.YearMonth.from(today)
+        else -> !last.plusDays(everyDays.toLong()).isAfter(today)
+    }
 }

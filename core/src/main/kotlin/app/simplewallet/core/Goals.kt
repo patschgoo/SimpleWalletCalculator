@@ -16,6 +16,7 @@ object Goals {
 
     /** How far a goal is, in [currencyOf]: the pot, or the linked account's savings (0 if that account is gone). */
     fun progress(l: Ledger, g: Goal): Cents {
+        if (g.monthly) return max(0, l.monthStats(YearMonth.from(l.today)).savedCents)
         val id = g.accountId ?: return potCovered(l, g)
         val a = l.account(id) ?: return 0
         if (l.curOf(a) == null) return l.savingsOf(id)
@@ -33,7 +34,7 @@ object Goals {
      */
     fun potCovered(l: Ledger, g: Goal): Cents {
         var left = max(0, l.savingsTotal)
-        for (p in l.data.goals.filter { it.accountId == null }) {
+        for (p in l.data.goals.filter { it.accountId == null && !it.monthly }) {
             val v = min(p.potCents, left)
             if (p.id == g.id) return v
             left -= v
@@ -42,13 +43,14 @@ object Goals {
     }
 
     /** How much of a pot is no longer there because the savings were spent (0 when fully covered). */
-    fun potShort(l: Ledger, g: Goal): Cents = if (g.accountId != null) 0 else max(0, g.potCents - potCovered(l, g))
+    fun potShort(l: Ledger, g: Goal): Cents = if (g.accountId != null || g.monthly) 0 else max(0, g.potCents - potCovered(l, g))
 
     /** Savings not given to any pot yet: what Put in can still use for pots. */
-    fun potRoom(l: Ledger): Cents = max(0, l.savingsTotal - l.data.goals.filter { it.accountId == null }.sumOf { it.potCents })
+    fun potRoom(l: Ledger): Cents = max(0, l.savingsTotal - l.data.goals.filter { it.accountId == null && !it.monthly }.sumOf { it.potCents })
 
     /** About how much a month is needed to reach the goal by its date; null without a date or when reached. */
     fun perMonth(l: Ledger, g: Goal, today: LocalDate = l.today): Cents? {
+        if (g.monthly) return null
         val by = g.by ?: return null
         val left = g.targetCents - progress(l, g)
         if (left <= 0) return null
@@ -56,9 +58,20 @@ object Goals {
         return (left + months - 1) / months
     }
 
-    fun add(d: WalletData, name: String, target: Cents, by: LocalDate?, accountId: String?, color: Long): WalletData {
+    fun add(d: WalletData, name: String, target: Cents, by: LocalDate?, accountId: String?, color: Long, monthly: Boolean = false): WalletData {
         val id = "g${d.nextId}"
-        return d.copy(nextId = d.nextId + 1, goals = d.goals + Goal(id, name.trim(), max(0, target), by, accountId, 0, color))
+        return d.copy(nextId = d.nextId + 1, goals = d.goals + Goal(id, name.trim(), max(0, target), if (monthly) null else by, if (monthly) null else accountId, 0, color, monthly))
+    }
+
+    /** The default name of the goal made from the old monthly savings goal. */
+    const val MONTHLY_NAME = "Save every month"
+
+    /** The old Budget "monthly savings goal" becomes a goal (once), so all saving targets live in Goals. */
+    fun migrateMonthly(d: WalletData): WalletData {
+        val old = d.settings.savingsGoalCents
+        if (old <= 0) return d
+        val out = if (d.goals.any { it.monthly }) d else add(d, MONTHLY_NAME, old, null, null, 0xFF22C55E, monthly = true)
+        return out.copy(settings = out.settings.copy(savingsGoalCents = 0))
     }
 
     fun update(d: WalletData, g: Goal): WalletData = d.copy(goals = d.goals.map { if (it.id == g.id) g.copy(potCents = if (g.accountId != null) 0 else g.potCents) else it })

@@ -58,12 +58,12 @@ import app.simplewallet.core.TxKind
 import java.time.YearMonth
 
 enum class Tab { HOME, BUDGET, MONEY, SETTINGS }
-enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC }
+enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC, ENTRIES }
 
 /** What the entry sheet is doing. */
 sealed class Entry {
     /** [fromPlus]: opened with the + button, so it may start on the type used last. */
-    data class New(val kind: TxKind = TxKind.OUT, val accountId: String? = null, val toAccountId: String? = null, val fromPlus: Boolean = false) : Entry()
+    data class New(val kind: TxKind = TxKind.OUT, val accountId: String? = null, val toAccountId: String? = null, val fromPlus: Boolean = false, /** Reopened from a half-typed draft after Android closed the app. */ val draft: Boolean = false) : Entry()
     data class Edit(val txId: Long) : Entry()
     data class SetBalance(val accountId: String) : Entry()
     data class Aside(val accountId: String, val takeOut: Boolean) : Entry()
@@ -79,17 +79,22 @@ class Ui {
     var tab by mutableStateOf(Tab.HOME)
     var page by mutableStateOf<Page?>(null)
     var entry by mutableStateOf<Entry?>(null)
+    /** What the entries page shows (an account, a category in a month, or a day). */
+    var entriesFilter by mutableStateOf<EntryFilter?>(null)
+    fun showEntries(f: EntryFilter) { entriesFilter = f; page = Page.ENTRIES; accountOpen = null }
     var accountOpen by mutableStateOf<String?>(null)
     var recurringOpen by mutableStateOf<String?>(null)
     var recurringForm by mutableStateOf<RecurringForm?>(null)
     var itemForm by mutableStateOf<ItemForm?>(null)
     var stockForm by mutableStateOf<StockForm?>(null)
+    /** One month for the whole Budget tab: the list, the donut and the calendar all follow it. */
     var budgetMonth by mutableStateOf<YearMonth?>(null)
     // Budget tab: List or Calendar, and where the calendar stands.
     var budgetView by mutableStateOf(0)
-    var chartMonth by mutableStateOf<YearMonth?>(null)
     var calMode by mutableStateOf(1)
-    var calMonth by mutableStateOf<YearMonth?>(null)
+    var calMonth: YearMonth?
+        get() = budgetMonth
+        set(v) { budgetMonth = v }
     var calDay by mutableStateOf<java.time.LocalDate?>(null)
     var calPicked by mutableStateOf<java.time.LocalDate?>(null)
     var calYear by mutableStateOf<Int?>(null)
@@ -153,6 +158,7 @@ fun WalletApp(vm: WalletViewModel) {
     // Every amount in the app is shown in the chosen currency.
     Money.currency = app.simplewallet.core.Currency.of(d.settings.currency)
     if (Tr.lang != d.settings.language) Tr.lang = d.settings.language
+    Dates.style = Dates.of(d.settings)
     val systemDark = isSystemInDarkTheme()
     val dark = when (d.settings.theme) { ThemeMode.SYSTEM -> systemDark; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
     val pal = palette(dark, d.settings.accent, d.settings.accentHue, d.settings.accentBright).withMoney(d.settings.inColor, d.settings.outColor).withWarn(d.settings.overColor, d.settings.minusColor)
@@ -167,7 +173,9 @@ fun WalletApp(vm: WalletViewModel) {
     }
     val scheme = if (dark) darkColorScheme(primary = pal.acc, onPrimary = pal.accInk, surface = pal.surface, background = pal.bg, onSurface = pal.text, surfaceContainerHigh = pal.surface)
     else lightColorScheme(primary = pal.acc, onPrimary = pal.accInk, surface = pal.surface, background = pal.bg, onSurface = pal.text, surfaceContainerHigh = pal.surface)
-    val ui = remember { Ui() }
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    // A half-typed new entry comes back if Android closed the app in the background.
+    val ui = remember { Ui().also { u -> if (EntryDraft.has(appCtx)) u.entry = Entry.New(draft = true) } }
 
     // Plain text defaults: no extra letter spacing or tall line boxes from Material's body style.
     val base = androidx.compose.ui.text.TextStyle(fontFamily = Inter, fontSize = 16.sp, letterSpacing = 0.sp, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
@@ -208,6 +216,7 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.ACCOUNTS -> AccountsScreen(vm, ui, fmt)
                             Page.RATES -> RatesScreen(vm, ui)
                             Page.CALC -> CalculatorScreen(vm, ui)
+                            Page.ENTRIES -> EntriesScreen(vm, ui, fmt)
                             null -> when (ui.tab) {
                                 Tab.HOME -> HomeScreen(vm, ui, fmt)
                                 Tab.BUDGET -> BudgetScreen(vm, ui, fmt)
@@ -231,6 +240,15 @@ fun WalletApp(vm: WalletViewModel) {
                 // While a sheet is open, messages show at the top so they don't cover its buttons or the number pad.
                 val sheetOpen = ui.entry != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null
                 ToastBar(vm, top = sheetOpen)
+                vm.confirm?.let { q ->
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { vm.confirm = null },
+                        title = { androidx.compose.material3.Text(q.title) },
+                        text = q.body?.let { b -> { androidx.compose.material3.Text(b) } },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.confirm = null; q.action() }) { androidx.compose.material3.Text(q.yes, color = pal.warn) } },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = { vm.confirm = null }) { androidx.compose.material3.Text(tr("Cancel")) } }
+                    )
+                }
             }
         }
     }
@@ -241,7 +259,7 @@ private fun plus(ui: Ui, vm: WalletViewModel) {
     val s = vm.data.settings
     val acct = s.defaultAccountId
     when {
-        s.plusFollowsPage && (ui.page == Page.RECURRING || (ui.page == null && ui.tab == Tab.BUDGET && s.recurringInBudget)) ->
+        s.plusFollowsPage && ui.page == Page.RECURRING ->
             ui.recurringForm = RecurringForm.new(acct, vm.today)
         s.plusFollowsPage && ui.page == null && ui.tab == Tab.MONEY -> ui.itemForm = ItemForm.new(acct)
         else -> ui.entry = Entry.New(fromPlus = true)

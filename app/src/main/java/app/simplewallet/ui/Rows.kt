@@ -26,18 +26,28 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-// German date style, like in your notes: 02.01. and 02.01.2027.
-private val DAY_MONTH = DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY)
-private val DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY)
+/** The date style in use (Settings › Dates): "dmy" 08.12., "mdy" 12.08., "name" 8 Dec. Set from the settings on each draw. */
+object Dates {
+    var style: String = "dmy"
+    /** The style for these settings: the picked one, or the language's own. */
+    fun of(s: app.simplewallet.core.Settings): String = s.dateStyle ?: if (s.language == app.simplewallet.core.Lang.DE) "dmy" else "name"
+}
+
+/** A day and month (and the year when [withYear]) in the chosen style. */
+fun shortDate(d: LocalDate, withYear: Boolean = false, style: String = Dates.style): String = when (style) {
+    "mdy" -> String.format("%02d.%02d.", d.monthValue, d.dayOfMonth) + if (withYear) d.year.toString() else ""
+    "name" -> d.format(DateTimeFormatter.ofPattern(if (withYear) "d MMM yyyy" else "d MMM", appLocale())).replace(".", "")
+    else -> String.format("%02d.%02d.", d.dayOfMonth, d.monthValue) + if (withYear) d.year.toString() else ""
+}
 
 fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {
     today -> tr("Today")
     today.minusDays(1) -> tr("Yesterday")
     today.plusDays(1) -> tr("Tomorrow")
-    else -> if (d.year == today.year) d.format(DAY_MONTH) else d.format(DAY_MONTH_YEAR)
+    else -> shortDate(d, d.year != today.year)
 }
 
-fun dateText(d: LocalDate, today: LocalDate): String = if (d.year == today.year) d.format(DAY_MONTH) else d.format(DAY_MONTH_YEAR)
+fun dateText(d: LocalDate, today: LocalDate): String = shortDate(d, d.year != today.year)
 
 fun inDays(n: Long): String = when {
     n < 0 -> tr("due")

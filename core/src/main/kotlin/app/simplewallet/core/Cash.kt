@@ -35,7 +35,7 @@ object Cash {
         val all = clean((spend.keys + saved.keys).associateWith { (spend[it] ?: 0) + (saved[it] ?: 0) })
         val sp = when (a.savings) { SavingsMode.PART -> clean(spend); SavingsMode.WHOLE -> emptyMap(); SavingsMode.NONE -> all }
         val sv = when (a.savings) { SavingsMode.PART -> clean(saved); SavingsMode.WHOLE -> all; SavingsMode.NONE -> emptyMap() }
-        var out = Ops.updateAccount(d, a.copy(cashSpend = sp, cashSaved = sv))
+        var out = Ops.updateAccount(d, a.copy(cashSpend = sp, cashSaved = sv, cashCountedOn = date))
         out = Ops.setBalance(out, accountId, total(sp) + total(sv), date)
         if (a.savings != SavingsMode.PART) return out
         val diff = total(sv) - Ledger(out, date).nativeSavedPart(accountId)
@@ -57,7 +57,10 @@ object Cash {
             if (saved != 0L) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.SAVE, -saved, "Cash taken from savings", accountId, date)).first
             return Ops.updateAccount(out, out.accounts.first { it.id == accountId }.copy(cashSpend = clean((a.cashSpend.keys + a.cashSaved.keys).associateWith { (a.cashSpend[it] ?: 0) + (a.cashSaved[it] ?: 0) }), cashSaved = emptyMap()))
         }
-        return if (a.cashCounted) setCounts(out, accountId, a.cashSpend, a.cashSaved, date) else out
+        // The last count moves into the one pocket that is left; the balance stays as it is.
+        val all = clean((a.cashSpend.keys + a.cashSaved.keys).associateWith { (a.cashSpend[it] ?: 0) + (a.cashSaved[it] ?: 0) })
+        val now = out.accounts.first { it.id == accountId }
+        return Ops.updateAccount(out, if (mode == SavingsMode.WHOLE) now.copy(cashSpend = emptyMap(), cashSaved = all) else now.copy(cashSpend = all, cashSaved = emptyMap()))
     }
 
     /** Moves picked bills and coins from one pocket to the other. Only what is there can move. */
@@ -69,6 +72,11 @@ object Cash {
         if (moved.isEmpty()) return d
         val newFrom = from.toMutableMap().also { m -> moved.forEach { (v, n) -> m[v] = (m[v] ?: 0) - n } }
         val newTo = to.toMutableMap().also { m -> moved.forEach { (v, n) -> m[v] = (m[v] ?: 0) + n } }
-        return if (toSaved) setCounts(d, accountId, newFrom, newTo, date) else setCounts(d, accountId, newTo, newFrom, date)
+        // Counts change and the saved part follows; the balance stays as it is (cash spent since the last count is fine).
+        var out = Ops.updateAccount(d, if (toSaved) a.copy(cashSpend = clean(newFrom), cashSaved = clean(newTo)) else a.copy(cashSpend = clean(newTo), cashSaved = clean(newFrom)))
+        if (a.savings != SavingsMode.PART) return out
+        val sum = total(moved)
+        out = Ops.addTx(out, Ops.nativeTx(out, TxKind.SAVE, if (toSaved) sum else -sum, if (toSaved) "Cash put aside" else "Cash taken from savings", accountId, date)).first
+        return out
     }
 }

@@ -68,7 +68,7 @@ fun RecurringScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
 /** Opens the recurring list where the user wants it: its own page, or the Budget tab. */
 fun openRecurring(ui: Ui, s: app.simplewallet.core.Settings) {
-    if (s.recurringInBudget) { ui.budgetView = 0; ui.go(Tab.BUDGET) } else ui.page = Page.RECURRING
+    ui.page = Page.RECURRING
 }
 
 /** The recurring payments and income list, used on its own page and in the Budget tab. */
@@ -76,7 +76,7 @@ fun openRecurring(ui: Ui, s: app.simplewallet.core.Settings) {
 fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val d = vm.data
-    val l = Ledger(d)
+    val l = vm.ledger
     var yearly by remember { mutableStateOf(false) }
     var byPrice by remember { mutableStateOf(false) }
     val list = if (byPrice) d.recurring.sortedByDescending { l.perMonth(it) } else d.recurring.sortedBy { it.nextDate }
@@ -190,12 +190,13 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val id = ui.recurringOpen
     Sheet(id != null, onClose = { ui.recurringOpen = null }) {
         val d = vm.data
-        val l = Ledger(d)
+        val l = vm.ledger
         val r = d.recurring.firstOrNull { it.id == id } ?: return@Sheet
         val p = P
         val c = p.tone(Color(r.color))
@@ -211,6 +212,14 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
             Text(recAmount(r, fmt), style = num(34.sp, FontWeight.Medium, ink))
             Text(everyText(r.every, r.unit).replaceFirstChar { it.uppercase() } + " · " + fmt.small(l.perMonth(r)) + tr(" a month"), color = ink.copy(alpha = 0.8f), fontSize = 13.sp)
+        }
+        val paused = r.pausedNext != null && r.nextDate.isAfter(vm.today)
+        if (paused) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Paused"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Starts again %1\$s", dateText(r.nextDate, vm.today)), color = p.muted, fontSize = 13.sp)
+            }
+            TextButtonSmall(tr("Resume now"), p.acc) { vm.update(tr("%1\$s resumed", r.name)) { Ops.resumeRecurring(it, r.id, vm.today) } }
         }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -233,10 +242,44 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
+        // Skip next · Pause · End…: three equal buttons; Edit and Delete underneath.
+        var pausing by remember(r.id) { mutableStateOf(false) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RecButton(trAs("rec.skip", "Skip next"), Modifier.weight(1f)) {
+                vm.update(tr("Skipped · next %1\$s", dateText(Recur.after(r, r.nextDate), vm.today))) { Ops.skipNext(it, r.id) }
+            }
+            if (paused) RecButton(tr("Resume"), Modifier.weight(1f)) { vm.update(tr("%1\$s resumed", r.name)) { Ops.resumeRecurring(it, r.id, vm.today) } }
+            else RecButton(trAs("rec.pause", "Pause"), Modifier.weight(1f)) { pausing = true }
+            RecButton(trAs("rec.end", "End…"), Modifier.weight(1f)) {
+                vm.ask(tr("End %1\$s?", r.name), tr("No more payments from today. Past payments stay in your history."), trAs("rec.endYes", "End")) {
+                    vm.update(tr("%1\$s ended · past payments stay", r.name)) { Ops.deleteRecurring(it, r.id) }
+                    ui.recurringOpen = null
+                }
+            }
+        }
+        if (pausing) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pausing = false },
+            title = { Text(tr("Pause %1\$s for", r.name)) },
+            text = {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1, 2, 3, 6, 12).forEach { m ->
+                        Pill(if (m == 1) tr("1 month") else tr("%1\$s months", m), false) {
+                            pausing = false
+                            vm.update(tr("%1\$s paused", r.name)) { Ops.pauseRecurring(it, r.id, m, vm.today) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButtonSmall(tr("Cancel"), p.muted) { pausing = false } },
+            containerColor = p.bg
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(tr("Delete"), Modifier.weight(1f), fg = p.warn) {
-                vm.update(tr("Deleted %1\$s · past payments stay", r.name)) { Ops.deleteRecurring(it, r.id) }
-                ui.recurringOpen = null
+                vm.ask(tr("Delete %1\$s?", r.name), tr("Past payments stay in your history."), tr("Delete")) {
+                    vm.update(tr("Deleted %1\$s · past payments stay", r.name)) { Ops.deleteRecurring(it, r.id) }
+                    ui.recurringOpen = null
+                }
             }
             SoftButton(tr("Edit"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
                 ui.recurringForm = RecurringForm.edit(r); ui.recurringOpen = null
@@ -305,7 +348,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             Text(if (f.oneTime) tr("When") else if (f.editId == null) (if (f.income) tr("Next") else tr("Started")) else tr("Next"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W))
             Pill(dateText(f.first, vm.today), true) { picking = true }
         }
-        AccountPills(if (f.income) tr("Into") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT }.map { it.id to it.name }, f.acct) { ui.recurringForm = f.copy(acct = it) }
+        AccountPills(if (f.income) tr("Into") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT && (!it.archived || it.id == f.acct) }.map { it.id to it.name }, f.acct) { ui.recurringForm = f.copy(acct = it) }
         if (f.income) {
             InputField(f.save, { v -> ui.recurringForm = f.copy(save = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("To savings each time (optional)"), icon = "piggy", numeric = true)
             val targets = d.accounts.filter { a ->
@@ -402,3 +445,12 @@ fun recColor(c: Long, p: Palette): Color {
 /** One payment's amount, in the currency it is billed in. */
 fun recAmount(r: app.simplewallet.core.Recurring, fmt: Fmt): String =
     r.currency?.takeIf { it != Money.currency.code }?.let { fmt.inCur(r.amountCents, it) } ?: fmt.small(r.amountCents)
+
+/** An equal-width button whose label wraps to two lines instead of being cut off. */
+@Composable
+private fun RecButton(text: String, modifier: Modifier, onClick: () -> Unit) {
+    val p = P
+    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(p.surface2).tap(onClick).padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 17.sp)
+    }
+}
