@@ -112,3 +112,12 @@ class ArchiveSafetyTest {
         assertEquals(true, Backup.safetyDue(day.minusMonths(1), 30, day))
     }
 }
+
+class TourTest {
+    @Test fun tourOnlyForNewWallets() {
+        val day = LocalDate.of(2026, 12, 8)
+        assertEquals(false, WalletData.fresh(day).settings.tourSeen)
+        val old = WalletJson.write(WalletData.fresh(day)).replace("\"tourSeen\":false,", "").replace(",\"tourSeen\":false", "")
+        assertEquals(true, WalletJson.read(old, day).settings.tourSeen)
+    }
+}

@@ -58,7 +58,7 @@ import app.simplewallet.core.TxKind
 import java.time.YearMonth
 
 enum class Tab { HOME, BUDGET, MONEY, SETTINGS }
-enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC, ENTRIES }
+enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC, ENTRIES, HELP }
 
 /** What the entry sheet is doing. */
 sealed class Entry {
@@ -84,6 +84,7 @@ class Ui {
     fun showEntries(f: EntryFilter) { entriesFilter = f; page = Page.ENTRIES; accountOpen = null }
     var accountOpen by mutableStateOf<String?>(null)
     var recurringOpen by mutableStateOf<String?>(null)
+    var tourAgain by mutableStateOf(false)
     var recurringForm by mutableStateOf<RecurringForm?>(null)
     var itemForm by mutableStateOf<ItemForm?>(null)
     var stockForm by mutableStateOf<StockForm?>(null)
@@ -154,7 +155,8 @@ fun WalletApp(vm: WalletViewModel) {
     val d = vm.data
     // Setup just finished: now is the time to ask about notifications (not on top of the first screen).
     val actx = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.LaunchedEffect(d.settings.setupDone) { if (d.settings.setupDone) (actx as? app.simplewallet.MainActivity)?.reminders() }
+    // After setup and the tour, so the notification question never pops up over a tour card.
+    androidx.compose.runtime.LaunchedEffect(d.settings.setupDone && d.settings.tourSeen) { if (d.settings.setupDone && d.settings.tourSeen) (actx as? app.simplewallet.MainActivity)?.reminders() }
     // Every amount in the app is shown in the chosen currency.
     Money.currency = app.simplewallet.core.Currency.of(d.settings.currency)
     if (Tr.lang != d.settings.language) Tr.lang = d.settings.language
@@ -206,6 +208,11 @@ fun WalletApp(vm: WalletViewModel) {
                 LockScreen(vm)
                 return@CompositionLocalProvider
             }
+            // Once after setup (and from Help › Show the tour again): three short cards.
+            if (!d.settings.tourSeen || ui.tourAgain) {
+                TourScreen { if (ui.tourAgain) ui.tourAgain = false else vm.remember { it.copy(settings = it.settings.copy(tourSeen = true)) } }
+                return@CompositionLocalProvider
+            }
             Box(Modifier.fillMaxSize().background(pal.bg)) {
                 val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
                 Column(Modifier.fillMaxSize().then(if (ui.entry == null) Modifier.imePadding() else Modifier)) {
@@ -217,6 +224,7 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.RATES -> RatesScreen(vm, ui)
                             Page.CALC -> CalculatorScreen(vm, ui)
                             Page.ENTRIES -> EntriesScreen(vm, ui, fmt)
+                            Page.HELP -> HelpScreen(vm, ui)
                             null -> when (ui.tab) {
                                 Tab.HOME -> HomeScreen(vm, ui, fmt)
                                 Tab.BUDGET -> BudgetScreen(vm, ui, fmt)
