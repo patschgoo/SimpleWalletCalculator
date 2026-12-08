@@ -60,6 +60,8 @@ data class Account(
     val openingSavedCents: Cents = 0,
     val stocks: List<Stock> = emptyList(),
     val showOnHome: Boolean = true,
+    /** Archived: hidden from lists and pickers, history kept (only empty accounts). */
+    val archived: Boolean = false,
     /** Locked accounts are not for spending: they never count towards what you can spend (except in travel mode). */
     val locked: Boolean = savings == SavingsMode.WHOLE || kind == AccountKind.DEPOT,
     /** For a card: the account that pays it off. */
@@ -283,6 +285,15 @@ data class Settings(
     val backupHistory: Boolean = true,
     /** Without history: still keep this month's entries (so the budget keeps what you spent). */
     val backupMonth: Boolean = true,
+    /** Safety copies kept inside the app: on/off, every N days (1, 7, 30), how many to keep, and what goes in (0 all, 1 this month, 2 balances). */
+    val safetyOn: Boolean = true,
+    val safetyEvery: Int = 7,
+    val safetyKeep: Int = 7,
+    val safetyScope: Int = 0,
+    /** Remind to make a real backup (file to Downloads, Drive, mail) after this many days without one; 0 = off. */
+    val backupRemind: Int = 30,
+    /** When a backup file was last made, as local date-time. */
+    val lastBackupAt: String? = null,
     /** Other currencies also for recurring payments, money lent and moves (each can be turned off). */
     val fxRecurring: Boolean = false,
     val fxLent: Boolean = false,

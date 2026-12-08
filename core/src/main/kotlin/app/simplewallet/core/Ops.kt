@@ -452,7 +452,9 @@ object Ops {
     /** Moves an account up (-1) or down (+1) in the list; Home shows accounts in this order. */
     fun moveAccount(d: WalletData, id: String, delta: Int): WalletData {
         val i = d.accounts.indexOfFirst { it.id == id }
-        val j = i + delta
+        // Archived accounts are skipped, so a step always passes one visible account.
+        var j = i + delta
+        while (j in d.accounts.indices && d.accounts[j].archived) j += delta
         if (i < 0 || j !in d.accounts.indices) return d
         val list = d.accounts.toMutableList()
         list.add(j, list.removeAt(i))
@@ -460,6 +462,20 @@ object Ops {
     }
 
     /** Only accounts without any entries can be removed, so history never breaks. */
+    /** Only an empty account that nothing upcoming uses can be archived (its history stays). */
+    fun canArchive(d: WalletData, id: String, today: LocalDate): Boolean =
+        d.accounts.count { !it.archived } > 1 && Ledger(d, today).nativeBalance(id) == 0L && d.txs.none { it.date.isAfter(today) && (it.accountId == id || it.toAccountId == id) } &&
+            d.recurring.none { it.accountId == id || it.saveTo == id } && d.owed.none { it.accountId == id && !it.done } &&
+            d.planned.none { it.accountId == id && !it.done } && d.accounts.none { it.payFromId == id && !it.archived }
+
+    /** Archives or brings back an account; the default account moves to another one when archived. */
+    fun setArchived(d: WalletData, id: String, archived: Boolean): WalletData {
+        val out = d.copy(accounts = d.accounts.map { if (it.id == id) it.copy(archived = archived) else it })
+        if (!archived || out.settings.defaultAccountId != id) return out
+        val next = out.accounts.firstOrNull { !it.archived && it.kind != AccountKind.DEPOT }?.id ?: return out
+        return out.copy(settings = out.settings.copy(defaultAccountId = next))
+    }
+
     fun canDeleteAccount(d: WalletData, id: String): Boolean =
         d.accounts.size > 1 && d.txs.none { it.accountId == id || it.toAccountId == id } &&
             d.recurring.none { it.accountId == id || it.saveTo == id } && d.owed.none { it.accountId == id && !it.done } &&

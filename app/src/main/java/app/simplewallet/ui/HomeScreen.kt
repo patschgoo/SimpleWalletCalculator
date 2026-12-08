@@ -125,7 +125,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         block { HeroCard(vm, ui, fmt) }
         if (s.homeShows != HomeShows.TOTAL) {
-            val accts = d.accounts.filter { it.showOnHome }
+            val accts = d.accounts.filter { it.showOnHome && !it.archived }
             if (accts.isNotEmpty()) block {
                 Row(Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     accts.forEach { a ->

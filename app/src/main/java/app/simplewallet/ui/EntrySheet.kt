@@ -502,11 +502,11 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     }
 
     // ---- accounts ----
-    val usable = d.accounts.filter { it.kind != AccountKind.DEPOT || f.kind == TxKind.MOVE || f.kind == TxKind.IN }
+    val usable = d.accounts.filter { !it.archived || it.id == f.acct }.filter { it.kind != AccountKind.DEPOT || f.kind == TxKind.MOVE || f.kind == TxKind.IN }
     if (isNewOrEdit && !folded) {
         AccountPills(if (f.kind == TxKind.IN) tr("To") else tr("From"), usable.map { it.id to it.name }, f.acct) { f.acct = it }
         if (f.kind == TxKind.MOVE) {
-            AccountPills(tr("To"), d.accounts.filter { it.id != f.acct }.map { it.id to it.name }, f.to) { f.to = it }
+            AccountPills(tr("To"), d.accounts.filter { it.id != f.acct && (!it.archived || it.id == f.to) }.map { it.id to it.name }, f.to) { f.to = it }
             Text(tr("Moving money between your accounts never counts as spending."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 2.dp))
         }
     }

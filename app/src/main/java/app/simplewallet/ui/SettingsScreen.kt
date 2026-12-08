@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -72,6 +73,8 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var pendingImport by remember { mutableStateOf<String?>(null) }
     var curDialog by remember { mutableStateOf<String?>(null) }
     var look by remember { mutableStateOf<String?>(null) }
+    var safetyList by remember { mutableStateOf(false) }
+    var deleteAsk by remember { mutableStateOf(false) }
     var accentPick by remember { mutableStateOf(false) }
     // Switching the main currency needs a rate for it: amounts are converted with it and saved rates worked out again.
     var switchAsk by remember { mutableStateOf<String?>(null) }
@@ -461,6 +464,82 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Divider()
                 NavRow(tr("Restore a backup"), sub = tr("Replaces what's in the app now")) { importer() }
+                Gap(4.dp)
+                val lastDay = s.lastBackupAt?.let { runCatching { java.time.LocalDateTime.parse(it).toLocalDate() }.getOrNull() }
+                Text(lastDay?.let { ld -> java.time.temporal.ChronoUnit.DAYS.between(ld, vm.today).let { n -> if (n <= 0) tr("Last backup: today") else tr("Last backup: %1\$s days ago", n) } } ?: tr("Last backup: none yet"),
+                    color = p.muted, fontSize = 13.sp)
+                Gap(16.dp)
+                Text(tr("Remind me to back up"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Gap(8.dp)
+                Segmented(listOf(0 to tr("Off"), 30 to tr("Monthly"), 7 to tr("Weekly")), s.backupRemind, { v -> set { it.copy(backupRemind = v) } })
+                Gap(12.dp)
+                Divider()
+                // Safety copies: made by themselves inside the app.
+                ToggleRow(tr("Safety copies on this phone"), tr("Made by themselves, kept inside the app. Delete all data never removes them."), s.safetyOn, { set { it.copy(safetyOn = !it.safetyOn) } })
+                if (s.safetyOn) {
+                    Text(tr("How often"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Gap(8.dp)
+                    Segmented(listOf(1 to tr("Daily"), 7 to tr("Weekly"), 30 to tr("Monthly")), s.safetyEvery, { v -> set { it.copy(safetyEvery = v) } })
+                    Gap(12.dp)
+                    Text(tr("Keep"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Gap(8.dp)
+                    Segmented(listOf(3, 7, 14, 30).map { it to it.toString() }, s.safetyKeep, { v -> set { it.copy(safetyKeep = v) } })
+                    Gap(12.dp)
+                    Text(tr("What"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Gap(8.dp)
+                    Segmented(listOf(0 to tr("Everything"), 1 to tr("This month"), 2 to tr("Balances")), s.safetyScope, { v -> set { it.copy(safetyScope = v) } })
+                    Gap(4.dp)
+                }
+                val copies = remember(safetyList, d) { vm.safetyCopies() }
+                if (copies.isNotEmpty()) NavRow(tr("Restore an earlier copy"), "${copies.size}", tr("Picks one of the safety copies")) { safetyList = true }
+                Divider()
+                NavRow(tr("Delete all data"), sub = tr("Empties the app. Backup files and safety copies stay."), valueColor = p.over) { deleteAsk = true }
+        }
+        if (safetyList) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { safetyList = false },
+            title = { Text(tr("Restore an earlier copy")) },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Text(tr("What's in the app now is kept as a copy first."), color = p.muted, fontSize = 13.sp)
+                    vm.safetyCopies().forEach { f ->
+                        val n = f.name.removePrefix("copy-").removeSuffix(".json")
+                        val day = runCatching { java.time.LocalDate.parse(n.take(10)) }.getOrNull()
+                        val time = n.drop(11).take(4).let { if (it.length == 4) it.take(2) + ":" + it.drop(2) else "" }
+                        val tag = when { n.contains("_before-restore") -> tr(" · before a restore"); n.contains("_before-delete") -> tr(" · before Delete all data"); else -> "" }
+                        Row(Modifier.fillMaxWidth().tap {
+                            safetyList = false
+                            vm.ask(tr("Restore this copy?"), tr("Replaces what's in the app now. A copy of it is kept first."), tr("Restore")) {
+                                if (!vm.restoreSafety(f)) vm.showToast(tr("This copy couldn't be read"))
+                            }
+                        }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text((day?.let { dateText(it, vm.today) } ?: n) + " " + time + tag, color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Text("${(f.length() + 1023) / 1024} KB", color = p.muted, fontSize = 13.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButtonSmall(tr("Close"), p.muted) { safetyList = false } },
+            containerColor = p.bg
+        )
+        if (deleteAsk) {
+            var typed by remember { mutableStateOf("") }
+            val word = tr("DELETE")
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { deleteAsk = false },
+                title = { Text(tr("Delete all data?")) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(tr("Removes every account, entry and setting from the app. Your backup files and safety copies are not deleted, so you can restore them."), color = p.text, fontSize = 14.sp)
+                        InputField(typed, { typed = it }, tr("Type %1\$s", word), bg = p.surface)
+                    }
+                },
+                confirmButton = { TextButtonSmall(tr("Delete"), if (typed.trim().equals(word, ignoreCase = true)) p.over else p.muted) {
+                    if (typed.trim().equals(word, ignoreCase = true)) { deleteAsk = false; vm.deleteAll() }
+                } },
+                dismissButton = { TextButtonSmall(tr("Cancel"), p.muted) { deleteAsk = false } },
+                containerColor = p.bg
+            )
         }
 
         val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }

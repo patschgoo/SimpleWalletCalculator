@@ -125,7 +125,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
     // 0 own pot, 1 follows an account, 2 every month
     var mode by remember { mutableStateOf(if (g?.monthly == true) 2 else if (g?.accountId != null) 1 else 0) }
     val linked = mode == 1
-    val savers = d.accounts.filter { it.kind != AccountKind.CARD && (it.savings != SavingsMode.NONE || it.kind == AccountKind.DEPOT) }.ifEmpty { d.accounts.filter { it.kind != AccountKind.CARD } }
+    val savers = d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && (it.savings != SavingsMode.NONE || it.kind == AccountKind.DEPOT) }.ifEmpty { d.accounts.filter { it.kind != AccountKind.CARD } }
     var acct by remember { mutableStateOf(g?.accountId ?: savers.firstOrNull()?.id) }
     var color by remember { mutableStateOf(g?.color ?: GOAL_COLORS[d.goals.size % GOAL_COLORS.size]) }
     var pickDate by remember { mutableStateOf(false) }

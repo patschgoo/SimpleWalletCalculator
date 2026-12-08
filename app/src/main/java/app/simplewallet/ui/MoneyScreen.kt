@@ -124,7 +124,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         SectionLabel(tr("Accounts")) { TextButtonSmall(tr("Manage")) { ui.page = Page.ACCOUNTS } }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                d.accounts.forEachIndexed { i, a ->
+                d.accounts.filter { !it.archived }.forEachIndexed { i, a ->
                     if (i > 0) Divider()
                     val bal = l.shown(a.id)
                     Row(Modifier.fillMaxWidth().tap { ui.accountOpen = a.id }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

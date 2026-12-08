@@ -164,6 +164,72 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         // A broken entry must never stop the app from opening.
         val next = try { Ops.processCards(Ops.processRecurring(data, today), today) } catch (e: Exception) { data }
         if (next != data) set(next)
+        makeSafetyCopy()
+        remindBackup()
+    }
+
+    // ---------- safety copies (kept inside the app, never removed by Delete all data) ----------
+
+    private val safetyDir get() = File(getApplication<Application>().filesDir, "safety")
+
+    /** Safety copies, newest first. */
+    fun safetyCopies(): List<File> =
+        safetyDir.listFiles { f -> f.name.endsWith(".json") }?.sortedByDescending { it.name } ?: emptyList()
+
+    /** Makes a copy when one is due (or always with [force]), then keeps only the newest ones. */
+    fun makeSafetyCopy(force: Boolean = false, label: String = "") {
+        val s = data.settings
+        if (!s.setupDone || (!force && !s.safetyOn)) return
+        val last = safetyCopies().firstOrNull { !it.name.contains("_before-") }?.name?.removePrefix("copy-")?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        if (!force && !app.simplewallet.core.Backup.safetyDue(last, s.safetyEvery, today)) return
+        val text = app.simplewallet.core.Backup.text(data, today, s.safetyScope)
+        val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss"))
+        viewModelScope.launch(io) {
+            try {
+                safetyDir.mkdirs()
+                File(safetyDir, "copy-$stamp$label.json").writeText(text)
+                // Regular copies past the number to keep go; copies made before a restore or delete-all stay 30 days.
+                val regular = safetyCopies().filter { !it.name.contains("_before-") }
+                regular.drop(s.safetyKeep.coerceAtLeast(1)).forEach { it.delete() }
+                val cutoff = System.currentTimeMillis() - 30L * 24 * 3600 * 1000
+                safetyCopies().filter { it.name.contains("_before-") && it.lastModified() < cutoff }.forEach { it.delete() }
+            } catch (_: Exception) {}
+        }
+    }
+
+    /** Restores a safety copy; what is in the app now is kept as a copy first. */
+    fun restoreSafety(f: File): Boolean {
+        makeSafetyCopy(force = true, label = "_before-restore")
+        return try { importText(f.readText()) } catch (e: Exception) { false }
+    }
+
+    private var remindedToday: LocalDate? = null
+
+    /** A gentle note when no backup file was made for a while (Settings › Backup › Remind me). */
+    private fun remindBackup() {
+        val s = data.settings
+        if (!s.setupDone || s.backupRemind <= 0 || remindedToday == today) return
+        val last = s.lastBackupAt?.let { runCatching { java.time.LocalDateTime.parse(it).toLocalDate() }.getOrNull() }
+        if (last != null && last.plusDays(s.backupRemind.toLong()).isAfter(today)) return
+        remindedToday = today
+        showToast(if (last == null) app.simplewallet.ui.tr("No backup yet · Settings › Backup › Back up now")
+            else app.simplewallet.ui.tr("Last backup %1\$s days ago · Settings › Backup", java.time.temporal.ChronoUnit.DAYS.between(last, today)))
+    }
+
+    /** Notes that a backup file was just made. */
+    fun markBackedUp() = remember { it.copy(settings = it.settings.copy(lastBackupAt = nowText())) }
+
+    /**
+     * Deletes everything in the app and starts setup again. Backup files and safety copies are not touched;
+     * a safety copy of what is there now is made first.
+     */
+    fun deleteAll() {
+        makeSafetyCopy(force = true, label = "_before-delete")
+        val lang = data.settings.language
+        app.simplewallet.ui.EntryDraft.clear(getApplication())
+        toast = null
+        val fresh = WalletData.fresh(LocalDate.now())
+        set(fresh.copy(settings = fresh.settings.copy(language = lang)))
     }
 
     private fun set(d: WalletData) {
@@ -226,6 +292,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         dir.listFiles()?.forEach { it.delete() }
         val f = File(dir, "simplewallet-backup-$today.json")
         f.writeText(Backup.text(data, today))
+        markBackedUp()
         return f
     }
 
@@ -249,6 +316,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         return try {
             resolver.openOutputStream(uri)?.use { it.write(Backup.text(data, today).toByteArray(Charsets.UTF_8)) } ?: throw java.io.IOException()
             resolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            markBackedUp()
             name
         } catch (e: Exception) {
             try { resolver.delete(uri, null, null) } catch (_: Exception) {}
@@ -258,7 +326,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Writes a backup to a place the user picked (used where Downloads can't be written directly). */
     fun saveTo(uri: android.net.Uri): Boolean = try {
-        getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(Backup.text(data, today).toByteArray(Charsets.UTF_8)) } != null
+        (getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(Backup.text(data, today).toByteArray(Charsets.UTF_8)) } != null).also { if (it) markBackedUp() }
     } catch (e: Exception) { false }
 
     /** Replaces everything with a backup. Returns false if the file could not be read. */

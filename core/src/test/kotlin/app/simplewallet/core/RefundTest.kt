@@ -89,3 +89,26 @@ class PauseSkipTest {
         assertEquals(null, d.recurring.single().pausedNext)
     }
 }
+
+class ArchiveSafetyTest {
+    private val day = LocalDate.of(2026, 12, 7)
+
+    @Test fun archiveOnlyEmptyAccounts() {
+        var d = WalletData.fresh(day)
+        d = Ops.setBalance(d, "k1", 10_000, day)
+        assertEquals(false, Ops.canArchive(d, "k1", day))
+        d = Ops.setBalance(d, "k1", 0, day)
+        assertEquals(true, Ops.canArchive(d, "k1", day))
+        d = Ops.setArchived(d, "k1", true)
+        assertEquals(true, WalletJson.read(WalletJson.write(d), day).accounts.first { it.id == "k1" }.archived)
+        assertEquals(false, d.settings.defaultAccountId == "k1")
+    }
+
+    @Test fun safetyCopyTiming() {
+        assertEquals(true, Backup.safetyDue(null, 7, day))
+        assertEquals(false, Backup.safetyDue(day.minusDays(3), 7, day))
+        assertEquals(true, Backup.safetyDue(day.minusDays(7), 7, day))
+        assertEquals(false, Backup.safetyDue(day.withDayOfMonth(1), 30, day))
+        assertEquals(true, Backup.safetyDue(day.minusMonths(1), 30, day))
+    }
+}
