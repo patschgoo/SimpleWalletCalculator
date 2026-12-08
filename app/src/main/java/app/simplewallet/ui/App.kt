@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -106,7 +107,7 @@ fun WalletApp(vm: WalletViewModel) {
     val d = vm.data
     val systemDark = isSystemInDarkTheme()
     val dark = when (d.settings.theme) { ThemeMode.SYSTEM -> systemDark; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
-    val pal = palette(dark, d.settings.accent)
+    val pal = palette(dark, d.settings.accent).withMoney(d.settings.inColor, d.settings.outColor)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -121,7 +122,7 @@ fun WalletApp(vm: WalletViewModel) {
     val ui = remember { Ui() }
 
     // Plain text defaults: no extra letter spacing or tall line boxes from Material's body style.
-    val base = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, letterSpacing = 0.sp, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
+    val base = androidx.compose.ui.text.TextStyle(fontFamily = Inter, fontSize = 16.sp, letterSpacing = 0.sp, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
     val typography = androidx.compose.material3.Typography(bodyLarge = base, bodyMedium = base.copy(fontSize = 14.sp), bodySmall = base.copy(fontSize = 12.sp))
     MaterialTheme(colorScheme = scheme, typography = typography) {
         CompositionLocalProvider(LocalPalette provides pal) {
@@ -179,18 +180,18 @@ private fun plus(ui: Ui, vm: WalletViewModel) {
 @Composable
 private fun BottomNav(ui: Ui, vm: WalletViewModel) {
     val p = P
-    Column(Modifier.fillMaxWidth().background(p.surface)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line.copy(alpha = if (p.dark) 1f else 0.6f)))
+    Column(Modifier.fillMaxWidth().background(p.bg)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
         Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(72.dp).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(64.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             NavItem("Home", "nav_home", ui.tab == Tab.HOME && ui.page == null) { ui.go(Tab.HOME) }
             NavItem("Budget", "nav_budget", ui.tab == Tab.BUDGET && ui.page == null) { ui.go(Tab.BUDGET) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Box(
-                    Modifier.size(56.dp).shadow(8.dp, RoundedCornerShape(18.dp), ambientColor = p.acc, spotColor = p.acc)
-                        .clip(RoundedCornerShape(18.dp)).background(p.acc).tap { plus(ui, vm) }
+                    Modifier.offset(y = (-8).dp).size(56.dp).shadow(6.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = p.acc, spotColor = p.acc)
+                        .clip(androidx.compose.foundation.shape.CircleShape).background(p.acc).tap { plus(ui, vm) }
                         .semanticsLabel("Log spending"),
                     contentAlignment = Alignment.Center
                 ) { LineIcon("plus", p.accInk, 26.dp) }
@@ -206,12 +207,10 @@ private fun androidx.compose.foundation.layout.RowScope.NavItem(label: String, i
     val p = P
     Column(
         Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).tap(onClick),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
     ) {
-        Box(Modifier.width(52.dp).height(30.dp).clip(RoundedCornerShape(99.dp)).background(if (on) p.accSoft else Color.Transparent), contentAlignment = Alignment.Center) {
-            LineIcon(icon, if (on) p.acc else p.muted, 22.dp)
-        }
-        Text(label, color = if (on) p.text else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+        LineIcon(icon, if (on) p.acc else p.muted, 22.dp)
+        Text(label, color = if (on) p.acc else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
     }
 }
 

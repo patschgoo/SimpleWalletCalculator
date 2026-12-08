@@ -1,5 +1,14 @@
 package app.simplewallet.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Color
+import app.simplewallet.core.OutColor
+import app.simplewallet.core.InColor
+import app.simplewallet.core.MoneyListStyle
+import app.simplewallet.core.MoneySummaryStyle
+import app.simplewallet.core.RecurringTotalStyle
+import app.simplewallet.core.ComingStyle
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,12 +72,13 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalRowIcons provides SETTINGS_ICONS) {
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Settings", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        Text("Settings", color = p.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
 
         SectionLabel("Look")
         Card {
@@ -80,13 +90,13 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(16.dp)
             Text("Accent colour", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ACCENTS.forEach { a ->
                     val c = if (p.dark) a.dark else a.light
-                    Box(Modifier.size(48.dp).clip(CircleShape).tap { set { it.copy(accent = a.id) } }.semanticsLabel(a.label), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(c), contentAlignment = Alignment.Center) {
-                            if (s.accent == a.id) LineIcon("check", inkOn(c), 18.dp)
-                        }
+                    val on = s.accent == a.id
+                    Column(Modifier.clip(RoundedCornerShape(12.dp)).tap { set { it.copy(accent = a.id) } }.semanticsLabel(a.label).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(48.dp).then(if (on) Modifier.border(2.dp, p.text, CircleShape) else Modifier).padding(4.dp).clip(CircleShape).background(c))
+                        Text(a.label, color = if (on) p.text else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                     }
                 }
             }
@@ -100,6 +110,48 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(6.dp)
             Text("Hide single accounts from Home in each account. They still count in the total.", color = p.muted, fontSize = 12.sp)
             ToggleRow("Show money owed to you", "Off: hidden on Home and Money. Still one tap away, and counted when it arrives.", s.showOwed, { set { it.copy(showOwed = !it.showOwed) }; ui.owedPeek = false })
+        }
+
+        SectionLabel("Lists and colours")
+        Card {
+            Text("Coming up on Home", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Gap(10.dp)
+            Segmented(listOf(ComingStyle.TILES to "Tiles", ComingStyle.COMPACT to "Compact", ComingStyle.DATES to "Dates"), s.comingStyle, { v -> set { it.copy(comingStyle = v) } })
+            Gap(16.dp)
+            Text("Recurring total", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Gap(10.dp)
+            Segmented(listOf(RecurringTotalStyle.TILES to "Tiles", RecurringTotalStyle.SPLIT to "Split bar", RecurringTotalStyle.DAYS30 to "30 days"), s.recurringTotalStyle, { v -> set { it.copy(recurringTotalStyle = v) } })
+            Gap(16.dp)
+            Text("Money summary", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Gap(10.dp)
+            Segmented(listOf(MoneySummaryStyle.TILES to "Tiles", MoneySummaryStyle.SPLIT to "Split bar"), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } })
+            Gap(16.dp)
+            Text("Money lists", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Gap(10.dp)
+            Segmented(listOf(MoneyListStyle.BUTTONS to "Buttons", MoneyListStyle.TICK to "Tick off"), s.moneyListStyle, { v -> set { it.copy(moneyListStyle = v) } })
+            Gap(6.dp)
+            Text("For planned payments and money coming to you.", color = p.muted, fontSize = 13.sp)
+            Gap(4.dp)
+            ToggleRow("Show account in Recent", "Under each amount, e.g. “Konto 1”", s.recentAccount, { set { it.copy(recentAccount = !it.recentAccount) } })
+            Divider()
+            Gap(12.dp)
+            Text("Money in", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Gap(10.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                InColor.entries.forEach { v ->
+                    val col = p.withMoney(v, s.outColor).moneyIn
+                    ColourChoice("+12 €", col, s.inColor == v, Modifier.weight(1f), v.name.lowercase()) { set { it.copy(inColor = v) } }
+                }
+            }
+            Gap(16.dp)
+            Text("Money out", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Gap(10.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutColor.entries.forEach { v ->
+                    val col = p.withMoney(s.inColor, v).moneyOut
+                    ColourChoice("−12 €", col, s.outColor == v, Modifier.weight(1f), v.name.lowercase()) { set { it.copy(outColor = v) } }
+                }
+            }
         }
 
         SectionLabel("Rounding")
@@ -172,6 +224,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { "" }
         Text("SimpleWallet $version", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
     }
+    }
 
     val text = pendingImport
     if (text != null) AlertDialog(
@@ -181,4 +234,25 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         confirmButton = { TextButton(onClick = { if (!vm.importText(text)) vm.showToast("That file isn't a SimpleWallet backup"); pendingImport = null }) { Text("Restore") } },
         dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("Cancel") } }
     )
+}
+
+private val SETTINGS_ICONS = mapOf(
+    "Show money owed to you" to "user", "Show account in Recent" to "eye",
+    "Monthly budget" to "nav_budget", "Monthly savings goal" to "piggy", "Categories" to "grid", "Accounts" to "bank",
+    "Recurring payments & income" to "repeat", "Hide amounts" to "eyeOff", "+ fits the page you're on" to "plus",
+    "+ opens on the type you used last" to "repeat", "Recurring payments in the Budget tab" to "nav_budget",
+    "Recognise category from text" to "sparkle", "Forget learned words" to "close", "Show hidden items" to "eye",
+    "Back up" to "share", "Restore a backup" to "down"
+)
+
+/** One choice of the money in/out colour: the sample amount in that colour. */
+@Composable
+private fun ColourChoice(sample: String, color: Color, on: Boolean, modifier: Modifier, name: String, onClick: () -> Unit) {
+    val p = P
+    Box(
+        modifier.height(48.dp).clip(RoundedCornerShape(12.dp)).background(p.surface2)
+            .then(if (on) Modifier.border(2.dp, color, RoundedCornerShape(12.dp)) else Modifier)
+            .tap(onClick).semanticsLabel(name),
+        contentAlignment = Alignment.Center
+    ) { Text(sample, style = num(15.sp, FontWeight.Bold, color)) }
 }

@@ -1,5 +1,9 @@
 package app.simplewallet.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -98,33 +102,30 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // ---- this month ----
         val over = st.over
         val frac = if (st.limitCents > 0) (st.leftCents.toFloat() / st.limitCents).coerceIn(0f, 1f) else 0f
-        val ring by animateFloatAsState(if (over) 1f else frac, tween(600), label = "ring")
-        Card(onClick = { ui.entry = Entry.Limit }) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.size(132.dp), contentAlignment = Alignment.Center) {
-                    val track = p.track.copy(alpha = 0.5f)
-                    val col = if (over) p.warn else p.acc
-                    Canvas(Modifier.size(120.dp)) {
-                        val stroke = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
-                        drawArc(track, -90f, 360f, false, style = stroke)
-                        if (ring > 0f) drawArc(col, -90f, 360f * ring, false, style = stroke)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        val centre = fmt.small(if (over) -st.leftCents else st.leftCents)
-                        Text(centre, style = num(if (centre.length <= 7) 22.sp else if (centre.length <= 9) 18.sp else 15.sp, FontWeight.Medium, if (over) p.warn else p.acc), maxLines = 1)
-                        Text(if (over) "over budget" else "left", color = p.muted, fontSize = 12.sp)
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Stat("Spent", fmt.small(st.spentCents), p.text)
-                    if (d.settings.travelMode) Stat("Travel mode", "All money", p.text)
-                    else if (d.settings.limitMode == LimitMode.KEEP) Stat("Keeping", fmt.plain(d.settings.keepCents), p.text)
-                    else Stat("Monthly limit", fmt.plain(st.limitCents), p.text)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        LineIcon("pencil", p.acc, 14.dp)
-                        Text("Tap to change", color = p.acc, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
+        val drain by animateFloatAsState(frac, tween(600), label = "drain")
+        val limitLabel = if (d.settings.travelMode) "Travel mode" else if (d.settings.limitMode == LimitMode.KEEP) "Keeping" else "Limit"
+        val limitValue = if (d.settings.travelMode) "All money" else if (d.settings.limitMode == LimitMode.KEEP) fmt.plain(d.settings.keepCents) else fmt.plain(st.limitCents)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (over) p.warnSoft else p.surface)
+                .then(if (over) Modifier.border(1.5.dp, p.warn, RoundedCornerShape(20.dp)) else if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(20.dp)) else Modifier)
+                .tap { ui.entry = Entry.Limit }.padding(18.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (over) "Over budget by" else "Left this month", color = if (over) p.warn else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                IconButtonBox("pencil", "Change the limit", bg = if (over) Color.Transparent else p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
+            }
+            val big = fmt.small(if (over) -st.leftCents else st.leftCents)
+            Text(big, style = num(if (big.length <= 9) 40.sp else 34.sp, FontWeight.SemiBold, if (over) p.warn else p.text), maxLines = 1)
+            Gap(14.dp)
+            if (over) Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(p.track)) {
+                Box(Modifier.size(12.dp).clip(CircleShape).background(p.warn))
+            } else ProgressBar(drain, p.acc, p.track, height = 12.dp)
+            Gap(10.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Spent ", color = p.muted, fontSize = 14.sp)
+                Text(fmt.small(st.spentCents), style = num(14.sp, FontWeight.SemiBold, p.text), modifier = Modifier.weight(1f))
+                Text("$limitLabel ", color = p.muted, fontSize = 14.sp)
+                Text(limitValue, style = num(14.sp, FontWeight.SemiBold, p.text))
             }
         }
 
@@ -136,7 +137,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Text("Saved this month", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text(fmt.small(st.savedCents) + if (goal > 0) " of ${fmt.plain(goal)}" else "", style = num(14.sp, FontWeight.SemiBold, p.text))
             }
-            if (goal > 0) { Gap(12.dp); ProgressBar(st.savedCents.toFloat() / goal, p.pos, p.track.copy(alpha = 0.5f)) }
+            if (goal > 0) { Gap(12.dp); ProgressBar(st.savedCents.toFloat() / goal, p.pos, p.track, height = 4.dp) }
             Gap(8.dp)
             Text(if (goal > 0) "Counts money you put aside or move to a savings account." else "Counts money you put aside or move to a savings account. Tap to set a goal.", color = p.muted, fontSize = 12.sp)
         }
@@ -188,24 +189,25 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt) {
     val over = lim > 0 && sp > lim
     val near = lim > 0 && !over && sp * 100 >= lim * 85
     val w by animateFloatAsState(if (lim == 0L) 0f else if (over) 1f else (lim - sp).toFloat() / lim, tween(500), label = "cat")
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Chip(c.category.icon, col.copy(alpha = if (p.dark) 0.18f else 0.12f), col)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(c.category.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Text(c.category.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 val note = when {
                     lim == 0L -> fmt.small(sp)
                     over -> fmt.small(sp - lim) + " over"
                     sp == 0L -> "Nothing yet"
                     else -> fmt.small(lim - sp) + " left"
                 }
-                Text(note, style = num(13.sp, FontWeight.SemiBold, if (over || near) p.warn else p.muted))
+                if (near) Box(Modifier.padding(end = 6.dp).size(7.dp).clip(CircleShape).background(p.warn))
+                Text(note, style = num(15.sp, FontWeight.SemiBold, if (over) p.warn else p.text))
             }
             if (lim > 0) {
-                ProgressBar(w, if (over) p.warn else col, p.track.copy(alpha = 0.45f))
-                Text("Spent ${fmt.small(sp)} of ${fmt.plain(lim)}", color = p.muted, fontSize = 12.sp)
+                ProgressBar(w, if (over) p.warn else col, p.track, height = 8.dp)
+                Text("${fmt.small(sp)} of ${fmt.plain(lim)}", color = p.muted, fontSize = 13.sp)
             } else {
-                Text("No limit", color = p.muted, fontSize = 12.sp)
+                Text("No limit", color = p.muted, fontSize = 13.sp)
             }
         }
     }
