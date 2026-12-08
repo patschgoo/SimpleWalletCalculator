@@ -71,6 +71,8 @@ data class Account(
     /** For cash: how many of each bill and coin (value in cents -> count), in the "to spend" and "saved" pockets. */
     val cashSpend: Map<Int, Int> = emptyMap(),
     val cashSaved: Map<Int, Int> = emptyMap(),
+    /** When the cash was last counted (counting is optional; spending on + doesn't change the counts). */
+    val cashCountedOn: LocalDate? = null,
     /**
      * The currency this account is kept in, null = the main currency. Its opening amounts, saved part, cash
      * counts and stock prices are in this currency; totals convert it with the saved rate.

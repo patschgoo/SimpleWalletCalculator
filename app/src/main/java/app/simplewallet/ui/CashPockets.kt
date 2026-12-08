@@ -82,13 +82,26 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
         vm.update(when (v) { SavingsMode.NONE -> tr("Cash is for spending"); SavingsMode.WHOLE -> tr("Cash is savings"); else -> tr("Cash has two pockets: to spend and saved") }) { Cash.setUse(it, a.id, v, vm.today) }
     })
 
-    // How the balance and the last count relate.
-    when {
-        !a.cashCounted && bal != 0L -> Text(tr("Count your bills and coins once. From then on your cash is exactly what you counted."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
-        a.cashCounted && bal != countedNow && !changed -> Text(
-            maskAmounts(tr("You logged %1\$s in cash since your last count. Update the counts below so they match what's in your wallet.", cf(bal - countedNow).let { if (bal > countedNow) "+${it}" else it }), vm.data.settings.hideAmounts),
-            color = p.warn, fontSize = 13.sp, lineHeight = 18.sp
-        )
+    // Cash works like any account: spending on + just lowers it. Counting is a tool you open when you want.
+    var counting by remember(a.id) { mutableStateOf(false) }
+    if (!counting) {
+        val savedNow = when (a.savings) { SavingsMode.WHOLE -> bal; SavingsMode.PART -> l.nativeSavedPart(a.id); SavingsMode.NONE -> 0L }
+        val hide = vm.data.settings.hideAmounts
+        if (a.savings == SavingsMode.PART) Text(maskAmounts(tr("To spend %1\$s · Saved %2\$s", cf(bal - savedNow), cf(savedNow)), hide), color = p.muted, fontSize = 13.sp)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap { counting = true; spend = a.cashSpend; saved = a.cashSaved }.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Count my cash"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(a.cashCountedOn?.let { maskAmounts(tr("Last counted %1\$s · %2\$s", dateText(it, vm.today), cf(countedNow)), hide) } ?: tr("Tap the bills and coins you have; Save sets your cash to it."),
+                    color = p.muted, fontSize = 13.sp)
+            }
+            LineIcon("chevron", p.muted, 16.dp)
+        }
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("Count my cash"), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        TextButtonSmall(tr("Done"), p.acc) { counting = false; moving = false; picked = emptyMap(); spend = a.cashSpend; saved = a.cashSaved }
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -132,6 +145,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
         }
         if (changed) BigButton(maskAmounts(tr("Save count · cash is %1\$s", cf(Cash.total(spend) + Cash.total(saved))), vm.data.settings.hideAmounts)) {
             vm.update(tr("Cash counted · %1\$s", cf(Cash.total(spend) + Cash.total(saved)))) { Cash.setCounts(it, a.id, spend, saved, vm.today) }
+            counting = false
         }
         val canMove = both && !changed && (a.cashSpend.isNotEmpty() || a.cashSaved.isNotEmpty())
         if (canMove) SoftButton(tr("Move between pockets"), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc) {

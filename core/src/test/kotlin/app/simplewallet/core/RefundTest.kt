@@ -50,3 +50,23 @@ class MonthlyGoalTest {
         assertEquals(l.savingsTotal, Goals.potRoom(l))
     }
 }
+
+class OptionalCashCountTest {
+    private val day = LocalDate.of(2026, 12, 7)
+
+    @Test fun spendingAfterCountKeepsBalanceWhenMovingPockets() {
+        var d = Ops.finishSetup(WalletData.fresh(day), listOf(
+            Ops.SetupAccount("Konto", AccountKind.BANK, SavingsMode.PART, 100_000),
+            Ops.SetupAccount("Cash", AccountKind.CASH, SavingsMode.PART, 0)
+        ), LimitMode.SPEND, 50_000)
+        val cash = d.accounts[1].id
+        d = Cash.setCounts(d, cash, mapOf(2000 to 2), mapOf(5000 to 2), day)
+        assertEquals(day, d.accounts[1].cashCountedOn)
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 1_200, "Bakery", cash, day)).first
+        d = Cash.move(d, cash, mapOf(5000 to 1), false, day)
+        val l = Ledger(d, day)
+        assertEquals(12_800L, l.balance(cash))
+        assertEquals(5_000L, l.savingsOf(cash))
+        assertEquals(day, WalletJson.read(WalletJson.write(d), day).accounts[1].cashCountedOn)
+    }
+}
