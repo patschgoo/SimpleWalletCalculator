@@ -334,6 +334,7 @@ private fun ItemRow(
 
 
 /** Travel mode switch: savings and locked accounts count as spendable while it is on. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun TravelCard(vm: WalletViewModel) {
     val p = P
