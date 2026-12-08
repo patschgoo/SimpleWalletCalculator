@@ -287,8 +287,22 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         return booked.filter { it.kind == TxKind.OUT && !it.date.isBefore(start) }.sumOf { it.amountCents }
     }
 
-    /** What is left of the trip budget; negative when over. Only meaningful with a trip budget set. */
-    val tripLeft: Cents get() = data.settings.travelBudgetCents - tripSpent
+    /** The trip currency (null = main): the trip budget is kept in it. */
+    val tripCur: String? get() = data.settings.tripCurrency?.takeIf { it != main }
+
+    /** Trip spending in the trip currency (exact for entries paid in it). */
+    val tripSpentNative: Cents get() {
+        val s = data.settings
+        val start = s.travelStartDate
+        if (!s.travelMode || start == null) return 0
+        return booked.filter { it.kind == TxKind.OUT && !it.date.isBefore(start) }.sumOf { amountIn(it, tripCur) }
+    }
+
+    /** What is left of the trip budget in the trip currency; negative when over. */
+    val tripLeftNative: Cents get() = data.settings.travelBudgetCents - tripSpentNative
+
+    /** What is left of the trip budget, in the main currency. Only meaningful with a trip budget set. */
+    val tripLeft: Cents get() = toMain(tripLeftNative, tripCur)
 
     // ---------- months ----------
 

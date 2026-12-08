@@ -59,4 +59,16 @@ class IdeasTest {
         d = Ops.setTravel(d, false, day).first
         assertEquals(0L, Ledger(d, day).tripSpent)
     }
+
+    @Test fun tripBudgetInTripCurrency() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        d = d.copy(settings = d.settings.copy(rates = mapOf("JPY" to 174.31), tripCurrency = "JPY", tripBudgetOn = true))
+        d = Ops.setTravel(d, true, day, 20_000_000).first // ¥200,000
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 5_000, "Ramen", giro, day, fx = Fx("JPY", 871_550, 174.31))).first
+        val l = Ledger(d, day)
+        assertEquals(871_550L, l.tripSpentNative)
+        assertEquals(20_000_000L - 871_550L, l.tripLeftNative)
+        assertTrue(WalletJson.read(WalletJson.write(d), day).settings.tripBudgetOn)
+    }
 }

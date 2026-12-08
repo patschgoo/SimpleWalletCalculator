@@ -250,15 +250,19 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val st = l.monthStats(month)
     val pace = l.pace(today)
     val travel = vm.data.settings.travelMode
-    // With a trip budget, the card counts down the trip instead of the month.
-    val tripBudget = if (travel) vm.data.settings.travelBudgetCents else 0L
-    val trip = tripBudget > 0
+    // Travel mode with a trip budget: two buttons switch between the trip budget and the monthly one.
+    val hasTrip = travel && vm.data.settings.tripBudgetOn && vm.data.settings.travelBudgetCents > 0
+    var showMonth by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val trip = hasTrip && !showMonth
+    val tripBudget = if (trip) l.toMain(vm.data.settings.travelBudgetCents, l.tripCur) else 0L
     val over = if (trip) l.tripLeft < 0 else st.over
     val left = if (trip) l.tripLeft else st.leftCents
     val base = if (trip) tripBudget else st.limitCents
     val leftFrac = if (base > 0) (left.toFloat() / base).coerceIn(0f, 1f) else 0f
     val bar by animateFloatAsState(leftFrac, tween(500), label = "hero")
-    val big = if (over) fmt.small(-left) else fmt.small(left)
+    // The trip budget shows in the trip currency, exactly.
+    val tripC = if (trip) l.tripCur else null
+    val big = if (tripC != null) fmt.inCur(if (over) -l.tripLeftNative else l.tripLeftNative, tripC) else if (over) fmt.small(-left) else fmt.small(left)
     val size = when { big.length <= 8 -> 44.sp; big.length <= 10 -> 38.sp; else -> 32.sp }
     val paceText = when {
         trip && over -> tr("Over the trip budget · savings still unlocked")
@@ -271,6 +275,14 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         else -> tr("On track · ≈ %1\$s a day left", fmt.small(pace.perDayCents))
     }
     val limitSet = base > 0
+    Column {
+    if (hasTrip) {
+        val tc = app.simplewallet.core.Currency.of(l.tripCur ?: vm.data.settings.currency)
+        Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("✈ " + tr("Trip") + " " + tc.symbol, !showMonth) { showMonth = false }
+            Pill(tr("Month") + " " + Money.currency.symbol, showMonth) { showMonth = true }
+        }
+    }
     Card(onClick = { ui.go(Tab.BUDGET) }, padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (trip) (if (over) tr("Over trip budget") else tr("Left of trip budget")) else if (travel) tr("Travel mode") else if (over) tr("Over budget in %1\$s", monthName(month)) else tr("Left to spend in %1\$s", monthName(month)),
@@ -287,11 +299,12 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         FlowRow(verticalArrangement = Arrangement.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text((if (over) "−" else "") + big.removePrefix("−"), style = num(size, FontWeight.SemiBold, if (over) p.over else p.text), maxLines = 1,
                 modifier = Modifier.alignByBaseline())
-            if (limitSet) Text(tr("of %1\$s", fmt.plain(base)), style = num(15.sp, FontWeight.Normal, p.muted), modifier = Modifier.alignByBaseline())
+            if (limitSet) Text(tr("of %1\$s", if (tripC != null) fmt.inCur(vm.data.settings.travelBudgetCents, tripC) else fmt.plain(base)), style = num(15.sp, FontWeight.Normal, p.muted), modifier = Modifier.alignByBaseline())
         }
         // Travelling with a trip currency: what's left, in it.
         val tripCur = vm.data.settings.tripCurrency?.takeIf { travel && it != vm.data.settings.currency && vm.data.settings.rates[it] != null }
-        if (tripCur != null && left > 0) Text("≈ " + fmt.inCur(l.fromMain(left, tripCur), tripCur), style = num(14.sp, FontWeight.Medium, p.muted))
+        if (tripC != null && left > 0) Text("≈ " + fmt.main(left), style = num(14.sp, FontWeight.Medium, p.muted))
+        else if (tripCur != null && left > 0) Text("≈ " + fmt.inCur(l.fromMain(left, tripCur), tripCur), style = num(14.sp, FontWeight.Medium, p.muted))
         Gap(14.dp)
         BoxWithConstraints(Modifier.fillMaxWidth().height(16.dp)) {
             val track = Modifier.align(Alignment.Center).fillMaxWidth().height(10.dp).clip(CircleShape)
@@ -306,7 +319,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Gap(16.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val first = when {
-                trip -> fmt.small(l.tripSpent) to tr("on this trip")
+                trip -> (tripC?.let { fmt.inCur(l.tripSpentNative, it) } ?: fmt.small(l.tripSpent)) to tr("on this trip")
                 over -> fmt.plain(0L) to tr("a day left")
                 !limitSet -> "–" to tr("no limit set")
                 else -> "≈ ${fmt.small(pace.perDayCents)}" to tr("a day")
@@ -328,6 +341,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (note != null) { Gap(10.dp); Text(note, color = p.muted, fontSize = 13.sp, maxLines = 2) }
     }
 }
+    }
 
 @Composable
 private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
