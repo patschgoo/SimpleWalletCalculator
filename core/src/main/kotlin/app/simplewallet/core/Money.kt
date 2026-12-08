@@ -55,6 +55,7 @@ object Money {
         var t = input.trim()
         val negative = t.startsWith("-") || t.startsWith("−")
         if (negative) t = t.substring(1).trim()
+        if (t.startsWith("-") || t.startsWith("−")) return null
         // "1.000" or "1.234,50" use dots for thousands.
         if (Regex("^\\d{1,3}(\\.\\d{3})+(,\\d*)?$").matches(t)) t = t.replace(".", "")
         t = t.replace('.', ',')

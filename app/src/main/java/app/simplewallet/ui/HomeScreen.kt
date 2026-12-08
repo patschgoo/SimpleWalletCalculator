@@ -244,7 +244,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }.padding(horizontal = 12.dp, vertical = 6.dp)) {
                 Text("Turn off", color = p.heroInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             } else Box(Modifier.clip(CircleShape).background(p.heroTrack).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                Text("${pace.daysLeft} days left", color = p.heroInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (pace.daysLeft == 1) "Last day" else "${pace.daysLeft} days left", color = p.heroInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Text((if (over) "−" else "") + big.removePrefix("−"), style = num(size, FontWeight.Medium, p.heroInk), maxLines = 1)
@@ -287,7 +287,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             cat?.icon ?: "calendar", null, if (cat != null) p.cat(cat.color).copy(alpha = 0.15f) else p.surface2, if (cat != null) p.cat(cat.color) else p.muted,
             (if (plus) "+" else "−") + fmt.small(t.amountCents), if (plus) p.pos else p.text) { ui.entry = Entry.Edit(t.id) }.on(t.date))
     }
-    d.recurring.sortedBy { it.nextDate }.take(3).forEach { r ->
+    d.recurring.sortedBy { it.nextDate }.forEach { r ->
         val c = Color(r.color)
         rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + fmt.small(r.amountCents), if (r.income) p.pos else p.text) { ui.recurringOpen = r.id }.on(r.nextDate))
     }
@@ -333,7 +333,7 @@ private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Chip("repeat", p.accSoft, p.acc)
             Column(Modifier.weight(1f)) {
                 Text("Recurring payments", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Text(if (recs.isEmpty()) "Subscriptions, rent, insurance" else "${recs.size} payments · outside your limit", color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (recs.isEmpty()) "Subscriptions, rent, insurance" else recs.count { !it.income }.let { n -> recs.count { it.income }.let { i -> listOfNotNull(if (n > 0) "$n payment${if (n == 1) "" else "s"}" else null, if (i > 0) "$i income" else null).joinToString(" · ") + " · outside your limit" } }, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(fmt.small(l.recurringPerMonth), style = num(15.sp, FontWeight.SemiBold, p.text))
             Text("/mo", color = p.muted, fontSize = 12.sp)

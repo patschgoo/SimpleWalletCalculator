@@ -136,9 +136,35 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         val ok = f.name.isNotBlank() && amt != null && amt > 0
         BigButton(if (f.editId != null) "Save" else if (f.owed) "Add money owed" else "Add planned payment", ok) {
             val cents = amt ?: return@BigButton
-            vm.update(if (f.editId == null) "Added ${f.name.trim()}" else "Saved") { data ->
+            vm.update(if (f.editId == null) "Added ${f.name.trim()}" else "Saved") { data -> saveItem(f, data, cents, vm.today) }
+            ui.itemForm = null
+        }
+        val open = f.editId != null && (if (f.owed) d.owed.any { it.id == f.editId && !it.done } else d.planned.any { it.id == f.editId && !it.done })
+        if (open && f.editId != null) {
+            // Edits made in the form (amount, account) are saved first, so the booked amount is the one shown.
+            SoftButton(if (f.owed) "Got it · add +${Money.format(amt ?: 0)} now" else "Paid · take −${Money.format(amt ?: 0)} off now", Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc) {
+                val cents = amt?.takeIf { f.name.isNotBlank() && it > 0 }
+                vm.update(if (f.owed) "Received ${f.name}" else "Paid ${f.name}") { d0 ->
+                    val d1 = if (cents != null) saveItem(f, d0, cents, vm.today) else d0
+                    if (f.owed) Ops.settleOwed(d1, f.editId, vm.today) else Ops.payPlanned(d1, f.editId, vm.today)
+                }
+                ui.itemForm = null
+            }
+        }
+        if (f.editId != null) {
+            SoftButton("Delete", Modifier.fillMaxWidth(), fg = P.warn) {
+                vm.update("Deleted ${f.name}") { if (f.owed) Ops.deleteOwed(it, f.editId) else Ops.deletePlanned(it, f.editId) }
+                ui.itemForm = null
+            }
+        }
+    }
+    if (picking && f != null) DatePickDialog(f.date ?: vm.today, { ui.itemForm = ui.itemForm?.copy(date = it) }) { picking = false }
+}
+
+/** Adds or saves a planned payment / money owed from the form. */
+private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents: Long, today: java.time.LocalDate): app.simplewallet.core.WalletData =
                 when {
-                    f.editId == null && f.owed -> Ops.addOwed(data, f.name, cents, f.accountId, f.note.trim(), vm.today, f.date)
+                    f.editId == null && f.owed -> Ops.addOwed(data, f.name, cents, f.accountId, f.note.trim(), today, f.date)
                     f.editId == null -> Ops.addPlanned(data, f.name, cents, f.accountId, f.date)
                     f.owed -> {
                         val old = data.owed.firstOrNull { it.id == f.editId }
@@ -153,22 +179,6 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
                     }
                     else -> data.copy(planned = data.planned.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, date = f.date) else it })
                 }
-            }
-            ui.itemForm = null
-        }
-        if (f.editId != null) {
-            SoftButton(if (f.owed) "Got it · add +${f.amount} € now" else "Paid · take −${f.amount} € off now", Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc) {
-                vm.update(if (f.owed) "Received ${f.name}" else "Paid ${f.name}") { if (f.owed) Ops.settleOwed(it, f.editId, vm.today) else Ops.payPlanned(it, f.editId, vm.today) }
-                ui.itemForm = null
-            }
-            SoftButton("Delete", Modifier.fillMaxWidth(), fg = P.warn) {
-                vm.update("Deleted ${f.name}") { if (f.owed) Ops.deleteOwed(it, f.editId) else Ops.deletePlanned(it, f.editId) }
-                ui.itemForm = null
-            }
-        }
-    }
-    if (picking && f != null) DatePickDialog(f.date ?: vm.today, { ui.itemForm = ui.itemForm?.copy(date = it) }) { picking = false }
-}
 
 // ---------------- stocks ----------------
 

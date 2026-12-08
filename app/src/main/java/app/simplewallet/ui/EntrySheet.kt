@@ -445,7 +445,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     val name = title.ifBlank { if (f.kind == TxKind.IN) "Money coming in" else vm.data.categories.firstOrNull { it.id == f.cat }?.name ?: "Payment" }
                     vm.update("Added to Coming up · ${name}" + (day?.let { " · ${dateText(it, today)}" } ?: "")) { d0 ->
                         if (f.kind == TxKind.IN) Ops.addOwed(d0, name, amt, f.acct, "", today, day)
-                        else Ops.addPlanned(d0, name, amt, f.acct, day)
+                        else Ops.addPlanned(d0, name, amt, f.acct, day, f.cat)
                     }
                 }
                 else -> {

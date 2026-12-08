@@ -11,11 +11,14 @@ import app.simplewallet.core.WalletData
 import app.simplewallet.core.WalletJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import java.io.FileOutputStream
 import java.time.LocalDate
 
 data class Toast(val id: Long, val text: String, val undo: (() -> Unit)?)
@@ -23,6 +26,7 @@ data class Toast(val id: Long, val text: String, val undo: (() -> Unit)?)
 /** Holds the wallet, saves every change to a JSON file in the app's private storage. */
 class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private val file = File(app.filesDir, "wallet.json")
+    private val backup = File(app.filesDir, "wallet.json.bak")
     private val saveLock = Mutex()
     // One writer at a time, in order, so an older version can never land on disk after a newer one.
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -44,7 +48,11 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun load(): WalletData {
         val now = LocalDate.now()
-        if (!file.exists()) return WalletData.fresh(now)
+        // The last good version is kept as a backup in case the main file was cut off mid-write.
+        if (!file.exists() || file.length() == 0L) {
+            if (backup.exists()) try { return WalletJson.read(backup.readText(), now) } catch (_: Exception) {}
+            if (!file.exists()) return WalletData.fresh(now)
+        }
         return try {
             val r = WalletJson.readReport(file.readText(), now)
             // Some entries could not be read: keep the original file so nothing is lost for good.
@@ -53,14 +61,15 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             // Never overwrite data we could not read: keep a copy next to it.
             file.copyTo(File(file.parentFile, "wallet.unreadable-${System.currentTimeMillis()}.json"), overwrite = true)
-            WalletData.fresh(now)
+            try { WalletJson.read(backup.readText(), now) } catch (_: Exception) { WalletData.fresh(now) }
         }
     }
 
     /** Called on start and whenever the app comes back: books due recurring payments. */
     fun refreshDay() {
         today = LocalDate.now()
-        val next = Ops.processCards(Ops.processRecurring(data, today), today)
+        // A broken entry must never stop the app from opening.
+        val next = try { Ops.processCards(Ops.processRecurring(data, today), today) } catch (e: Exception) { data }
         if (next != data) set(next)
     }
 
@@ -68,10 +77,14 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         data = d
         val text = WalletJson.write(d)
         viewModelScope.launch(io) {
-            saveLock.withLock {
-                val tmp = File(file.parentFile, "wallet.json.tmp")
-                tmp.writeText(text)
-                if (!tmp.renameTo(file)) { file.writeText(text); tmp.delete() }
+            // Finishes even if the screen closes, and is flushed to disk before it replaces the old file.
+            withContext(NonCancellable) {
+                saveLock.withLock {
+                    val tmp = File(file.parentFile, "wallet.json.tmp")
+                    FileOutputStream(tmp).use { out -> out.write(text.toByteArray()); out.fd.sync() }
+                    if (file.exists() && file.length() > 0) file.copyTo(backup, overwrite = true)
+                    if (!tmp.renameTo(file)) { file.writeText(text); tmp.delete() }
+                }
             }
         }
     }
@@ -87,10 +100,12 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (message != null) showToast(message, if (undoable) ({ set(before) }) else null)
     }
 
-    /** Saves a small preference without a message and without touching the undo offer. */
+    /** Saves a small preference without a message. An open undo would throw it away again, so that offer ends. */
     fun remember(change: (WalletData) -> WalletData) {
         val after = change(data)
-        if (after != data) set(after)
+        if (after == data) return
+        toast?.let { if (it.undo != null) toast = it.copy(undo = null) }
+        set(after)
     }
 
     fun showToast(text: String, undo: (() -> Unit)? = null) {
@@ -114,6 +129,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** Writes a backup file the user can share or keep. */
     fun exportFile(): File {
         val dir = File(getApplication<Application>().cacheDir, "exports").apply { mkdirs() }
+        // Old exports hold old money data: only the newest one is kept.
+        dir.listFiles()?.forEach { it.delete() }
         val f = File(dir, "simplewallet-backup-$today.json")
         f.writeText(WalletJson.write(data))
         return f
@@ -123,8 +140,11 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     fun importText(text: String): Boolean {
         if (!WalletJson.looksLikeBackup(text)) return false
         return try {
-            val d = WalletJson.read(text, today)
-            update("Backup restored") { d }
+            val r = WalletJson.readReport(text, today)
+            today = LocalDate.now()
+            // Recurring payments and card pay days that fell due since the backup are booked now.
+            val d = try { Ops.processCards(Ops.processRecurring(r.data, today), today) } catch (e: Exception) { r.data }
+            update(if (r.skipped > 0) "Backup restored · ${r.skipped} broken entries skipped" else "Backup restored") { d }
             true
         } catch (e: Exception) {
             false

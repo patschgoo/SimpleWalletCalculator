@@ -165,7 +165,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     val savingsTotal: Cents get() = data.accounts.sumOf { savingsOf(it.id) }
 
     val openPlanned: List<Planned> get() = data.planned.filter { !it.done }
-    val openOwed: List<Owed> get() = data.owed.filter { !it.done }
+    /** Open money owed, leaving out lends dated in the future (the money hasn't left yet). */
+    val openOwed: List<Owed> get() = data.owed.filter { o -> !o.done && !(o.lent && scheduled.any { it.sourceId == o.id && it.kind == TxKind.LEND }) }
     val openPlannedCents: Cents get() = openPlanned.sumOf { it.amountCents }
     val openOwedCents: Cents get() = openOwed.sumOf { it.amountCents }
 
@@ -187,7 +188,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     fun stillDueThisMonth(): Cents {
         val end = YearMonth.from(today).atEndOfMonth()
         var sum = 0L
-        for (r in data.recurring.filter { !it.income }) {
+        // Payments from locked accounts don't come out of spendable money (in travel mode everything is spendable).
+        fun counts(accountId: String) = data.settings.travelMode || account(accountId)?.locked != true
+        for (r in data.recurring.filter { !it.income && counts(it.accountId) }) {
             var next = r.nextDate
             var guard = 0
             while (!next.isAfter(end) && guard < 400) {
@@ -195,9 +198,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
                 next = Recur.after(r, next); guard++
             }
         }
-        sum += openPlanned.filter { it.date == null || !it.date.isAfter(end) }.sumOf { it.amountCents }
+        sum += openPlanned.filter { (it.date == null || !it.date.isAfter(end)) && counts(it.accountId) }.sumOf { it.amountCents }
         // Entries you dated later this month are held back too.
-        sum += scheduled.filter { !it.date.isAfter(end) && it.kind in listOf(TxKind.OUT, TxKind.BILL, TxKind.LEND) && account(it.accountId)?.locked != true }.sumOf { it.amountCents }
+        sum += scheduled.filter { !it.date.isAfter(end) && it.kind in listOf(TxKind.OUT, TxKind.BILL, TxKind.LEND) && counts(it.accountId) }.sumOf { it.amountCents }
         return sum
     }
 
@@ -272,8 +275,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         for (t in txs) {
             if (t.kind == TxKind.SAVE && account(t.accountId)?.savings == SavingsMode.PART) s += t.amountCents
             if (t.kind == TxKind.MOVE) {
-                val from = account(t.accountId)?.savings == SavingsMode.WHOLE
-                val to = account(t.toAccountId)?.savings == SavingsMode.WHOLE
+                fun saving(a: Account?) = a != null && (a.savings == SavingsMode.WHOLE || a.kind == AccountKind.DEPOT || (a.locked && a.kind != AccountKind.CARD))
+                val from = saving(account(t.accountId))
+                val to = saving(account(t.toAccountId))
                 if (to && !from) s += t.amountCents
                 if (from && !to) s -= t.amountCents
             }

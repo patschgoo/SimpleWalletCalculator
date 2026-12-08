@@ -87,14 +87,14 @@ class ReviewTest {
         d = Ops.setBalance(d, "k2", 100_000, LocalDate.of(2026, 11, 1))
         val w = Ops.pendingWrapUp(d, day)!!
         assertEquals(0L, w.canPutAside)
-        // Into an everyday + savings account it works, dated in the month it belongs to.
+        // Into an everyday + savings account it works, dated today (never back-dated into the closed month).
         var d2 = base().copy(lastSeenMonth = "2026-11")
         d2 = Ops.setBalance(d2, "k1", 100_000, LocalDate.of(2026, 11, 1))
         val w2 = Ops.pendingWrapUp(d2, day)!!
         assertTrue(w2.canPutAside > 0)
         d2 = Ops.applyWrapUp(d2, w2, day)
         assertEquals(w2.canPutAside, Ledger(d2).savingsTotal)
-        assertEquals(w2.canPutAside, Ledger(d2).monthStats(YearMonth.of(2026, 11)).savedCents)
+        assertEquals(w2.canPutAside, Ledger(d2).monthStats(YearMonth.from(day)).savedCents)
         assertTrue(Ops.pendingWrapUp(d2, day) == null)
     }
 

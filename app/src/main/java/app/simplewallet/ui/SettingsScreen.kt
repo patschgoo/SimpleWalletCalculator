@@ -52,7 +52,13 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var pendingImport by remember { mutableStateOf<String?>(null) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val text = try { ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } } catch (e: Exception) { null }
+            val text = try { ctx.contentResolver.openInputStream(uri)?.use { input ->
+                    // A real backup is far smaller; a huge file is refused instead of freezing the phone.
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(64 * 1024)
+                    while (out.size() <= 20_000_000) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                    if (out.size() > 20_000_000) null else out.toString("UTF-8")
+                } } catch (e: Exception) { null }
             if (text == null) vm.showToast("Couldn't read that file") else pendingImport = text
         }
     }

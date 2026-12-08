@@ -10,16 +10,18 @@ object Recognition {
     private val WORDS: Map<String, String> = mapOf(
         "groc" to "lidl aldi rewe edeka netto penny kaufland norma globus tegut marktkauf famila combi nahkauf denns alnatura bioladen biomarkt billa hofer migros coop flink gorillas getir picnic knuspr supermarkt einkauf einkaufen lebensmittel wocheneinkauf markt wochenmarkt obst gemuese milch brot getraenke getraenkemarkt trinkgut grocery groceries supermarket food tesco sainsbury asda waitrose walmart costco",
         "eat" to "doener doner kebab doenerbude restaurant pizza pizzeria pasta burger mcdonalds mcd mces bk burgerking kfc subway dominos vapiano nordsee sushi asia thai inder italiener grieche imbiss pommes currywurst essen mittag mittagessen abendessen fruehstueck brunch mensa kantine cafe kaffee coffee starbucks tchibo cafeteria baecker baeckerei backshop kamps bakery eis eisdiele bubble lieferando wolt ubereats deliveroo takeaway lunch dinner breakfast kneipe bier cocktail drinks",
-        "fuel" to "tanken tanke tankstelle getankt aral shell esso jet totalenergies omv avia agip eni hem westfalen benzin diesel sprit e10 e5 adblue fuel petrol ladesaeule ionity enbw tesla supercharger charging carwash waschanlage autowaesche",
-        "shop" to "amazon amzn ebay otto temu shein aliexpress wish kleinanzeigen vinted mediamarkt saturn cyberport alternate notebooksbilliger galaxus apple applestore conrad tedi action thalia hugendubel douglas flaconi tkmaxx kik woolworth butlers paypal klarna online bestellt bestellung paket order shopping kauf gekauft",
+        "fuel" to "tanken tanke tankstelle getankt aral shell esso jet totalenergies omv avia agip eni westfalen benzin diesel sprit e10 e5 adblue fuel petrol ladesaeule ionity enbw tesla supercharger charging carwash waschanlage autowaesche",
+        "shop" to "amazon amzn ebay temu shein aliexpress kleinanzeigen vinted mediamarkt saturn cyberport alternate notebooksbilliger galaxus applestore conrad tedi thalia hugendubel douglas flaconi tkmaxx kik woolworth butlers paypal klarna bestellt bestellung paket order shopping kauf gekauft",
         "clothes" to "zalando aboutyou zara h&m c&a uniqlo nike adidas puma snipes footlocker deichmann asos bershka pullandbear esprit jackjones tommy hollister kleidung hose jeans shirt tshirt pulli pullover hoodie jacke mantel schuhe sneaker kleid socken unterwaesche clothes shoes jacket",
-        "games" to "steam playstation psn ps5 ps4 xbox gamepass nintendo switch eshop epic epicgames eneba instantgaming mmoga g2a riot valorant fortnite vbucks robux roblox minecraft ingame lootbox battlepass spiel spiele game games gaming gamestop",
+        "games" to "steam playstation psn ps5 ps4 xbox gamepass nintendo switch eshop epicgames eneba instantgaming mmoga g2a riot valorant fortnite vbucks robux roblox minecraft ingame lootbox battlepass spiel spiele game games gaming gamestop",
         "subs" to "netflix spotify disney disneyplus abo abos abonnement subscription prime primevideo dazn wow skyticket sky youtube ytpremium applemusic icloud googleone chatgpt openai claude patreon twitch crunchyroll paramount joyn rtl audible kindle",
         "family" to "mama papa mutter vater eltern oma opa bruder schwester tante onkel cousin familie family mum mom dad parents grandma grandpa geschenk geschenke geburtstag weihnachten gift present birthday",
         "home" to "miete nebenkosten ikea jysk poco xxxlutz moemax obi hornbach bauhaus toom hagebau baumarkt strom stadtwerke vattenfall eon wasser heizung internet vodafone telekom o2 1und1 rundfunk gez moebel wohnung haushalt putzmittel furniture hardware",
         "health" to "apotheke docmorris shopapotheke arzt aerztin zahnarzt praxis krankenhaus physio optiker fielmann apollo brille kontaktlinsen dm rossmann budni drogerie medikament medizin tabletten pharmacy doctor dentist medicine gym fitness mcfit fitx cleverfit urbansportsclub",
-        "other" to "kino cinema cinemaxx uci theater konzert eventim ticketmaster friseur frisoer haircut barber parken parkhaus parking bahn db deutschebahn flixbus flixtrain bvg mvv hvv deutschlandticket ticket fahrkarte bus taxi uber bolt freenow lime sixt miles bussgeld post dhl hermes porto spende donation"
+        "other" to "kino cinema cinemaxx uci theater konzert eventim ticketmaster friseur frisoer haircut barber parken parkhaus parking bahn db deutschebahn flixbus flixtrain bvg mvv hvv deutschlandticket ticket fahrkarte bus taxi uber bolt freenow lime sixt bussgeld post dhl hermes porto spende donation"
     )
+
+    private val PROVIDERS = setOf("paypal", "klarna")
 
     private val BANKS = listOf("sparkasse", "volksbank", "raiffeisen", "postbank", "commerzbank", "deutschebank", "ing", "dkb", "comdirect", "n26", "ueberweisung", "dauerauftrag", "sparplan", "sparen")
 
@@ -43,18 +45,23 @@ object Recognition {
         val words = parts.zipWithNext { a, b -> a + b } + parts
         learned[n]?.let { if (it in validIds) return Guess(it, text.trim(), true) }
         for (w in words) learned[w]?.let { if (it in validIds) return Guess(it, w, true) }
+        // Payment services (PayPal, Klarna) only decide when nothing else in the text does.
+        var provider: Guess? = null
         for (w in words) for ((k, cat) in LIST) {
             if (cat !in validIds) continue
-            if (w == k || (k.contains('&') && n.contains(k))) return Guess(cat, w, false)
+            if (w == k) {
+                if (k in PROVIDERS) { if (provider == null) provider = Guess(cat, w, false) }
+                else return Guess(cat, w, false)
+            }
         }
         // Bank names and transfers say nothing about what the money was for.
         if (parts.any { p -> BANKS.any { b -> if (b.length < 5) p == b else p.startsWith(b) } }) return null
         // Word starts ("getankt", "tankstelle") only for longer words, so short words don't swallow others.
         for (w in words) for ((k, cat) in LIST) {
             if (cat !in validIds) continue
-            if (k.length >= 5 && w.startsWith(k)) return Guess(cat, w, false)
+            if (k.length >= 5 && k !in PROVIDERS && w.startsWith(k)) return Guess(cat, w, false)
         }
-        return null
+        return provider
     }
 
     /** Built-in guess only, ignoring what was learned. */

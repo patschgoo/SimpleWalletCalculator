@@ -129,7 +129,9 @@ data class Planned(
     val amountCents: Cents,
     val date: LocalDate? = null,
     val accountId: String,
-    val done: Boolean = false
+    val done: Boolean = false,
+    /** Set for a planned purchase: paying it books spending in this category instead of a bill. */
+    val categoryId: String? = null
 )
 
 /** Money someone owes you, or money you expect (tax refund). */
