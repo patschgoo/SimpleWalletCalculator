@@ -110,19 +110,14 @@ internal class Form {
     var rateAsk by mutableStateOf(false)
 }
 
-/** Whether this entry can be typed in another currency (Settings decide which kinds). */
+/** Whether this entry can be typed in another currency (tap the currency sign by the amount). */
 private fun Form.fxAllowed(e: Entry, d: WalletData): Boolean {
     if (e !is Entry.New && e !is Entry.Edit) return false
     val l = Ledger(d)
     val acctForeign = l.curOf(l.account(acct)) != null || (kind == TxKind.MOVE && l.curOf(l.account(to)) != null)
     val kept = e is Entry.Edit && foreign != null
-    val s = d.settings
-    return acctForeign || kept || when (kind) {
-        TxKind.OUT, TxKind.IN -> s.multiCurrency
-        TxKind.LEND -> s.multiCurrency && s.fxLent
-        TxKind.MOVE -> s.multiCurrency && s.fxMove
-        else -> false
-    }
+    // The € sign by the amount can always be tapped for these; Settings only shape the quick choices.
+    return acctForeign || kept || kind in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE, TxKind.LEND)
 }
 
 /** The other currency the amount is typed in, if any. */
@@ -323,10 +318,18 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         val shownAmount = if (f.amount.isEmpty()) "0" else inputDisplay(f.amount)
         val bigSize = fitSize(shownAmount, 56.sp, 7)
         val cur = foreignCur ?: sheetCur ?: Money.currency
+        // Tap the currency sign to type the amount in another currency (chips open underneath).
+        val canPick = f.fxAllowed(e, d)
+        val symMod = if (canPick) Modifier.touch48().clip(RoundedCornerShape(10.dp))
+            .background(if (foreignCur != null || f.pickCurrency) p.accSoft else p.surface2)
+            .tap { f.pickCurrency = !f.pickCurrency }.semanticsLabel(tr("Change currency")).padding(horizontal = 8.dp, vertical = 2.dp)
+            else Modifier
+        val symColor = if (canPick && (foreignCur != null || f.pickCurrency)) p.acc else p.muted
+        val symText = cur.symbol + if (canPick) (if (f.pickCurrency) " ▴" else " ▾") else ""
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (cur.before) Text(cur.symbol, style = num((bigSize.value / 2).sp, FontWeight.Medium, p.muted), modifier = Modifier.alignByBaseline())
+            if (cur.before) Text(symText, style = num((bigSize.value / 2).sp, FontWeight.Medium, symColor), modifier = Modifier.alignByBaseline().then(symMod))
             Text(shownAmount, style = num(bigSize, FontWeight.SemiBold, if (f.kind == TxKind.IN) p.moneyIn else p.text), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
-            if (!cur.before) Text(cur.symbol, style = num((bigSize.value / 2).sp, FontWeight.Medium, p.muted), modifier = Modifier.alignByBaseline())
+            if (!cur.before) Text(symText, style = num((bigSize.value / 2).sp, FontWeight.Medium, symColor), modifier = Modifier.alignByBaseline().then(symMod))
         }
         if (hint != null) Text(hint, color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
         if (e is Entry.SetBalance || (editTx != null && (editTx.kind == TxKind.ADJ || editTx.kind == TxKind.SAVE))) {
@@ -335,75 +338,97 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         }
     }
 
-    // ---- another currency: typed there, booked in the main currency ----
+    // ---- another currency: picked with the currency sign, booked in the main currency ----
     val favs = if (d.settings.multiCurrency) d.settings.currencies else emptySet()
     val acctCurs = listOfNotNull(l.curOf(l.account(f.acct)), if (f.kind == TxKind.MOVE) l.curOf(l.account(f.to)) else null)
-    val others = app.simplewallet.core.Currency.ALL.filter { (it.code in favs || it.code in acctCurs || it.code == f.foreign) && it.code != Money.currency.code }
-    // A new spend or income starts light: currency, note, date, accounts and the split sit behind "More".
+    val lastCur = d.settings.lastForeign
+    val others = app.simplewallet.core.Currency.ALL.filter { (it.code in favs || it.code in acctCurs || it.code == f.foreign || it.code == lastCur) && it.code != Money.currency.code }
+    // A new spend or income starts light: note, date, accounts and the split sit behind "More".
     val folded = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && !d.settings.plusMoreOpen
-    if (!folded && f.fxAllowed(e, d) && (others.isNotEmpty() || foreignCur != null)) {
+    var allCurs by remember { mutableStateOf(false) }
+    var rateOpen by remember { mutableStateOf(false) }
+    // "Get live rate" saves the rate: use it here too once it arrives.
+    val savedRate = f.foreign?.let { d.settings.rates[it] }
+    LaunchedEffect(savedRate) { if (savedRate != null && f.rate.isBlank() && f.bank.isBlank()) { f.rate = rateText(if (f.flip) 1.0 / savedRate else savedRate) } }
+    if (f.fxAllowed(e, d)) {
         val main = Money.currency
         val shown = foreignCur ?: main
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Pill(curLabel(shown) + if (f.pickCurrency) " ▴" else " ▾", foreignCur != null) { f.pickCurrency = !f.pickCurrency }
+        fun pickCur(code: String) {
+            f.foreign = if (code == main.code) null else code
+            f.rate = d.settings.rates[code]?.let { rateText(it) } ?: ""
+            f.flip = false; f.bank = ""; f.autoSet = false
+            f.pickCurrency = false
         }
         if (f.pickCurrency) {
-            val last = d.settings.lastForeign?.takeIf { it != main.code }
+            val last = lastCur?.takeIf { it != main.code }
             val order = listOf(main) + others.filter { it.code in acctCurs } + others.filter { it.code == last && it.code !in acctCurs } + others.filter { it.code != last && it.code !in acctCurs }
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                order.forEach { c ->
-                    Pill(curLabel(c), shown.code == c.code) {
-                        f.foreign = if (c.code == main.code) null else c.code
-                        f.rate = d.settings.rates[c.code]?.let { rateText(it) } ?: ""
-                        f.flip = false; f.bank = ""; f.autoSet = false
-                        f.pickCurrency = false
-                    }
-                }
+                order.forEach { c -> Pill(curLabel(c), shown.code == c.code) { pickCur(c.code) } }
+                Pill(tr("More…"), false) { allCurs = true }
             }
         }
+        if (allCurs) CurrencyListDialog(tr("Currency"), setOf(shown.code), multi = false, first = order0(main.code, acctCurs, lastCur, favs),
+            onPick = { c -> pickCur(c); allCurs = false }, onClose = { allCurs = false })
         if (typedShown) Text(tr("Same as the shown currency · no rate needed"), color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         if (foreignCur != null && !typedShown) {
             val code = foreignCur.code
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text((if (f.flip) Money.withSymbol("1", foreignCur) else Money.withSymbol("1")) + " =", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                InputField(f.rate, { v -> f.rate = v.filter { it.isDigit() || it == ',' || it == '.' }; f.bank = "" }, tr("Rate, e.g. 1,08"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface)
-                Text(if (f.flip) main.symbol else foreignCur.symbol, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                // Type the rate the other way round (1 $ = 0,93 €).
-                Box(Modifier.semanticsLabel(tr("Flip rate"))) {
-                    Pill("⇄", f.flip) { f.rate = Money.parseRate(f.rate)?.let { rateText(1.0 / it) } ?: f.rate; f.flip = !f.flip }
-                }
-                // One-time: today's rate for this currency, also when live rates are off.
-                Pill(tr("Live"), false) {
-                    vm.updateRatesNow(code) { got -> got?.get(code)?.let { r -> if (f.foreign == code) { f.rate = rateText(if (f.flip) 1.0 / r else r); f.bank = "" } } }
-                }
-            }
-            if (f.kind != TxKind.ADJ && f.kind != TxKind.SAVE) {
-                val bankLabel = when (f.kind) {
-                    TxKind.IN, TxKind.REPAY -> tr("Bank credited")
-                    TxKind.MOVE -> if (l.curOf(l.account(f.acct)) == null) tr("Taken from %1\$s", l.account(f.acct)?.name ?: "") else tr("Arrived in %1\$s", l.account(f.to)?.name ?: "")
-                    else -> tr("Bank charged")
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(bankLabel, color = p.muted, fontSize = 13.sp, maxLines = 2, modifier = Modifier.widthIn(max = 120.dp))
-                    InputField(f.bank, { v -> f.bank = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("optional"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface)
-                    Text(main.symbol, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                }
-            }
             val (_, fxNow) = f.convert(e, d)
             val typed = Money.parse(f.amount)
-            // No rate yet: say so plainly; saving waits until there is one (or the bank amount).
-            if (f.effRate() == null && f.bankCents() == null) NoRateNote(vm, code) { f.rateAsk = true }
-            if (f.rateAsk) RateDialog(vm, code) { r -> f.rateAsk = false; r?.let { f.rate = rateText(if (f.flip) 1.0 / it else it) } }
-            if (f.effRate() != null || f.bankCents() != null) Text(
-                when {
-                    f.bankCents() != null && fxNow != null && typed != null -> tr("Rate worked out: %1\$s = %2\$s · booked %3\$s", Money.withSymbol("1"), rateText(fxNow.rate) + "\u00A0" + foreignCur.symbol, Money.format(amt ?: 0))
-                    amt != null && amt != 0L -> tr("≈ %1\$s, booked in %2\$s", Money.format(amt), main.code) +
-                        (fxNow?.feeCents?.takeIf { it > 0 }?.let { tr(" · incl. %1\$s card fee", Money.format(it)) } ?: "") +
-                        (d.settings.ratesFetched?.takeIf { d.settings.rates[code]?.let { r -> f.effRate()?.let { kotlin.math.abs(it - r) < 1e-6 } } == true }?.let { tr(" · rate from %1\$s", fetchedText(it)) } ?: "")
-                    else -> tr("Type the rate once: it's remembered for next time.")
-                },
-                color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
-            )
+            val hasRate = f.effRate() != null || f.bankCents() != null
+            // One line under the amount: what it comes to and the rate. Tap it to change the rate or type what the bank took.
+            if (hasRate) {
+                val r = fxNow?.rate ?: f.effRate()
+                val line = listOfNotNull(
+                    if (amt != null && amt != 0L) "≈ " + Money.format(amt) else null,
+                    r?.let { Money.withSymbol("1") + " = " + rateText(it) + "\u00A0" + foreignCur.symbol },
+                    fxNow?.feeCents?.takeIf { it > 0 }?.let { tr("incl. %1\$s card fee", Money.format(it)) }
+                ).joinToString(" · ")
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tap { rateOpen = !rateOpen }.padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Text(line, color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    Text("  " + if (rateOpen) tr("done") else tr("change"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (rateOpen || !hasRate) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text((if (f.flip) Money.withSymbol("1", foreignCur) else Money.withSymbol("1")) + " =", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    InputField(f.rate, { v -> f.rate = v.filter { it.isDigit() || it == ',' || it == '.' }; f.bank = "" }, tr("Rate, e.g. 1,08"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface)
+                    Text(if (f.flip) main.symbol else foreignCur.symbol, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    // Type the rate the other way round (1 $ = 0,93 €).
+                    Box(Modifier.semanticsLabel(tr("Flip rate"))) {
+                        Pill("⇄", f.flip) { f.rate = Money.parseRate(f.rate)?.let { rateText(1.0 / it) } ?: f.rate; f.flip = !f.flip }
+                    }
+                    // One-time: today's rate for this currency, also when live rates are off.
+                    Pill(tr("Live"), false) {
+                        vm.updateRatesNow(code) { got -> got?.get(code)?.let { r -> if (f.foreign == code) { f.rate = rateText(if (f.flip) 1.0 / r else r); f.bank = "" } } }
+                    }
+                }
+                if (f.kind != TxKind.ADJ && f.kind != TxKind.SAVE) {
+                    val bankLabel = when (f.kind) {
+                        TxKind.IN, TxKind.REPAY -> tr("Bank credited")
+                        TxKind.MOVE -> if (l.curOf(l.account(f.acct)) == null) tr("Taken from %1\$s", l.account(f.acct)?.name ?: "") else tr("Arrived in %1\$s", l.account(f.to)?.name ?: "")
+                        else -> tr("Bank charged")
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(bankLabel, color = p.muted, fontSize = 13.sp, maxLines = 2, modifier = Modifier.widthIn(max = 120.dp))
+                        InputField(f.bank, { v -> f.bank = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("optional"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface)
+                        Text(main.symbol, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+                // No rate yet: say so plainly; saving waits until there is one (or the bank amount).
+                if (f.effRate() == null && f.bankCents() == null) NoRateNote(vm, code) { f.rateAsk = true }
+                if (f.rateAsk) RateDialog(vm, code) { r -> f.rateAsk = false; r?.let { f.rate = rateText(if (f.flip) 1.0 / it else it) } }
+                if (f.effRate() != null || f.bankCents() != null) Text(
+                    when {
+                        f.bankCents() != null && fxNow != null && typed != null -> tr("Rate worked out: %1\$s = %2\$s · booked %3\$s", Money.withSymbol("1"), rateText(fxNow.rate) + "\u00A0" + foreignCur.symbol, Money.format(amt ?: 0))
+                        amt != null && amt != 0L -> tr("≈ %1\$s, booked in %2\$s", Money.format(amt), main.code) +
+                            (fxNow?.feeCents?.takeIf { it > 0 }?.let { tr(" · incl. %1\$s card fee", Money.format(it)) } ?: "") +
+                            (d.settings.ratesFetched?.takeIf { d.settings.rates[code]?.let { r -> f.effRate()?.let { kotlin.math.abs(it - r) < 1e-6 } } == true }?.let { tr(" · rate from %1\$s", fetchedText(it)) } ?: "")
+                        else -> tr("Type the rate once: it's remembered for next time.")
+                    },
+                    color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 
@@ -466,7 +491,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             Column(Modifier.weight(1f)) {
                 if (!open) Text(listOfNotNull((if (f.kind == TxKind.IN) tr("To") else tr("From")) + " " + acctName, whenText, foreignCur?.code, f.note.trim().takeIf { it.isNotEmpty() }).joinToString(" · "),
                     color = p.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text(if (open) tr("Fewer options") else tr("currency, note, date, split…"), color = p.muted, fontSize = 12.sp)
+                Text(if (open) tr("Fewer options") else tr("note, date, account, split…"), color = p.muted, fontSize = 12.sp)
             }
             Text(if (open) tr("Less ▴") else tr("More ▾"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -781,3 +806,7 @@ fun inputDisplay(raw: String): String {
     val grouped = whole.reversed().chunked(3).joinToString(if (c.group == ' ') "\u00A0" else c.group.toString()).reversed()
     return (if (neg) "−" else "") + grouped + dec
 }
+
+/** Quick currencies first in the full list: main, the accounts' own, last used, favourites. */
+private fun order0(main: String, acct: List<String>, last: String?, favs: Set<String>): List<String> =
+    (listOf(main) + acct + listOfNotNull(last) + favs.sorted()).distinct()

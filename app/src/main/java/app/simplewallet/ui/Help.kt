@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
 /** The three tour cards: icon, title, text (English; tr() gives the German). */
 private val TOUR = listOf(
     Triple("cash", "The big number is yours to spend", "It's what's left of your budget this month. It goes down each time you add spending."),
-    Triple("plus", "Add everything with +", "Spending, money you received, moving money between accounts. Type “Lidl” and the category picks itself."),
+    Triple("plus", "Add everything with +", "Spending, money you received, moving money between accounts. Type “Lidl” and the category picks itself. Tap € for another currency."),
     Triple("bank", "All your money is in Money", "Accounts, savings, cash, cards and what people owe you. Questions later? Tap ? in Settings.")
 )
 
@@ -101,7 +101,7 @@ private val FAQ = listOf(
     "Where is my data? Who can see it?" to "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”.",
     "What's the difference between planned and recurring?" to "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring & income”.",
     "How does saving inside an account work?" to "An everyday account can hold a saved part. It counts in your money but not in what you can spend. A savings account is saved as a whole.",
-    "How do I use another currency?" to "Settings › “Currency”: turn on “Other currencies on +” and pick them under “On +” › “Edit”. The app converts with the saved or a live rate.",
+    "How do I use another currency?" to "On +, tap the € sign next to the amount and pick a currency (“More…” shows all). The line under the amount shows what it comes to in your main currency: tap it to change the rate. An account kept in another currency (Money › the account › “Currency”) switches by itself. Your favourites for the quick choices: Settings › “Currency”.",
     "How do I back up my data?" to "Settings › “Backup” › “Back up” saves a file, usually to Downloads. The app also makes safety copies on the phone by itself.",
     "How do I count my cash?" to "In Money, tap your cash and then “Count my cash”. Saving the count sets your cash to what you counted.",
     "How do I pause a subscription?" to "Open it in Money › “Recurring & income” and tap “Pause”. “Skip next” leaves out just one payment.",
