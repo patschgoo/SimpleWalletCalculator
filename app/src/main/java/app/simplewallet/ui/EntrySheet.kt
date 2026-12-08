@@ -224,7 +224,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                                 .clip(RoundedCornerShape(13.dp)).background(if (c != null) col.copy(alpha = if (p.dark) 0.2f else 0.13f) else p.surface2), contentAlignment = Alignment.Center) {
                                 LineIcon(c?.icon ?: "grid", col, 21.dp)
                             }
-                            Text(c?.name ?: "More", color = if (on) p.text else p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // Up to two lines, and every tile keeps room for two, so all tiles are the same height.
+                            Text(c?.name ?: "More", color = if (on) p.text else p.muted, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         }
                     }
                     repeat(4 - rowIds.size) { Box(Modifier.weight(1f)) }
@@ -349,7 +350,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         Text("Hide number pad to see all options", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
     if (!imeOpen && !f.keypad) SoftButton("Show number pad", Modifier.fillMaxWidth(), bg = p.surface) { f.keypad = true }
-    if (!imeOpen && f.keypad) Column(Modifier.fillMaxWidth().height(224.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Shorter keys on short phones, so the first row of categories stays in view.
+    val padHeight = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 720) 180.dp else 224.dp
+    if (!imeOpen && f.keypad) Column(Modifier.fillMaxWidth().height(padHeight), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'), listOf(',', '0', '<')).forEach { row ->
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { k ->

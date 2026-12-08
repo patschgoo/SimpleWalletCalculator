@@ -126,7 +126,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         // ---- Recent ----
         block {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Recent", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (filtered.size > 5 && !ui.showAllRecent) TextButtonSmall("See all") { ui.showAllRecent = true }
             }
@@ -134,8 +134,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (ui.showAllRecent) block {
             InputField(ui.query, { ui.query = it }, "Search, e.g. Amazon or Fuel", icon = "search")
         }
-        if (shown.isEmpty()) block {
-            Card {
+        if (shown.isEmpty()) item {
+            Card(Modifier.padding(top = 4.dp)) {
                 Text(
                     when {
                         d.txs.isEmpty() -> "Nothing yet. Tap + to log what you spend."
@@ -152,7 +152,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val top = if (i == 0) 20.dp else 0.dp
             val bottom = if (i == shown.lastIndex && !(footer && shown.isNotEmpty())) 20.dp else 0.dp
             Box(
-                Modifier.padding(top = if (i == 0) 16.dp else 0.dp)
+                Modifier.padding(top = if (i == 0) 4.dp else 0.dp)
                     .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
                     .background(p.surface).padding(horizontal = 16.dp)
             ) {

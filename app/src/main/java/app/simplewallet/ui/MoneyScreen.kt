@@ -302,15 +302,15 @@ private fun ItemRow(
         }
     }
     if (tick) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(44.dp).clip(CircleShape).tap(onButton).semanticsLabel(if (done) "Mark $name as not done" else "$button: $name"), contentAlignment = Alignment.Center) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(48.dp).clip(CircleShape).tap(onButton).semanticsLabel(if (done) "Mark $name as not done" else "$button: $name"), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier.size(26.dp).clip(CircleShape).background(if (done) p.acc else Color.Transparent)
                         .then(if (done) Modifier else Modifier.border(2.dp, if (p.dark) p.dash else Color(0xFF9AA1AD), CircleShape)),
                     contentAlignment = Alignment.Center
                 ) { if (done) LineIcon("check", p.accInk, 16.dp) }
             }
-            text(Modifier.weight(1f).padding(top = 6.dp))
+            text(Modifier.weight(1f))
             eye()
         }
     } else {
