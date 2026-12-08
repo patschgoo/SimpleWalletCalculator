@@ -143,7 +143,7 @@ fun FitText(text: String, color: Color, fontSize: TextUnit, fontWeight: FontWeig
         val fits = !bounded || width(scale) <= maxW
         val fs = fontSize * scale
         Text(text, color = color, fontSize = fs, fontWeight = fontWeight, textAlign = textAlign,
-            maxLines = if (fits) 1 else 2, softWrap = !fits, overflow = TextOverflow.Ellipsis, lineHeight = fs * 1.15f)
+            maxLines = if (fits) 1 else 2, softWrap = !fits, overflow = TextOverflow.Ellipsis, lineHeight = if (fits) TextUnit.Unspecified else fs * 1.15f)
     }
 }
 
@@ -166,11 +166,15 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
             // Longest single word decides the minimum; measure the whole label on one line.
             measurer.measure(label, style, softWrap = false, maxLines = 1).size.width.toFloat() + 1f
         }
-        val fixed = with(density) { (8.dp + 4.dp * (n - 1) + 12.dp * n).toPx() }
+        val gapsPx = with(density) { (8.dp + 4.dp * (n - 1)).toPx() }
+        // When every label already fits on one line in equal pills, keep the equal look as it always was.
+        val equalArea = (constraints.maxWidth - gapsPx) / n - with(density) { 4.dp.toPx() }
+        val equal = widths.max() <= equalArea
+        val fixed = gapsPx + with(density) { (12.dp * n).toPx() }
         val avail = (constraints.maxWidth - fixed).coerceAtLeast(1f)
         val total = widths.sum().coerceAtLeast(1f)
-        val scale = if (total > avail) (avail * 0.97f / total).coerceAtLeast(0.72f) else 1f
-        val fits = total * scale <= avail + 0.5f
+        val scale = if (equal || total <= avail) 1f else (avail * 0.97f / total).coerceAtLeast(0.72f)
+        val fits = equal || total * scale <= avail + 0.5f
         val slack = ((avail - total * scale) / n).coerceAtLeast(0f)
         val fs = fontSize * scale
         val padPx = with(density) { 12.dp.toPx() }
@@ -181,7 +185,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
             options.forEachIndexed { i, (value, label) ->
                 val on = value == selected
                 Box(
-                    Modifier.weight(if (fits) widths[i] * scale + slack + padPx else 1f).heightIn(min = height)
+                    Modifier.weight(if (equal || !fits) 1f else widths[i] * scale + slack + padPx).heightIn(min = height)
                         .clip(RoundedCornerShape(9.dp))
                         .background(if (on) selBg else Color.Transparent)
                         .semantics { this.selected = on; role = Role.Tab }
@@ -189,9 +193,9 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
                     contentAlignment = Alignment.Center
                 ) {
                     Text(label, color = if (on) p.acc else p.muted, fontSize = fs, fontWeight = FontWeight.SemiBold,
-                        maxLines = if (fits) 1 else 2, softWrap = !fits, overflow = TextOverflow.Ellipsis,
+                        maxLines = if (fits) (if (equal) 2 else 1) else 2, softWrap = equal || !fits, overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center, lineHeight = fs * 1.15f,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+                        modifier = Modifier.padding(horizontal = if (equal) 2.dp else 6.dp, vertical = 4.dp))
                 }
             }
         }
