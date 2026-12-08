@@ -33,6 +33,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -124,7 +127,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Settings"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp).weight(1f))
             // (?) opens Help.
-            Box(Modifier.size(48.dp).tap { ui.page = Page.HELP }.semanticsLabel(tr("Help")), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).tap { ui.page = Page.HELP }.clearAndSetSemantics { contentDescription = tr("Help"); role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(32.dp).clip(CircleShape).border(1.5.dp, p.acc, CircleShape), contentAlignment = Alignment.Center) {
                     Text("?", color = p.acc, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }

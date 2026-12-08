@@ -6,104 +6,129 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.simplewallet.WalletViewModel
+import kotlinx.coroutines.launch
 
-/** The three tour cards: icon, title, text. */
+/** The three tour cards: icon, title, text (English; tr() gives the German). */
 private val TOUR = listOf(
-    Triple("cash", "The big number is what you can spend", "What's left this month after your budget, payments still due and savings."),
-    Triple("plus", "Tap + for everything", "Spending, money you received, moves between accounts. Type “Lidl” and the category is picked."),
-    Triple("bank", "Your accounts live in Money", "Balances, savings, cash, cards and what people owe you.")
+    Triple("cash", "The big number is yours to spend", "It's what's left of your budget this month. It goes down each time you add spending."),
+    Triple("plus", "Add everything with +", "Spending, money you received, moving money between accounts. Type “Lidl” and the category picks itself."),
+    Triple("bank", "All your money is in Money", "Accounts, savings, cash, cards and what people owe you. Questions later? Tap ? in Settings.")
 )
 
-/** Three swipe-free cards after setup: Skip top right, Next (Start on the last) at the bottom. */
+/** Three cards after setup that swipe, with Next (Start on the last). Skip top right, except on the last card. */
 @Composable
 fun TourScreen(onDone: () -> Unit) {
     val p = P
-    var step by remember { mutableStateOf(0) }
-    BackHandler { if (step > 0) step-- else onDone() }
+    val pager = rememberPagerState(pageCount = { TOUR.size })
+    val scope = rememberCoroutineScope()
+    val step = pager.currentPage
+    val last = step == TOUR.lastIndex
+    BackHandler { if (step > 0) scope.launch { pager.animateScrollToPage(step - 1) } else onDone() }
     Column(Modifier.fillMaxSize().background(p.bg).windowInsetsPadding(WindowInsets.safeDrawing).padding(20.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButtonSmall(tr("Skip"), p.acc, onDone)
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            if (!last) TextButtonSmall(tr("Skip"), p.acc, onDone)
         }
-        Spacer(Modifier.weight(1f))
-        val (icon, title, body) = TOUR[step]
-        Box(Modifier.align(Alignment.CenterHorizontally).size(96.dp).clip(CircleShape).background(p.accSoft), contentAlignment = Alignment.Center) {
-            LineIcon(icon, p.acc, 44.dp)
+        HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
+            val (icon, title, body) = TOUR[page]
+            // Scrolls on small phones or with large text, so nothing is cut off.
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Box(Modifier.size(96.dp).clip(CircleShape).background(p.accSoft).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+                    LineIcon(icon, p.acc, 44.dp)
+                }
+                Gap(28.dp)
+                Text(tr(title), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 30.sp,
+                    modifier = Modifier.fillMaxWidth().semantics { heading(); liveRegion = LiveRegionMode.Polite })
+                Gap(12.dp)
+                // A fixed minimum height, so the icon doesn't jump between cards.
+                Text(tr(body), color = p.muted, fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 22.sp, modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 8.dp))
+            }
         }
-        Gap(28.dp)
-        Text(tr(title), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 30.sp, modifier = Modifier.fillMaxWidth())
-        Gap(12.dp)
-        Text(tr(body), color = p.muted, fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 22.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
-        Spacer(Modifier.weight(1f))
-        Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp).clearAndSetSemantics { contentDescription = tr("Step %1\$s of %2\$s", step + 1, TOUR.size) },
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TOUR.indices.forEach { i -> Box(Modifier.size(if (i == step) 10.dp else 8.dp).clip(CircleShape).background(if (i == step) p.acc else p.line)) }
         }
         Gap(20.dp)
-        BigButton(if (step < TOUR.lastIndex) tr("Next") else tr("Start")) { if (step < TOUR.lastIndex) step++ else onDone() }
+        BigButton(if (!last) trAs("btn.next", "Next") else tr("Start")) { if (!last) scope.launch { pager.animateScrollToPage(step + 1) } else onDone() }
     }
 }
 
-/** Questions and answers; each opens with a tap. */
+/** Questions and answers (English; tr() gives the German). Each opens with a tap. */
 private val FAQ = listOf(
-    "What is “Money you can spend”?" to "What's left this month after your budget, payments still due and savings. Spend it freely.",
-    "How do I add money I received?" to "Tap +, pick Received, type the amount and pick the account it went to. A refund goes back to its category.",
-    "What's the difference between planned and recurring?" to "Planned is a one-time payment you know is coming. Recurring repeats by itself, like rent or Netflix, and lives in Money › Recurring.",
-    "How does saving inside an account work?" to "An everyday account can hold a saved part. It still counts in your totals but not in what you can spend. Savings accounts are saved as a whole.",
-    "How do I use another currency?" to "Settings › Currency: turn on other currencies on +, pick your favourites, and the app converts with a saved or live rate.",
-    "How do I back up my data?" to "Settings › Backup › Back up saves a file to Downloads. Safety copies are also made on the phone by themselves.",
-    "How do I count my cash?" to "Open your cash account and tap Count my cash. Saving the count sets your cash to it.",
-    "How do I pause a subscription?" to "Open it in Money › Recurring and tap Pause. Skip next leaves out just one payment."
+    "What is the big number on Home?" to "What you can still spend this month. With “Spend up to” it's your limit minus what you spent. With “Keep at least” it's your money minus what you keep and payments still due. Savings are never in it.",
+    "How do I add money I received?" to "Tap +, pick “Received”, type the amount and pick the account. For a refund, switch to “Refund” and pick the category: it lowers what you spent there.",
+    "How do I change or delete an entry?" to "Tap the entry, change it and save, or tap “Delete”. Right after, “Undo” brings it back.",
+    "How do I change my budget?" to "On Budget, tap the pencil on the top card. There you also switch between “Spend up to” and “Keep at least”.",
+    "I lent someone money. How do I add that?" to "Tap +, pick “Lent” and type the name. It isn't spending: you see it in Money until you get it back.",
+    "Where is my data? Who can see it?" to "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”.",
+    "What's the difference between planned and recurring?" to "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring & income”.",
+    "How does saving inside an account work?" to "An everyday account can hold a saved part. It counts in your money but not in what you can spend. A savings account is saved as a whole.",
+    "How do I use another currency?" to "Settings › “Currency”: turn on “Other currencies on +” and pick them under “On +” › “Edit”. The app converts with the saved or a live rate.",
+    "How do I back up my data?" to "Settings › “Backup” › “Back up” saves a file, usually to Downloads. The app also makes safety copies on the phone by itself.",
+    "How do I count my cash?" to "In Money, tap your cash and then “Count my cash”. Saving the count sets your cash to what you counted.",
+    "How do I pause a subscription?" to "Open it in Money › “Recurring & income” and tap “Pause”. “Skip next” leaves out just one payment.",
+    "How do I move to a new phone?" to "Settings › “Backup” › “Back up”, and put the file on the new phone. There, tap “Restore from a backup” on the first screen.",
+    "What is travel mode?" to "A switch in Money. While it's on, your savings count as spendable, with an optional trip budget. When you end it, the app says how much savings you used."
 )
 
 @Composable
 fun HelpScreen(vm: WalletViewModel, ui: Ui) {
     val p = P
-    var query by remember { mutableStateOf("") }
-    var open by remember { mutableStateOf<Int?>(0) }
+    var query by rememberSaveable { mutableStateOf("") }
+    // Open answers; while searching, a single match opens by itself.
+    var open by rememberSaveable { mutableStateOf(setOf(0)) }
     Column(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PageHeader(tr("Help")) { ui.page = null }
         InputField(query, { query = it }, tr("Search help"), icon = "search")
-        Card(onClick = { ui.page = null; ui.tourAgain = true }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Show the tour again"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                LineIcon("chevron", p.muted, 16.dp)
-            }
-        }
         val q = query.trim()
         val shown = FAQ.mapIndexed { i, (k, v) -> Triple(i, tr(k), tr(v)) }
             .filter { (_, k, v) -> q.isEmpty() || k.contains(q, ignoreCase = true) || v.contains(q, ignoreCase = true) }
         if (shown.isEmpty()) Text(tr("Nothing found. Try another word."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
         shown.forEach { (i, k, v) ->
-            val isOpen = open == i || q.isNotEmpty()
-            Card(onClick = { open = if (open == i) null else i }) {
+            val isOpen = i in open || (q.isNotEmpty() && shown.size == 1)
+            val state = if (isOpen) tr("Expanded") else tr("Collapsed")
+            Card(Modifier.semantics { role = Role.Button; stateDescription = state }, onClick = { open = if (i in open) open - i else open + i }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(k, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     LineIcon(if (isOpen) "up" else "down", p.muted, 16.dp)
@@ -112,6 +137,14 @@ fun HelpScreen(vm: WalletViewModel, ui: Ui) {
                     Gap(6.dp)
                     Text(v, color = p.muted, fontSize = 14.sp, lineHeight = 20.sp)
                 }
+            }
+        }
+        // After the questions; the replayed tour comes back here.
+        Card(Modifier.semantics { role = Role.Button }, onClick = { ui.tourAgain = true }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LineIcon("sparkle", p.acc, 20.dp)
+                Text(tr("Show the tour again"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                LineIcon("chevron", p.muted, 16.dp)
             }
         }
     }

@@ -155,7 +155,8 @@ fun WalletApp(vm: WalletViewModel) {
     val d = vm.data
     // Setup just finished: now is the time to ask about notifications (not on top of the first screen).
     val actx = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.LaunchedEffect(d.settings.setupDone) { if (d.settings.setupDone) (actx as? app.simplewallet.MainActivity)?.reminders() }
+    // After setup and the tour, so the notification question never pops up over a tour card.
+    androidx.compose.runtime.LaunchedEffect(d.settings.setupDone && d.settings.tourSeen) { if (d.settings.setupDone && d.settings.tourSeen) (actx as? app.simplewallet.MainActivity)?.reminders() }
     // Every amount in the app is shown in the chosen currency.
     Money.currency = app.simplewallet.core.Currency.of(d.settings.currency)
     if (Tr.lang != d.settings.language) Tr.lang = d.settings.language
