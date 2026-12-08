@@ -83,7 +83,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         if (!isNow) {
             Card {
-                Text(tr("%1\$s is closed · read only", monthName(month)), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("%1\$s is closed · read only", monthName(month)), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Gap(10.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Stat(tr("Spent"), fmt.small(st.spentCents), p.text, Modifier.weight(1f), 14.sp)
@@ -92,13 +92,13 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Gap(10.dp)
                 val diff = st.leftCents
-                Text(if (diff >= 0) tr("Stayed %1\$s under the limit", fmt.small(diff)) else tr("Went %1\$s over the limit", fmt.small(-diff)), color = if (diff >= 0) p.pos else p.over, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr("Uses today's limit. Recurring payments: %1\$s · Income: %2\$s", fmt.small(st.billsCents), fmt.small(st.incomeCents)), color = p.muted, fontSize = 12.sp)
+                EvenText(if (diff >= 0) tr("Stayed %1\$s under the limit", fmt.small(diff)) else tr("Went %1\$s over the limit", fmt.small(-diff)), color = if (diff >= 0) p.pos else p.over, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                EvenText(tr("Uses today's limit. Recurring payments: %1\$s · Income: %2\$s", fmt.small(st.billsCents), fmt.small(st.incomeCents)), color = p.muted, fontSize = 12.sp)
             }
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     val spent = st.byCategory.filter { it.spentCents > 0 }.sortedByDescending { it.spentCents }
-                    if (spent.isEmpty()) Text(tr("No spending logged in %1\$s.", monthName(month)), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
+                    if (spent.isEmpty()) EvenText(tr("No spending logged in %1\$s.", monthName(month)), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
                     spent.forEachIndexed { i, c ->
                         if (i > 0) Divider()
                         // Tap: the entries behind this row, for the month shown.
@@ -126,7 +126,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 .tap { ui.entry = Entry.Limit }.padding(18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (over) tr("Over budget by") else tr("Left this month"), color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                EvenText(if (over) tr("Over budget by") else tr("Left this month"), color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 IconButtonBox("pencil", tr("Change the limit"), bg = if (over) Color.Transparent else p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
             }
             val big = fmt.small(if (over) -st.leftCents else st.leftCents)

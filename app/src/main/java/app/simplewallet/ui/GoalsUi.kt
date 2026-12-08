@@ -89,7 +89,7 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
                         val where = if (g.monthly) (g.accountId?.let { id -> l.account(id)?.name?.let { n -> if (g.protect) tr("%1\$s · set aside when reached", n) else tr("%1\$s · resets each month", n) } } ?: tr("Resets each month")) else g.accountId?.let { id -> l.account(id)?.let { tr("Follows %1\$s", it.name) } ?: tr("Its account was removed") } ?: tr("Pot")
                         val pace = Goals.perMonth(l, g)?.let { tr("≈ %1\$s a month", fmt.inCur(it, cur)) } ?: if (have >= g.targetCents && g.targetCents > 0) tr("Reached") else null
                         Text(listOfNotNull(where, pace).joinToString(" · "), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Goals.potShort(l, g).takeIf { it > 0 }?.let { Text(tr("%1\$s of it was spent from your savings", fmt.inCur(it, cur)), color = p.muted, fontSize = 12.sp) }
+                        Goals.potShort(l, g).takeIf { it > 0 }?.let { EvenText(tr("%1\$s of it was spent from your savings", fmt.inCur(it, cur)), color = p.muted, fontSize = 12.sp) }
                         val canMove = !g.monthly && (g.accountId == null || l.account(g.accountId) != null)
                         if (canMove) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SmallButton(tr("+ Put in"), filled = true) { money = g to true }
@@ -142,7 +142,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
     var pickDate by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onClose) {
         DialogCard {
-            Text(if (g == null) tr("New goal") else tr("Edit goal"), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            EvenText(if (g == null) tr("New goal") else tr("Edit goal"), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Gap(14.dp)
             InputField(name, { name = it }, tr("Name, e.g. Japan trip"), bg = p.surface)
             Gap(10.dp)
@@ -178,7 +178,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
                 }
                 Gap(6.dp)
                 val an = monthAccts.firstOrNull { it.id == macct }?.name
-                Text(if (an == null) tr("Money put aside or moved to savings this month.") else tr("How much %1\$s grows this month.", an), color = p.muted, fontSize = 12.sp)
+                EvenText(if (an == null) tr("Money put aside or moved to savings this month.") else tr("How much %1\$s grows this month.", an), color = p.muted, fontSize = 12.sp)
                 if (Goals.canProtect(d, macct)) {
                     Gap(10.dp)
                     Row(Modifier.fillMaxWidth().tap { protect = !protect }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -239,9 +239,9 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
             InputField(amount, { amount = it }, tr("Amount") + " (" + app.simplewallet.core.Currency.of(cur ?: d.settings.currency).symbol + ")", numeric = true, bg = p.surface)
             Gap(8.dp)
             if (g.accountId == null) {
-                Text(if (putIn) tr("Saved and not in a goal yet: %1\$s", fmt.main(Goals.potRoom(l))) else tr("In this pot: %1\$s", fmt.main(g.potCents)), color = p.muted, fontSize = 12.sp)
+                EvenText(if (putIn) tr("Saved and not in a goal yet: %1\$s", fmt.main(Goals.potRoom(l))) else tr("In this pot: %1\$s", fmt.main(g.potCents)), color = p.muted, fontSize = 12.sp)
             } else {
-                Text(if (putIn) tr("From") else tr("To"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                EvenText(if (putIn) tr("From") else tr("To"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     others.forEach { a -> Pill(a.name, other == a.id) { other = a.id } }

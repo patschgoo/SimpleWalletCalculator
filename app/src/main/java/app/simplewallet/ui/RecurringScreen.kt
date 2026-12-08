@@ -93,7 +93,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 // The switch has its own row, so the total gets the full width and never wraps.
                 Segmented(listOf(false to tr("Month"), true to tr("Year")), yearly, { totalView = if (it) 1 else 0 })
                 Gap(12.dp)
-                Text(if (yearly) tr("Per year") else tr("Per month"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                EvenText(if (yearly) tr("Per year") else tr("Per month"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 val total = fmt.small(if (yearly) perMonth * 12 else perMonth)
                 Text(total, style = num(fitSize(total, 32.sp, 14), FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
                 Gap(6.dp)
@@ -103,7 +103,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
             RecurringTotalStyle.SPLIT -> Card(padding = 18.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (yearly) tr("Per year") else tr("Per month"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    EvenText(if (yearly) tr("Per year") else tr("Per month"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Box(Modifier.width(150.dp)) { Segmented(listOf(false to tr("Month"), true to tr("Year")), yearly, { totalView = if (it) 1 else 0 }) }
                 }
                 val total = fmt.small(if (yearly) perMonth * 12 else perMonth)
@@ -219,7 +219,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (paused) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 EvenText(tr("Paused"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr("Starts again %1\$s", dateText(r.nextDate, vm.today)), color = p.muted, fontSize = 13.sp)
+                EvenText(tr("Starts again %1\$s", dateText(r.nextDate, vm.today)), color = p.muted, fontSize = 13.sp)
             }
             TextButtonSmall(tr("Resume now"), p.acc) { vm.update(tr("%1\$s resumed", r.name)) { Ops.resumeRecurring(it, r.id, vm.today) } }
         }
@@ -261,7 +261,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         if (pausing) androidx.compose.material3.AlertDialog(
             onDismissRequest = { pausing = false },
-            title = { Text(tr("Pause %1\$s for", r.name)) },
+            title = { EvenText(tr("Pause %1\$s for", r.name)) },
             text = {
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 2, 3, 6, 12).forEach { m ->
@@ -331,7 +331,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         if (fcur != null && !f.oneTime && !f.income) {
             val typed = Money.parse(f.amount)
             val r = d.settings.rates[fcur]
-            Text(
+            EvenText(
                 if (typed != null && r != null) tr("≈ %1\$s now · converted at the rate of the day it's paid", Money.format(Math.round(typed / r))) else "",
                 color = p.muted, fontSize = 12.sp
             )

@@ -120,7 +120,7 @@ fun CurrencyListDialog(
                                 Text(c.code, color = p.muted, fontSize = 12.sp)
                             }
                             // In a list you edit, each currency is added with + and taken off with −.
-                            if (multi) Text(if (on) tr("− Remove") else tr("+ Add"), color = if (on) p.warn else p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                            if (multi) EvenText(if (on) tr("− Remove") else tr("+ Add"), color = if (on) p.warn else p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(if (on) p.warnSoft else p.accSoft).padding(horizontal = 12.dp, vertical = 6.dp))
                             else if (on) Text("✓", color = p.acc, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
@@ -129,7 +129,7 @@ fun CurrencyListDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text(if (multi) tr("Done") else tr("Cancel")) } }
+        confirmButton = { TextButton(onClick = onClose) { EvenText(if (multi) tr("Done") else tr("Cancel")) } }
     )
 }
 
@@ -149,10 +149,10 @@ fun RateDialog(vm: WalletViewModel, code: String, onDone: (Double?) -> Unit) {
     val rate = Money.parseRate(text)?.let { if (flip) 1.0 / it else it }
     AlertDialog(
         onDismissRequest = { onDone(null) },
-        title = { Text(tr("Rate for %1\$s", curLabel(c))) },
+        title = { EvenText(tr("Rate for %1\$s", curLabel(c))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(tr("How much %1\$s do you get for %2\$s? Amounts in it are converted with this rate. It's saved and used everywhere.", c.code, Money.withSymbol("1")), color = p.muted, fontSize = 13.sp)
+                EvenText(tr("How much %1\$s do you get for %2\$s? Amounts in it are converted with this rate. It's saved and used everywhere.", c.code, Money.withSymbol("1")), color = p.muted, fontSize = 13.sp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text((if (flip) Money.withSymbol("1", c) else Money.withSymbol("1")) + " =", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     InputField(text, { v -> text = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("Rate, e.g. 1,08"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface2)
@@ -163,8 +163,8 @@ fun RateDialog(vm: WalletViewModel, code: String, onDone: (Double?) -> Unit) {
                 ToggleRow(tr("Keep my rate"), tr("Live rates won't replace it"), pin, { pin = !pin })
             }
         },
-        confirmButton = { TextButton(onClick = { rate?.let { r -> vm.remember { app.simplewallet.core.Ops.setRate(it, code, r, vm.nowText(), pin) }; onDone(r) } }, enabled = rate != null) { Text(tr("Save")) } },
-        dismissButton = { TextButton(onClick = { onDone(null) }) { Text(tr("Cancel")) } }
+        confirmButton = { TextButton(onClick = { rate?.let { r -> vm.remember { app.simplewallet.core.Ops.setRate(it, code, r, vm.nowText(), pin) }; onDone(r) } }, enabled = rate != null) { EvenText(tr("Save")) } },
+        dismissButton = { TextButton(onClick = { onDone(null) }) { EvenText(tr("Cancel")) } }
     )
 }
 
@@ -173,7 +173,7 @@ fun RateDialog(vm: WalletViewModel, code: String, onDone: (Double?) -> Unit) {
 fun NoRateNote(vm: WalletViewModel, code: String, extra: String? = null, onType: () -> Unit) {
     val p = P
     Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(p.warnSoft).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("⚠ " + tr("No rate for %1\$s yet", curLabel(code)) + (extra?.let { " · $it" } ?: ""), color = p.warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        EvenText("⚠ " + tr("No rate for %1\$s yet", curLabel(code)) + (extra?.let { " · $it" } ?: ""), color = p.warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(tr("Type rate"), false, onType)
             Pill(tr("Get live rate"), false) { vm.updateRatesNow(code) }
@@ -277,6 +277,6 @@ fun PickedListDialog(title: String, codes: List<String>, checked: Set<String>, o
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text(tr("Close")) } }
+        confirmButton = { TextButton(onClick = onClose) { EvenText(tr("Close")) } }
     )
 }

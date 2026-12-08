@@ -197,11 +197,11 @@ private fun DayList(items: List<CalItem>, d: LocalDate, today: LocalDate, fmt: F
     Card(padding = 0.dp) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
             if (header) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(dayTitle(d) + if (d.isAfter(today)) " · " + tr("coming") else "", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+                EvenText(dayTitle(d) + if (d.isAfter(today)) " · " + tr("coming") else "", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
                 // Booked entries of the day open on their own page, where each can be changed.
                 if (onOpen != null && items.any { !it.coming }) TextButtonSmall(tr("See entries"), onClick = onOpen)
             }
-            if (items.isEmpty()) Text(if (d.isAfter(today)) tr("Nothing due on this day.") else tr("Nothing spent or received on this day."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 10.dp))
+            if (items.isEmpty()) EvenText(if (d.isAfter(today)) tr("Nothing due on this day.") else tr("Nothing spent or received on this day."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 10.dp))
             items.forEachIndexed { i, it ->
                 if (i > 0 || header) Divider()
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -249,7 +249,7 @@ private fun YearView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today
         val past = months.filter { it.key <= YearMonth.from(today) && it.value.spent > 0 }
         if (past.isNotEmpty()) Card {
             val top = past.maxBy { it.value.spent }
-            Row { Text(tr("Highest: %1\$s", monthName(top.key)), color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f)); Text(fmt.small(top.value.spent), style = num(14.sp, FontWeight.SemiBold, col.out)) }
+            Row { EvenText(tr("Highest: %1\$s", monthName(top.key)), color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f)); Text(fmt.small(top.value.spent), style = num(14.sp, FontWeight.SemiBold, col.out)) }
             Gap(6.dp)
             Row { EvenText(tr("Average month"), color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f)); Text(fmt.small(past.values.sumOf { it.spent } / past.size), style = num(14.sp, FontWeight.SemiBold, p.text)) }
         }

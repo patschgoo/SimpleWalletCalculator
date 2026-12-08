@@ -74,11 +74,11 @@ fun TourScreen(onDone: () -> Unit) {
                     LineIcon(icon, p.acc, 44.dp)
                 }
                 Gap(28.dp)
-                Text(tr(title), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 30.sp,
+                EvenText(tr(title), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 30.sp,
                     modifier = Modifier.fillMaxWidth().semantics { heading(); liveRegion = LiveRegionMode.Polite })
                 Gap(12.dp)
                 // A fixed minimum height, so the icon doesn't jump between cards.
-                Text(tr(body), color = p.muted, fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 22.sp, modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 8.dp))
+                EvenText(tr(body), color = p.muted, fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 22.sp, modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 8.dp))
             }
         }
         Row(Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp).clearAndSetSemantics { contentDescription = tr("Step %1\$s of %2\$s", step + 1, TOUR.size) },

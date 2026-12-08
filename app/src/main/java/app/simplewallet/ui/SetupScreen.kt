@@ -157,7 +157,7 @@ fun SetupScreen(vm: WalletViewModel) {
                         }
                     }
                 }
-                Text(tr("All together: %1\$s", Money.format(total)), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+                EvenText(tr("All together: %1\$s", Money.format(total)), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
                 if (rows.all { it.type == SetupType.CARD }) EvenText(tr("Add the account that pays your card too."), color = p.warn, fontSize = 13.sp)
                 BigButton(trAs("btn.next", "Next"), rowsOk) { step = 1 }
             } else {

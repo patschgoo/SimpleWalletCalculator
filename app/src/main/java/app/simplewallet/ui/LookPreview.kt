@@ -60,7 +60,7 @@ fun <T> LookPreviewDialog(title: String, options: List<Pair<T, String>>, selecte
         title = { Text(title) },
         text = {
             Column {
-                Text(tr("Tap one to use it."), color = p.muted, fontSize = 13.sp)
+                EvenText(tr("Tap one to use it."), color = p.muted, fontSize = 13.sp)
                 Gap(10.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     options.forEach { (v, name) ->
@@ -252,7 +252,7 @@ fun AccentPicker(hue0: Float, bright0: Float, onUse: (Float, Float) -> Unit, onC
                 Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(12.dp)).background(c), contentAlignment = Alignment.Center) {
                     Text(tr("Preview"), color = if (p.dark) Color(0xFF0E0F12) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Text(tr("Light and dark mode each get a matching shade."), color = p.muted, fontSize = 12.sp)
+                EvenText(tr("Light and dark mode each get a matching shade."), color = p.muted, fontSize = 12.sp)
             }
         },
         confirmButton = { TextButton(onClick = { onUse(hue, bright); onClose() }) { Text(tr("Use this colour")) } },

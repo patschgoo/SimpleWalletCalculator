@@ -43,7 +43,7 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger
     val prevById = prevSt.byCategory.filter { it.spentCents > 0 }.associateBy { it.category.id }
     val prevTotal = prevById.values.sumOf { it.spentCents }
     if (cats.isEmpty() && prevTotal == 0L) {
-        Card { Text(tr("No spending logged in %1\$s.", monthName(m)), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp)) }
+        Card { EvenText(tr("No spending logged in %1\$s.", monthName(m)), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp)) }
         return
     }
 
@@ -66,7 +66,7 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(fmt.small(total), style = num(22.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
-                Text(tr("spent in %1\$s", monthName(m)), color = p.muted, fontSize = 13.sp)
+                EvenText(tr("spent in %1\$s", monthName(m)), color = p.muted, fontSize = 13.sp)
                 if (prevTotal > 0) {
                     val diff = total - prevTotal
                     val (txt, col) = when {
@@ -108,7 +108,7 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger
             }
         }
         Gap(12.dp)
-        Text(tr("Coloured = %1\$s, grey = %2\$s.", monthName(m), monthName(pm)), color = p.muted, fontSize = 12.sp)
+        EvenText(tr("Coloured = %1\$s, grey = %2\$s.", monthName(m), monthName(pm)), color = p.muted, fontSize = 12.sp)
     }
-    if (st.billsCents > 0) Text(tr("Recurring payments are not in the chart: %1\$s this month.", fmt.small(st.billsCents)), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Start, modifier = Modifier.padding(horizontal = 4.dp))
+    if (st.billsCents > 0) EvenText(tr("Recurring payments are not in the chart: %1\$s this month.", fmt.small(st.billsCents)), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Start, modifier = Modifier.padding(horizontal = 4.dp))
 }

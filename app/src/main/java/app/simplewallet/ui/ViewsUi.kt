@@ -81,7 +81,7 @@ fun ColumnScope.ScreensSettings(p: ViewPrefs, set: (ViewPrefs) -> Unit) {
     Gap(10.dp)
     Segmented(listOf(true to tr("Remember"), false to tr("Start fresh")), p.remember, { set(p.copy(remember = it)) })
     Gap(6.dp)
-    Text(
+    EvenText(
         if (p.remember) tr("Views stay how you last left them, even after closing the app.")
         else tr("Views go back to the defaults below each time you leave the tab. Budget always comes back on this month."),
         color = c.muted, fontSize = 13.sp
@@ -89,7 +89,7 @@ fun ColumnScope.ScreensSettings(p: ViewPrefs, set: (ViewPrefs) -> Unit) {
     Gap(16.dp)
     EvenText(tr("Defaults"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
     Gap(2.dp)
-    Text(
+    EvenText(
         if (p.remember) tr("Only used with Start fresh.") else tr("Tap “Remember this” to keep one view how you left it anyway."),
         color = c.muted, fontSize = 12.sp
     )

@@ -106,7 +106,7 @@ fun CalculatorScreen(vm: WalletViewModel, ui: Ui) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).tap { vm.update { it.copy(settings = it.settings.copy(calcList = !it.settings.calcList)) } }.padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 EvenText(tr("Price list"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Text(if (s.calcList) tr("Hide") + " ▴" else tr("Show") + " ▾", color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                EvenText(if (s.calcList) tr("Hide") + " ▴" else tr("Show") + " ▾", color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             if (s.calcList) {
                 val per = Ops.rateBetween(d, to, from)

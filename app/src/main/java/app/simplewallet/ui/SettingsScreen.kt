@@ -91,10 +91,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val r = st.rates[code]
         AlertDialog(
             onDismissRequest = { confirmSwitch = null },
-            title = { Text(tr("Switch main currency to %1\$s?", app.simplewallet.core.Currency.of(code).symbol)) },
-            text = { Text(tr("Your accounts keep what they really hold. Totals, budget and limits switch to %1\$s at %2\$s = %3\$s.", code, Money.withSymbol("1"), r?.let { Money.withSymbol(rateText(it), app.simplewallet.core.Currency.of(code)) } ?: "?")) },
-            confirmButton = { TextButton(onClick = { confirmSwitch = null; reallySwitch(code) }) { Text(tr("Switch to %1\$s", app.simplewallet.core.Currency.of(code).symbol)) } },
-            dismissButton = { TextButton(onClick = { confirmSwitch = null }) { Text(tr("Cancel")) } }
+            title = { EvenText(tr("Switch main currency to %1\$s?", app.simplewallet.core.Currency.of(code).symbol)) },
+            text = { EvenText(tr("Your accounts keep what they really hold. Totals, budget and limits switch to %1\$s at %2\$s = %3\$s.", code, Money.withSymbol("1"), r?.let { Money.withSymbol(rateText(it), app.simplewallet.core.Currency.of(code)) } ?: "?")) },
+            confirmButton = { TextButton(onClick = { confirmSwitch = null; reallySwitch(code) }) { EvenText(tr("Switch to %1\$s", app.simplewallet.core.Currency.of(code).symbol)) } },
+            dismissButton = { TextButton(onClick = { confirmSwitch = null }) { EvenText(tr("Cancel")) } }
         )
     }
     fun switchMain(code: String) {
@@ -126,7 +126,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Settings"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp).weight(1f))
+            EvenText(tr("Settings"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp).weight(1f))
             // (?) opens Help.
             Box(Modifier.size(48.dp).tap { ui.page = Page.HELP }.clearAndSetSemantics { contentDescription = tr("Help"); role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(32.dp).clip(CircleShape).border(1.5.dp, p.acc, CircleShape), contentAlignment = Alignment.Center) {
@@ -224,7 +224,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val shownNow = s.showIn?.takeIf { it != s.currency && s.rates[it] != null } ?: s.currency
             OneRowChips(showRow.size, { i -> Pill(curLabel(showRow[i]), shownNow == showRow[i]) { setShow(showRow[i]) } }) { n -> Pill("+$n", false) { curDialog = "showAll" } }
             Gap(6.dp)
-            Text(if (shownNow == s.currency) tr("Only changes what you see. Your accounts keep the currency they hold.")
+            EvenText(if (shownNow == s.currency) tr("Only changes what you see. Your accounts keep the currency they hold.")
                 else tr("Shown in %1\$s at 1 %2\$s = %3\$s %1\$s. Your accounts keep what they hold.", shownNow, s.currency, s.rates[shownNow]?.let { rateText(it) } ?: "?"), color = p.muted, fontSize = 12.sp)
             Gap(8.dp)
             if (shownNow != s.currency) {
@@ -260,7 +260,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(6.dp)
-            Text(tr("Now: %1\$s. Cash accounts always use their own currency, moves the currency of the From account. Hold the sign on + to make a currency the default.", curLabel(app.simplewallet.core.PlusCurrency.default(s))), color = p.muted, fontSize = 12.sp)
+            EvenText(tr("Now: %1\$s. Cash accounts always use their own currency, moves the currency of the From account. Hold the sign on + to make a currency the default.", curLabel(app.simplewallet.core.PlusCurrency.default(s))), color = p.muted, fontSize = 12.sp)
             Gap(14.dp)
             ToggleRow(tr("Favourite currencies on +"), tr("Tap € on + for any currency. Your favourites show first."), s.multiCurrency, {
                 set { it.copy(multiCurrency = !it.multiCurrency) }; vm.refreshRates()
@@ -281,7 +281,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 TitleInfo(tr("In lists, entries in another currency show")) { look = "fx" }
                 Segmented(listOf(FxStyle.BOTH to tr("Both amounts"), FxStyle.BADGE to tr("Small badge")), s.fxStyle, { v -> set { it.copy(fxStyle = v) } })
                 Gap(4.dp)
-                Text(if (s.fxStyle == FxStyle.BOTH) tr("The amount you paid, with the converted amount small underneath.") else tr("Your main currency amount, with a small currency badge by the title."), color = p.muted, fontSize = 12.sp)
+                EvenText(if (s.fxStyle == FxStyle.BOTH) tr("The amount you paid, with the converted amount small underneath.") else tr("Your main currency amount, with a small currency badge by the title."), color = p.muted, fontSize = 12.sp)
                 Gap(8.dp)
                 ToggleRow(tr("Live rates"),
                     if (s.liveRates) (s.ratesDate?.let { tr("On: today's rates when you're online (European Central Bank, via frankfurter.app). Last update: %1\$s.", fetchedText(s.ratesFetched)) } ?: tr("On: today's rates when you're online (European Central Bank, via frankfurter.app)."))
@@ -407,7 +407,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(10.dp)
             Segmented(listOf(Rounding.EXACT to tr("Exact"), Rounding.EURO to Money.format(100), Rounding.TEN to Money.format(1000), Rounding.HUNDRED to Money.format(10000)), s.roundBig, { r -> set { it.copy(roundBig = r) } })
             Gap(6.dp)
-            Text(tr("Example: %1\$s shows as %2\$s · %3\$s as %4\$s", Money.format(3_328_456), Money.format(3_328_456, s.roundBig), Money.format(1249), Money.format(1249, s.roundSmall)), color = p.muted, fontSize = 12.sp)
+            EvenText(tr("Example: %1\$s shows as %2\$s ·\n%3\$s as %4\$s", Money.format(3_328_456), Money.format(3_328_456, s.roundBig), Money.format(1249), Money.format(1249, s.roundSmall)), color = p.muted, fontSize = 12.sp)
             Gap(4.dp)
                 val hiddenCount = d.hidden.size
                 ToggleRow(tr("Show hidden items"), if (hiddenCount == 0) tr("Nothing is hidden. Hide single entries, planned payments or people from their row.") else tr("%1\$s hidden. They always count in your totals.", hiddenCount), ui.showHidden, { ui.showHidden = !ui.showHidden })
@@ -513,7 +513,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 NavRow(tr("Restore a backup"), sub = tr("Replaces what's in the app now")) { importer() }
                 Gap(4.dp)
                 val lastDay = s.lastBackupAt?.let { runCatching { java.time.LocalDateTime.parse(it).toLocalDate() }.getOrNull() }
-                Text(lastDay?.let { ld -> java.time.temporal.ChronoUnit.DAYS.between(ld, vm.today).let { n -> if (n <= 0) tr("Last backup: today") else tr("Last backup: %1\$s days ago", n) } } ?: tr("Last backup: none yet"),
+                EvenText(lastDay?.let { ld -> java.time.temporal.ChronoUnit.DAYS.between(ld, vm.today).let { n -> if (n <= 0) tr("Last backup: today") else tr("Last backup: %1\$s days ago", n) } } ?: tr("Last backup: none yet"),
                     color = p.muted, fontSize = 13.sp)
                 Gap(16.dp)
                 EvenText(tr("Remind me to back up"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -544,7 +544,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         if (safetyList) androidx.compose.material3.AlertDialog(
             onDismissRequest = { safetyList = false },
-            title = { Text(tr("Restore an earlier copy")) },
+            title = { EvenText(tr("Restore an earlier copy")) },
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                     EvenText(tr("What's in the app now is kept as a copy first."), color = p.muted, fontSize = 13.sp)
@@ -574,7 +574,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val word = tr("DELETE")
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { deleteAsk = false },
-                title = { Text(tr("Delete all data?")) },
+                title = { EvenText(tr("Delete all data?")) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         EvenText(tr("Removes every account, entry and setting from the app. Your backup files and safety copies are not deleted, so you can restore them."), color = p.text, fontSize = 14.sp)
@@ -607,10 +607,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val text = pendingImport
     if (text != null) AlertDialog(
         onDismissRequest = { pendingImport = null },
-        title = { Text(tr("Restore this backup?")) },
-        text = { Text(tr("Everything in the app now is replaced by the backup. You can undo right after.")) },
-        confirmButton = { TextButton(onClick = { if (!vm.importText(text)) vm.showToast(tr("That file isn't a SimpleWallet backup")); pendingImport = null }) { Text(tr("Restore")) } },
-        dismissButton = { TextButton(onClick = { pendingImport = null }) { Text(tr("Cancel")) } }
+        title = { EvenText(tr("Restore this backup?")) },
+        text = { EvenText(tr("Everything in the app now is replaced by the backup. You can undo right after.")) },
+        confirmButton = { TextButton(onClick = { if (!vm.importText(text)) vm.showToast(tr("That file isn't a SimpleWallet backup")); pendingImport = null }) { EvenText(tr("Restore")) } },
+        dismissButton = { TextButton(onClick = { pendingImport = null }) { EvenText(tr("Cancel")) } }
     )
 }
 
@@ -718,7 +718,7 @@ private fun UpdateRow(vm: WalletViewModel, version: String) {
                 Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(CircleShape).background(p.acc))
             }
             Gap(6.dp)
-            Text(tr("%1\$s of %2\$s MB", mb(s.done), mb(s.total)), color = p.muted, fontSize = 12.sp)
+            EvenText(tr("%1\$s of %2\$s MB", mb(s.done), mb(s.total)), color = p.muted, fontSize = 12.sp)
         }
         is app.simplewallet.UpdateState.Ready -> UpdLine(tr("%1\$s downloaded", s.version), tr("Android asks “Install?”. Your data stays."), tr("Install"), filled = true, onClick = install)
         is app.simplewallet.UpdateState.NeedsPermission -> UpdLine(tr("Allow installs first"), tr("Turn on “Allow from this source” for SimpleWallet, come back and tap Install. Only needed once."), tr("Install"), filled = true, onClick = install)
