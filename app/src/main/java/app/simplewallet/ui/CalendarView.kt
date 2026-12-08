@@ -68,7 +68,7 @@ fun MoneyCalendarView(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 }
 
 @Composable
-private fun StepHeader(title: String, sub: String?, onBack: () -> Unit, onNext: () -> Unit) {
+internal fun StepHeader(title: String, sub: String?, onBack: () -> Unit, onNext: () -> Unit) {
     val p = P
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).clip(CircleShape).tap(onBack).semanticsLabel(tr("Earlier")), contentAlignment = Alignment.Center) { LineIcon("back", p.text, 16.dp) }

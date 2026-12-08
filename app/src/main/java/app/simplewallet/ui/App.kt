@@ -86,7 +86,8 @@ class Ui {
     var stockForm by mutableStateOf<StockForm?>(null)
     var budgetMonth by mutableStateOf<YearMonth?>(null)
     // Budget tab: List or Calendar, and where the calendar stands.
-    var budgetCal by mutableStateOf(false)
+    var budgetView by mutableStateOf(0)
+    var chartMonth by mutableStateOf<YearMonth?>(null)
     var calMode by mutableStateOf(1)
     var calMonth by mutableStateOf<YearMonth?>(null)
     var calDay by mutableStateOf<java.time.LocalDate?>(null)

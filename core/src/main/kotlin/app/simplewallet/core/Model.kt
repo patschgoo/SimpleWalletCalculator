@@ -296,7 +296,11 @@ data class Settings(
     val calcHome: Boolean = false,
     val calcList: Boolean = false,
     val calcFrom: String? = null,
-    val calcTo: String? = null
+    val calcTo: String? = null,
+    /** A notification before each payment (on by default), how many days early (0, 1 or 3), and for money you expect too. */
+    val remindOn: Boolean = true,
+    val remindDays: Int = 1,
+    val remindIncome: Boolean = false
 )
 
 data class WalletData(
