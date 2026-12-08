@@ -209,7 +209,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Entry.Goal -> f.kind = TxKind.OUT
             is Entry.PayCard -> {
                 f.kind = TxKind.MOVE; f.acct = e.cardId
-                val owed = -Ledger(d).balance(e.cardId)
+                val owed = -vm.ledger.balance(e.cardId)
                 if (owed > 0) f.amount = Money.toInput(owed)
             }
             is Entry.CategoryLimit -> f.kind = TxKind.OUT
@@ -235,7 +235,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: Entry, f: Form) {
     val p = P
     val d = vm.data
-    val l = Ledger(d)
+    val l = vm.ledger
     val editTx = (e as? Entry.Edit)?.let { ed -> d.txs.firstOrNull { it.id == ed.txId } }
     val isNewOrEdit = e is Entry.New || e is Entry.Edit
     // Kinds you can switch between. Special entries (lend, bill…) keep their kind when edited.
@@ -339,7 +339,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     val favs = if (d.settings.multiCurrency) d.settings.currencies else emptySet()
     val acctCurs = listOfNotNull(l.curOf(l.account(f.acct)), if (f.kind == TxKind.MOVE) l.curOf(l.account(f.to)) else null)
     val others = app.simplewallet.core.Currency.ALL.filter { (it.code in favs || it.code in acctCurs || it.code == f.foreign) && it.code != Money.currency.code }
-    if (f.fxAllowed(e, d) && (others.isNotEmpty() || foreignCur != null)) {
+    // A new spend or income starts light: currency, note, date, accounts and the split sit behind "More".
+    val folded = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && !d.settings.plusMoreOpen
+    if (!folded && f.fxAllowed(e, d) && (others.isNotEmpty() || foreignCur != null)) {
         val main = Money.currency
         val shown = foreignCur ?: main
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -453,8 +455,25 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         }
     }
 
+    // ---- "More" row: what sits behind it, and it remembers being open ----
+    if (e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN)) {
+        val open = d.settings.plusMoreOpen
+        val acctName = l.account(f.acct)?.name ?: ""
+        val whenText = if (f.noDate) tr("Later, no date") else if (f.date == vm.today) tr("today") else dateText(f.date, vm.today)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap {
+            vm.update { it.copy(settings = it.settings.copy(plusMoreOpen = !it.settings.plusMoreOpen)) }
+        }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                if (!open) Text(listOfNotNull((if (f.kind == TxKind.IN) tr("To") else tr("From")) + " " + acctName, whenText, foreignCur?.code, f.note.trim().takeIf { it.isNotEmpty() }).joinToString(" · "),
+                    color = p.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(if (open) tr("Fewer options") else tr("currency, note, date, split…"), color = p.muted, fontSize = 12.sp)
+            }
+            Text(if (open) tr("Less ▴") else tr("More ▾"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+
     // ---- note ----
-    if (isNewOrEdit) {
+    if (isNewOrEdit && !folded) {
         InputField(
             f.note,
             { v ->
@@ -484,7 +503,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
 
     // ---- accounts ----
     val usable = d.accounts.filter { it.kind != AccountKind.DEPOT || f.kind == TxKind.MOVE || f.kind == TxKind.IN }
-    if (isNewOrEdit) {
+    if (isNewOrEdit && !folded) {
         AccountPills(if (f.kind == TxKind.IN) tr("To") else tr("From"), usable.map { it.id to it.name }, f.acct) { f.acct = it }
         if (f.kind == TxKind.MOVE) {
             AccountPills(tr("To"), d.accounts.filter { it.id != f.acct }.map { it.id to it.name }, f.to) { f.to = it }
@@ -492,7 +511,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         }
     }
 
-    if (e is Entry.New && f.kind == TxKind.IN && !f.refund) {
+    if (e is Entry.New && f.kind == TxKind.IN && !f.refund && !folded) {
         Text(tr("Repeats, like a paycheck? Make it recurring income →"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tap {
                 ui.recurringForm = RecurringForm.new(f.acct, if (f.noDate) vm.today else f.date).copy(
@@ -503,7 +522,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     }
 
     // ---- received money: how much goes to savings ----
-    if (e is Entry.New && f.kind == TxKind.IN && !f.refund && !f.noDate && !f.date.isAfter(vm.today)) {
+    if (e is Entry.New && f.kind == TxKind.IN && !f.refund && !folded && !f.noDate && !f.date.isAfter(vm.today)) {
         val got = amt ?: 0L
         val targets = d.accounts.filter { a ->
             (a.id == f.acct && a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT && a.kind != AccountKind.CARD) ||
@@ -653,7 +672,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
     if (e is Entry.New && f.kind != vm.data.settings.lastKind) vm.remember { it.copy(settings = it.settings.copy(lastKind = f.kind)) }
     val acctName = { d: WalletData, id: String -> d.accounts.firstOrNull { it.id == id }?.name ?: "" }
     // Amounts of an account kept in another currency are shown in it.
-    val acctFm = { id: String, x: Long -> Money.format(x, c = Ledger(vm.data).let { l -> l.curOf(l.account(id)) }?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency) }
+    val acctFm = { id: String, x: Long -> Money.format(x, c = vm.ledger.let { l -> l.curOf(l.account(id)) }?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency) }
     when (e) {
         is Entry.SetBalance -> vm.update(tr("%1\$s set to %2\$s", acctName(vm.data, e.accountId), acctFm(e.accountId, amt))) { Ops.setBalance(it, e.accountId, amt, today) }
         is Entry.Aside -> {

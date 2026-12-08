@@ -47,7 +47,7 @@ import java.time.YearMonth
 fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val d = vm.data
-    val l = Ledger(d)
+    val l = vm.ledger
     val today = vm.today
     val month = YearMonth.from(today)
     val showOwed = d.settings.showOwed || ui.owedPeek
@@ -362,7 +362,7 @@ private fun ItemRow(
 fun TravelCard(vm: WalletViewModel, ui: Ui) {
     val p = P
     val on = vm.data.settings.travelMode
-    val l = Ledger(vm.data, vm.today)
+    val l = vm.ledger
     if (!on) {
         // Off: one slim row. Starting a trip asks first, since it makes savings spendable.
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap {

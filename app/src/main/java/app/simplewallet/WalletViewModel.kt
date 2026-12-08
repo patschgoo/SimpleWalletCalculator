@@ -42,6 +42,17 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     var toast: Toast? by mutableStateOf(null)
         private set
 
+    private var cachedLedger: app.simplewallet.core.Ledger? = null
+
+    /** One Ledger per saved version of the data (and day), shared by every screen instead of rebuilt on each redraw. */
+    val ledger: app.simplewallet.core.Ledger
+        get() {
+            val d = data
+            val t = today
+            cachedLedger?.let { if (it.data === d && it.today == t) return it }
+            return app.simplewallet.core.Ledger(d, t).also { cachedLedger = it }
+        }
+
     /** An "Are you sure?" question waiting for an answer (deletes, discarding typed text). */
     class Confirm(val title: String, val body: String?, val yes: String, val action: () -> Unit)
     var confirm: Confirm? by mutableStateOf(null)

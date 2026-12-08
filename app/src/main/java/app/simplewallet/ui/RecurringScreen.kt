@@ -76,7 +76,7 @@ fun openRecurring(ui: Ui, s: app.simplewallet.core.Settings) {
 fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val d = vm.data
-    val l = Ledger(d)
+    val l = vm.ledger
     var yearly by remember { mutableStateOf(false) }
     var byPrice by remember { mutableStateOf(false) }
     val list = if (byPrice) d.recurring.sortedByDescending { l.perMonth(it) } else d.recurring.sortedBy { it.nextDate }
@@ -195,7 +195,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val id = ui.recurringOpen
     Sheet(id != null, onClose = { ui.recurringOpen = null }) {
         val d = vm.data
-        val l = Ledger(d)
+        val l = vm.ledger
         val r = d.recurring.firstOrNull { it.id == id } ?: return@Sheet
         val p = P
         val c = p.tone(Color(r.color))

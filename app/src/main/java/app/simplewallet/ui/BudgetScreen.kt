@@ -47,7 +47,7 @@ import java.time.YearMonth
 fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val d = vm.data
-    val l = Ledger(d)
+    val l = vm.ledger
     val current = YearMonth.from(vm.today)
     val months = l.monthsWithData(current)
     val month = ui.budgetMonth?.takeIf { it in months } ?: current

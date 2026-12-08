@@ -45,7 +45,7 @@ fun EntriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val f = ui.entriesFilter ?: run { ui.page = null; return }
     val d = vm.data
-    val l = Ledger(d)
+    val l = vm.ledger
     val list = sortedTxs(l, ui.showHidden).filter { f.matches(it) && !it.date.isAfter(vm.today) }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),

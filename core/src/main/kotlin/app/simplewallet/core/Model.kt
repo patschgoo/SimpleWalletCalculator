@@ -298,6 +298,8 @@ data class Settings(
     val showIn: String? = null,
     /** With [showIn] set, the + sheet compares with that currency (rate row, Add amount) instead of the main one. */
     val plusFollowsShown: Boolean = true,
+    /** + sheet: the "More" row (currency, note, date, accounts, split) stays open once opened. */
+    val plusMoreOpen: Boolean = false,
     val calcTravel: Boolean = false,
     val calcHome: Boolean = false,
     val calcList: Boolean = false,

@@ -333,7 +333,12 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** Money back for a return: received money with a spending category. It lowers that category's spending. */
     fun isRefund(t: Tx): Boolean = t.kind == TxKind.IN && t.categoryId != null && data.categories.any { it.id == t.categoryId && !it.isIncome }
 
-    fun monthStats(m: YearMonth): MonthStats {
+    private val statsCache = HashMap<YearMonth, MonthStats>()
+
+    /** A month's numbers; worked out once per month for this Ledger. */
+    fun monthStats(m: YearMonth): MonthStats = synchronized(statsCache) { statsCache[m] } ?: computeMonthStats(m).also { synchronized(statsCache) { statsCache[m] = it } }
+
+    private fun computeMonthStats(m: YearMonth): MonthStats {
         val txs = booked.filter { inMonth(it, m) }
         val out = txs.filter { it.kind == TxKind.OUT }
         val refunds = txs.filter { isRefund(it) }

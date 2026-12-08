@@ -48,7 +48,7 @@ private val GOAL_COLORS = listOf(0xFFF472B6L, 0xFF60A5FAL, 0xFF4ADE80L, 0xFFFBBF
 fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
     val p = P
     val d = vm.data
-    val l = Ledger(d, vm.today)
+    val l = vm.ledger
     var edit by remember { mutableStateOf<Goal?>(null) }
     var creating by remember { mutableStateOf(false) }
     var money by remember { mutableStateOf<Pair<Goal, Boolean>?>(null) }
@@ -194,7 +194,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
 private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boolean, onClose: () -> Unit) {
     val p = P
     val d = vm.data
-    val l = Ledger(d, vm.today)
+    val l = vm.ledger
     var amount by remember { mutableStateOf("") }
     val others = Goals.sources(d, g)
     // Linked goals: where the money comes from or goes to; null = it's already in (or stays in) the goal's account.

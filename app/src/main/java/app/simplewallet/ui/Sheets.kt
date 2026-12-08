@@ -150,7 +150,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         val open = f.editId != null && (if (f.owed) d.owed.any { it.id == f.editId && !it.done } else d.planned.any { it.id == f.editId && !it.done })
         if (open && f.editId != null) {
             // Edits made in the form (amount, account) are saved first, so the booked amount is the one shown.
-            val paid = if (f.owed) d.owed.firstOrNull { it.id == f.editId }?.let { app.simplewallet.core.Ledger(d, vm.today).owedPaid(it) } ?: 0L else 0L
+            val paid = if (f.owed) d.owed.firstOrNull { it.id == f.editId }?.let { vm.ledger.owedPaid(it) } ?: 0L else 0L
             val left = maxOf(0L, (amt ?: 0L) - paid)
             val hide = d.settings.hideAmounts
             if (f.owed && paid > 0) Text(maskAmounts(tr("%1\$s of %2\$s paid back so far · %3\$s left", Money.format(paid), Money.format(amt ?: 0), Money.format(left)), hide), color = P.muted, fontSize = 13.sp)
@@ -303,7 +303,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var feeText by remember(id) { mutableStateOf("") }
     Sheet(id != null, onClose = { ui.accountOpen = null }) {
         val d = vm.data
-        val l = Ledger(d)
+        val l = vm.ledger
         val a = l.account(id) ?: return@Sheet
         val p = P
         val bal = l.shown(a.id)
