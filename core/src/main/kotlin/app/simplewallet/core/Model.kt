@@ -211,6 +211,9 @@ enum class LimitMode {
 data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val accent: String = "cobalt",
+    /** Your own accent colour (accent = "custom"): shade 0-360 and brightness 0-1. */
+    val accentHue: Float = 140f,
+    val accentBright: Float = 0.5f,
     val hideAmounts: Boolean = false,
     val recognise: Boolean = true,
     val homeShows: HomeShows = HomeShows.BOTH,
@@ -250,7 +253,7 @@ data class Settings(
     /** Recent shows the account under each amount. */
     val recentAccount: Boolean = false,
     val inColor: InColor = InColor.GREEN,
-    val outColor: OutColor = OutColor.PLAIN,
+    val outColor: OutColor = OutColor.RED,
     val paidStyle: PaidStyle = PaidStyle.TWO_LINES,
     /** Currency code shown with every amount, see [Currency]. */
     val currency: String = "EUR",

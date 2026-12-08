@@ -122,7 +122,7 @@ fun WalletApp(vm: WalletViewModel) {
     if (Tr.lang != d.settings.language) Tr.lang = d.settings.language
     val systemDark = isSystemInDarkTheme()
     val dark = when (d.settings.theme) { ThemeMode.SYSTEM -> systemDark; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
-    val pal = palette(dark, d.settings.accent).withMoney(d.settings.inColor, d.settings.outColor).withWarn(d.settings.overColor, d.settings.minusColor)
+    val pal = palette(dark, d.settings.accent, d.settings.accentHue, d.settings.accentBright).withMoney(d.settings.inColor, d.settings.outColor).withWarn(d.settings.overColor, d.settings.minusColor)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

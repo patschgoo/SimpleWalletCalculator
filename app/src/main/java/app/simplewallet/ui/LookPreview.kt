@@ -18,6 +18,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -224,4 +226,47 @@ fun ColumnScope.DrawCalcHome(on: Boolean) {
     }
     Tile(Modifier.fillMaxWidth()) { Ln(0.5f, 4.dp); Ln(0.8f, 8.dp, p.text) }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { Tile(Modifier.weight(1f)); Tile(Modifier.weight(1f)) }
+}
+
+val RAINBOW = listOf(Color(0xFFF87171), Color(0xFFFBBF24), Color(0xFF4ADE80), Color(0xFF2DD4BF), Color(0xFF60A5FA), Color(0xFFA78BFA), Color(0xFFF472B6), Color(0xFFF87171))
+
+/** Pick your own accent: a shade slider and a brightness slider, with a live preview. */
+@Composable
+fun AccentPicker(hue0: Float, bright0: Float, onUse: (Float, Float) -> Unit, onClose: () -> Unit) {
+    val p = P
+    var hue by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(hue0) }
+    var bright by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(bright0) }
+    val a = customAccent(hue, bright)
+    val c = if (p.dark) a.dark else a.light
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(tr("Your colour")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr("Shade"), color = p.muted, fontSize = 13.sp)
+                GradientSlider(hue / 360f, { hue = it * 360f }, androidx.compose.ui.graphics.Brush.horizontalGradient((0..12).map { Color.hsl(it * 30f % 360f, 0.8f, 0.55f) }), Color.hsl(hue.coerceIn(0f, 359.9f), 0.8f, 0.55f))
+                Text(tr("Brightness"), color = p.muted, fontSize = 13.sp)
+                val h = hue.coerceIn(0f, 359.9f)
+                GradientSlider(bright, { bright = it }, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.hsl(h, 0.8f, 0.18f), Color.hsl(h, 0.8f, 0.5f), Color.hsl(h, 0.8f, 0.82f))), c)
+                Gap(8.dp)
+                Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(12.dp)).background(c), contentAlignment = Alignment.Center) {
+                    Text(tr("Preview"), color = if (p.dark) Color(0xFF0E0F12) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(tr("Light and dark mode each get a matching shade."), color = p.muted, fontSize = 12.sp)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onUse(hue, bright); onClose() }) { Text(tr("Use this colour")) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(tr("Cancel")) } }
+    )
+}
+
+@Composable
+private fun GradientSlider(value: Float, onChange: (Float) -> Unit, track: androidx.compose.ui.graphics.Brush, thumb: Color) {
+    Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(14.dp).clip(RoundedCornerShape(7.dp)).background(track))
+        androidx.compose.material3.Slider(
+            value = value, onValueChange = onChange,
+            colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = thumb, activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
+        )
+    }
 }

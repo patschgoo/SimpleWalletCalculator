@@ -64,8 +64,15 @@ private val DARK_CAT = mapOf(
     0xFF2563EBL to 0xFF60A5FAL
 )
 
-fun palette(dark: Boolean, accentId: String): Palette {
-    val a = ACCENTS.firstOrNull { it.id == accentId } ?: ACCENTS[0]
+/** Your own accent: a deep shade for light mode (white text stays readable) and a lighter one for dark mode. */
+fun customAccent(hue: Float, bright: Float): Accent {
+    val h = hue.coerceIn(0f, 359.9f)
+    val b = bright.coerceIn(0f, 1f)
+    return Accent("custom", "Yours", Color.hsl(h, 0.72f, 0.22f + 0.22f * b), Color.hsl(h, 0.85f, 0.55f + 0.22f * b))
+}
+
+fun palette(dark: Boolean, accentId: String, hue: Float = 140f, bright: Float = 0.5f): Palette {
+    val a = if (accentId == "custom") customAccent(hue, bright) else ACCENTS.firstOrNull { it.id == accentId } ?: ACCENTS[0]
     return if (dark) {
         val acc = a.dark
         val surface = Color(0xFF17191D)
