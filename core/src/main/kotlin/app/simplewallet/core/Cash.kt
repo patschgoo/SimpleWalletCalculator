@@ -3,11 +3,12 @@ package app.simplewallet.core
 import org.json.JSONObject
 import java.time.LocalDate
 
-/** Euro bills and coins, counted per pocket. Values are in cents. */
+/** Bills and coins of the main currency, counted per pocket. Values are in cents. */
 object Cash {
-    val BILLS = listOf(500, 1000, 2000, 5000, 10000, 20000, 50000)
-    val COINS = listOf(200, 100, 50, 20, 10, 5, 2, 1)
-    val ALL = BILLS + COINS
+    val BILLS get() = Money.currency.bills
+    val COINS get() = Money.currency.coins
+    /** Every piece of any currency: counts are kept even after switching currency. */
+    val ALL: Set<Int> = Currency.ALL.flatMap { it.bills + it.coins }.toSet()
 
     fun total(counts: Map<Int, Int>): Cents = counts.entries.sumOf { (v, n) -> v.toLong() * n }
 

@@ -229,7 +229,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                 else -> (o.expected?.let { tr("Expected ") + dateText(it, today) + " · " } ?: "") + o.note.ifBlank { tr("Into %1\$s", acct) }
                             },
                             amount = "+" + fmt.small(if (o.done) o.amountCents else left), amountColor = p.moneyIn, faded = o.done || hidden, tick = d.settings.moneyListStyle == MoneyListStyle.TICK,
-                            button = if (o.done) tr("Undo") else tr("Got it"), hidden = hidden,
+                            button = if (o.done) tr("Undo") else trAs("btn.gotit", "Got it"), hidden = hidden,
                             onHide = { vm.update(if (hidden) tr("Showing %1\$s again", o.name) else tr("%1\$s hidden · still counted", o.name)) { Ops.toggleHidden(it, "o:${o.id}") } },
                             onButton = {
                                 if (o.done) vm.update(tr("Marked as not received")) { Ops.unsettleOwed(it, o.id) }
@@ -319,9 +319,9 @@ private fun ItemRow(
             Column(Modifier.weight(1f)) {
                 text(Modifier.fillMaxWidth())
                 Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(amount, style = num(16.sp, FontWeight.SemiBold, amountColor), modifier = Modifier.weight(1f).alpha(if (faded) 0.55f else 1f))
+                    Text(amount, style = num(16.sp, FontWeight.SemiBold, amountColor), maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).alpha(if (faded) 0.55f else 1f))
                     eye()
-                    Box(Modifier.touch48().height(40.dp).clip(CircleShape).background(p.accSoft).tap(onButton).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.touch48().height(40.dp).clip(CircleShape).background(p.accSoft).tap(onButton).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                         Text(button, color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }

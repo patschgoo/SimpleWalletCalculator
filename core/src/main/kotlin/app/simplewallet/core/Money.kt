@@ -2,22 +2,40 @@ package app.simplewallet.core
 
 import kotlin.math.abs
 
-/** A currency the app can show: its symbol, whether the symbol goes before the number, and whether it has cents. */
-data class CurrencyInfo(val code: String, val symbol: String, val before: Boolean, val cents: Boolean = true)
+/**
+ * A currency the app can show: its symbol, whether the symbol goes before the number, whether it has cents,
+ * its separators (1.234,50 or 1,234.50) and its bills and coins (in cents; a yen counts as 100 so all
+ * amounts share one scale). [minor] is the short name of the small unit ("ct", "¢"), null if none is used.
+ */
+data class CurrencyInfo(
+    val code: String, val symbol: String, val before: Boolean, val cents: Boolean = true,
+    val group: Char = '.', val decimal: Char = ',',
+    val bills: List<Int> = emptyList(), val coins: List<Int> = emptyList(), val minor: String? = null
+)
 
 object Currency {
-    val EUR = CurrencyInfo("EUR", "€", before = false)
+    val EUR = CurrencyInfo("EUR", "€", before = false,
+        bills = listOf(500, 1000, 2000, 5000, 10000, 20000, 50000), coins = listOf(200, 100, 50, 20, 10, 5, 2, 1), minor = "ct")
     val ALL = listOf(
         EUR,
-        CurrencyInfo("USD", "$", before = true),
-        CurrencyInfo("GBP", "£", before = true),
-        CurrencyInfo("CHF", "CHF", before = false),
-        CurrencyInfo("JPY", "¥", before = true, cents = false),
-        CurrencyInfo("CNY", "CN¥", before = true),
-        CurrencyInfo("PLN", "zł", before = false),
-        CurrencyInfo("SEK", "kr", before = false),
-        CurrencyInfo("TRY", "₺", before = true),
-        CurrencyInfo("INR", "₹", before = true)
+        CurrencyInfo("USD", "$", before = true, group = ',', decimal = '.',
+            bills = listOf(100, 200, 500, 1000, 2000, 5000, 10000), coins = listOf(50, 25, 10, 5, 1), minor = "¢"),
+        CurrencyInfo("GBP", "£", before = true, group = ',', decimal = '.',
+            bills = listOf(500, 1000, 2000, 5000), coins = listOf(200, 100, 50, 20, 10, 5, 2, 1), minor = "p"),
+        CurrencyInfo("CHF", "CHF", before = false, group = '\'', decimal = '.',
+            bills = listOf(1000, 2000, 5000, 10000, 20000, 100000), coins = listOf(500, 200, 100, 50, 20, 10, 5), minor = "Rp."),
+        CurrencyInfo("JPY", "¥", before = true, cents = false, group = ',', decimal = '.',
+            bills = listOf(100000, 200000, 500000, 1000000), coins = listOf(50000, 10000, 5000, 1000, 500, 100)),
+        CurrencyInfo("CNY", "CN¥", before = true, group = ',', decimal = '.',
+            bills = listOf(500, 1000, 2000, 5000, 10000), coins = listOf(100, 50, 10)),
+        CurrencyInfo("PLN", "zł", before = false, group = ' ', decimal = ',',
+            bills = listOf(1000, 2000, 5000, 10000, 20000, 50000), coins = listOf(500, 200, 100, 50, 20, 10, 5, 2, 1), minor = "gr"),
+        CurrencyInfo("SEK", "kr", before = false, group = ' ', decimal = ',',
+            bills = listOf(2000, 5000, 10000, 20000, 50000, 100000), coins = listOf(1000, 500, 200, 100)),
+        CurrencyInfo("TRY", "₺", before = true, group = '.', decimal = ',',
+            bills = listOf(500, 1000, 2000, 5000, 10000, 20000), coins = listOf(100, 50, 25, 10, 5), minor = "kr"),
+        CurrencyInfo("INR", "₹", before = true, group = ',', decimal = '.',
+            bills = listOf(1000, 2000, 5000, 10000, 20000, 50000), coins = listOf(500, 200, 100))
     )
     fun of(code: String): CurrencyInfo = ALL.firstOrNull { it.code == code } ?: EUR
 }
@@ -40,7 +58,7 @@ object Money {
      * Rounding TEN/HUNDRED marks a changed value with "≈" and leaves amounts below
      * ten steps (e.g. under 1.000 € for HUNDRED) at whole euros, so small balances never show 0.
      */
-    fun format(cents: Cents, rounding: Rounding = Rounding.EXACT): String {
+    fun format(cents: Cents, rounding: Rounding = Rounding.EXACT, c: CurrencyInfo = currency): String {
         var v = abs(cents)
         var approx = false
         var showCents = v % 100 != 0L
@@ -59,24 +77,24 @@ object Money {
                 showCents = false
             }
         }
-        if (!currency.cents) { v = roundTo(v, 100); showCents = false }
+        if (!c.cents) { v = roundTo(v, 100); showCents = false }
         val euros = v / 100
         val rest = v % 100
         val sb = StringBuilder()
         if (approx) sb.append("≈\u00A0")
         if (cents < 0 && v != 0L) sb.append('−')
-        sb.append(group(euros))
-        if (showCents) sb.append(',').append(rest.toString().padStart(2, '0'))
-        return withSymbol(sb.toString())
+        sb.append(group(euros, c))
+        if (showCents) sb.append(c.decimal).append(rest.toString().padStart(2, '0'))
+        return withSymbol(sb.toString(), c)
     }
 
     private fun roundTo(v: Long, step: Long): Long = ((v + step / 2) / step) * step
 
-    private fun group(n: Long): String {
+    private fun group(n: Long, c: CurrencyInfo): String {
         val s = n.toString()
         val out = StringBuilder()
         for (i in s.indices) {
-            if (i > 0 && (s.length - i) % 3 == 0) out.append('.')
+            if (i > 0 && (s.length - i) % 3 == 0) out.append(if (c.group == ' ') '\u00A0' else c.group)
             out.append(s[i])
         }
         return out.toString()
@@ -84,7 +102,9 @@ object Money {
 
     /** Parses keypad input like "12", "12,5", "12,50" into cents. Returns null for empty or invalid input. */
     fun parse(input: String): Cents? {
-        var t = input.trim()
+        var t = input.trim().replace("'", "").replace(" ", "").replace("\u00A0", "")
+        // Currencies written 1,234.50: swap the marks so the rules below (1.234,50) apply.
+        if (currency.decimal == '.') t = t.map { when (it) { '.' -> ','; ',' -> '.'; else -> it } }.joinToString("")
         val negative = t.startsWith("-") || t.startsWith("−")
         if (negative) t = t.substring(1).trim()
         if (t.startsWith("-") || t.startsWith("−")) return null
@@ -100,6 +120,24 @@ object Money {
         val c = centsPart.padEnd(2, '0').ifEmpty { "00" }.toLong()
         val v = euros * 100 + c
         return if (negative) -v else v
+    }
+
+    /**
+     * Converts an amount typed in a foreign currency to the main one. [rate] is how much of the foreign
+     * currency one unit of the main currency buys (1 € = 1,08 $ -> 1.08). Null for a rate of 0 or less.
+     */
+    fun convert(foreignCents: Cents, rate: Double): Cents? =
+        if (!(rate > 0) || !rate.isFinite()) null else Math.round(foreignCents / rate)
+
+    /** Reads a typed rate like "1,08" or "1.08". */
+    fun parseRate(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
+
+    /** Writes number examples in UI text ("1.240,50") the way the current currency does ("1,240.50"). */
+    fun localNum(text: String): String {
+        val c = currency
+        if (c.group == '.' && c.decimal == ',') return text
+        val g = if (c.group == ' ') "\u00A0" else c.group.toString()
+        return Regex("(?<=\\d)[.,](?=\\d)").replace(text) { if (it.value == ".") g else c.decimal.toString() }
     }
 
     /** Turns cents back into keypad text: 1250 -> "12,5", 1200 -> "12". */

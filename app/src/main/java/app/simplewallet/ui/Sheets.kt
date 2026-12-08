@@ -421,7 +421,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Segmented(listOf(AccountKind.BANK to tr("Bank"), AccountKind.CASH to tr("Cash"), AccountKind.DEPOT to tr("Depot"), AccountKind.CARD to tr("Card")), newKind, { newKind = it })
             Gap(10.dp)
             BigButton(tr("Add account")) {
-                val kindName = when (newKind) { AccountKind.BANK -> "Konto"; AccountKind.CASH -> tr("Cash"); AccountKind.DEPOT -> tr("Stocks"); AccountKind.CARD -> tr("Credit card") }
+                val kindName = when (newKind) { AccountKind.BANK -> if (Tr.lang == app.simplewallet.core.Lang.DE) "Konto" else tr("Bank account"); AccountKind.CASH -> tr("Cash"); AccountKind.DEPOT -> tr("Stocks"); AccountKind.CARD -> tr("Credit card") }
                 // Plain name for the first of a kind; numbers once there are two ("Stocks" becomes "Stocks 1").
                 val sameKind = d.accounts.count { it.kind == newKind }
                 val auto = newName.isBlank()

@@ -98,7 +98,8 @@ fun maskAmounts(text: String, hide: Boolean): String {
     if (!hide) return text
     val c = Money.currency
     val sym = Regex.escape(c.symbol)
-    val num = "\\d{1,3}(\\.\\d{3})*(,\\d{2})?"
+    val g = Regex.escape(if (c.group == ' ') "\u00A0" else c.group.toString())
+    val num = "\\d{1,3}($g\\d{3})*(${Regex.escape(c.decimal.toString())}\\d{2})?"
     val re = if (c.before) Regex("(≈\u00A0)?[−+-]?${sym}${num}") else Regex("(≈\u00A0)?[−+-]?${num}\u00A0${sym}")
     return re.replace(text, Money.withSymbol("••••"))
 }
@@ -227,7 +228,7 @@ private fun BottomNav(ui: Ui, vm: WalletViewModel) {
                 ) { LineIcon("plus", p.accInk, 26.dp) }
             }
             NavItem(tr("Money"), "nav_money", ui.tab == Tab.MONEY && ui.page == null) { ui.go(Tab.MONEY) }
-            NavItem(tr("Settings"), "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.go(Tab.SETTINGS) }
+            NavItem(trAs("tab.settings", "Settings"), "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.go(Tab.SETTINGS) }
         }
     }
 }

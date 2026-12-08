@@ -70,8 +70,62 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * With "Live rates" on, gets today's rates for the switched-on currencies from the ECB data at
+     * frankfurter.app. Only currency codes are sent. Fails quietly when offline; the last rates stay.
+     */
+    fun refreshRates(force: Boolean = false) {
+        val s = data.settings
+        val codes = s.currencies.filter { it != s.currency }
+        if (!s.multiCurrency || !s.liveRates || codes.isEmpty()) return
+        if (!force && s.ratesDate == LocalDate.now().toString() && codes.all { it in s.rates }) return
+        viewModelScope.launch {
+            val got = withContext(Dispatchers.IO) { fetchRates(s.currency, codes) } ?: return@launch
+            remember { d -> d.copy(settings = d.settings.copy(rates = d.settings.rates + got.second, ratesDate = got.first, ratesFetched = java.time.LocalDateTime.now().withSecond(0).withNano(0).toString())) }
+        }
+    }
+
+    /**
+     * One-time update, also with "Live rates" off: gets today's rates for [only] (or every switched-on
+     * currency) and says how it went. [onDone] gets the new rates, or null when offline.
+     */
+    fun updateRatesNow(only: String? = null, onDone: (Map<String, Double>?) -> Unit = {}) {
+        val s = data.settings
+        val codes = (only?.let { listOf(it) } ?: s.currencies.toList()).filter { it != s.currency }
+        if (codes.isEmpty()) { onDone(null); return }
+        viewModelScope.launch {
+            val got = withContext(Dispatchers.IO) { fetchRates(s.currency, codes) }
+            if (got == null) {
+                showToast(app.simplewallet.ui.tr("Couldn't get rates. Are you online?"))
+                onDone(null); return@launch
+            }
+            remember { d -> d.copy(settings = d.settings.copy(rates = d.settings.rates + got.second, ratesDate = got.first, ratesFetched = java.time.LocalDateTime.now().withSecond(0).withNano(0).toString())) }
+            showToast(app.simplewallet.ui.tr("Rates updated · %1\$s", app.simplewallet.ui.fetchedText(data.settings.ratesFetched)))
+            onDone(got.second)
+        }
+    }
+
+    private fun fetchRates(base: String, codes: List<String>): Pair<String, Map<String, Double>>? {
+        val hosts = listOf("https://api.frankfurter.dev/v1/latest?base=$base&symbols=", "https://api.frankfurter.app/latest?from=$base&to=")
+        for (h in hosts) {
+            try {
+                val c = java.net.URL(h + codes.joinToString(",")).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 8000; c.readTimeout = 8000
+                try {
+                    if (c.responseCode != 200) continue
+                    val o = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                    val r = o.getJSONObject("rates")
+                    val map = r.keys().asSequence().mapNotNull { k -> r.optDouble(k, 0.0).takeIf { it > 0 && it.isFinite() }?.let { k to it } }.toMap()
+                    if (map.isNotEmpty()) return o.optString("date", LocalDate.now().toString()) to map
+                } finally { c.disconnect() }
+            } catch (_: Exception) { }
+        }
+        return null
+    }
+
     /** Called on start and whenever the app comes back: books due recurring payments. */
     fun refreshDay() {
+        refreshRates()
         today = LocalDate.now()
         // A broken entry must never stop the app from opening.
         val next = try { Ops.processCards(Ops.processRecurring(data, today), today) } catch (e: Exception) { data }

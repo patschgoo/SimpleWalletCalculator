@@ -227,7 +227,19 @@ data class Settings(
     val paidStyle: PaidStyle = PaidStyle.TWO_LINES,
     /** Currency code shown with every amount, see [Currency]. */
     val currency: String = "EUR",
-    val language: Lang = Lang.EN
+    val language: Lang = Lang.EN,
+    /** Rates for spending in other currencies: code -> how much of it one unit of the main currency buys. */
+    val rates: Map<String, Double> = emptyMap(),
+    /** The other currency last used on +, offered first next time. */
+    val lastForeign: String? = null,
+    /** Lets + take amounts in the other [currencies] you switched on. */
+    val multiCurrency: Boolean = false,
+    val currencies: Set<String> = emptySet(),
+    /** Fetches today's rates for [currencies] when online; [ratesDate] is the day they are from. */
+    val liveRates: Boolean = false,
+    val ratesDate: String? = null,
+    /** When rates were last fetched, as local date-time "2026-12-08T11:32". */
+    val ratesFetched: String? = null
 )
 
 data class WalletData(

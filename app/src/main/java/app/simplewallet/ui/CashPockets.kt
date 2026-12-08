@@ -39,11 +39,18 @@ private val PIECE_COLORS = mapOf(
     5 to 0xFFB45309L, 2 to 0xFFB45309L, 1 to 0xFFB45309L
 )
 
-private fun pieceLabel(v: Int) = if (v >= 100) Money.withSymbol("${v / 100}") else tr("%1\$s ct", v)
+private fun pieceLabel(v: Int): String {
+    val c = Money.currency
+    return when {
+        v % 100 == 0 -> Money.withSymbol(Money.localNum("%,d".format(java.util.Locale.GERMANY, v / 100)))
+        c.minor != null -> "$v\u00A0${c.minor}"
+        else -> Money.format(v.toLong())
+    }
+}
 
 private fun piecesText(m: Map<Int, Int>): String {
-    val bills = m.filterKeys { it >= 500 }.values.sum()
-    val coins = m.filterKeys { it < 500 }.values.sum()
+    val bills = m.filterKeys { it in Cash.BILLS }.values.sum()
+    val coins = m.filterKeys { it in Cash.COINS }.values.sum()
     return (if (bills == 1) tr("1 bill") else tr("%1\$s bills", bills)) + " · " + (if (coins == 1) tr("1 coin") else tr("%1\$s coins", coins))
 }
 
@@ -141,7 +148,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
         val sum = Cash.total(picked)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             SoftButton(tr("Cancel"), Modifier.weight(1f), height = 56.dp) { moving = false; picked = emptyMap() }
-            BigButton(if (sum > 0) maskAmounts(tr("Move %1\$s", Money.format(sum)), vm.data.settings.hideAmounts) else tr("Pick something"), sum > 0, Modifier.weight(1f)) {
+            BigButton(if (sum > 0) trAs("Move (button)", "Move") else tr("Pick something"), sum > 0, Modifier.weight(1f), sub = if (sum > 0) maskAmounts(Money.format(sum), vm.data.settings.hideAmounts) else null) {
                 vm.update(if (toSaved) tr("%1\$s cash put aside", Money.format(sum)) else tr("%1\$s cash taken from savings", Money.format(sum))) { Cash.move(it, a.id, picked, toSaved, vm.today) }
                 pocketSaved = toSaved; moving = false; picked = emptyMap()
             }
