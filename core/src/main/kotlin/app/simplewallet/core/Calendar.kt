@@ -1,0 +1,89 @@
+package app.simplewallet.core
+
+import java.time.LocalDate
+import java.time.YearMonth
+
+/** One line in the money calendar: something spent or received, or something still coming. */
+data class CalItem(
+    val date: LocalDate,
+    val title: String,
+    /** Always positive, in the main currency. */
+    val cents: Cents,
+    val income: Boolean,
+    /** Not booked yet: a later-dated entry, a recurring payment, a planned payment or money you expect. */
+    val coming: Boolean,
+    val categoryId: String? = null,
+    /** "tx", "recurring", "planned" or "owed". */
+    val source: String = "tx"
+)
+
+/** Totals for one day, month or year. */
+data class CalSum(val spent: Cents = 0, val received: Cents = 0, val comingOut: Cents = 0, val comingIn: Cents = 0) {
+    operator fun plus(o: CalSum) = CalSum(spent + o.spent, received + o.received, comingOut + o.comingOut, comingIn + o.comingIn)
+    val isEmpty: Boolean get() = spent == 0L && received == 0L && comingOut == 0L && comingIn == 0L
+}
+
+/**
+ * Past spending and income, and what is still coming, laid out by day. Moves, savings, lending and
+ * corrections are left out: they are not spending or income.
+ */
+class MoneyCalendar(private val l: Ledger) {
+    private val today = l.today
+
+    fun items(from: LocalDate, to: LocalDate): List<CalItem> {
+        val out = mutableListOf<CalItem>()
+        fun inRange(d: LocalDate) = !d.isBefore(from) && !d.isAfter(to)
+        for (t in l.data.txs) {
+            if (!inRange(t.date)) continue
+            val income = when (t.kind) {
+                TxKind.OUT, TxKind.BILL -> false
+                TxKind.IN -> true
+                else -> continue
+            }
+            val title = t.title.ifBlank { l.category(t.categoryId)?.name ?: "" }
+            out += CalItem(t.date, title, t.amountCents, income, t.date.isAfter(today), t.categoryId)
+        }
+        // Recurring payments and income not booked yet: from their next date on, only after today.
+        for (r in l.data.recurring) {
+            var d = r.nextDate
+            var guard = 0
+            while (!d.isAfter(to) && guard < 2000) {
+                if (d.isAfter(today) && inRange(d)) out += CalItem(d, r.name, l.mainAmount(r), r.income, true, source = "recurring")
+                d = Recur.after(r, d); guard++
+            }
+        }
+        // Open planned payments and money you expect; an overdue one shows on today.
+        for (p in l.openPlanned) {
+            val d = p.date?.let { maxOf(it, today) } ?: continue
+            if (inRange(d)) out += CalItem(d, p.name, p.amountCents, false, true, p.categoryId, "planned")
+        }
+        for (o in l.data.owed) {
+            val left = l.owedLeft(o)
+            val d = o.expected?.let { maxOf(it, today) } ?: continue
+            if (left > 0 && inRange(d)) out += CalItem(d, o.name, left, true, true, source = "owed")
+        }
+        return out.sortedWith(compareBy<CalItem>({ it.date }, { it.coming }, { it.income }))
+    }
+
+    fun sum(items: List<CalItem>): CalSum = items.fold(CalSum()) { s, i ->
+        when {
+            i.coming && i.income -> s.copy(comingIn = s.comingIn + i.cents)
+            i.coming -> s.copy(comingOut = s.comingOut + i.cents)
+            i.income -> s.copy(received = s.received + i.cents)
+            else -> s.copy(spent = s.spent + i.cents)
+        }
+    }
+
+    /** Totals for every day of [m]. */
+    fun days(m: YearMonth): Map<LocalDate, CalSum> =
+        items(m.atDay(1), m.atEndOfMonth()).groupBy { it.date }.mapValues { sum(it.value) }
+
+    /** Totals for every month of [year]. */
+    fun months(year: Int): Map<YearMonth, CalSum> {
+        val all = items(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)).groupBy { YearMonth.from(it.date) }
+        return (1..12).associate { YearMonth.of(year, it) to sum(all[YearMonth.of(year, it)] ?: emptyList()) }
+    }
+
+    /** Years that have entries, plus this year and next. */
+    fun years(): List<Int> = (l.data.txs.map { it.date.year } + today.year + (today.year + 1)).distinct().sorted()
+}
