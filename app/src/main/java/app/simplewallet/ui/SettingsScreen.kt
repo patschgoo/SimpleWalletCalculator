@@ -361,6 +361,30 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
         }
 
+        // App lock lives in the app's own preferences (never in backups).
+        val lock = vm.lock
+        val act = ctx as? app.simplewallet.MainActivity
+        var pinSetup by remember { mutableStateOf(false) }
+        if (pinSetup) PinSetupDialog { pin -> pinSetup = false; if (pin != null) { lock.setPin(pin); act?.applySecure(); vm.showToast(tr("App lock is on")) } }
+        val afterName = when (lock.afterSec) { 0 -> tr("right away"); 300 -> tr("after 5 min"); else -> tr("after 1 min") }
+        FoldSection("lock" in openSecs, { flip("lock") }, "lock", tr("Privacy"), if (lock.on) tr("App lock on · %1\$s", afterName) else tr("App lock off")) {
+            ToggleRow(tr("App lock"), if (lock.on) tr("Opens with your PIN, or your fingerprint or face.") else tr("Off: anyone holding your phone can open the app."), lock.on, {
+                if (lock.on) { lock.turnOff(); act?.applySecure(); vm.showToast(tr("App lock is off")) } else pinSetup = true
+            })
+            if (lock.on) {
+                if (act?.canUseBiometric() == true) ToggleRow(tr("Fingerprint or face"), tr("The PIN still works when it doesn't."), lock.useBio, { lock.setBio(!lock.useBio) })
+                Gap(6.dp)
+                Text(tr("Lock after"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Gap(8.dp)
+                Segmented(listOf(0 to tr("Right away"), 60 to tr("1 min"), 300 to tr("5 min")), lock.afterSec, { v -> lock.setAfter(v) })
+                Gap(6.dp)
+                Text(tr("How long you can be in another app before it asks again."), color = p.muted, fontSize = 12.sp)
+                ToggleRow(tr("Hide content in recent apps"), tr("Blank preview in the app switcher; screenshots are blocked too."), lock.hideRecents, { lock.setHideRecents(!lock.hideRecents); act?.applySecure() })
+                NavRow(tr("Change PIN")) { pinSetup = true }
+                Text(tr("Forgot the PIN? Your phone's screen lock opens the app and turns the lock off. Nothing is deleted."), color = p.muted, fontSize = 12.sp)
+            }
+        }
+
         val daysName = when (s.remindDays) { 0 -> tr("Same day"); 3 -> tr("3 days before"); else -> tr("1 day before") }
         FoldSection("rem" in openSecs, { flip("rem") }, "calendar", tr("Reminders"), if (s.remindOn) tr("On · %1\$s", daysName) else tr("Off")) {
             ToggleRow(tr("Payment reminders"), if (s.remindOn) tr("A note before each planned or recurring payment, around 9:00.") else tr("Off: no notes about payments."), s.remindOn, {

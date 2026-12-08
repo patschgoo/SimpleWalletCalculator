@@ -45,6 +45,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Check for updates" in Settings › About; only runs when tapped. */
     val updater = Updater(app, viewModelScope)
+    /** App lock (off by default); see Settings › Privacy. */
+    val lock = AppLock(app)
 
     init {
         refreshDay()
