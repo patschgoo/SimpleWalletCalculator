@@ -191,6 +191,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             "sum" -> LookPreviewDialog(tr("Money summary"), listOf(MoneySummaryStyle.TILES to tr("Tiles"), MoneySummaryStyle.SPLIT to tr("Split bar")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } }, closeLook) { DrawMoneySummary(it) }
             "list" -> LookPreviewDialog(tr("Money lists"), listOf(MoneyListStyle.BUTTONS to tr("Buttons"), MoneyListStyle.TICK to tr("Tick off")), s.moneyListStyle, { v -> set { it.copy(moneyListStyle = v) } }, closeLook) { DrawMoneyList(it) }
             "calcTravel" -> LookPreviewDialog(tr("Button on Travel card"), listOf(false to tr("Off"), true to tr("On")), s.calcTravel, { v -> set { it.copy(calcTravel = v) } }, closeLook) { DrawCalcTravel(it) }
+            "acctIcons" -> LookPreviewDialog(tr("Coloured account icons"), listOf(false to tr("Off"), true to tr("On")), s.colorAcctIcons, { v -> set { it.copy(colorAcctIcons = v) } }, closeLook) { on ->
+                d.accounts.filter { !it.archived }.take(4).forEach { a -> MiniChip(a.icon, a.name, if (on) P.accountColor(d, a.id) else P.muted) } }
+            "catIcons" -> LookPreviewDialog(tr("Coloured category icons"), listOf(false to tr("Off"), true to tr("On")), s.colorCatIcons, { v -> set { it.copy(colorCatIcons = v) } }, closeLook) { on ->
+                d.categories.filter { !it.isIncome }.take(4).forEach { c -> MiniChip(c.icon, c.name, if (on) P.cat(c.color) else P.muted) } }
             "calcHome" -> LookPreviewDialog(tr("Button on Home"), listOf(false to tr("Off"), true to tr("On")), s.calcHome, { v -> set { it.copy(calcHome = v) } }, closeLook) { DrawCalcHome(it) }
             "paid" -> LookPreviewDialog(tr("“Paid” button"), listOf(PaidStyle.BRACKETS to tr("In brackets"), PaidStyle.TWO_LINES to tr("Two lines")), s.paidStyle, { v -> set { it.copy(paidStyle = v) } }, closeLook) { DrawPaid(it) }
         }
@@ -353,9 +357,11 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(8.dp)
-            ToggleRow(tr("Coloured account icons"), tr("On the account buttons, e.g. “From” on +. Off: grey."), s.colorAcctIcons, { set { it.copy(colorAcctIcons = !it.colorAcctIcons) } })
-            Divider()
-            ToggleRow(tr("Coloured category icons"), tr("On the category buttons, e.g. in planned payments. Off: grey."), s.colorCatIcons, { set { it.copy(colorCatIcons = !it.colorCatIcons) } })
+            QuickSwitch(tr("Coloured account icons"), s.colorAcctIcons, { look = "acctIcons" }) { set { it.copy(colorAcctIcons = !it.colorAcctIcons) } }
+            EvenText(tr("On the account buttons, e.g. “From” on +. Off: grey."), color = p.muted, fontSize = 12.sp)
+            Gap(8.dp)
+            QuickSwitch(tr("Coloured category icons"), s.colorCatIcons, { look = "catIcons" }) { set { it.copy(colorCatIcons = !it.colorCatIcons) } }
+            EvenText(tr("On the category buttons, e.g. in planned payments. Off: grey."), color = p.muted, fontSize = 12.sp)
         }
 
         val homeName = when (s.homeShows) { HomeShows.BOTH -> tr("Both"); HomeShows.TOTAL -> tr("Total"); HomeShows.ACCOUNTS -> tr("Accounts") }
@@ -741,5 +747,15 @@ private fun UpdLine(title: String, sub: String?, button: String?, filled: Boolea
                 .tap(onClick).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center
         ) { Text(button, color = if (filled) p.accInk else p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    }
+}
+
+/** A small chip with an icon, for the coloured-icons previews. */
+@Composable
+private fun MiniChip(icon: String, name: String, iconColor: Color) {
+    val p = P
+    Row(Modifier.clip(CircleShape).border(1.dp, p.line, CircleShape).padding(horizontal = 7.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        LineIcon(icon, iconColor, 12.dp)
+        Text(name, color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
