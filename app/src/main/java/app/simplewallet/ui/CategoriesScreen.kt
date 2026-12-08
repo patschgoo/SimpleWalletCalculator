@@ -51,19 +51,19 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PageHeader("Categories") { ui.page = null }
-        Text("Tap a category to change it. Limits per category are optional; the monthly limit is in Settings.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        PageHeader(tr("Categories")) { ui.page = null }
+        Text(tr("Tap a category to change it. Limits per category are optional; the monthly limit is in Settings."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         if (c != null) {
             val col = p.cat(c.color)
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Chip(c.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 48.dp, 24.dp, 14.dp)
                     Box(Modifier.weight(1f)) {
-                        InputField(c.name, { v -> vm.update { Ops.updateCategory(it, c.copy(name = v)) } }, "Name", bg = p.surface2)
+                        InputField(c.name, { v -> vm.update { Ops.updateCategory(it, c.copy(name = v)) } }, tr("Name"), bg = p.surface2)
                     }
                 }
                 Gap(14.dp)
-                Text("Picture", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(tr("Picture"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Gap(6.dp)
                 Ic.categoryChoices.chunked(6).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
@@ -78,30 +78,30 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                 }
                 Gap(8.dp)
-                Text("Colour", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(tr("Colour"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Gap(6.dp)
                 CAT_COLORS.chunked(5).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                         row.forEach { cc ->
                             val on = cc == c.color
                             Box(Modifier.size(40.dp).clip(CircleShape).background(p.cat(cc)).border(if (on) 3.dp else 0.dp, if (on) p.text else Color.Transparent, CircleShape)
-                                .tap { vm.update { Ops.updateCategory(it, c.copy(color = cc)) } }.semanticsLabel("Colour"))
+                                .tap { vm.update { Ops.updateCategory(it, c.copy(color = cc)) } }.semanticsLabel(tr("Colour")))
                         }
                     }
                 }
                 Gap(14.dp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f).tap { ui.entry = Entry.CategoryLimit(c.id) }) {
-                        Text("Monthly limit · tap to type", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text(if (c.limitCents > 0) fmt.plain(c.limitCents) else "No limit", style = num(18.sp, color = p.acc))
+                        Text(tr("Monthly limit · tap to type"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(if (c.limitCents > 0) fmt.plain(c.limitCents) else tr("No limit"), style = num(18.sp, color = p.acc))
                     }
-                    IconButtonBox("minus", "Lower limit", bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = maxOf(0, c.limitCents - 1_000))) } }
-                    IconButtonBox("plus", "Raise limit", bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = c.limitCents + 1_000)) } }
+                    IconButtonBox("minus", tr("Lower limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = maxOf(0, c.limitCents - 1_000))) } }
+                    IconButtonBox("plus", tr("Raise limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = c.limitCents + 1_000)) } }
                 }
                 if (c.id != "other") {
                     Gap(12.dp)
-                    SoftButton("Delete category", Modifier.fillMaxWidth(), fg = p.warn) {
-                        vm.update("Deleted ${c.name} · its entries moved to Other") { Ops.deleteCategory(it, c.id) }
+                    SoftButton(tr("Delete category"), Modifier.fillMaxWidth(), fg = p.warn) {
+                        vm.update(tr("Deleted %1\$s · its entries moved to Other", c.name)) { Ops.deleteCategory(it, c.id) }
                         sel = null
                     }
                 }
@@ -114,11 +114,11 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     if (cat == null) {
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).border(1.5.dp, p.dash, RoundedCornerShape(18.dp))
-                                .tap { vm.update { dd -> val (d2, nid) = Ops.addCategory(dd, "New category", 0xFF0284C7, "gift"); sel = nid; d2 } }.padding(12.dp),
+                                .tap { vm.update { dd -> val (d2, nid) = Ops.addCategory(dd, tr("New category"), 0xFF0284C7, "gift"); sel = nid; d2 } }.padding(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Chip("plus", p.surface2, p.muted, 36.dp, 18.dp, 11.dp)
-                            Text("New", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(tr("New"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text(" ", fontSize = 11.sp)
                         }
                     } else {
@@ -132,7 +132,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         ) {
                             Chip(cat.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 36.dp, 19.dp, 11.dp)
                             Text(cat.name, color = p.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (cat.limitCents > 0) fmt.plain(cat.limitCents) else "No limit", color = p.muted, fontSize = 11.sp)
+                            Text(if (cat.limitCents > 0) fmt.plain(cat.limitCents) else tr("No limit"), color = p.muted, fontSize = 11.sp)
                         }
                     }
                 }

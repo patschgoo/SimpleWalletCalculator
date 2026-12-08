@@ -313,7 +313,7 @@ fun SheetHeader(title: String, sub: String? = null, icon: String? = null, onClos
             if (sub != null) Text(sub, color = P.muted, fontSize = 13.sp)
         }
         extra?.invoke(this)
-        IconButtonBox("close", "Close", onClick = onClose)
+        IconButtonBox("close", tr("Close"), onClick = onClose)
     }
 }
 
