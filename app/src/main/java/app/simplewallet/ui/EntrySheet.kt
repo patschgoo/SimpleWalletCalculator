@@ -78,6 +78,8 @@ object EntryDraft {
 
 internal class Form {
     var kind by mutableStateOf(TxKind.OUT)
+    /** Received money that gives back spending (a refund): booked in a spending category. */
+    var refund by mutableStateOf(false)
     var amount by mutableStateOf("")
     var note by mutableStateOf("")
     var cat by mutableStateOf("groc")
@@ -171,7 +173,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (e == null) return@LaunchedEffect
         vm.refreshDay()
         val def = d.settings.defaultAccountId
-        f.amount = ""; f.note = ""; f.catTouched = false; f.guess = null; f.moreCats = false; f.date = vm.today
+        f.amount = ""; f.note = ""; f.refund = false; f.catTouched = false; f.guess = null; f.moreCats = false; f.date = vm.today
         f.cat = d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def }?.id ?: def
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
@@ -195,7 +197,8 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     f.amount = Money.toInput(fx.cents, signed = t.kind == TxKind.ADJ || t.kind == TxKind.SAVE)
                     if (Math.round(fx.cents / fx.rate) + fx.feeCents != t.amountCents && t.kind != TxKind.ADJ && t.kind != TxKind.SAVE) f.bank = Money.toInput(t.amountCents)
                 }
-                if (t.kind == TxKind.OUT) {
+                if (t.kind == TxKind.IN && t.categoryId != null && d.categories.any { it.id == t.categoryId && !it.isIncome }) f.refund = true
+                if (t.kind == TxKind.OUT || f.refund) {
                     f.cat = t.categoryId ?: "other"; f.catTouched = true
                     f.moreCats = d.categories.filter { !it.isIncome }.indexOfFirst { it.id == f.cat } >= 7
                 }
@@ -414,8 +417,14 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 
-    // ---- category grid (spending only) ----
-    if (isNewOrEdit && f.kind == TxKind.OUT) {
+    // ---- received: income or a refund of spending ----
+    if (isNewOrEdit && f.kind == TxKind.IN) {
+        Segmented(listOf(false to tr("Income"), true to tr("Refund")), f.refund, { f.refund = it }, height = 40.dp, fontSize = 13.sp, onSheet = true)
+        if (f.refund) Text(tr("A refund goes back to its category and lowers what you spent."), color = p.muted, fontSize = 12.sp)
+    }
+
+    // ---- category grid (spending and refunds) ----
+    if (isNewOrEdit && (f.kind == TxKind.OUT || (f.kind == TxKind.IN && f.refund))) {
         val shown = if (f.moreCats) validCats else validCats.take(7)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             (shown.map { it.id } + if (!f.moreCats) listOf("__more") else emptyList()).chunked(4).forEach { rowIds ->
@@ -483,7 +492,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         }
     }
 
-    if (e is Entry.New && f.kind == TxKind.IN) {
+    if (e is Entry.New && f.kind == TxKind.IN && !f.refund) {
         Text(tr("Repeats, like a paycheck? Make it recurring income →"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tap {
                 ui.recurringForm = RecurringForm.new(f.acct, if (f.noDate) vm.today else f.date).copy(
@@ -494,7 +503,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     }
 
     // ---- received money: how much goes to savings ----
-    if (e is Entry.New && f.kind == TxKind.IN && !f.noDate && !f.date.isAfter(vm.today)) {
+    if (e is Entry.New && f.kind == TxKind.IN && !f.refund && !f.noDate && !f.date.isAfter(vm.today)) {
         val got = amt ?: 0L
         val targets = d.accounts.filter { a ->
             (a.id == f.acct && a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT && a.kind != AccountKind.CARD) ||
@@ -610,6 +619,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         amt == null || amt <= 0 -> tr("Enter an amount")
         f.kind == TxKind.LEND -> if (f.note.isBlank()) tr("Type who you lent it to") else tr("Lend %1\$s", shownAmt(amt))
         f.kind == TxKind.MOVE -> if (f.acct == f.to) tr("Pick two different accounts") else tr("Move %1\$s", shownAmt(amt))
+        f.kind == TxKind.IN && f.refund -> tr("Add refund +%1\$s", shownAmt(amt)) + (validCats.firstOrNull { it.id == f.cat }?.let { " · " + it.name } ?: "")
         f.kind == TxKind.IN -> tr("Add +%1\$s", shownAmt(amt))
         else -> tr("Add −%1\$s", shownAmt(amt))
     }
@@ -688,7 +698,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     }
                     val changed = editTx.copy(
                         kind = f.kind, amountCents = amt, title = storedTitle, accountId = f.acct, date = f.date, fx = fx,
-                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> "income"; else -> editTx.categoryId?.takeIf { f.kind == editTx.kind } },
+                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> if (f.refund) f.cat else "income"; else -> editTx.categoryId?.takeIf { f.kind == editTx.kind } },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null
                     )
                     d1 = Ops.updateTx(d1, changed)
@@ -710,7 +720,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                 else -> {
                     val tx = Tx(
                         0, f.kind, amt, title, f.acct, f.date,
-                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> "income"; else -> null },
+                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> if (f.refund) f.cat else "income"; else -> null },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null, fx = fx
                     )
                     val laterNote = if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else ""
@@ -719,7 +729,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         TxKind.MOVE -> tr("Moved %1\$s", Money.format(amt))
                         else -> tr("Added −%1\$s", Money.format(amt)) + (title.takeIf { it.isNotEmpty() }?.let { " · ${it}" } ?: "")
                     } + laterNote
-                    val saveTargetOk = f.kind == TxKind.IN && e is Entry.New
+                    val saveTargetOk = f.kind == TxKind.IN && !f.refund && e is Entry.New
                     val saveAmt = if (saveTargetOk) (Money.parse(f.save) ?: 0L).coerceIn(0, amt) else 0L
                     val d00 = vm.data
                     val saveTo = if (saveAmt > 0) f.saveTo?.takeIf { id -> d00.accounts.any { it.id == id } }

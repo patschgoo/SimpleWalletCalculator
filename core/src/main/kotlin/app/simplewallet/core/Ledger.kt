@@ -288,7 +288,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val s = data.settings
         val start = s.travelStartDate
         if (!s.travelMode || start == null) return 0
-        return booked.filter { it.kind == TxKind.OUT && !it.date.isBefore(start) }.sumOf { it.amountCents }
+        val since = booked.filter { !it.date.isBefore(start) }
+        return max(0, since.filter { it.kind == TxKind.OUT }.sumOf { it.amountCents } - since.filter { isRefund(it) }.sumOf { it.amountCents })
     }
 
     /** The trip currency (null = main): the trip budget is kept in it. */
@@ -299,7 +300,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val s = data.settings
         val start = s.travelStartDate
         if (!s.travelMode || start == null) return 0
-        return booked.filter { it.kind == TxKind.OUT && !it.date.isBefore(start) }.sumOf { amountIn(it, tripCur) }
+        val since = booked.filter { !it.date.isBefore(start) }
+        return max(0, since.filter { it.kind == TxKind.OUT }.sumOf { amountIn(it, tripCur) } - since.filter { isRefund(it) }.sumOf { amountIn(it, tripCur) })
     }
 
     /** What is left of the trip budget in the trip currency; negative when over. */
@@ -328,20 +330,25 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     fun inMonth(t: Tx, m: YearMonth) = t.date.year == m.year && t.date.monthValue == m.monthValue
 
+    /** Money back for a return: received money with a spending category. It lowers that category's spending. */
+    fun isRefund(t: Tx): Boolean = t.kind == TxKind.IN && t.categoryId != null && data.categories.any { it.id == t.categoryId && !it.isIncome }
+
     fun monthStats(m: YearMonth): MonthStats {
         val txs = booked.filter { inMonth(it, m) }
         val out = txs.filter { it.kind == TxKind.OUT }
+        val refunds = txs.filter { isRefund(it) }
         val byCat = data.categories.filter { !it.isIncome }.map { c ->
-            CatSpend(c, out.filter { (it.categoryId ?: "other") == c.id }.sumOf { it.amountCents })
+            val spent = out.filter { (it.categoryId ?: "other") == c.id }.sumOf { it.amountCents }
+            CatSpend(c, max(0, spent - refunds.filter { it.categoryId == c.id }.sumOf { it.amountCents }))
         }
         // Entries whose category was removed (or is unknown) count as "Other"; entries without one already do.
         val uncategorised = out.filter { t -> t.categoryId != null && t.categoryId != "other" && data.categories.none { it.id == t.categoryId && !it.isIncome } }.sumOf { it.amountCents }
         val cats = if (uncategorised > 0) byCat.map { if (it.category.id == "other") it.copy(spentCents = it.spentCents + uncategorised) else it } else byCat
         return MonthStats(
             month = m,
-            spentCents = out.sumOf { it.amountCents },
-            limitCents = limitFor(m, out.sumOf { it.amountCents }),
-            incomeCents = txs.filter { it.kind == TxKind.IN }.sumOf { it.amountCents },
+            spentCents = max(0, out.sumOf { it.amountCents } - refunds.sumOf { it.amountCents }),
+            limitCents = limitFor(m, max(0, out.sumOf { it.amountCents } - refunds.sumOf { it.amountCents })),
+            incomeCents = txs.filter { it.kind == TxKind.IN && !isRefund(it) }.sumOf { it.amountCents },
             savedCents = savedIn(txs),
             billsCents = txs.filter { it.kind == TxKind.BILL }.sumOf { it.amountCents },
             byCategory = cats,
