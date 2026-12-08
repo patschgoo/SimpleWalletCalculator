@@ -51,6 +51,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest SimpleWallet-*.apk --prerelease --target "$GITHUB_SHA" \
+          gh release create latest SimpleWallet-*.apk --latest --target "$GITHUB_SHA" \
             --title "SimpleWallet 1.0.${GITHUB_RUN_NUMBER}" \
             --notes "Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Open this page on your phone and tap the .apk to install."
