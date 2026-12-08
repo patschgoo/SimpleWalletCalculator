@@ -54,6 +54,7 @@ import app.simplewallet.core.Ledger
 import app.simplewallet.core.LimitMode
 import app.simplewallet.core.Money
 import app.simplewallet.core.Ops
+import app.simplewallet.core.Currency
 import app.simplewallet.core.Tx
 import app.simplewallet.core.TxKind
 import java.time.YearMonth
@@ -96,6 +97,14 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         fmt.big(l.total).let { t -> Text(t, style = num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text), maxLines = 1, softWrap = false) }
                     } else {
                         Text(monthName(YearMonth.from(today)), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                if (s.calcHome) {
+                    // Quick way to the currency calculator, switched on in Settings.
+                    val cf = Currency.of(calcFromOf(s)).symbol
+                    val ct = Currency.of(calcToOf(s)).symbol
+                    Box(Modifier.touch48().clip(RoundedCornerShape(99.dp)).background(p.surface2).tap { ui.page = Page.CALC }.semanticsLabel(tr("Currency calculator")).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Text("🧮 $cf → $ct", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
                 IconButtonBox(if (s.hideAmounts) "eyeOff" else "eye", tr("Hide or show amounts"), tint = p.muted) {

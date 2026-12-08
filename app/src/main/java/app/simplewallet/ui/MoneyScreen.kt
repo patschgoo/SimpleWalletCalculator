@@ -59,7 +59,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     ) {
         Text(tr("Money"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
 
-        TravelCard(vm)
+        TravelCard(vm, ui)
 
         val after = l.afterAll(d.settings.showOwed)
         val afterLabel = if (d.settings.showOwed) tr("After planned & owed") else tr("After planned payments")
@@ -336,7 +336,7 @@ private fun ItemRow(
 /** Travel mode switch: savings and locked accounts count as spendable while it is on. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun TravelCard(vm: WalletViewModel) {
+fun TravelCard(vm: WalletViewModel, ui: Ui) {
     val p = P
     val on = vm.data.settings.travelMode
     val l = Ledger(vm.data, vm.today)
@@ -392,6 +392,7 @@ fun TravelCard(vm: WalletViewModel) {
             if (pick) CurrencyListDialog(tr("Trip currency"), setOfNotNull(trip), multi = false, exclude = s.currency, first = s.currencies.sorted(),
                 extra = tr("None"), onExtra = { setTrip(null) }, onPick = { setTrip(it) }, onClose = { pick = false })
             rateFor?.let { rc -> RateDialog(vm, rc) { rateFor = null } }
+            if (s.calcTravel) SoftButton("🧮 " + tr("Currency calculator"), Modifier.fillMaxWidth().padding(top = 12.dp), bg = TRAVEL.copy(alpha = 0.14f), fg = TRAVEL) { ui.page = Page.CALC }
         }
     }
 }

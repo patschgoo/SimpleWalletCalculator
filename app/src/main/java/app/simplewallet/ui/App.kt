@@ -58,7 +58,7 @@ import app.simplewallet.core.TxKind
 import java.time.YearMonth
 
 enum class Tab { HOME, BUDGET, MONEY, SETTINGS }
-enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES }
+enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC }
 
 /** What the entry sheet is doing. */
 sealed class Entry {
@@ -169,6 +169,7 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.CATEGORIES -> CategoriesScreen(vm, ui, fmt)
                             Page.ACCOUNTS -> AccountsScreen(vm, ui, fmt)
                             Page.RATES -> RatesScreen(vm, ui)
+                            Page.CALC -> CalculatorScreen(vm, ui)
                             null -> when (ui.tab) {
                                 Tab.HOME -> HomeScreen(vm, ui, fmt)
                                 Tab.BUDGET -> BudgetScreen(vm, ui, fmt)

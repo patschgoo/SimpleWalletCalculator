@@ -7,6 +7,18 @@ import kotlin.math.min
 
 /** Every change to the wallet. Each function returns new data and never mutates the old. */
 object Ops {
+    /** How much of [to] one unit of [from] buys, from the saved rates (main currency = 1). Null when one has no rate. */
+    fun rateBetween(d: WalletData, from: String, to: String): Double? {
+        fun r(c: String) = if (c == d.settings.currency) 1.0 else d.settings.rates[c]?.takeIf { it > 0 && it.isFinite() }
+        val rf = r(from) ?: return null
+        val rt = r(to) ?: return null
+        return rt / rf
+    }
+
+    /** Currency calculator: [cents] of [from] in [to]. Null when a rate is missing. */
+    fun convertBetween(d: WalletData, cents: Long, from: String, to: String): Long? =
+        rateBetween(d, from, to)?.let { Math.round(cents * it) }
+
 
     private fun WalletData.takeId(): Pair<Long, WalletData> = nextId to copy(nextId = nextId + 1)
 

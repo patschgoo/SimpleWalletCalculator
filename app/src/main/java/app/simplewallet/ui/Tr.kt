@@ -752,5 +752,17 @@ private val DE: Map<String, String> = hashMapOf(
     "Type rate" to "Kurs eingeben",
     "Typed by you %1\$s" to "Von dir eingegeben %1\$s",
     "counted 1:1 in totals" to "in Summen 1:1 gezählt",
-    "− Remove" to "− Entfernen"
+    "− Remove" to "− Entfernen",
+    "Button on Home" to "Knopf auf Start",
+    "Button on Travel card" to "Knopf auf der Reisekarte",
+    "Check a price in your own money" to "Einen Preis in deiner Währung prüfen",
+    "Clear" to "Löschen",
+    "Currency calculator" to "Währungsrechner",
+    "Hide" to "Ausblenden",
+    "On" to "An",
+    "Price in" to "Preis in",
+    "Price list" to "Preisliste",
+    "Show in" to "Anzeigen in",
+    "Show" to "Anzeigen",
+    "typed by you" to "von dir eingegeben"
 )

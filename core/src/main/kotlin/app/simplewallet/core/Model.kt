@@ -282,7 +282,13 @@ data class Settings(
     /** Quick buttons next to the main currency in Settings (a list of its own, apart from [currencies] on +). */
     val quickCurrencies: Set<String> = emptySet(),
     val overColor: WarnColor = WarnColor.ORANGE,
-    val minusColor: WarnColor = WarnColor.ORANGE
+    val minusColor: WarnColor = WarnColor.ORANGE,
+    /** Currency calculator: quick buttons on the Travel card and Home (both off by default), price list open, last picked currencies. */
+    val calcTravel: Boolean = false,
+    val calcHome: Boolean = false,
+    val calcList: Boolean = false,
+    val calcFrom: String? = null,
+    val calcTo: String? = null
 )
 
 data class WalletData(

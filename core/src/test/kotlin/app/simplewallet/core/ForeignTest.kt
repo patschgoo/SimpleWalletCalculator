@@ -194,3 +194,14 @@ class RatesTest {
         assertEquals(listOf("CZK", "THB"), Ops.missingRates(d))
     }
 }
+
+class CalcTest {
+    @Test fun convertsBetweenAnyTwoCurrencies() {
+        val d = WalletData(accounts = emptyList(), categories = emptyList(), settings = Settings(currency = "EUR", rates = mapOf("THB" to 40.0, "USD" to 1.25)))
+        assertEquals(3125L, Ops.convertBetween(d, 125000, "THB", "EUR"))
+        assertEquals(125000L, Ops.convertBetween(d, 3125, "EUR", "THB"))
+        assertEquals(3906L, Ops.convertBetween(d, 125000, "THB", "USD"))
+        assertEquals(null, Ops.convertBetween(d, 100, "GBP", "EUR"))
+        assertEquals(500L, Ops.convertBetween(d, 500, "EUR", "EUR"))
+    }
+}
