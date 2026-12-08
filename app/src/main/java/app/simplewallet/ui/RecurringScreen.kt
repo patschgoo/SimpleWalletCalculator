@@ -1,0 +1,350 @@
+package app.simplewallet.ui
+
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
+import app.simplewallet.core.RecurringTotalStyle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.simplewallet.WalletViewModel
+import app.simplewallet.core.AccountKind
+import app.simplewallet.core.Ledger
+import app.simplewallet.core.Money
+import app.simplewallet.core.Ops
+import app.simplewallet.core.Recur
+import app.simplewallet.core.SavingsMode
+import app.simplewallet.core.Recurring
+import app.simplewallet.core.RepeatUnit
+import java.time.LocalDate
+
+val REC_COLORS = listOf(0xFF7FCBC2, 0xFFFFFFFF, 0xFFE91E63, 0xFFFF9800, 0xFF3447D4, 0xFF16A34A, 0xFF7C3AED, 0xFF1F2937)
+
+@Composable
+fun RecurringScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    Column(
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        PageHeader("Recurring") { ui.page = null }
+        RecurringBody(vm, ui, fmt)
+    }
+}
+
+/** Opens the recurring list where the user wants it: its own page, or the Budget tab. */
+fun openRecurring(ui: Ui, s: app.simplewallet.core.Settings) {
+    if (s.recurringInBudget) ui.go(Tab.BUDGET) else ui.page = Page.RECURRING
+}
+
+/** The recurring payments and income list, used on its own page and in the Budget tab. */
+@Composable
+fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val p = P
+    val d = vm.data
+    val l = Ledger(d)
+    var yearly by remember { mutableStateOf(false) }
+    var byPrice by remember { mutableStateOf(false) }
+    val list = if (byPrice) d.recurring.sortedByDescending { l.perMonth(it) } else d.recurring.sortedBy { it.nextDate }
+    run {
+        val perMonth = l.recurringPerMonth
+        val incomeLine = @Composable {
+            if (l.incomePerMonth > 0) Text("Income: +" + fmt.small(if (yearly) l.incomePerMonth * 12 else l.incomePerMonth) + (if (yearly) " a year" else " a month"), style = num(14.sp, FontWeight.SemiBold, p.moneyIn))
+        }
+        val payments = d.recurring.filter { !it.income }
+        when (d.settings.recurringTotalStyle) {
+            RecurringTotalStyle.TILES -> Card {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (yearly) "Per year" else "Per month", color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(fmt.small(if (yearly) perMonth * 12 else perMonth), style = num(32.sp, FontWeight.SemiBold, p.text))
+                    }
+                    Box(Modifier.width(150.dp)) { Segmented(listOf(false to "Month", true to "Year"), yearly, { yearly = it }) }
+                }
+                Gap(6.dp)
+                incomeLine()
+                Gap(4.dp)
+                Text("Booked on their day by themselves. Not part of your spending limit.", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            RecurringTotalStyle.SPLIT -> Card(padding = 18.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (yearly) "Per year" else "Per month", color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Box(Modifier.width(150.dp)) { Segmented(listOf(false to "Month", true to "Year"), yearly, { yearly = it }) }
+                }
+                Text(fmt.small(if (yearly) perMonth * 12 else perMonth), style = num(40.sp, FontWeight.SemiBold, p.text))
+                if (payments.isNotEmpty()) {
+                    Gap(12.dp)
+                    val shares = payments.sortedByDescending { l.perMonth(it) }
+                    val sum = shares.sumOf { l.perMonth(it) }.coerceAtLeast(1)
+                    Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        shares.forEach { r -> Box(Modifier.weight(l.perMonth(r).toFloat().coerceAtLeast(sum / 80f)).fillMaxHeight().background(recColor(r.color, p))) }
+                    }
+                }
+                Gap(10.dp)
+                incomeLine()
+                Text("Not part of your spending limit.", color = p.muted, fontSize = 13.sp)
+            }
+            RecurringTotalStyle.DAYS30 -> Card(padding = 18.dp) {
+                val today = vm.today
+                val end = today.plusDays(29)
+                val hits = HashMap<Int, Recurring>()
+                var due = 0L
+                payments.forEach { r ->
+                    var x = r.nextDate
+                    var n = 0
+                    while (!x.isAfter(end) && n < 40) {
+                        val i = l.daysUntil(x, today).toInt()
+                        if (i >= 0) { hits.putIfAbsent(i, r); due += r.amountCents }
+                        x = Recur.after(r, x); n++
+                    }
+                }
+                Text("Next 30 days", color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(fmt.small(due), style = num(40.sp, FontWeight.SemiBold, p.text))
+                Gap(12.dp)
+                Row(Modifier.fillMaxWidth().height(26.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+                    (0 until 30).forEach { i ->
+                        val r = hits[i]
+                        Box(Modifier.weight(1f).height(if (r != null) 26.dp else 12.dp).clip(RoundedCornerShape(3.dp)).background(if (r != null) recColor(r.color, p) else p.surface2))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Text("Today", color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(dateText(end, today), color = p.muted, fontSize = 12.sp)
+                }
+                Gap(8.dp)
+                Text("Per month ${fmt.small(perMonth)} · per year ${fmt.small(perMonth * 12)}", style = num(13.sp, FontWeight.Medium, p.muted))
+                incomeLine()
+            }
+        }
+        if (d.recurring.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Sort", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp))
+            Pill("Next payment", !byPrice) { byPrice = false }
+            Pill("Price", byPrice) { byPrice = true }
+        }
+        list.forEach { r ->
+            val c = Color(r.color)
+            val tint = recColor(r.color, p)
+            val days = l.daysUntil(r.nextDate, vm.today)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(lerp(p.surface, tint, if (p.dark) 0.20f else 0.13f))
+                    .tap { ui.recurringOpen = r.id }.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(c)
+                    .then(if (c.luminance() > 0.9f) Modifier.border(1.dp, p.line, RoundedCornerShape(13.dp)) else Modifier), contentAlignment = Alignment.Center) {
+                    Text(r.name.take(1).uppercase(), color = inkOn(c), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text((if (r.income) "Income · " else "") + Recur.everyText(r.every, r.unit).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text((if (r.income) "+" else "−") + fmt.small(r.amountCents), style = num(17.sp, FontWeight.SemiBold, if (r.income) p.moneyIn else p.moneyOut))
+                    Box(Modifier.clip(CircleShape).background(p.text.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                        Text(inDays(days), color = p.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, p.dash, RoundedCornerShape(14.dp))
+                .tap { ui.recurringForm = RecurringForm.new(d.settings.defaultAccountId, vm.today) }.padding(12.dp),
+            contentAlignment = Alignment.Center
+        ) { Text("+ Add a payment or income (e.g. paycheck)", color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    }
+}
+
+@Composable
+fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val id = ui.recurringOpen
+    Sheet(id != null, onClose = { ui.recurringOpen = null }) {
+        val d = vm.data
+        val l = Ledger(d)
+        val r = d.recurring.firstOrNull { it.id == id } ?: return@Sheet
+        val p = P
+        val c = Color(r.color)
+        val ink = inkOn(c)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c)
+                .then(if (r.color == 0xFFFFFFFF) Modifier.border(1.dp, p.line, RoundedCornerShape(22.dp)) else Modifier).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(r.name, color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Box(Modifier.size(36.dp).clip(CircleShape).background(ink.copy(alpha = 0.14f)).tap { ui.recurringOpen = null }.semanticsLabel("Close"), contentAlignment = Alignment.Center) { LineIcon("close", ink, 18.dp) }
+            }
+            Text(fmt.small(r.amountCents), style = num(34.sp, FontWeight.Medium, ink))
+            Text(Recur.everyText(r.every, r.unit).replaceFirstChar { it.uppercase() } + " · " + fmt.small(l.perMonth(r)) + " a month", color = ink.copy(alpha = 0.8f), fontSize = 13.sp)
+        }
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                listOfNotNull(
+                    (if (r.income) "Next income" else "Next payment") to inDays(l.daysUntil(r.nextDate, vm.today)).replaceFirstChar { it.uppercase() } + " (" + dateText(r.nextDate, vm.today) + ")",
+                    (if (r.income) "Paid into" else "Paid from") to (l.account(r.accountId)?.name ?: ""),
+                    if (r.income && r.saveCents > 0) "To savings each time" to fmt.small(r.saveCents) + " → " + (l.account(r.saveTo)?.name ?: "") else null,
+                    (if (r.income) "Received so far" else "Paid so far") to fmt.small(l.paidSoFar(r)) + " since " + dateText(r.startDate, vm.today),
+                    r.note.takeIf { it.isNotBlank() }?.let { "Note" to it }
+                ).forEachIndexed { i, (k, v) ->
+                    if (i > 0) Divider()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                        Text(k, color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(v, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SoftButton("Delete", Modifier.weight(1f), fg = p.warn) {
+                vm.update("Deleted ${r.name} · past payments stay") { Ops.deleteRecurring(it, r.id) }
+                ui.recurringOpen = null
+            }
+            SoftButton("Edit", Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
+                ui.recurringForm = RecurringForm.edit(r); ui.recurringOpen = null
+            }
+        }
+    }
+}
+
+data class RecurringForm(
+    val editId: String?, val name: String, val amount: String, val every: Int, val unit: RepeatUnit,
+    val first: LocalDate, val color: Long, val acct: String, val note: String, val oneTime: Boolean,
+    val income: Boolean = false, val save: String = "", val saveTo: String? = null
+) {
+    companion object {
+        fun new(acct: String, today: LocalDate) = RecurringForm(null, "", "", 1, RepeatUnit.MONTH, today, REC_COLORS[2], acct, "", false)
+        fun edit(r: Recurring) = RecurringForm(r.id, r.name, Money.toInput(r.amountCents), r.every, r.unit, r.nextDate, r.color, r.accountId, r.note, false,
+            r.income, if (r.saveCents > 0) Money.toInput(r.saveCents) else "", r.saveTo)
+    }
+}
+
+@Composable
+fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
+    val f = ui.recurringForm
+    var picking by remember { mutableStateOf(false) }
+    Sheet(f != null, onClose = { ui.recurringForm = null }) {
+        if (f == null) return@Sheet
+        val p = P
+        val d = vm.data
+        SheetHeader(if (f.editId == null) (if (f.income) "New income" else "New payment") else "Edit ${f.name}", onClose = { ui.recurringForm = null })
+        Segmented(listOf(false to "Payment", true to "Income"), f.income, { ui.recurringForm = f.copy(income = it, oneTime = false, color = if (it && f.color == REC_COLORS[2]) REC_COLORS[5] else f.color) })
+        if (f.editId == null && !f.income) Segmented(listOf(false to "Recurring", true to "One time"), f.oneTime, { ui.recurringForm = f.copy(oneTime = it) })
+        InputField(f.name, { ui.recurringForm = f.copy(name = it) }, if (f.income) "Name (optional), e.g. Main job, Second job" else "Name, e.g. Netflix", icon = "pencil")
+        InputField(f.amount, { v -> ui.recurringForm = f.copy(amount = v.filter { it.isDigit() || it == ',' || it == '.' }) }, "Amount in €", icon = "cash", numeric = true)
+        if (!f.oneTime) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Every", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp))
+                IconButtonBox("minus", "One less", bg = p.surface2, size = 40.dp) { ui.recurringForm = f.copy(every = maxOf(1, f.every - 1)) }
+                Text("${f.every}", style = num(18.sp, color = p.text), modifier = Modifier.width(28.dp))
+                IconButtonBox("plus", "One more", bg = p.surface2, size = 40.dp) { ui.recurringForm = f.copy(every = minOf(99, f.every + 1)) }
+            }
+            Segmented(listOf(RepeatUnit.WEEK to (if (f.every == 1) "Week" else "Weeks"), RepeatUnit.MONTH to (if (f.every == 1) "Month" else "Months"), RepeatUnit.YEAR to (if (f.every == 1) "Year" else "Years")), f.unit, { ui.recurringForm = f.copy(unit = it) })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(if (f.oneTime) "When" else if (f.editId == null) (if (f.income) "Next" else "Started") else "Next", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp))
+            Pill(dateText(f.first, vm.today), true) { picking = true }
+        }
+        AccountPills(if (f.income) "Into" else "From", d.accounts.filter { it.kind != AccountKind.DEPOT }.map { it.id to it.name }, f.acct) { ui.recurringForm = f.copy(acct = it) }
+        if (f.income) {
+            InputField(f.save, { v -> ui.recurringForm = f.copy(save = v.filter { it.isDigit() || it == ',' || it == '.' }) }, "To savings each time (optional)", icon = "piggy", numeric = true)
+            val targets = d.accounts.filter { a ->
+                a.kind != AccountKind.CARD && ((a.id == f.acct && a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT) || (a.id != f.acct && (a.savings == SavingsMode.WHOLE || a.locked)))
+            }
+            if ((Money.parse(f.save) ?: 0L) > 0 && targets.isNotEmpty()) {
+                val sel = f.saveTo?.takeIf { id -> targets.any { it.id == id } } ?: targets.firstOrNull { it.id != f.acct }?.id ?: targets.first().id
+                AccountPills("Savings", targets.map { it.id to (if (it.id == f.acct) "Saved part of ${it.name}" else it.name) }, sel) { ui.recurringForm = f.copy(saveTo = it) }
+            }
+        }
+        if (!f.oneTime) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Colour", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(52.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    REC_COLORS.forEach { col ->
+                        val on = col == f.color
+                        Box(
+                            Modifier.size(34.dp).clip(CircleShape).background(Color(col)).border(if (on) 3.dp else 1.dp, if (on) p.acc else p.line, CircleShape)
+                                .tap { ui.recurringForm = f.copy(color = col) }
+                        )
+                    }
+                }
+            }
+            InputField(f.note, { ui.recurringForm = f.copy(note = it) }, "Note (optional), e.g. Cancel 1 month before", icon = "pencil")
+        }
+        val amt = Money.parse(f.amount)
+        // Income can stay unnamed: it becomes Income 1, Income 2…
+        val autoIncome = "Income ${d.recurring.count { it.income && it.id != f.editId } + 1}"
+        val nm = f.name.trim().ifBlank { if (f.income) autoIncome else "" }
+        val ok = nm.isNotBlank() && amt != null && amt > 0
+        BigButton(if (f.editId != null) "Save" else if (f.oneTime) "Add planned payment" else if (f.income) "Add recurring income" else "Add recurring payment", ok) {
+            val cents = amt ?: return@BigButton
+            val saveCents = if (f.income) (Money.parse(f.save) ?: 0L).coerceIn(0, cents) else 0L
+            val saveTo = if (saveCents > 0) f.saveTo?.takeIf { id -> d.accounts.any { it.id == id } }
+                ?: d.accounts.firstOrNull { it.id != f.acct && it.kind != AccountKind.CARD && (it.savings == SavingsMode.WHOLE || it.locked) }?.id
+                ?: f.acct else null
+            when {
+                f.oneTime -> vm.update("Added ${nm} to planned payments") { Ops.addPlanned(it, nm, cents, f.acct, f.first) }
+                f.editId == null -> vm.update("Added ${nm}") { data ->
+                    // Payments before today are already in your balance, so only future ones get booked.
+                    val r0 = Recurring("", nm, cents, f.every, f.unit, f.first, f.acct, f.color, f.note.trim(), f.first, f.income, saveCents, saveTo)
+                    val next = if (f.first.isBefore(vm.today)) Recur.after(r0, vm.today.minusDays(1)) else f.first
+                    Ops.processRecurring(Ops.addRecurring(data, r0.copy(nextDate = next)), vm.today)
+                }
+                else -> vm.update("Saved ${nm}") { data ->
+                    val old = data.recurring.firstOrNull { it.id == f.editId } ?: return@update data
+                    // A changed schedule starts again from the chosen next date.
+                    val scheduleChanged = old.every != f.every || old.unit != f.unit || old.nextDate != f.first
+                    val updated = old.copy(
+                        name = nm, amountCents = cents, every = f.every, unit = f.unit, nextDate = f.first,
+                        accountId = f.acct, color = f.color, note = f.note.trim(), startDate = if (scheduleChanged) f.first else old.startDate,
+                        income = f.income, saveCents = saveCents, saveTo = saveTo
+                    )
+                    val safe = if (updated.nextDate.isBefore(vm.today)) updated.copy(nextDate = Recur.after(updated, vm.today.minusDays(1))) else updated
+                    Ops.processRecurring(Ops.updateRecurring(data, safe), vm.today)
+                }
+            }
+            ui.recurringForm = null
+        }
+        if (!f.oneTime && f.first.isBefore(vm.today)) {
+            Text("Payments before today aren't booked again: your balance already includes them.", color = p.muted, fontSize = 12.sp)
+        }
+    }
+    if (picking && f != null) DatePickDialog(f.first, { ui.recurringForm = ui.recurringForm?.copy(first = it) }) { picking = false }
+}
+
+/** A recurring payment's colour, softened for dark mode; white and near-white become grey so they still show. */
+fun recColor(c: Long, p: Palette): Color {
+    val col = Color(c)
+    return if (col.luminance() > 0.85f) p.muted else p.cat(c)
+}

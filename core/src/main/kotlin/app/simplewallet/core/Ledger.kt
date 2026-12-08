@@ -1,0 +1,366 @@
+package app.simplewallet.core
+
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
+import kotlin.math.max
+import kotlin.math.min
+
+/** Read-only calculations over the wallet data. */
+class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
+
+    /** Entries up to today: only these touch balances and budgets. */
+    val booked: List<Tx> by lazy { data.txs.filter { !it.date.isAfter(today) } }
+
+    /** Entries dated after today: shown as coming up, counted on their day. */
+    val scheduled: List<Tx> by lazy { data.txs.filter { it.date.isAfter(today) }.sortedWith(compareBy<Tx>({ it.date }, { it.id })) }
+
+    fun account(id: String?): Account? = data.accounts.firstOrNull { it.id == id }
+    fun category(id: String?): Category? = data.categories.firstOrNull { it.id == id }
+
+    /** Change a transaction makes to one account's balance. */
+    fun effect(t: Tx, accountId: String): Cents = when (t.kind) {
+        TxKind.SAVE -> 0
+        TxKind.MOVE -> when (accountId) {
+            t.accountId -> -t.amountCents
+            t.toAccountId -> t.amountCents
+            else -> 0
+        }
+        else -> if (t.accountId != accountId) 0 else when (t.kind) {
+            TxKind.OUT, TxKind.BILL, TxKind.LEND -> -t.amountCents
+            TxKind.IN, TxKind.REPAY, TxKind.ADJ -> t.amountCents
+            else -> 0
+        }
+    }
+
+    private val balances: Map<String, Cents> by lazy {
+        val m = HashMap<String, Long>()
+        data.accounts.forEach { m[it.id] = it.openingCents }
+        for (t in booked) {
+            when (t.kind) {
+                TxKind.SAVE -> Unit
+                TxKind.MOVE -> {
+                    m[t.accountId] = (m[t.accountId] ?: 0) - t.amountCents
+                    t.toAccountId?.let { m[it] = (m[it] ?: 0) + t.amountCents }
+                }
+                else -> m[t.accountId] = (m[t.accountId] ?: 0) + effect(t, t.accountId)
+            }
+        }
+        m
+    }
+
+    /** Cash part of an account (for a depot: the uninvested cash). */
+    fun cashBalance(accountId: String): Cents = balances[accountId] ?: 0
+
+    fun stocksValue(a: Account): Cents = a.stocks.sumOf { it.valueCents }
+
+    fun balance(accountId: String): Cents {
+        val a = account(accountId) ?: return 0
+        return cashBalance(accountId) + stocksValue(a)
+    }
+
+    /**
+     * Money set aside inside a PART account. Worked out in date order: whenever the balance drops below
+     * the saved part (spent or moved away), the saved part shrinks with it and does not come back with
+     * the next income.
+     */
+    fun savedPart(accountId: String): Cents = savedParts[accountId] ?: 0
+
+    private val savedParts: Map<String, Cents> by lazy {
+        val out = HashMap<String, Long>()
+        val parts = data.accounts.filter { it.savings == SavingsMode.PART && it.kind != AccountKind.DEPOT }
+        if (parts.isEmpty()) return@lazy out
+        val bal = HashMap<String, Long>()
+        parts.forEach { a -> bal[a.id] = a.openingCents; out[a.id] = max(0, min(a.openingSavedCents, max(0, a.openingCents))) }
+        val ordered = booked.sortedWith(compareBy<Tx>({ it.date }, { it.id }))
+        for (t in ordered) {
+            for (id in listOfNotNull(t.accountId, t.toAccountId).distinct()) {
+                val b = bal[id] ?: continue
+                if (t.kind == TxKind.SAVE) {
+                    if (t.accountId == id) out[id] = (out.getValue(id) + t.amountCents).coerceIn(0, max(0, b))
+                } else {
+                    val nb = b + effect(t, id)
+                    bal[id] = nb
+                    if (out.getValue(id) > nb) out[id] = max(0, nb)
+                }
+            }
+        }
+        out
+    }
+
+    /** How much of an account counts as savings. Never negative, never more than the balance. */
+    fun savingsOf(accountId: String): Cents {
+        val a = account(accountId) ?: return 0
+        val bal = balance(accountId)
+        return when (a.savings) {
+            SavingsMode.WHOLE -> max(0, bal)
+            SavingsMode.PART -> max(0, min(savedPart(accountId), bal))
+            SavingsMode.NONE -> 0
+        }
+    }
+
+    /** What you can use from an account: balance minus the saved part. */
+    fun free(accountId: String): Cents {
+        val a = account(accountId) ?: return 0
+        return when (a.savings) {
+            SavingsMode.WHOLE -> 0
+            SavingsMode.PART -> balance(accountId) - max(0, min(savedPart(accountId), balance(accountId)))
+            SavingsMode.NONE -> balance(accountId)
+        }
+    }
+
+    val total: Cents get() = data.accounts.sumOf { balance(it.id) }
+
+    // ---------- credit cards ----------
+
+    /** Cards paid off from this account. */
+    fun cardsOf(accountId: String): List<Account> = data.accounts.filter { it.kind == AccountKind.CARD && it.payFromId == accountId }
+
+    /** What the cards paid from this account owe right now (0 or negative). */
+    fun cardDebtOf(accountId: String): Cents = cardsOf(accountId).sumOf { balance(it.id) }
+
+    /**
+     * The balance to show: for an account that pays a card, the card debt is already taken off,
+     * because that money is as good as gone. The total stays [total] (cards count once).
+     */
+    fun shown(accountId: String): Cents {
+        val a = account(accountId) ?: return 0
+        return if (a.kind == AccountKind.CARD) balance(accountId) else balance(accountId) + cardDebtOf(accountId)
+    }
+
+    // ---------- what you can spend ----------
+
+    /** Spendable part of one account, before card debt: nothing if locked, the saved part never counts. */
+    private fun spendablePart(a: Account): Cents = when {
+        a.kind == AccountKind.CARD || a.locked -> 0
+        a.kind == AccountKind.DEPOT -> cashBalance(a.id)
+        a.savings == SavingsMode.PART -> free(a.id)
+        else -> balance(a.id)
+    }
+
+    /** Money you can spend: unlocked accounts without their saved parts, minus what all cards owe. */
+    val spendable: Cents get() = data.accounts.sumOf { spendablePart(it) } + cardsTotal
+
+    /** In travel mode everything counts: savings, locked accounts and depot cash (stocks are not money you can spend). */
+    val travelSpendable: Cents get() = data.accounts.sumOf {
+        when (it.kind) { AccountKind.CARD -> 0L; AccountKind.DEPOT -> cashBalance(it.id); else -> balance(it.id) }
+    } + cardsTotal
+
+    private val cardsTotal: Cents get() = data.accounts.filter { it.kind == AccountKind.CARD }.sumOf { balance(it.id) }
+
+    /** One account's balance at the end of [date] (cash part only for a depot). */
+    fun balanceOn(accountId: String, date: LocalDate): Cents =
+        (account(accountId)?.openingCents ?: 0) + data.txs.filter { !it.date.isAfter(date) }.sumOf { effect(it, accountId) }
+
+    /** Roughly what was spendable at the end of [date]; saved parts are taken as they are now. */
+    fun spendableOn(date: LocalDate): Cents = data.accounts.sumOf { a ->
+        val b = balanceOn(a.id, date)
+        when {
+            a.kind == AccountKind.CARD -> b
+            a.locked -> 0L
+            a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT -> b - max(0, min(savedPart(a.id), b))
+            else -> b
+        }
+    }
+    val savingsTotal: Cents get() = data.accounts.sumOf { savingsOf(it.id) }
+
+    val openPlanned: List<Planned> get() = data.planned.filter { !it.done }
+    /** Open money owed, leaving out lends dated in the future (the money hasn't left yet). */
+    val openOwed: List<Owed> get() = data.owed.filter { o -> !o.done && !(o.lent && scheduled.any { it.sourceId == o.id && it.kind == TxKind.LEND }) }
+    val openPlannedCents: Cents get() = openPlanned.sumOf { it.amountCents }
+    val openOwedCents: Cents get() = openOwed.sumOf { owedLeft(it) }
+
+    /** What was paid back of money owed so far (partial paybacks add up). */
+    fun owedPaid(o: Owed): Cents = data.txs.filter { it.sourceId == o.id && (it.kind == TxKind.REPAY || it.kind == TxKind.IN) }.sumOf { it.amountCents }
+
+    /** What is still to come of money owed. */
+    fun owedLeft(o: Owed): Cents = if (o.done) 0 else max(0, o.amountCents - owedPaid(o))
+
+    /** Total after planned payments are made and money owed has come in. */
+    fun afterAll(includeOwed: Boolean): Cents = total - openPlannedCents + (if (includeOwed) openOwedCents else 0)
+
+    fun isHidden(key: String) = key in data.hidden
+
+    // ---------- keep-at-least budget ----------
+
+    /** All your money at the end of [date]: entries up to that day, stocks at today's value. */
+    fun totalOn(date: LocalDate): Cents =
+        data.accounts.sumOf { it.openingCents + stocksValue(it) } +
+            data.txs.filter { !it.date.isAfter(date) }.sumOf { t ->
+                if (t.kind == TxKind.MOVE) 0L else effect(t, t.accountId)
+            }
+
+    /** Payments still to come this month: recurring ones not booked yet, and open planned ones (undated count too). */
+    fun stillDueThisMonth(): Cents {
+        val end = YearMonth.from(today).atEndOfMonth()
+        var sum = 0L
+        // Payments from locked accounts don't come out of spendable money (in travel mode everything is spendable).
+        fun counts(accountId: String) = data.settings.travelMode || account(accountId)?.locked != true
+        for (r in data.recurring.filter { !it.income && counts(it.accountId) }) {
+            var next = r.nextDate
+            var guard = 0
+            while (!next.isAfter(end) && guard < 400) {
+                if (next.isAfter(today)) sum += r.amountCents
+                next = Recur.after(r, next); guard++
+            }
+        }
+        sum += openPlanned.filter { (it.date == null || !it.date.isAfter(end)) && counts(it.accountId) }.sumOf { it.amountCents }
+        // Entries you dated later this month are held back too.
+        sum += scheduled.filter { !it.date.isAfter(end) && it.kind in listOf(TxKind.OUT, TxKind.BILL, TxKind.LEND) && counts(it.accountId) }.sumOf { it.amountCents }
+        return sum
+    }
+
+    /**
+     * In keep-at-least mode: what you can still spend this month from your spendable money without going below
+     * the amount you keep, after payments still due. In travel mode: all your money, with no amount kept.
+     */
+    fun keepRoom(): Cents = max(0, keepRoomSigned())
+
+    /** Like [keepRoom], but negative when you are already below the amount you keep. */
+    private fun keepRoomSigned(): Cents =
+        if (data.settings.travelMode) travelSpendable - stillDueThisMonth()
+        else spendable - data.settings.keepCents - stillDueThisMonth()
+
+    // ---------- trip ----------
+
+    /** Spending since travel mode was turned on (0 when it is off). */
+    val tripSpent: Cents get() {
+        val s = data.settings
+        val start = s.travelStartDate
+        if (!s.travelMode || start == null) return 0
+        return booked.filter { it.kind == TxKind.OUT && !it.date.isBefore(start) }.sumOf { it.amountCents }
+    }
+
+    /** What is left of the trip budget; negative when over. Only meaningful with a trip budget set. */
+    val tripLeft: Cents get() = data.settings.travelBudgetCents - tripSpent
+
+    // ---------- months ----------
+
+    data class CatSpend(val category: Category, val spentCents: Cents)
+
+    data class MonthStats(
+        val month: YearMonth,
+        val spentCents: Cents,
+        val limitCents: Cents,
+        val incomeCents: Cents,
+        val savedCents: Cents,
+        val billsCents: Cents,
+        val byCategory: List<CatSpend>,
+        val txCount: Int
+    ) {
+        val leftCents: Cents get() = limitCents - spentCents
+        val over: Boolean get() = spentCents > limitCents
+    }
+
+    fun inMonth(t: Tx, m: YearMonth) = t.date.year == m.year && t.date.monthValue == m.monthValue
+
+    fun monthStats(m: YearMonth): MonthStats {
+        val txs = booked.filter { inMonth(it, m) }
+        val out = txs.filter { it.kind == TxKind.OUT }
+        val byCat = data.categories.filter { !it.isIncome }.map { c ->
+            CatSpend(c, out.filter { (it.categoryId ?: "other") == c.id }.sumOf { it.amountCents })
+        }
+        // Entries whose category was removed (or is unknown) count as "Other"; entries without one already do.
+        val uncategorised = out.filter { t -> t.categoryId != null && t.categoryId != "other" && data.categories.none { it.id == t.categoryId && !it.isIncome } }.sumOf { it.amountCents }
+        val cats = if (uncategorised > 0) byCat.map { if (it.category.id == "other") it.copy(spentCents = it.spentCents + uncategorised) else it } else byCat
+        return MonthStats(
+            month = m,
+            spentCents = out.sumOf { it.amountCents },
+            limitCents = limitFor(m, out.sumOf { it.amountCents }),
+            incomeCents = txs.filter { it.kind == TxKind.IN }.sumOf { it.amountCents },
+            savedCents = savedIn(txs),
+            billsCents = txs.filter { it.kind == TxKind.BILL }.sumOf { it.amountCents },
+            byCategory = cats,
+            txCount = txs.size
+        )
+    }
+
+    /**
+     * The limit for a month. A fixed amount, or in keep-at-least mode: what was spent plus what is left above
+     * the amount you keep (for past months, measured at the month's end).
+     */
+    private fun limitFor(m: YearMonth, spent: Cents): Cents {
+        val s = data.settings
+        val now = YearMonth.from(today)
+        if (s.travelMode && m >= now) return max(0, spent + keepRoomSigned())
+        if (s.limitMode == LimitMode.SPEND) return s.monthlyLimitCents
+        // Going below the amount you keep shows as being over the limit.
+        return max(0, spent + if (m < now) spendableOn(m.atEndOfMonth()) - s.keepCents else keepRoomSigned())
+    }
+
+    /** Money put aside plus money moved into a savings account, minus the reverse. */
+    private fun savedIn(txs: List<Tx>): Cents {
+        var s = 0L
+        for (t in txs) {
+            if (t.kind == TxKind.SAVE && account(t.accountId)?.savings == SavingsMode.PART) s += t.amountCents
+            if (t.kind == TxKind.MOVE) {
+                fun saving(a: Account?) = a != null && (a.savings == SavingsMode.WHOLE || a.kind == AccountKind.DEPOT || (a.locked && a.kind != AccountKind.CARD))
+                val from = saving(account(t.accountId))
+                val to = saving(account(t.toAccountId))
+                if (to && !from) s += t.amountCents
+                if (from && !to) s -= t.amountCents
+            }
+        }
+        return s
+    }
+
+    /** Months that have any entries, oldest first, always including [current]. */
+    fun monthsWithData(current: YearMonth): List<YearMonth> {
+        val set = data.txs.map { YearMonth.of(it.date.year, it.date.monthValue) }.toMutableSet()
+        set.add(current)
+        return set.filter { it <= current }.sorted()
+    }
+
+    data class Pace(val daysLeft: Int, val expectedCents: Cents, val perDayCents: Cents, val ahead: Boolean, val fraction: Float)
+
+    fun pace(today: LocalDate): Pace {
+        val m = YearMonth.from(today)
+        val dim = m.lengthOfMonth()
+        val day = today.dayOfMonth
+        val stats = monthStats(m)
+        val expected = stats.limitCents * day / dim
+        val daysLeft = dim - day + 1
+        val perDay = if (stats.leftCents > 0) stats.leftCents / daysLeft else 0
+        return Pace(daysLeft, expected, perDay, stats.spentCents > expected, day.toFloat() / dim)
+    }
+
+    // ---------- recurring ----------
+
+    fun perMonth(r: Recurring): Cents = when (r.unit) {
+        RepeatUnit.WEEK -> Math.round(r.amountCents * 365.25 / 7.0 / 12.0 / r.every)
+        RepeatUnit.MONTH -> Math.round(r.amountCents.toDouble() / r.every)
+        RepeatUnit.YEAR -> Math.round(r.amountCents / 12.0 / r.every)
+    }
+
+    /** Recurring payments (not income) per month. */
+    val recurringPerMonth: Cents get() = data.recurring.filter { !it.income }.sumOf { perMonth(it) }
+
+    /** Recurring income (paychecks) per month. */
+    val incomePerMonth: Cents get() = data.recurring.filter { it.income }.sumOf { perMonth(it) }
+
+    fun paidSoFar(r: Recurring): Cents = booked.filter { it.sourceId == r.id && (it.kind == TxKind.BILL || it.kind == TxKind.IN) }.sumOf { it.amountCents }
+
+    fun daysUntil(d: LocalDate, today: LocalDate): Long = ChronoUnit.DAYS.between(today, d)
+}
+
+object Recur {
+    /** The n-th payment date, counted from the start (n = 0 is the start). Keeps the day of month stable. */
+    fun nth(r: Recurring, n: Long): LocalDate = when (r.unit) {
+        RepeatUnit.WEEK -> r.startDate.plusWeeks(n * r.every)
+        RepeatUnit.MONTH -> r.startDate.plusMonths(n * r.every)
+        RepeatUnit.YEAR -> r.startDate.plusYears(n * r.every)
+    }
+
+    /** First payment date strictly after [d]. */
+    fun after(r: Recurring, d: LocalDate): LocalDate {
+        var n = 0L
+        var x = r.startDate
+        while (!x.isAfter(d) && n < 100_000) { n++; x = nth(r, n) }
+        return x
+    }
+
+    fun everyText(every: Int, unit: RepeatUnit): String {
+        val u = when (unit) { RepeatUnit.WEEK -> "week"; RepeatUnit.MONTH -> "month"; RepeatUnit.YEAR -> "year" }
+        return if (every == 1) "every $u" else "every $every ${u}s"
+    }
+}

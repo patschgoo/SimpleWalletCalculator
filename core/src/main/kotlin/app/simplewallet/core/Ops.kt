@@ -1,0 +1,385 @@
+package app.simplewallet.core
+
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlin.math.max
+import kotlin.math.min
+
+/** Every change to the wallet. Each function returns new data and never mutates the old. */
+object Ops {
+
+    private fun WalletData.takeId(): Pair<Long, WalletData> = nextId to copy(nextId = nextId + 1)
+
+    fun addTx(d: WalletData, t: Tx): Pair<WalletData, Tx> {
+        val (id, d2) = d.takeId()
+        val tx = t.copy(id = id)
+        return d2.copy(txs = d2.txs + tx) to tx
+    }
+
+    fun updateTx(d: WalletData, t: Tx): WalletData = d.copy(txs = d.txs.map { if (it.id == t.id) t else it })
+
+    /** Deletes an entry and undoes what it caused (a lend removes its owed entry, a repayment reopens it). */
+    fun deleteTx(d: WalletData, id: Long): WalletData {
+        val t = d.txs.firstOrNull { it.id == id } ?: return d
+        // Money received takes its savings part (tagged "in:<id>") with it.
+        var out = d.copy(txs = d.txs.filter { it.id != id && it.sourceId != "in:$id" }, hidden = d.hidden - "t:$id")
+        val src = t.sourceId
+        if (src != null) {
+            when (t.kind) {
+                // The lend goes, and so do its "owes you" entry and any repayment of it.
+                TxKind.LEND -> out = out.copy(
+                    owed = out.owed.filter { it.id != src }, hidden = out.hidden - "o:$src",
+                    txs = out.txs.filter { !(it.sourceId == src && it.kind == TxKind.REPAY) }
+                )
+                TxKind.REPAY, TxKind.IN -> out = out.copy(owed = out.owed.map { if (it.id == src) it.copy(done = false) else it })
+                TxKind.BILL, TxKind.OUT -> out = out.copy(planned = out.planned.map { if (it.id == src) it.copy(done = false) else it })
+                else -> Unit
+            }
+        }
+        return out
+    }
+
+    /** Remembers a correction so the same text gets the same category next time. */
+    fun learn(d: WalletData, text: String, categoryId: String): WalletData {
+        val key = Recognition.learnKey(text)
+        if (key.isEmpty()) return d
+        val validIds = d.categories.map { it.id }.toSet()
+        val builtIn = Recognition.builtIn(text, validIds)?.categoryId
+        val learned = if (builtIn == categoryId) d.learned - key else d.learned + (key to categoryId)
+        return d.copy(learned = learned)
+    }
+
+    fun lend(d: WalletData, who: String, amount: Cents, accountId: String, date: LocalDate): WalletData {
+        val (oid, d1) = d.takeId()
+        val owedId = "o$oid"
+        val name = who.trim()
+        val (d2, _) = addTx(d1, Tx(0, TxKind.LEND, amount, "Lent to $name", accountId, date, sourceId = owedId))
+        return d2.copy(owed = d2.owed + Owed(owedId, name, amount, accountId, lent = true, since = date))
+    }
+
+    fun addOwed(d: WalletData, name: String, amount: Cents, accountId: String, note: String, date: LocalDate, expected: LocalDate? = null): WalletData {
+        val (id, d1) = d.takeId()
+        return d1.copy(owed = d1.owed + Owed("o$id", name.trim(), amount, accountId, lent = false, note = note, since = date, expected = expected))
+    }
+
+    /**
+     * Books money owed to you as received: a repayment (not income) for lent money, income otherwise.
+     * With [amount] below what is left, it is a partial payback and the rest stays open.
+     */
+    fun settleOwed(d: WalletData, owedId: String, date: LocalDate, amount: Cents? = null): WalletData {
+        val o = d.owed.firstOrNull { it.id == owedId } ?: return d
+        if (o.done) return d
+        val left = Ledger(d, date).owedLeft(o)
+        val pay = amount?.coerceIn(0, left) ?: left
+        if (pay <= 0 && left > 0) return d
+        val part = pay < left
+        val tx = if (o.lent) Tx(0, TxKind.REPAY, pay, if (part) "${o.name} paid back part" else "${o.name} paid back", o.accountId, date, sourceId = o.id)
+        else Tx(0, TxKind.IN, pay, if (part) "${o.name} (part)" else o.name, o.accountId, date, categoryId = "income", sourceId = o.id)
+        val d2 = if (pay > 0) addTx(d, tx).first else d
+        return if (part) d2 else d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
+    }
+
+    fun unsettleOwed(d: WalletData, owedId: String): WalletData =
+        d.copy(
+            txs = d.txs.filter { !(it.sourceId == owedId && (it.kind == TxKind.REPAY || it.kind == TxKind.IN)) },
+            owed = d.owed.map { if (it.id == owedId) it.copy(done = false) else it }
+        )
+
+    fun deleteOwed(d: WalletData, owedId: String): WalletData =
+        d.copy(owed = d.owed.filter { it.id != owedId }, hidden = d.hidden - "o:$owedId")
+
+    fun addPlanned(d: WalletData, name: String, amount: Cents, accountId: String, date: LocalDate?, categoryId: String? = null): WalletData {
+        val (id, d1) = d.takeId()
+        return d1.copy(planned = d1.planned + Planned("p$id", name.trim(), amount, date, accountId, categoryId = categoryId))
+    }
+
+    fun payPlanned(d: WalletData, plannedId: String, date: LocalDate): WalletData {
+        val p = d.planned.firstOrNull { it.id == plannedId } ?: return d
+        if (p.done) return d
+        // A planned purchase with a category is spending once paid; without one it is a bill.
+        val cat = p.categoryId?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } }
+        val (d2, _) = addTx(d, Tx(0, if (cat != null) TxKind.OUT else TxKind.BILL, p.amountCents, p.name, p.accountId, date, categoryId = cat, sourceId = p.id))
+        return d2.copy(planned = d2.planned.map { if (it.id == plannedId) it.copy(done = true) else it })
+    }
+
+    fun unpayPlanned(d: WalletData, plannedId: String): WalletData =
+        d.copy(
+            txs = d.txs.filter { !(it.sourceId == plannedId && (it.kind == TxKind.BILL || it.kind == TxKind.OUT)) },
+            planned = d.planned.map { if (it.id == plannedId) it.copy(done = false) else it }
+        )
+
+    fun deletePlanned(d: WalletData, plannedId: String): WalletData =
+        d.copy(planned = d.planned.filter { it.id != plannedId }, hidden = d.hidden - "p:$plannedId")
+
+    /**
+     * Sets an account to a real balance by adding a correction entry.
+     * For a depot, [target] is the cash in the depot: stocks have their own prices.
+     */
+    fun setBalance(d: WalletData, accountId: String, target: Cents, date: LocalDate): WalletData {
+        val l = Ledger(d)
+        val a = l.account(accountId) ?: return d
+        val current = if (a.kind == AccountKind.DEPOT) l.cashBalance(accountId) else l.balance(accountId)
+        val diff = target - current
+        if (diff == 0L) return d
+        return addTx(d, Tx(0, TxKind.ADJ, diff, "Balance corrected", accountId, date)).first
+    }
+
+    /** Puts money aside (positive) or takes it out of savings (negative) inside a PART account. */
+    fun putAside(d: WalletData, accountId: String, amount: Cents, date: LocalDate): WalletData {
+        if (amount == 0L) return d
+        val title = if (amount > 0) "Put aside" else "Taken from savings"
+        return addTx(d, Tx(0, TxKind.SAVE, amount, title, accountId, date)).first
+    }
+
+    /** How much can be put aside / taken out right now. */
+    fun asideRoom(d: WalletData, accountId: String): Pair<Cents, Cents> {
+        val l = Ledger(d)
+        val bal = l.balance(accountId)
+        val saved = max(0, min(l.savedPart(accountId), bal))
+        return max(0, bal - saved) to saved
+    }
+
+    /**
+     * Books every recurring payment that is due up to [today] as a BILL entry on its date,
+     * then moves its next date forward. Safe to call often.
+     */
+    fun processRecurring(d: WalletData, today: LocalDate): WalletData {
+        var out = d
+        val recs = d.recurring.map { r ->
+            var next = r.nextDate
+            var guard = 0
+            while (!next.isAfter(today) && guard < 1000) {
+                out = if (r.income) bookReceived(out, Tx(0, TxKind.IN, r.amountCents, r.name, r.accountId, next, categoryId = "income", sourceId = r.id), r.saveCents, r.saveTo)
+                else addTx(out, Tx(0, TxKind.BILL, r.amountCents, r.name, r.accountId, next, sourceId = r.id)).first
+                next = Recur.after(r, next)
+                guard++
+            }
+            if (next == r.nextDate) r else r.copy(nextDate = next)
+        }
+        return out.copy(recurring = recs)
+    }
+
+    fun addRecurring(d: WalletData, r: Recurring): WalletData {
+        val (id, d1) = d.takeId()
+        return d1.copy(recurring = d1.recurring + r.copy(id = "r$id"))
+    }
+
+    fun updateRecurring(d: WalletData, r: Recurring): WalletData = d.copy(recurring = d.recurring.map { if (it.id == r.id) r else it })
+
+    /** Deletes a recurring payment. Payments already booked stay in the history. */
+    fun deleteRecurring(d: WalletData, id: String): WalletData = d.copy(recurring = d.recurring.filter { it.id != id })
+
+    fun toggleHidden(d: WalletData, key: String): WalletData =
+        d.copy(hidden = if (key in d.hidden) d.hidden - key else d.hidden + key)
+
+    fun updateAccount(d: WalletData, a: Account): WalletData = d.copy(accounts = d.accounts.map { if (it.id == a.id) a else it })
+
+    fun addAccount(d: WalletData, name: String, kind: AccountKind, savings: SavingsMode): WalletData {
+        val (id, d1) = d.takeId()
+        val payFrom = if (kind == AccountKind.CARD) payerFor(d1.accounts, d1.settings.defaultAccountId) else null
+        val s = if (kind == AccountKind.CARD || kind == AccountKind.DEPOT) SavingsMode.NONE else savings
+        return d1.copy(accounts = d1.accounts + Account("a$id", name.trim(), kind, s, payFromId = payFrom))
+    }
+
+    /** The account a new card is paid from: the default account if it can pay, else the first bank account. */
+    private fun payerFor(accounts: List<Account>, preferred: String?): String? =
+        accounts.firstOrNull { it.id == preferred && it.kind == AccountKind.BANK }?.id
+            ?: accounts.firstOrNull { it.kind == AccountKind.BANK && it.savings == SavingsMode.PART }?.id
+            ?: accounts.firstOrNull { it.kind == AccountKind.BANK }?.id
+            ?: accounts.firstOrNull { it.kind != AccountKind.CARD }?.id
+
+    // ---------- money in, cards, travel ----------
+
+    /**
+     * Books money received and sends [saveCents] of it to savings: into the saved part of the same account,
+     * or moved to another account. Remembers the split for next time.
+     */
+    fun receive(d: WalletData, t: Tx, saveCents: Cents, saveTo: String?): WalletData {
+        val save = saveCents.coerceIn(0, t.amountCents)
+        val out = bookReceived(d, t, save, saveTo)
+        // A split is remembered; income without one leaves the last split as it was.
+        return if (save > 0 && saveTo != null) out.copy(settings = out.settings.copy(lastSaveCents = save, lastSaveTo = saveTo)) else out
+    }
+
+    /** Books money received plus its savings part (into the same account's saved part, or moved to [saveTo]). */
+    private fun bookReceived(d: WalletData, t: Tx, saveCents: Cents, saveTo: String?): WalletData {
+        val (booked, inTx) = addTx(d, t.copy(kind = TxKind.IN))
+        var out = booked
+        val save = saveCents.coerceIn(0, t.amountCents)
+        val link = "in:${inTx.id}"
+        if (save > 0 && saveTo != null && out.accounts.any { it.id == saveTo }) {
+            out = if (saveTo == t.accountId) addTx(out, Tx(0, TxKind.SAVE, save, "Saved from ${t.title.ifBlank { "income" }}", t.accountId, t.date, sourceId = link)).first
+            else addTx(out, Tx(0, TxKind.MOVE, save, "Saved from ${t.title.ifBlank { "income" }}", t.accountId, t.date, toAccountId = saveTo, sourceId = link)).first
+        }
+        return out
+    }
+
+    /** Pays [amount] of a card off from its paying account. */
+    fun payCard(d: WalletData, cardId: String, amount: Cents, date: LocalDate): WalletData {
+        val card = d.accounts.firstOrNull { it.id == cardId && it.kind == AccountKind.CARD } ?: return d
+        val from = card.payFromId?.takeIf { id -> d.accounts.any { it.id == id } } ?: return d
+        if (amount <= 0) return d
+        return addTx(d, Tx(0, TxKind.MOVE, amount, "${card.name} paid off", from, date, toAccountId = cardId)).first
+    }
+
+    /** Cards with a pay day are paid off in full once a month, on that day (or the month's last day). */
+    fun processCards(d: WalletData, today: LocalDate): WalletData {
+        var out = d
+        val month = MonthKey.of(today)
+        for (card in d.accounts.filter { it.kind == AccountKind.CARD && it.payDay > 0 }) {
+            if (card.paidMonth == month) continue
+            val thisDue = YearMonth.from(today).let { it.atDay(minOf(card.payDay, it.lengthOfMonth())) }
+            // App not opened since before last month's pay day: pay that one now, dated on its day.
+            val prev = YearMonth.from(today).minusMonths(1)
+            val missed = card.paidMonth != null && card.paidMonth < MonthKey.of(prev.atDay(1))
+            val due = when {
+                !today.isBefore(thisDue) -> thisDue
+                missed -> prev.atDay(minOf(card.payDay, prev.lengthOfMonth()))
+                else -> continue
+            }
+            val paidKey = MonthKey.of(due)
+            val owed = -Ledger(out, today).balanceOn(card.id, due)
+            if (owed > 0) out = payCard(out, card.id, owed, due)
+            out = out.copy(accounts = out.accounts.map { if (it.id == card.id) it.copy(paidMonth = paidKey) else it })
+        }
+        return out
+    }
+
+    /** Sets a card's pay day. A day already past this month starts next month, so nothing is paid by surprise. */
+    fun setPayDay(d: WalletData, cardId: String, day: Int, today: LocalDate): WalletData {
+        val m = YearMonth.from(today)
+        val passed = day > 0 && !today.isBefore(m.atDay(minOf(day, m.lengthOfMonth())))
+        return d.copy(accounts = d.accounts.map {
+            if (it.id == cardId) it.copy(payDay = day, paidMonth = if (passed) MonthKey.of(today) else null) else it
+        })
+    }
+
+    /** Turns travel mode on or off. Returns the new data and, when turning off, how much of your savings the trip used. */
+    fun setTravel(d: WalletData, on: Boolean, today: LocalDate = LocalDate.now(), budget: Cents = d.settings.travelBudgetCents): Pair<WalletData, Cents> {
+        val savings = Ledger(d).savingsTotal
+        return if (on) d.copy(settings = d.settings.copy(travelMode = true, travelSavingsStart = savings, travelStartDate = today, travelBudgetCents = max(0, budget))) to 0L
+        else d.copy(settings = d.settings.copy(travelMode = false)) to maxOf(0, d.settings.travelSavingsStart - savings)
+    }
+
+    /** Sets the budget for the current trip (0 = no trip budget). */
+    fun setTripBudget(d: WalletData, cents: Cents): WalletData = d.copy(settings = d.settings.copy(travelBudgetCents = max(0, cents)))
+
+    /** One account typed in during the first-start setup. */
+    data class SetupAccount(val name: String, val kind: AccountKind, val savings: SavingsMode, val balanceCents: Cents)
+
+    /**
+     * Replaces the starting accounts with the ones the user named, with their balances as opening balances,
+     * and stores the budget choice. Only used before anything was entered.
+     */
+    fun finishSetup(d: WalletData, accounts: List<SetupAccount>, mode: LimitMode, amountCents: Cents): WalletData {
+        var out = d
+        val made = ArrayList<Account>()
+        for (a in accounts.filter { it.name.isNotBlank() }) {
+            val (id, d1) = out.takeId()
+            out = d1
+            made += Account("a$id", a.name.trim(), a.kind, if (a.kind == AccountKind.DEPOT || a.kind == AccountKind.CARD) SavingsMode.NONE else a.savings, openingCents = a.balanceCents)
+        }
+        if (made.isEmpty()) return d
+        val payer = payerFor(made, null)
+        made.replaceAll { if (it.kind == AccountKind.CARD) it.copy(payFromId = payer) else it }
+        val everyday = made.firstOrNull { it.kind == AccountKind.BANK && it.savings == SavingsMode.PART }
+            ?: made.firstOrNull { it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT } ?: made.first()
+        val s = out.settings.copy(
+            setupDone = true, limitMode = mode, defaultAccountId = everyday.id,
+            monthlyLimitCents = if (mode == LimitMode.SPEND) amountCents else out.settings.monthlyLimitCents,
+            keepCents = if (mode == LimitMode.KEEP) amountCents else out.settings.keepCents
+        )
+        return out.copy(accounts = made, settings = s)
+    }
+
+    /** Moves an account up (-1) or down (+1) in the list; Home shows accounts in this order. */
+    fun moveAccount(d: WalletData, id: String, delta: Int): WalletData {
+        val i = d.accounts.indexOfFirst { it.id == id }
+        val j = i + delta
+        if (i < 0 || j !in d.accounts.indices) return d
+        val list = d.accounts.toMutableList()
+        list.add(j, list.removeAt(i))
+        return d.copy(accounts = list)
+    }
+
+    /** Only accounts without any entries can be removed, so history never breaks. */
+    fun canDeleteAccount(d: WalletData, id: String): Boolean =
+        d.accounts.size > 1 && d.txs.none { it.accountId == id || it.toAccountId == id } &&
+            d.recurring.none { it.accountId == id || it.saveTo == id } && d.owed.none { it.accountId == id && !it.done } &&
+            d.planned.none { it.accountId == id && !it.done }
+
+    fun deleteAccount(d: WalletData, id: String): WalletData {
+        if (!canDeleteAccount(d, id)) return d
+        val accounts = d.accounts.filter { it.id != id }.map {
+            if (it.payFromId == id) it.copy(payFromId = payerFor(d.accounts.filter { a -> a.id != id }, d.settings.defaultAccountId.takeIf { x -> x != id })) else it
+        }
+        val s = if (d.settings.defaultAccountId == id) d.settings.copy(defaultAccountId = accounts.first().id) else d.settings
+        return d.copy(accounts = accounts, settings = s)
+    }
+
+    fun updateCategory(d: WalletData, c: Category): WalletData = d.copy(categories = d.categories.map { if (it.id == c.id) c else it })
+
+    fun addCategory(d: WalletData, name: String, color: Long, icon: String): Pair<WalletData, String> {
+        val (id, d1) = d.takeId()
+        val cid = "c$id"
+        val list = d1.categories.toMutableList()
+        val incomeAt = list.indexOfFirst { it.isIncome }.let { if (it < 0) list.size else it }
+        list.add(incomeAt, Category(cid, name, color, icon))
+        return d1.copy(categories = list) to cid
+    }
+
+    /** Deletes a category; its past entries move to "Other". */
+    fun deleteCategory(d: WalletData, id: String): WalletData {
+        if (id == "other" || id == "income") return d
+        return d.copy(
+            categories = d.categories.filter { it.id != id },
+            txs = d.txs.map { if (it.categoryId == id) it.copy(categoryId = "other") else it },
+            learned = d.learned.filterValues { it != id }
+        )
+    }
+
+    fun upsertStock(d: WalletData, accountId: String, s: Stock): WalletData {
+        val a = d.accounts.firstOrNull { it.id == accountId } ?: return d
+        val stocks = if (a.stocks.any { it.id == s.id }) a.stocks.map { if (it.id == s.id) s else it } else a.stocks + s
+        return updateAccount(d, a.copy(stocks = stocks))
+    }
+
+    fun deleteStock(d: WalletData, accountId: String, stockId: String): WalletData {
+        val a = d.accounts.firstOrNull { it.id == accountId } ?: return d
+        return updateAccount(d, a.copy(stocks = a.stocks.filter { it.id != stockId }))
+    }
+
+    fun newStockId(d: WalletData): Pair<String, WalletData> { val (id, d1) = d.takeId(); return "s$id" to d1 }
+
+    // ---------- month wrap-up ----------
+
+    data class WrapUp(val month: YearMonth, val stats: Ledger.MonthStats, val leftover: Cents, val canPutAside: Cents)
+
+    /** When a new month has started since the user last looked, the summary of the month before. */
+    fun pendingWrapUp(d: WalletData, today: LocalDate): WrapUp? {
+        val now = MonthKey.of(today)
+        val last = d.lastSeenMonth ?: return null
+        if (last >= now) return null
+        val prev = YearMonth.from(today).minusMonths(1)
+        val l = Ledger(d)
+        val stats = l.monthStats(prev)
+        val leftover = max(0, stats.leftCents)
+        // Putting aside only means something in an everyday account with a saved part.
+        val acct = l.account(d.settings.defaultAccountId)
+        val room = if (d.settings.limitMode == LimitMode.SPEND && acct != null && acct.savings == SavingsMode.PART && acct.kind != AccountKind.DEPOT) asideRoom(d, acct.id).first else 0
+        return WrapUp(prev, stats, leftover, min(leftover, max(0, room)))
+    }
+
+    /**
+     * Puts the leftover aside and closes the wrap-up. Dated today: back-dating it would change last month's
+     * balances and could put aside money already spent since.
+     */
+    fun applyWrapUp(d: WalletData, w: WrapUp, today: LocalDate): WalletData {
+        val room = asideRoom(d, d.settings.defaultAccountId).first
+        val amount = min(w.canPutAside, max(0, room))
+        val withSave = if (amount > 0) putAside(d, d.settings.defaultAccountId, amount, today) else d
+        return dismissWrapUp(withSave, today)
+    }
+
+    fun dismissWrapUp(d: WalletData, today: LocalDate): WalletData = d.copy(lastSeenMonth = MonthKey.of(today))
+}

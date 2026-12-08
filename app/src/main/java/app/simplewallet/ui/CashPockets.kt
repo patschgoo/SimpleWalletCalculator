@@ -1,0 +1,164 @@
+package app.simplewallet.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.simplewallet.WalletViewModel
+import app.simplewallet.core.Account
+import app.simplewallet.core.Cash
+import app.simplewallet.core.Ledger
+import app.simplewallet.core.Money
+
+private val PIECE_COLORS = mapOf(
+    500 to 0xFF64748BL, 1000 to 0xFFDC2626L, 2000 to 0xFF2563EBL, 5000 to 0xFFEA580CL,
+    10000 to 0xFF16A34AL, 20000 to 0xFFCA8A04L, 50000 to 0xFF7C3AEDL,
+    200 to 0xFFA8A29EL, 100 to 0xFFA8A29EL, 50 to 0xFFCA8A04L, 20 to 0xFFCA8A04L, 10 to 0xFFCA8A04L,
+    5 to 0xFFB45309L, 2 to 0xFFB45309L, 1 to 0xFFB45309L
+)
+
+private fun pieceLabel(v: Int) = if (v >= 100) "${v / 100} €" else "$v ct"
+
+private fun piecesText(m: Map<Int, Int>): String {
+    val bills = m.filterKeys { it >= 500 }.values.sum()
+    val coins = m.filterKeys { it < 500 }.values.sum()
+    return "$bills bill${if (bills == 1) "" else "s"} · $coins coin${if (coins == 1) "" else "s"}"
+}
+
+/**
+ * Cash in two pockets, "To spend" and "Saved", each counted bill by bill and coin by coin.
+ * The account balance and its saved part follow the counts.
+ */
+@Composable
+fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
+    val p = P
+    var spend by remember(a.id, a.cashSpend) { mutableStateOf(a.cashSpend) }
+    var saved by remember(a.id, a.cashSaved) { mutableStateOf(a.cashSaved) }
+    var pocketSaved by remember(a.id) { mutableStateOf(false) }
+    var coins by remember(a.id) { mutableStateOf(false) }
+    var moving by remember(a.id) { mutableStateOf(false) }
+    var toSaved by remember(a.id) { mutableStateOf(true) }
+    var picked by remember(a.id) { mutableStateOf(mapOf<Int, Int>()) }
+    val changed = spend != a.cashSpend || saved != a.cashSaved
+    val bal = l.balance(a.id)
+    val countedNow = Cash.total(a.cashSpend) + Cash.total(a.cashSaved)
+
+    // How the balance and the last count relate.
+    when {
+        !a.cashCounted && bal != 0L -> Text("Count your bills and coins once. From then on your cash is exactly what you counted.", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+        a.cashCounted && bal != countedNow && !changed -> Text(
+            "You logged ${Money.format(bal - countedNow).let { if (bal > countedNow) "+$it" else it }} in cash since your last count. Update the counts below so they match what's in your wallet.",
+            color = p.warn, fontSize = 13.sp, lineHeight = 18.sp
+        )
+    }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(false to spend, true to saved).forEach { (isSaved, m) ->
+            val on = pocketSaved == isSaved && !moving
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(p.surface)
+                    .border(2.dp, if (on) p.acc else p.line, RoundedCornerShape(18.dp))
+                    .tap { pocketSaved = isSaved; moving = false; picked = emptyMap() }.padding(14.dp)
+            ) {
+                Text(if (isSaved) "Saved" else "To spend", color = p.muted, fontSize = 13.sp)
+                Text(fmt.big(Cash.total(m)), style = num(22.sp, FontWeight.SemiBold, if (isSaved) p.pos else p.text), maxLines = 1)
+                Text(piecesText(m), color = p.muted, fontSize = 12.sp)
+            }
+        }
+    }
+
+    if (!moving) {
+        val m = if (pocketSaved) saved else spend
+        fun set(v: Int, n: Int) {
+            val next = (m + (v to maxOf(0, n))).filterValues { it > 0 }
+            if (pocketSaved) saved = next else spend = next
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (pocketSaved) "Count: saved" else "Count: to spend", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Box(Modifier.widthIn(max = 170.dp)) { Segmented(listOf(false to "Bills", true to "Coins"), coins, { coins = it }) }
+        }
+        val list = if (coins) Cash.COINS else Cash.BILLS
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                list.forEach { v ->
+                    val n = m[v] ?: 0
+                    PieceRow(v, if (n > 0) "= ${Money.format(v.toLong() * n)}" else "–", n, { set(v, n - 1) }, { set(v, n + 1) })
+                }
+            }
+        }
+        Row(Modifier.padding(horizontal = 4.dp)) {
+            Text(if (coins) "Coins in this pocket" else "Bills in this pocket", color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(Money.format(list.sumOf { v -> v.toLong() * (m[v] ?: 0) }), style = num(13.sp, FontWeight.SemiBold, p.text))
+        }
+        if (changed) BigButton("Save count · cash is ${Money.format(Cash.total(spend) + Cash.total(saved))}") {
+            vm.update("Cash counted · ${Money.format(Cash.total(spend) + Cash.total(saved))}") { Cash.setCounts(it, a.id, spend, saved, vm.today) }
+        }
+        val canMove = !changed && (a.cashSpend.isNotEmpty() || a.cashSaved.isNotEmpty())
+        if (canMove) SoftButton("Move between pockets", Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc) {
+            toSaved = !pocketSaved || a.cashSaved.isEmpty(); moving = true; picked = emptyMap()
+        }
+    } else {
+        val from = if (toSaved) a.cashSpend else a.cashSaved
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (toSaved) "Put aside into savings" else "Take out of savings", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            SoftButton("⇄ Other way", height = 36.dp, fg = p.acc) { toSaved = !toSaved; picked = emptyMap() }
+        }
+        Text("Pick which bills and coins go over. You can only move what's there.", color = p.muted, fontSize = 13.sp)
+        val avail = Cash.ALL.filter { (from[it] ?: 0) > 0 }
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                if (avail.isEmpty()) Text("Nothing in this pocket yet.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+                avail.forEach { v ->
+                    val n = picked[v] ?: 0
+                    val max = from[v] ?: 0
+                    PieceRow(v, "of $max", n, { picked = picked + (v to maxOf(0, n - 1)) }, { picked = picked + (v to minOf(max, n + 1)) })
+                }
+            }
+        }
+        val sum = Cash.total(picked)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SoftButton("Cancel", Modifier.weight(1f)) { moving = false; picked = emptyMap() }
+            BigButton(if (sum > 0) "Move ${Money.format(sum)}" else "Pick something", sum > 0, Modifier.weight(1f)) {
+                vm.update(if (toSaved) "${Money.format(sum)} cash put aside" else "${Money.format(sum)} cash taken from savings") { Cash.move(it, a.id, picked, toSaved, vm.today) }
+                pocketSaved = toSaved; moving = false; picked = emptyMap()
+            }
+        }
+    }
+}
+
+@Composable
+private fun PieceRow(v: Int, sub: String, n: Int, dec: () -> Unit, inc: () -> Unit) {
+    val p = P
+    val col = p.cat(PIECE_COLORS[v] ?: 0xFF64748BL)
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.width(58.dp).height(32.dp).clip(if (v >= 500) RoundedCornerShape(8.dp) else CircleShape).background(col.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+            Text(pieceLabel(v), color = col, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text(sub, color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        IconButtonBox("minus", "One less", bg = p.surface2, size = 40.dp, onClick = dec)
+        Text("$n", style = num(16.sp, color = p.text), modifier = Modifier.width(28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        IconButtonBox("plus", "One more", bg = p.surface2, size = 40.dp, onClick = inc)
+    }
+}

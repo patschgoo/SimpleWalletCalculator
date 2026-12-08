@@ -1,0 +1,178 @@
+package app.simplewallet.core
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+/** Saves and loads the whole wallet as one JSON document. Unknown or missing fields fall back to defaults. */
+object WalletJson {
+    const val VERSION = 1
+
+    fun write(d: WalletData): String {
+        val o = JSONObject()
+        o.put("version", VERSION)
+        o.put("nextId", d.nextId)
+        d.lastSeenMonth?.let { o.put("lastSeenMonth", it) }
+        o.put("accounts", JSONArray(d.accounts.map { a ->
+            JSONObject().put("id", a.id).put("name", a.name).put("kind", a.kind.name).put("savings", a.savings.name)
+                .put("opening", a.openingCents).put("openingSaved", a.openingSavedCents).put("showOnHome", a.showOnHome)
+                .put("locked", a.locked).putOpt("payFrom", a.payFromId).put("payDay", a.payDay).putOpt("paidMonth", a.paidMonth)
+                .put("cashSpend", Cash.toJson(a.cashSpend)).put("cashSaved", Cash.toJson(a.cashSaved))
+                .put("stocks", JSONArray(a.stocks.map { s ->
+                    JSONObject().put("id", s.id).put("name", s.name).put("shares", if (s.shares.isFinite()) s.shares else 0.0).put("price", s.priceCents)
+                }))
+        }))
+        o.put("categories", JSONArray(d.categories.map { c ->
+            JSONObject().put("id", c.id).put("name", c.name).put("color", c.color).put("icon", c.icon)
+                .put("limit", c.limitCents).put("income", c.isIncome)
+        }))
+        o.put("txs", JSONArray(d.txs.map { t ->
+            JSONObject().put("id", t.id).put("kind", t.kind.name).put("amt", t.amountCents).put("title", t.title)
+                .put("acct", t.accountId).put("date", t.date.toString())
+                .putOpt("cat", t.categoryId).putOpt("to", t.toAccountId).putOpt("src", t.sourceId)
+        }))
+        o.put("recurring", JSONArray(d.recurring.map { r ->
+            JSONObject().put("id", r.id).put("name", r.name).put("amt", r.amountCents).put("every", r.every)
+                .put("unit", r.unit.name).put("next", r.nextDate.toString()).put("acct", r.accountId)
+                .put("color", r.color).put("note", r.note).put("start", r.startDate.toString())
+                .put("income", r.income).put("save", r.saveCents).putOpt("saveTo", r.saveTo)
+        }))
+        o.put("planned", JSONArray(d.planned.map { p ->
+            JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
+                .put("acct", p.accountId).put("done", p.done).putOpt("cat", p.categoryId)
+        }))
+        o.put("owed", JSONArray(d.owed.map { w ->
+            JSONObject().put("id", w.id).put("name", w.name).put("amt", w.amountCents).put("acct", w.accountId)
+                .put("lent", w.lent).put("note", w.note).put("since", w.since.toString()).put("done", w.done)
+                .putOpt("expected", w.expected?.toString())
+        }))
+        val s = d.settings
+        o.put("settings", JSONObject().put("theme", s.theme.name).put("accent", s.accent).put("hide", s.hideAmounts)
+            .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("showOwed", s.showOwed)
+            .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents)
+            .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
+            .put("plusRemembers2", s.plusRemembers).put("plusFollowsPage", s.plusFollowsPage).put("recurringInBudget", s.recurringInBudget).put("lastKind", s.lastKind.name)
+            .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("tripBudget", s.travelBudgetCents).putOpt("tripStart", s.travelStartDate?.toString()).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
+            .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId)
+            .put("comingStyle", s.comingStyle.name).put("recTotal", s.recurringTotalStyle.name).put("moneySummary", s.moneySummaryStyle.name)
+            .put("moneyList", s.moneyListStyle.name).put("recentAccount", s.recentAccount).put("inColor", s.inColor.name).put("outColor", s.outColor.name))
+        o.put("hidden", JSONArray(d.hidden.toList()))
+        o.put("learned", JSONObject(d.learned as Map<*, *>))
+        return o.toString()
+    }
+
+    /** What was read, and how many entries had to be skipped because they could not be understood. */
+    data class Report(val data: WalletData, val skipped: Int)
+
+    /** True if the text looks like a SimpleWallet backup (used before replacing everything with it). */
+    fun looksLikeBackup(text: String): Boolean = try {
+        val o = JSONObject(text)
+        o.has("version") && o.has("accounts") && o.optJSONArray("accounts") != null
+    } catch (_: Exception) { false }
+
+    private class Counter { var skipped = 0 }
+
+    private inline fun <T> JSONArray?.list(c: Counter, f: (JSONObject) -> T?): List<T> {
+        if (this == null) return emptyList()
+        val out = ArrayList<T>()
+        for (i in 0 until length()) {
+            val o = optJSONObject(i)
+            if (o == null) { c.skipped++; continue }
+            try { val v = f(o); if (v != null) out.add(v) else c.skipped++ } catch (_: Exception) { c.skipped++ }
+        }
+        return out
+    }
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+        enumValues<E>().firstOrNull { it.name == name } ?: default
+
+    private fun JSONObject.str(k: String): String? = if (has(k) && !isNull(k)) getString(k) else null
+
+    fun read(text: String, today: LocalDate): WalletData = readReport(text, today).data
+
+    fun readReport(text: String, today: LocalDate): Report {
+        val o = JSONObject(text)
+        val c = Counter()
+        val accounts = o.optJSONArray("accounts").list(c) { a ->
+            Account(
+                id = a.getString("id"), name = a.getString("name"),
+                kind = enumOr(a.str("kind"), AccountKind.BANK), savings = enumOr(a.str("savings"), SavingsMode.PART),
+                openingCents = a.optLong("opening"), openingSavedCents = a.optLong("openingSaved"),
+                showOnHome = a.optBoolean("showOnHome", true),
+                payFromId = a.str("payFrom"), payDay = a.optInt("payDay", 0).coerceIn(0, 31), paidMonth = a.str("paidMonth"),
+                cashSpend = Cash.fromJson(a.optJSONObject("cashSpend")), cashSaved = Cash.fromJson(a.optJSONObject("cashSaved")),
+                stocks = a.optJSONArray("stocks").list(c) { s -> Stock(s.getString("id"), s.getString("name"), s.optDouble("shares", 0.0).takeIf { it.isFinite() } ?: 0.0, s.optLong("price")) }
+            ).let { acc -> if (a.has("locked")) acc.copy(locked = a.optBoolean("locked")) else acc }
+        }.ifEmpty { Defaults.accounts }
+        val categories = o.optJSONArray("categories").list(c) { c ->
+            Category(c.getString("id"), c.getString("name"), c.getLong("color"), c.optString("icon", "grid"), c.optLong("limit"), c.optBoolean("income"))
+                // The built-in "Family" is now "Family & friends" (only if it was never renamed).
+                .let { cat -> if (cat.id == "family" && cat.name == "Family") cat.copy(name = "Family & friends") else cat }
+        }.ifEmpty { Defaults.categories }
+        // Dates far outside any real use are treated as broken entries and skipped.
+        fun day(text: String): LocalDate = LocalDate.parse(text).also { require(it.year in 1900..2200) }
+        val txs = o.optJSONArray("txs").list(c) { t ->
+            Tx(
+                id = t.getLong("id"), kind = TxKind.valueOf(t.getString("kind")), amountCents = t.getLong("amt"),
+                title = t.optString("title"), accountId = t.getString("acct"), date = day(t.getString("date")),
+                categoryId = t.str("cat"), toAccountId = t.str("to"), sourceId = t.str("src")
+            )
+        }
+        val recurring = o.optJSONArray("recurring").list(c) { r ->
+            val next = day(r.getString("next"))
+            Recurring(
+                r.getString("id"), r.getString("name"), r.getLong("amt"), r.optInt("every", 1).coerceIn(1, 1200),
+                enumOr(r.str("unit"), RepeatUnit.MONTH), next, r.getString("acct"), r.optLong("color", 0xFF3447D4),
+                r.optString("note"), r.str("start")?.let { day(it) } ?: next,
+                income = r.optBoolean("income"), saveCents = r.optLong("save").coerceAtLeast(0), saveTo = r.str("saveTo")
+            )
+        }
+        val planned = o.optJSONArray("planned").list(c) { p ->
+            Planned(p.getString("id"), p.getString("name"), p.getLong("amt"), p.str("date")?.let { day(it) }, p.getString("acct"), p.optBoolean("done"), p.str("cat"))
+        }
+        val owed = o.optJSONArray("owed").list(c) { w ->
+            Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),
+                w.str("since")?.let { day(it) } ?: today, w.optBoolean("done"), w.str("expected")?.let { day(it) })
+        }
+        val so = o.optJSONObject("settings") ?: JSONObject()
+        val def = Settings()
+        val settings = Settings(
+            theme = enumOr(so.str("theme"), def.theme), accent = so.optString("accent", def.accent),
+            hideAmounts = so.optBoolean("hide", def.hideAmounts), recognise = so.optBoolean("recognise", def.recognise),
+            homeShows = enumOr(so.str("homeShows"), def.homeShows), showOwed = so.optBoolean("showOwed", def.showOwed),
+            roundSmall = enumOr(so.str("roundSmall"), def.roundSmall), roundBig = enumOr(so.str("roundBig"), def.roundBig),
+            monthlyLimitCents = so.optLong("limit", def.monthlyLimitCents),
+            limitMode = enumOr(so.str("limitMode"), def.limitMode), keepCents = so.optLong("keep", def.keepCents),
+            setupDone = so.optBoolean("setupDone", true),
+            // A new key: the first version of this switch was on by default, now it starts off.
+            plusRemembers = so.optBoolean("plusRemembers2", false),
+            plusFollowsPage = so.optBoolean("plusFollowsPage", true), recurringInBudget = so.optBoolean("recurringInBudget", false),
+            lastKind = enumOr<TxKind>(so.str("lastKind"), TxKind.OUT).takeIf { it in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE, TxKind.LEND) } ?: TxKind.OUT,
+            comingStyle = enumOr(so.str("comingStyle"), def.comingStyle), recurringTotalStyle = enumOr(so.str("recTotal"), def.recurringTotalStyle),
+            moneySummaryStyle = enumOr(so.str("moneySummary"), def.moneySummaryStyle), moneyListStyle = enumOr(so.str("moneyList"), def.moneyListStyle),
+            recentAccount = so.optBoolean("recentAccount", false), inColor = enumOr(so.str("inColor"), def.inColor), outColor = enumOr(so.str("outColor"), def.outColor),
+            travelMode = so.optBoolean("travel", false), travelSavingsStart = so.optLong("travelStart"),
+            travelBudgetCents = so.optLong("tripBudget").coerceAtLeast(0), travelStartDate = so.str("tripStart")?.let { runCatching { day(it) }.getOrNull() },
+            lastSaveCents = so.optLong("lastSave"), lastSaveTo = so.str("lastSaveTo"), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),
+            defaultAccountId = so.optString("defaultAcct", def.defaultAccountId).takeIf { id -> accounts.any { it.id == id } } ?: accounts.first().id
+        )
+        val hidden = HashSet<String>()
+        o.optJSONArray("hidden")?.let { for (i in 0 until it.length()) it.opt(i)?.let { v -> hidden.add(v.toString()) } }
+        val learned = HashMap<String, String>()
+        o.optJSONObject("learned")?.let { lo -> lo.keys().forEach { k -> lo.opt(k)?.let { v -> learned[k] = v.toString() } } }
+        val uniqueTxs = txs.distinctBy { it.id }
+        c.skipped += txs.size - uniqueTxs.size
+        // Every id ("12", "o13", "p14", "r15", "s16", "a17", "c18") comes from the same counter.
+        val numbers = uniqueTxs.map { it.id } +
+            (owed.map { it.id } + planned.map { it.id } + recurring.map { it.id } + accounts.map { it.id } +
+                categories.map { it.id } + accounts.flatMap { a -> a.stocks.map { it.id } })
+                .mapNotNull { it.drop(1).toLongOrNull() }
+        val maxId = (numbers + 0L).max()
+        val data = WalletData(
+            accounts, categories, uniqueTxs, recurring, planned, owed, settings, hidden, learned,
+            lastSeenMonth = o.str("lastSeenMonth") ?: MonthKey.of(today),
+            nextId = maxOf(o.optLong("nextId", 1), maxId + 1)
+        )
+        return Report(data, c.skipped)
+    }
+}

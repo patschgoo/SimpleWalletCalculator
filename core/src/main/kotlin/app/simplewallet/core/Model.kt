@@ -1,0 +1,275 @@
+package app.simplewallet.core
+
+import java.time.LocalDate
+
+/** All money is stored in euro cents to avoid floating point errors. */
+typealias Cents = Long
+
+enum class TxKind {
+    /** Spending. Counts against the monthly limit. */
+    OUT,
+    /** Income. */
+    IN,
+    /** Between two of your accounts. Never spending. */
+    MOVE,
+    /** Money lent to someone. Leaves the account, but is not spending. */
+    LEND,
+    /** A lent amount coming back. */
+    REPAY,
+    /** Setting money aside inside an account (amount may be negative = taken out). No balance effect. */
+    SAVE,
+    /** Balance correction (signed). */
+    ADJ,
+    /** A recurring or planned payment. Leaves the account, but is not part of the spending limit. */
+    BILL
+}
+
+/** How an account counts towards savings. */
+enum class SavingsMode {
+    /** Everyday account with an optional saved part set aside inside it. */
+    PART,
+    /** The whole account is savings. */
+    WHOLE,
+    /** Never counts as savings (e.g. a depot). */
+    NONE
+}
+
+enum class AccountKind {
+    BANK, CASH, DEPOT,
+    /** A credit card: its balance is 0 or below (what you owe) and it is paid off from [Account.payFromId]. */
+    CARD
+}
+
+data class Stock(
+    val id: String,
+    val name: String,
+    val shares: Double,
+    val priceCents: Cents
+) {
+    val valueCents: Cents get() = Math.round(shares * priceCents)
+}
+
+data class Account(
+    val id: String,
+    val name: String,
+    val kind: AccountKind = AccountKind.BANK,
+    val savings: SavingsMode = SavingsMode.PART,
+    /** Balance before the first transaction. For a depot this is the cash in the depot. */
+    val openingCents: Cents = 0,
+    /** Saved part at the start (for PART accounts). */
+    val openingSavedCents: Cents = 0,
+    val stocks: List<Stock> = emptyList(),
+    val showOnHome: Boolean = true,
+    /** Locked accounts are not for spending: they never count towards what you can spend (except in travel mode). */
+    val locked: Boolean = savings == SavingsMode.WHOLE || kind == AccountKind.DEPOT,
+    /** For a card: the account that pays it off. */
+    val payFromId: String? = null,
+    /** For a card: day of the month it is paid off in full by itself (0 = only by hand). */
+    val payDay: Int = 0,
+    /** For a card: the last month (yyyy-MM) it was paid off by itself. */
+    val paidMonth: String? = null,
+    /** For cash: how many of each bill and coin (value in cents -> count), in the "to spend" and "saved" pockets. */
+    val cashSpend: Map<Int, Int> = emptyMap(),
+    val cashSaved: Map<Int, Int> = emptyMap()
+) {
+    /** True once the cash has been counted bill by bill. */
+    val cashCounted: Boolean get() = cashSpend.isNotEmpty() || cashSaved.isNotEmpty()
+    val icon: String
+        get() = when {
+            kind == AccountKind.CASH -> "cash"
+            kind == AccountKind.DEPOT -> "trend"
+            kind == AccountKind.CARD -> "card"
+            savings == SavingsMode.WHOLE -> "piggy"
+            else -> "card"
+        }
+}
+
+data class Category(
+    val id: String,
+    val name: String,
+    val color: Long,
+    val icon: String,
+    val limitCents: Cents = 0,
+    val isIncome: Boolean = false
+)
+
+data class Tx(
+    val id: Long,
+    val kind: TxKind,
+    /** Positive for every kind except ADJ and SAVE, which are signed. */
+    val amountCents: Cents,
+    val title: String,
+    val accountId: String,
+    val date: LocalDate,
+    val categoryId: String? = null,
+    val toAccountId: String? = null,
+    /** Link to the owed entry, planned payment or recurring payment this came from. */
+    val sourceId: String? = null
+)
+
+enum class RepeatUnit { WEEK, MONTH, YEAR }
+
+data class Recurring(
+    val id: String,
+    val name: String,
+    val amountCents: Cents,
+    val every: Int,
+    val unit: RepeatUnit,
+    val nextDate: LocalDate,
+    val accountId: String,
+    val color: Long,
+    val note: String = "",
+    val startDate: LocalDate = nextDate,
+    /** Money coming in (e.g. a paycheck) instead of a payment. */
+    val income: Boolean = false,
+    /** For income: how much of each payment goes to savings, and where to. */
+    val saveCents: Cents = 0,
+    val saveTo: String? = null
+)
+
+/** A one-time payment you plan to make (e.g. "Something for Papa"). */
+data class Planned(
+    val id: String,
+    val name: String,
+    val amountCents: Cents,
+    val date: LocalDate? = null,
+    val accountId: String,
+    val done: Boolean = false,
+    /** Set for a planned purchase: paying it books spending in this category instead of a bill. */
+    val categoryId: String? = null
+)
+
+/** Money someone owes you, or money you expect (tax refund). */
+data class Owed(
+    val id: String,
+    val name: String,
+    val amountCents: Cents,
+    val accountId: String,
+    /** True when it comes from lending: paying back is not income. */
+    val lent: Boolean,
+    val note: String = "",
+    val since: LocalDate,
+    val done: Boolean = false,
+    /** When you expect to get it; null = no set date. */
+    val expected: LocalDate? = null
+)
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+enum class HomeShows { BOTH, TOTAL, ACCOUNTS }
+enum class Rounding { EXACT, EURO, TEN, HUNDRED }
+
+/** Look choices in Settings. The first entry of each is the default. */
+enum class ComingStyle { TILES, COMPACT, DATES }
+enum class RecurringTotalStyle { TILES, SPLIT, DAYS30 }
+enum class MoneySummaryStyle { TILES, SPLIT }
+enum class MoneyListStyle { BUTTONS, TICK }
+/** Colour of money coming in and going out. */
+enum class InColor { GREEN, BLUE, PLAIN }
+enum class OutColor { PLAIN, RED, GREY }
+
+/** How the monthly budget is worked out. */
+enum class LimitMode {
+    /** A fixed amount you may spend each month. */
+    SPEND,
+    /** An amount of all your money you never want to go below; what you may spend is the rest. */
+    KEEP
+}
+
+data class Settings(
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+    val accent: String = "cobalt",
+    val hideAmounts: Boolean = false,
+    val recognise: Boolean = true,
+    val homeShows: HomeShows = HomeShows.BOTH,
+    val showOwed: Boolean = true,
+    val roundSmall: Rounding = Rounding.EXACT,
+    val roundBig: Rounding = Rounding.EXACT,
+    val limitMode: LimitMode = LimitMode.SPEND,
+    val monthlyLimitCents: Cents = 100_000,
+    /** For [LimitMode.KEEP]: the least amount of money you want to keep in total. */
+    val keepCents: Cents = 0,
+    /** False until the first-start setup (accounts and limit) is done. */
+    val setupDone: Boolean = true,
+    val savingsGoalCents: Cents = 0,
+    /** Travel mode: savings and locked accounts count as spendable. */
+    val travelMode: Boolean = false,
+    /** Savings when travel mode was turned on, to tell how much the trip used. */
+    val travelSavingsStart: Cents = 0,
+    /** Optional budget for the whole trip (0 = none) and the day travel mode was turned on. */
+    val travelBudgetCents: Cents = 0,
+    val travelStartDate: java.time.LocalDate? = null,
+    /** The last split of received money, offered again next time. */
+    val lastSaveCents: Cents = 0,
+    val lastSaveTo: String? = null,
+    /** + opens on the type you used last (Spent, Received, Move, Lent) instead of always Spent. */
+    val plusRemembers: Boolean = false,
+    /** + adds what fits the page: a recurring payment on Recurring, a planned payment or money owed on Money. */
+    val plusFollowsPage: Boolean = true,
+    /** Recurring payments and income are listed in the Budget tab instead of on their own page. */
+    val recurringInBudget: Boolean = false,
+    val lastKind: TxKind = TxKind.OUT,
+    /** Account used by default for new entries. */
+    val defaultAccountId: String = "k1",
+    val comingStyle: ComingStyle = ComingStyle.TILES,
+    val recurringTotalStyle: RecurringTotalStyle = RecurringTotalStyle.TILES,
+    val moneySummaryStyle: MoneySummaryStyle = MoneySummaryStyle.TILES,
+    val moneyListStyle: MoneyListStyle = MoneyListStyle.BUTTONS,
+    /** Recent shows the account under each amount. */
+    val recentAccount: Boolean = false,
+    val inColor: InColor = InColor.GREEN,
+    val outColor: OutColor = OutColor.PLAIN
+)
+
+data class WalletData(
+    val accounts: List<Account>,
+    val categories: List<Category>,
+    val txs: List<Tx> = emptyList(),
+    val recurring: List<Recurring> = emptyList(),
+    val planned: List<Planned> = emptyList(),
+    val owed: List<Owed> = emptyList(),
+    val settings: Settings = Settings(),
+    /** Keys of hidden items: "t:<txId>", "o:<owedId>", "p:<plannedId>". Hidden items still count. */
+    val hidden: Set<String> = emptySet(),
+    /** Words the user corrected: normalised text -> category id. */
+    val learned: Map<String, String> = emptyMap(),
+    /** The last month the user saw; used for the month wrap-up card. Format yyyy-MM. */
+    val lastSeenMonth: String? = null,
+    val nextId: Long = 1
+) {
+    companion object {
+        fun fresh(today: LocalDate): WalletData = WalletData(
+            accounts = Defaults.accounts,
+            categories = Defaults.categories,
+            settings = Settings(setupDone = false),
+            lastSeenMonth = MonthKey.of(today)
+        )
+    }
+}
+
+object Defaults {
+    val accounts = listOf(
+        Account("k1", "Konto 1", AccountKind.BANK, SavingsMode.PART),
+        Account("k2", "Konto 2", AccountKind.BANK, SavingsMode.WHOLE),
+        Account("k3", "Konto 3", AccountKind.BANK, SavingsMode.WHOLE),
+        Account("cash", "Cash", AccountKind.CASH, SavingsMode.PART),
+        Account("tr", "Trade Republic", AccountKind.DEPOT, SavingsMode.NONE)
+    )
+    val categories = listOf(
+        Category("groc", "Groceries", 0xFF16A34A, "bag", 0),
+        Category("eat", "Eating out", 0xFFEA580C, "utensils", 0),
+        Category("fuel", "Fuel", 0xFF0284C7, "fuel", 0),
+        Category("shop", "Shopping", 0xFF7C3AED, "cart", 0),
+        Category("clothes", "Clothes", 0xFFDB2777, "shirt", 0),
+        Category("games", "Games", 0xFF4F46E5, "gamepad", 0),
+        Category("subs", "Subscriptions", 0xFF0D9488, "repeat", 0),
+        Category("family", "Family & friends", 0xFFE11D48, "heart", 0),
+        Category("home", "Home", 0xFFA16207, "home", 0),
+        Category("health", "Health", 0xFF059669, "health", 0),
+        Category("other", "Other", 0xFF64748B, "grid", 0),
+        Category("income", "Income", 0xFF16A34A, "arrowIn", 0, isIncome = true)
+    )
+}
+
+object MonthKey {
+    fun of(d: LocalDate): String = String.format(java.util.Locale.ROOT, "%04d-%02d", d.year, d.monthValue)
+}
