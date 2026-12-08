@@ -232,7 +232,10 @@ data class Settings(
     /** Savings when travel mode was turned on, to tell how much the trip used. */
     val travelSavingsStart: Cents = 0,
     /** Optional budget for the whole trip (0 = none) and the day travel mode was turned on. */
+    /** Trip budget, in the trip currency (main currency when there is none). */
     val travelBudgetCents: Cents = 0,
+    /** Travel mode › Trip budget switch (off by default). */
+    val tripBudgetOn: Boolean = false,
     val travelStartDate: java.time.LocalDate? = null,
     /** The last split of received money, offered again next time. */
     val lastSaveCents: Cents = 0,

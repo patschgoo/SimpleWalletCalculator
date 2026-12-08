@@ -373,16 +373,23 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
         }
         if (on) {
             // Optional budget for the whole trip; the Home card then counts down from it.
+            // The budget is kept in the trip currency (main currency when there is none).
             val budget = vm.data.settings.travelBudgetCents
-            var text by androidx.compose.runtime.saveable.rememberSaveable(budget) { androidx.compose.runtime.mutableStateOf(if (budget > 0) Money.toInput(budget) else "") }
-            Text(maskAmounts(if (budget > 0) tr("Trip: %1\$s of %2\$s spent · %3\$s left", Money.format(l.tripSpent), Money.format(budget), Money.format(maxOf(0, l.tripLeft))) else tr("Trip so far: %1\$s spent · set a trip budget to count down from it", Money.format(l.tripSpent)), vm.data.settings.hideAmounts),
-                color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InputField(text, { v -> text = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("Trip budget (%1\$s)", Money.currency.symbol), icon = "plane", numeric = true, modifier = Modifier.weight(1f), bg = p.surface2)
+            val tc = app.simplewallet.core.Currency.of(l.tripCur ?: vm.data.settings.currency)
+            fun tf(x: Long) = Money.format(x, c = tc)
+            val budgetOn = vm.data.settings.tripBudgetOn
+            ToggleRow(tr("Trip budget"), tr("A budget in %1\$s for this trip. Your monthly budget stays as it is.", tc.code), budgetOn, {
+                vm.update { it.copy(settings = it.settings.copy(tripBudgetOn = !it.settings.tripBudgetOn)) }
+            }, Modifier.padding(top = 6.dp))
+            var text by androidx.compose.runtime.saveable.rememberSaveable(budget, tc.code) { androidx.compose.runtime.mutableStateOf(if (budget > 0) Money.toInput(budget) else "") }
+            Text(maskAmounts(if (budgetOn && budget > 0) tr("Trip: %1\$s of %2\$s spent · %3\$s left", tf(l.tripSpentNative), tf(budget), tf(maxOf(0, l.tripLeftNative))) else tr("Trip so far: %1\$s", tf(l.tripSpentNative)) + if (budgetOn) tr(" · set a trip budget to count down from it") else "", vm.data.settings.hideAmounts),
+                color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+            if (budgetOn) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InputField(text, { v -> text = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("Trip budget (%1\$s)", tc.symbol), icon = "plane", numeric = true, modifier = Modifier.weight(1f), bg = p.surface2)
                 val cents = if (text.isBlank()) 0L else Money.parse(text)
                 SoftButton(tr("Set"), bg = p.accSoft, fg = p.acc) {
                     if (cents == null || cents < 0) return@SoftButton
-                    vm.update(if (cents > 0) tr("Trip budget %1\$s", Money.format(cents)) else tr("Trip budget removed")) { Ops.setTripBudget(it, cents) }
+                    vm.update(if (cents > 0) tr("Trip budget %1\$s", tf(cents)) else tr("Trip budget removed")) { Ops.setTripBudget(it, cents) }
                 }
             }
             // Trip currency: + opens in it while travel mode is on, and the trip shows in it too.
@@ -391,7 +398,13 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
             var pick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             var rateFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
             fun setTrip(code: String?) {
-                vm.update(code?.let { tr("Trip currency %1\$s · + opens in it", curLabel(it)) } ?: tr("No trip currency")) { it.copy(settings = it.settings.copy(tripCurrency = code)) }
+                vm.update(code?.let { tr("Trip currency %1\$s · + opens in it", curLabel(it)) } ?: tr("No trip currency")) {
+                    // A trip budget moves to the new trip currency at the saved rates.
+                    val lt = Ledger(it, vm.today)
+                    val b = it.settings.travelBudgetCents
+                    val nb = if (b > 0) lt.fromMain(lt.toMain(b, lt.tripCur), code?.takeIf { c -> c != it.settings.currency }) else b
+                    it.copy(settings = it.settings.copy(tripCurrency = code, travelBudgetCents = nb))
+                }
                 // Today's rate once; without a connection (and no saved rate) it is asked for.
                 if (code != null) vm.updateRatesNow(code) { got -> if (got == null && vm.data.settings.rates[code] == null) rateFor = code }
             }
