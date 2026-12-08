@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,7 +39,7 @@ import app.simplewallet.WalletViewModel
 import app.simplewallet.core.Money
 import app.simplewallet.core.Ops
 
-val CAT_COLORS = listOf(0xFF16A34AL, 0xFF0D9488L, 0xFF0284C7L, 0xFF4F46E5L, 0xFF7C3AEDL, 0xFFDB2777L, 0xFFE11D48L, 0xFFEA580CL, 0xFFA16207L, 0xFF64748BL)
+val CAT_COLORS = listOf(0xFF16A34AL, 0xFF0D9488L, 0xFF0284C7L, 0xFF4F46E5L, 0xFF7C3AEDL, 0xFF65A30DL, 0xFFDB2777L, 0xFFE11D48L, 0xFFEA580CL, 0xFFA16207L, 0xFF64748BL)
 
 @Composable
 fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
@@ -88,14 +89,30 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Gap(8.dp)
                 EvenText(tr("Colour"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Gap(6.dp)
-                CAT_COLORS.chunked(5).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                // Eleven colours plus "your own" (a shade + brightness picker), six per row across the full width.
+                var ownPicker by remember(c.id) { mutableStateOf(false) }
+                val own = c.color !in CAT_COLORS
+                (CAT_COLORS.map { it as Long? } + listOf(null)).chunked(6).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                         row.forEach { cc ->
-                            val on = cc == c.color
-                            Box(Modifier.size(40.dp).clip(CircleShape).background(p.cat(cc)).border(if (on) 3.dp else 0.dp, if (on) p.text else Color.Transparent, CircleShape)
-                                .tap { vm.update { Ops.updateCategory(it, c.copy(color = cc)) } }.semanticsLabel(tr("Colour")))
+                            val on = if (cc == null) own else cc == c.color
+                            val fill = if (cc == null) {
+                                if (own) Modifier.background(p.cat(c.color)) else Modifier.background(androidx.compose.ui.graphics.Brush.sweepGradient(RAINBOW))
+                            } else Modifier.background(p.cat(cc))
+                            Box(Modifier.size(40.dp).clip(CircleShape).then(fill).border(if (on) 3.dp else 0.dp, if (on) p.text else Color.Transparent, CircleShape)
+                                .tap { if (cc == null) ownPicker = true else vm.update { Ops.updateCategory(it, c.copy(color = cc)) } }
+                                .semanticsLabel(if (cc == null) tr("Your colour") else tr("Colour")),
+                                contentAlignment = Alignment.Center
+                            ) { if (cc == null && !own) LineIcon("plus", Color.White, 18.dp) }
                         }
                     }
+                }
+                if (ownPicker) {
+                    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(c.color.toInt(), it) }
+                    AccentPicker(if (own) hsv[0] else 140f, if (own) (hsv[2] - 0.45f).coerceIn(0f, 1f) * 2f else 0.5f, { h, b ->
+                        val argb = Color.hsl(h.coerceIn(0f, 359.9f), 0.72f, 0.32f + 0.2f * b).toArgb().toLong() and 0xFFFFFFFFL
+                        vm.update { Ops.updateCategory(it, c.copy(color = argb)) }
+                    }) { ownPicker = false }
                 }
                 Gap(14.dp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

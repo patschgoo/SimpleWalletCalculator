@@ -86,16 +86,16 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             } else {
                 val parts = d.accounts.map { it to l.balance(it.id) }.filter { it.second > 0 }
                 val sum = parts.sumOf { it.second }.coerceAtLeast(1)
-                val cols = listOf(p.acc, p.pos, p.cat(0xFFA16207), p.cat(0xFF7C3AED), p.cat(0xFF0284C7), p.cat(0xFFDB2777), p.cat(0xFF64748B))
                 Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    parts.forEachIndexed { i, (_, v) -> Box(Modifier.weight(v.toFloat().coerceAtLeast(sum / 60f)).fillMaxHeight().background(cols[i % cols.size])) }
+                    parts.forEach { (a, v) -> Box(Modifier.weight(v.toFloat().coerceAtLeast(sum / 60f)).fillMaxHeight().background(p.accountColor(d, a.id))) }
                 }
                 Gap(12.dp)
                 // One account per line; percentages are rounded so they always add up to 100.
                 val pcts = percentsTo100(parts.map { it.second })
                 parts.forEachIndexed { i, (a, _) ->
-                    Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(cols[i % cols.size]))
+                    Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val col = p.accountColor(d, a.id)
+                        Chip(a.icon, col.copy(alpha = if (p.dark) 0.2f else 0.14f), col, 26.dp, 15.dp, 8.dp)
                         Text(a.name, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text("${pcts[i]} %", style = num(13.sp, FontWeight.SemiBold, p.text))
                     }
@@ -270,7 +270,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
                 .border(1.5.dp, p.dash, RoundedCornerShape(14.dp)).tap { ui.itemForm = ItemForm.new(d.settings.defaultAccountId) }.padding(12.dp),
             contentAlignment = Alignment.Center
-        ) { EvenText(tr("+ Add a planned payment or money owed to you"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+        ) { EvenText(tr("+ Add planned or owed money"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
     }
 }
 

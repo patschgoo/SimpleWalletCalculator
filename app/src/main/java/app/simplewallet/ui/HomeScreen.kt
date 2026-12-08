@@ -339,7 +339,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             !over && pace.ahead -> tr("Faster than planned")
             else -> null
         }
-        if (note != null) { Gap(10.dp); Text(note, color = p.muted, fontSize = 13.sp, maxLines = 2) }
+        if (note != null) { Gap(10.dp); Text(note, color = p.muted, fontSize = if (vm.data.settings.limitMode == LimitMode.KEEP && !trip && !travel) 12.sp else 13.sp, maxLines = 2) }
     }
 }
     }

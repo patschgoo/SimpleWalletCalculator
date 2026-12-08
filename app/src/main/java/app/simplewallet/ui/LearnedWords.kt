@@ -98,7 +98,7 @@ fun LearnedScreen(vm: WalletViewModel, ui: Ui) {
                 EvenText(tr("Pick the category this word should mean."), color = p.muted, fontSize = 13.sp)
                 Gap(12.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    cats.forEach { c -> Pill(c.name, c.id == now) { vm.update { it.copy(learned = it.learned + (w to c.id)) }; picked = null } }
+                    cats.forEach { c -> Pill(c.name, c.id == now, c.icon, catColor(d, c)) { vm.update { it.copy(learned = it.learned + (w to c.id)) }; picked = null } }
                 }
                 Gap(16.dp)
                 Row(verticalAlignment = Alignment.CenterVertically) {

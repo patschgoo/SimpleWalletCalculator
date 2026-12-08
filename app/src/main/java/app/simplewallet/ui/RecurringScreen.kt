@@ -350,7 +350,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             Text(if (f.oneTime) tr("When") else if (f.editId == null) (if (f.income) tr("Next") else tr("Started")) else tr("Next"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W))
             Pill(dateText(f.first, vm.today), true) { picking = true }
         }
-        AccountPills(if (f.income) tr("Into") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT && (!it.archived || it.id == f.acct) }.map { it.id to it.name }, f.acct) { ui.recurringForm = f.copy(acct = it) }
+        AccountPills(if (f.income) tr("Into") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT && (!it.archived || it.id == f.acct) }.map { it.id to it.name }, f.acct, { id -> d.accounts.firstOrNull { it.id == id }?.icon }, acctColors(d)) { ui.recurringForm = f.copy(acct = it) }
         if (f.income) {
             InputField(f.save, { v -> ui.recurringForm = f.copy(save = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("To savings each time (optional)"), icon = "piggy", numeric = true)
             val targets = d.accounts.filter { a ->

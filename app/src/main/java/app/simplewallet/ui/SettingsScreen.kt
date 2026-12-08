@@ -191,6 +191,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             "sum" -> LookPreviewDialog(tr("Money summary"), listOf(MoneySummaryStyle.TILES to tr("Tiles"), MoneySummaryStyle.SPLIT to tr("Split bar")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } }, closeLook) { DrawMoneySummary(it) }
             "list" -> LookPreviewDialog(tr("Money lists"), listOf(MoneyListStyle.BUTTONS to tr("Buttons"), MoneyListStyle.TICK to tr("Tick off")), s.moneyListStyle, { v -> set { it.copy(moneyListStyle = v) } }, closeLook) { DrawMoneyList(it) }
             "calcTravel" -> LookPreviewDialog(tr("Button on Travel card"), listOf(false to tr("Off"), true to tr("On")), s.calcTravel, { v -> set { it.copy(calcTravel = v) } }, closeLook) { DrawCalcTravel(it) }
+            "acctIcons" -> LookPreviewDialog(tr("Coloured account icons"), listOf(false to tr("Off"), true to tr("On")), s.colorAcctIcons, { v -> set { it.copy(colorAcctIcons = v) } }, closeLook) { on ->
+                d.accounts.filter { !it.archived }.take(4).forEach { a -> MiniChip(a.icon, a.name, if (on) P.accountColor(d, a.id) else P.muted) } }
+            "catIcons" -> LookPreviewDialog(tr("Coloured category icons"), listOf(false to tr("Off"), true to tr("On")), s.colorCatIcons, { v -> set { it.copy(colorCatIcons = v) } }, closeLook) { on ->
+                d.categories.filter { !it.isIncome }.take(4).forEach { c -> MiniChip(c.icon, c.name, if (on) P.cat(c.color) else P.muted) } }
             "calcHome" -> LookPreviewDialog(tr("Button on Home"), listOf(false to tr("Off"), true to tr("On")), s.calcHome, { v -> set { it.copy(calcHome = v) } }, closeLook) { DrawCalcHome(it) }
             "paid" -> LookPreviewDialog(tr("“Paid” button"), listOf(PaidStyle.BRACKETS to tr("In brackets"), PaidStyle.TWO_LINES to tr("Two lines")), s.paidStyle, { v -> set { it.copy(paidStyle = v) } }, closeLook) { DrawPaid(it) }
         }
@@ -246,17 +250,14 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     EvenText(tr("New entries start in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Text("$startLabel ▾", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
-                androidx.compose.material3.DropdownMenu(startOpen, { startOpen = false }, Modifier.background(p.surface)) {
-                    listOf(
+                if (startOpen) {
+                    val opts = listOf(
                         Triple(tr("Main currency") + " (" + s.currency + ")", s.plusStart == PS.MAIN) { set { it.copy(plusStart = PS.MAIN) } },
                         Triple(tr("Shown currency") + " (" + (s.showIn ?: s.currency) + ")", s.plusStart == PS.SHOWN) { set { it.copy(plusStart = PS.SHOWN) } },
                         Triple(tr("Last used") + (s.lastPicked?.let { " ($it)" } ?: ""), s.plusStart == PS.LAST) { set { it.copy(plusStart = PS.LAST) } },
                         Triple(tr("Choose…") + (s.plusFixed?.takeIf { s.plusStart == PS.FIXED }?.let { " ($it)" } ?: ""), s.plusStart == PS.FIXED) { curDialog = "plusFixed" }
-                    ).forEach { (text, on, click) ->
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(text, color = if (on) p.acc else p.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) },
-                            onClick = { startOpen = false; click() })
-                    }
+                    )
+                    BottomChoices(tr("New entries start in"), opts.map { it.first to it.second }, { i -> startOpen = false; opts[i].third() }) { startOpen = false }
                 }
             }
             Gap(6.dp)
@@ -355,6 +356,12 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     ColourChoice(Money.format(-32000), p.warnColor(v), s.minusColor == v, Modifier.weight(1f), v.name.lowercase()) { set { it.copy(minusColor = v) } }
                 }
             }
+            Gap(8.dp)
+            QuickSwitch(tr("Coloured account icons"), s.colorAcctIcons, { look = "acctIcons" }) { set { it.copy(colorAcctIcons = !it.colorAcctIcons) } }
+            EvenText(tr("On the account buttons, e.g. “From” on +. Off: grey."), color = p.muted, fontSize = 12.sp)
+            Gap(8.dp)
+            QuickSwitch(tr("Coloured category icons"), s.colorCatIcons, { look = "catIcons" }) { set { it.copy(colorCatIcons = !it.colorCatIcons) } }
+            EvenText(tr("On the category buttons, e.g. in planned payments. Off: grey."), color = p.muted, fontSize = 12.sp)
         }
 
         val homeName = when (s.homeShows) { HomeShows.BOTH -> tr("Both"); HomeShows.TOTAL -> tr("Total"); HomeShows.ACCOUNTS -> tr("Accounts") }
@@ -407,7 +414,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(10.dp)
             Segmented(listOf(Rounding.EXACT to tr("Exact"), Rounding.EURO to Money.format(100), Rounding.TEN to Money.format(1000), Rounding.HUNDRED to Money.format(10000)), s.roundBig, { r -> set { it.copy(roundBig = r) } })
             Gap(6.dp)
-            EvenText(tr("Example: %1\$s shows as %2\$s ·\n%3\$s as %4\$s", Money.format(3_328_456), Money.format(3_328_456, s.roundBig), Money.format(1249), Money.format(1249, s.roundSmall)), color = p.muted, fontSize = 12.sp)
+            EvenText(tr("%1\$s shows as %2\$s · %3\$s as %4\$s", Money.format(3_328_456), Money.format(3_328_456, s.roundBig), Money.format(1249), Money.format(1249, s.roundSmall)), color = p.muted, fontSize = 12.sp)
             Gap(4.dp)
                 val hiddenCount = d.hidden.size
                 ToggleRow(tr("Show hidden items"), if (hiddenCount == 0) tr("Nothing is hidden. Hide single entries, planned payments or people from their row.") else tr("%1\$s hidden. They always count in your totals.", hiddenCount), ui.showHidden, { ui.showHidden = !ui.showHidden })
@@ -619,7 +626,7 @@ private val SETTINGS_ICONS get() = mapOf(
     tr("Monthly budget") to "nav_budget", tr("Monthly savings goal") to "piggy", tr("Categories") to "grid", tr("Accounts") to "bank",
     tr("Recurring & income") to "repeat", tr("Hide amounts") to "eyeOff", tr("+ fits the page you're on") to "plus",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",
-    tr("Recognise category from text") to "sparkle", tr("Learned words") to "book", tr("Show hidden items") to "eye",
+    tr("Recognise category from text") to "sparkle", tr("Learned words") to "book", tr("Coloured account icons") to "card", tr("Coloured category icons") to "grid", tr("Show hidden items") to "eye",
     tr("Include history in backups") to "eye", tr("Back up") to "down", tr("Save backup elsewhere") to "move", tr("Send a backup") to "share", tr("Restore a backup") to "up"
 )
 
@@ -740,5 +747,15 @@ private fun UpdLine(title: String, sub: String?, button: String?, filled: Boolea
                 .tap(onClick).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center
         ) { Text(button, color = if (filled) p.accInk else p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    }
+}
+
+/** A small chip with an icon, for the coloured-icons previews. */
+@Composable
+private fun MiniChip(icon: String, name: String, iconColor: Color) {
+    val p = P
+    Row(Modifier.clip(CircleShape).border(1.dp, p.line, CircleShape).padding(horizontal = 7.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        LineIcon(icon, iconColor, 12.dp)
+        Text(name, color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

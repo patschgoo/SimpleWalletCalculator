@@ -175,7 +175,7 @@ fun NoRateNote(vm: WalletViewModel, code: String, extra: String? = null, onType:
     Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(p.warnSoft).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         EvenText("⚠ " + tr("No rate for %1\$s yet", curLabel(code)) + (extra?.let { " · $it" } ?: ""), color = p.warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(tr("Type rate"), false, onType)
+            Pill(tr("Type rate"), false) { onType() }
             Pill(tr("Get live rate"), false) { vm.updateRatesNow(code) }
         }
     }

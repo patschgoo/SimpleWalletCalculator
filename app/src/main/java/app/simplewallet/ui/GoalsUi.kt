@@ -165,7 +165,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
             if (linked) {
                 Gap(8.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    savers.forEach { a -> Pill(a.name, acct == a.id) { acct = a.id } }
+                    savers.forEach { a -> Pill(a.name, acct == a.id, a.icon, acctColors(d)(a.id)) { acct = a.id } }
                 }
             }
             if (mode == 2) {
@@ -174,7 +174,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
                 Gap(8.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill(tr("All accounts"), macct == null) { macct = null }
-                    monthAccts.forEach { a -> Pill(a.name, macct == a.id) { macct = a.id } }
+                    monthAccts.forEach { a -> Pill(a.name, macct == a.id, a.icon, acctColors(d)(a.id)) { macct = a.id } }
                 }
                 Gap(6.dp)
                 val an = monthAccts.firstOrNull { it.id == macct }?.name
@@ -244,7 +244,7 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
                 EvenText(if (putIn) tr("From") else tr("To"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    others.forEach { a -> Pill(a.name, other == a.id) { other = a.id } }
+                    others.forEach { a -> Pill(a.name, other == a.id, a.icon, acctColors(d)(a.id)) { other = a.id } }
                     Pill(if (putIn) tr("Already there") else tr("Stays in the account"), other == null) { other = null }
                 }
                 Gap(6.dp)
