@@ -140,7 +140,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
                 Modifier.weight(1f).heightIn(min = height)
                     .clip(RoundedCornerShape(9.dp))
                     .background(if (on) selBg else Color.Transparent)
-                    .semantics { selected = on; role = Role.Tab }
+                    .semantics { this.selected = on; role = Role.Tab }
                     .tap { onSelect(value) },
                 contentAlignment = Alignment.Center
             ) {
