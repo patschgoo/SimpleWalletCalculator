@@ -327,9 +327,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         val symColor = if (canPick && (foreignCur != null || f.pickCurrency)) p.acc else p.muted
         val symText = cur.symbol + if (canPick) (if (f.pickCurrency) " ▴" else " ▾") else ""
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (cur.before) Text(symText, style = num((bigSize.value / 2).sp, FontWeight.Medium, symColor), modifier = Modifier.alignByBaseline().then(symMod))
             Text(shownAmount, style = num(bigSize, FontWeight.SemiBold, if (f.kind == TxKind.IN) p.moneyIn else p.text), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
-            if (!cur.before) Text(symText, style = num((bigSize.value / 2).sp, FontWeight.Medium, symColor), modifier = Modifier.alignByBaseline().then(symMod))
+            // Always after the amount (also for $ or ¥), so the tappable sign stays in one place.
+            Text(symText, style = num((bigSize.value / 2).sp, FontWeight.Medium, symColor), modifier = Modifier.alignByBaseline().then(symMod))
         }
         if (hint != null) Text(hint, color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
         if (e is Entry.SetBalance || (editTx != null && (editTx.kind == TxKind.ADJ || editTx.kind == TxKind.SAVE))) {
