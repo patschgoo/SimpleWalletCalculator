@@ -16,6 +16,7 @@ object Goals {
 
     /** How far a goal is, in [currencyOf]: the pot, or the linked account's savings (0 if that account is gone). */
     fun progress(l: Ledger, g: Goal): Cents {
+        if (g.monthly && g.accountId != null) return max(grownThisMonth(l, g.accountId), protectedThisMonth(l, g))
         if (g.monthly) return max(0, l.monthStats(YearMonth.from(l.today)).savedCents)
         val id = g.accountId ?: return potCovered(l, g)
         val a = l.account(id) ?: return 0
@@ -26,6 +27,46 @@ object Goals {
             SavingsMode.PART -> max(0, min(l.nativeSavedPart(id), bal))
             SavingsMode.NONE -> 0
         }
+    }
+
+    /** How much an account grew this month, in its own currency (0 when it shrank). */
+    fun grownThisMonth(l: Ledger, accountId: String): Cents {
+        val a = l.account(accountId) ?: return 0
+        val start = YearMonth.from(l.today).atDay(1).minusDays(1)
+        val before = a.openingCents + l.data.txs.filter { !it.date.isAfter(start) }.sumOf { l.nativeEffect(it, accountId) }
+        return max(0, l.nativeCash(accountId) - before)
+    }
+
+    /** What a protecting goal already set aside this month. */
+    fun protectedThisMonth(l: Ledger, g: Goal): Cents {
+        val m = YearMonth.from(l.today)
+        return l.booked.filter { it.kind == TxKind.SAVE && it.sourceId == g.id && it.date.year == m.year && it.date.monthValue == m.monthValue }.sumOf { it.amountCents }
+    }
+
+    /** True when the goal can protect: monthly, on an everyday + savings account. */
+    fun canProtect(d: WalletData, accountId: String?): Boolean =
+        d.accounts.firstOrNull { it.id == accountId }?.let { it.savings == SavingsMode.PART && it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT } == true
+
+    /**
+     * Monthly goals with "protect" that were reached this month set their target aside in their account (once a month),
+     * so the money saved no longer counts as spendable. Returns the new data and what was set aside (goal, amount).
+     */
+    fun protectReached(d: WalletData, today: LocalDate): Pair<WalletData, List<Pair<Goal, Cents>>> {
+        var out = d
+        val done = mutableListOf<Pair<Goal, Cents>>()
+        for (g in d.goals) {
+            val id = g.accountId ?: continue
+            if (!g.monthly || !g.protect || g.targetCents <= 0 || !canProtect(out, id)) continue
+            val l = Ledger(out, today)
+            if (protectedThisMonth(l, g) > 0) continue
+            if (grownThisMonth(l, id) < g.targetCents) continue
+            val bal = l.nativeBalance(id)
+            val amount = min(g.targetCents, max(0, bal - max(0, min(l.nativeSavedPart(id), bal))))
+            if (amount <= 0) continue
+            out = Ops.addTx(out, Ops.nativeTx(out, TxKind.SAVE, amount, g.name, id, today).copy(sourceId = g.id)).first
+            done += g to amount
+        }
+        return out to done
     }
 
     /**
@@ -58,9 +99,9 @@ object Goals {
         return (left + months - 1) / months
     }
 
-    fun add(d: WalletData, name: String, target: Cents, by: LocalDate?, accountId: String?, color: Long, monthly: Boolean = false): WalletData {
+    fun add(d: WalletData, name: String, target: Cents, by: LocalDate?, accountId: String?, color: Long, monthly: Boolean = false, protect: Boolean = false): WalletData {
         val id = "g${d.nextId}"
-        return d.copy(nextId = d.nextId + 1, goals = d.goals + Goal(id, name.trim(), max(0, target), if (monthly) null else by, if (monthly) null else accountId, 0, color, monthly))
+        return d.copy(nextId = d.nextId + 1, goals = d.goals + Goal(id, name.trim(), max(0, target), if (monthly) null else by, accountId, 0, color, monthly, monthly && protect && canProtect(d, accountId)))
     }
 
     /** The default name of the goal made from the old monthly savings goal. */

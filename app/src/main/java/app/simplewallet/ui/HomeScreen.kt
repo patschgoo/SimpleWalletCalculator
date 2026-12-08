@@ -94,7 +94,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (s.homeShows != HomeShows.ACCOUNTS) {
-                        Text(tr("Total balance"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        EvenText(tr("Total balance"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         fmt.big(l.total).let { t -> Text(t, style = num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text), maxLines = 1, softWrap = false) }
                         if (fmt.showing) Text("= " + fmt.main(l.total), color = p.muted, fontSize = 13.sp, maxLines = 1)
                     } else {
@@ -120,7 +120,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (missing.isNotEmpty()) block {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.warnSoft).tap { ui.page = Page.RATES }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("⚠ " + (if (missing.size == 1) tr("No rate for %1\$s yet", curLabel(missing[0])) else tr("%1\$s currencies have no rate", missing.size)), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(tr("Set rates"), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                EvenText(tr("Set rates"), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
         block { HeroCard(vm, ui, fmt) }
@@ -147,7 +147,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // ---- Recent ----
         block {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Recent"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                EvenText(tr("Recent"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (filtered.size > 5 && !ui.showAllRecent) TextButtonSmall(tr("See all")) { ui.showAllRecent = true }
             }
         }
@@ -226,7 +226,7 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         val line = if (w.stats.over) tr("You spent %1\$s of %2\$s, %3\$s over.", fmt.small(w.stats.spentCents), fmt.plain(w.stats.limitCents), fmt.small(-w.stats.leftCents))
         else tr("You spent %1\$s of %2\$s. %3\$s left over.", fmt.small(w.stats.spentCents), fmt.plain(w.stats.limitCents), fmt.small(w.leftover))
         Text(line, color = p.muted, fontSize = 14.sp, lineHeight = 20.sp)
-        Text(tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+        EvenText(tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
         Gap(12.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (w.canPutAside > 0 && acct != null) {
@@ -293,7 +293,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 val (next, used) = Ops.setTravel(vm.data, false, today)
                 vm.update(tr("Travel mode off · trip spending %1\$s", fmt.plain(spent)) + (if (used > 0) tr(" · used %1\$s of savings", fmt.plain(used)) else tr(" · savings locked again"))) { next }
             }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                Text(tr("Turn off"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                EvenText(tr("Turn off"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             } else IconButtonBox("pencil", tr("Change the limit"), bg = p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
         }
         Gap(4.dp)
@@ -390,11 +390,11 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val style = d.settings.comingStyle
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Coming up"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            EvenText(tr("Coming up"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             TextButtonSmall(tr("See all")) { ui.go(Tab.MONEY) }
         }
         Gap(4.dp)
-        if (rows.isEmpty()) Card { Text(tr("Nothing coming up. Pick a later day or “Later, no date” when you add something with +."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
+        if (rows.isEmpty()) Card { EvenText(tr("Nothing coming up. Pick a later day or “Later, no date” when you add something with +."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
         else when (style) {
             ComingStyle.TILES -> Row(Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 rows.forEach { r ->

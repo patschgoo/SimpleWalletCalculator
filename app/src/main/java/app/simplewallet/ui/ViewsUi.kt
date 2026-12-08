@@ -77,7 +77,7 @@ fun screensSummary(p: ViewPrefs): String =
 @Composable
 fun ColumnScope.ScreensSettings(p: ViewPrefs, set: (ViewPrefs) -> Unit) {
     val c = P
-    Text(tr("When you come back to a screen"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    EvenText(tr("When you come back to a screen"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
     Gap(10.dp)
     Segmented(listOf(true to tr("Remember"), false to tr("Start fresh")), p.remember, { set(p.copy(remember = it)) })
     Gap(6.dp)
@@ -87,7 +87,7 @@ fun ColumnScope.ScreensSettings(p: ViewPrefs, set: (ViewPrefs) -> Unit) {
         color = c.muted, fontSize = 13.sp
     )
     Gap(16.dp)
-    Text(tr("Defaults"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    EvenText(tr("Defaults"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
     Gap(2.dp)
     Text(
         if (p.remember) tr("Only used with Start fresh.") else tr("Tap “Remember this” to keep one view how you left it anyway."),

@@ -409,7 +409,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         }
         if (locked && lockWhy != null && f.kind != TxKind.MOVE) Text(lockWhy, color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         if (f.pickCurrency && !locked) {
-            if (f.holdPick) Text(tr("Pick the currency new entries start in"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            if (f.holdPick) EvenText(tr("Pick the currency new entries start in"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             val last = lastCur?.takeIf { it != main.code }
             val order = listOf(main) + others.filter { it.code in acctCurs } + others.filter { it.code == last && it.code !in acctCurs } + others.filter { it.code != last && it.code !in acctCurs }
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -431,7 +431,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                     }.padding(horizontal = 4.dp, vertical = 6.dp))
             }
         }
-        if (typedShown) Text(tr("Same as the shown currency · no rate needed"), color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        if (typedShown) EvenText(tr("Same as the shown currency · no rate needed"), color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         if (foreignCur != null && !typedShown) {
             val code = foreignCur.code
             val (_, fxNow) = f.convert(e, d)
@@ -531,7 +531,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     // ---- received: income or a refund of spending ----
     if (isNewOrEdit && f.kind == TxKind.IN) {
         Segmented(listOf(false to tr("Income"), true to tr("Refund")), f.refund, { f.refund = it }, height = 40.dp, fontSize = 13.sp, onSheet = true)
-        if (f.refund) Text(tr("A refund goes back to its category and lowers what you spent."), color = p.muted, fontSize = 12.sp)
+        if (f.refund) EvenText(tr("A refund goes back to its category and lowers what you spent."), color = p.muted, fontSize = 12.sp)
     }
 
     // ---- category grid (spending and refunds) ----
@@ -616,7 +616,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         AccountPills(if (f.kind == TxKind.IN) tr("To") else tr("From"), usable.map { it.id to it.name }, f.acct) { f.acct = it }
         if (f.kind == TxKind.MOVE) {
             AccountPills(tr("To"), d.accounts.filter { it.id != f.acct && (!it.archived || it.id == f.to) }.map { it.id to it.name }, f.to) { f.to = it }
-            Text(tr("Moving money between your accounts never counts as spending."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 2.dp))
+            EvenText(tr("Moving money between your accounts never counts as spending."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 2.dp))
         }
     }
 
@@ -643,7 +643,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(tr("How much goes to savings?"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            EvenText(tr("How much goes to savings?"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             if (got > 0) {
                 val frac = (saveAmt.toFloat() / got).coerceIn(0f, 1f)
                 Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.surface2)) {
@@ -652,11 +652,11 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 }
                 Row {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("To spend"), color = p.muted, fontSize = 12.sp)
+                        EvenText(tr("To spend"), color = p.muted, fontSize = 12.sp)
                         Text(Money.format(got - saveAmt), style = num(18.sp, color = p.acc))
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(tr("To savings"), color = p.muted, fontSize = 12.sp)
+                        EvenText(tr("To savings"), color = p.muted, fontSize = 12.sp)
                         Text(Money.format(saveAmt), style = num(18.sp, color = p.pos))
                     }
                 }
@@ -696,7 +696,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
     if (!imeOpen && f.keypad) Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).tap { f.keypad = false }, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.line))
-        Text(tr("Hide number pad to see all options"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        EvenText(tr("Hide number pad to see all options"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
     if (!imeOpen && !f.keypad) SoftButton(tr("Show number pad"), Modifier.fillMaxWidth(), bg = p.surface) { f.keypad = true }
     // Shorter keys on short phones, so the first row of categories stays in view.

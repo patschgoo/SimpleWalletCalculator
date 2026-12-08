@@ -150,17 +150,17 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         // Quick card: what you change most.
         Card {
-            Text(tr("Language"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Language"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Segmented(listOf(Lang.EN to "English", Lang.DE to "Deutsch"), s.language, { l ->
                 if (l != s.language) vm.update { withCategoryLanguage(it.copy(settings = it.settings.copy(language = l)), l) }
             })
             Gap(16.dp)
-            Text(tr("Theme"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Theme"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Segmented(listOf(ThemeMode.SYSTEM to tr("System"), ThemeMode.LIGHT to tr("Light"), ThemeMode.DARK to tr("Dark")), s.theme, { t -> set { it.copy(theme = t) } })
             Gap(6.dp)
-            Text(tr("System follows your phone's light or dark mode."), color = p.muted, fontSize = 12.sp)
+            EvenText(tr("System follows your phone's light or dark mode."), color = p.muted, fontSize = 12.sp)
             Gap(4.dp)
             ToggleRow(tr("Hide amounts"), tr("Shows •••• for your money. The eye on Home does the same."), s.hideAmounts, { set { it.copy(hideAmounts = !it.hideAmounts) } })
         }
@@ -207,7 +207,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             s.showIn?.takeIf { it != s.currency }?.let { tr("shown in %1\$s", it) },
             if (s.multiCurrency && othersOn > 0) tr("%1\$s others on +", othersOn) else null).joinToString(" · ")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Main currency"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                EvenText(tr("Main currency"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 TextButtonSmall(tr("Edit")) { curDialog = "quick" }
             }
             Gap(10.dp)
@@ -215,10 +215,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val mainRow = listOf(s.currency) + s.quickCurrencies.filter { it != s.currency }.sorted()
             OneRowChips(mainRow.size, { i -> Pill(curLabel(mainRow[i]), s.currency == mainRow[i]) { switchMain(mainRow[i]) } }) { n -> Pill("+$n", false) { curDialog = "mainAll" } }
             Gap(6.dp)
-            Text(tr("Your main currency: totals, budget and number style follow it. Switching converts at the saved rate; accounts keep what they really hold."), color = p.muted, fontSize = 12.sp)
+            EvenText(tr("Your main currency: totals, budget and number style follow it. Switching converts at the saved rate; accounts keep what they really hold."), color = p.muted, fontSize = 12.sp)
             Gap(14.dp)
             // Display only: amounts shown in another currency at the saved rate; accounts keep what they hold.
-            Text(tr("Show amounts in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Show amounts in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
             val showRow = (listOf(s.currency) + s.quickCurrencies + s.currencies + listOfNotNull(s.showIn, s.tripCurrency)).filter { it != s.currency }.distinct().sorted().let { listOf(s.currency) + it }
             val shownNow = s.showIn?.takeIf { it != s.currency && s.rates[it] != null } ?: s.currency
@@ -243,7 +243,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap { startOpen = true }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("New entries start in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    EvenText(tr("New entries start in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Text("$startLabel ▾", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 androidx.compose.material3.DropdownMenu(startOpen, { startOpen = false }, Modifier.background(p.surface)) {
@@ -267,10 +267,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             })
             if (s.multiCurrency) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("On +"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    EvenText(tr("On +"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     TextButtonSmall(tr("Edit")) { curDialog = "fav" }
                 }
-                Text(tr("The currencies you can pick when you add something."), color = p.muted, fontSize = 12.sp)
+                EvenText(tr("The currencies you can pick when you add something."), color = p.muted, fontSize = 12.sp)
                 Gap(8.dp)
                 val on = s.currencies.filter { it != s.currency }.sorted()
                 if (on.isEmpty()) Pill(tr("+ Add"), false) { curDialog = "fav" }
@@ -301,7 +301,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         val accentName = if (s.accent == "custom") tr("Own") else ACCENTS.firstOrNull { it.id == s.accent }?.label?.let { tr(it) } ?: ""
         FoldSection("col" in openSecs, { flip("col") }, "sparkle", tr("Colours"), "$accentName · ${inName(s.inColor)} / ${outName(s.outColor)}") {
-            Text(tr("Accent colour"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Accent colour"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
             // Four ready colours and your own, all in one row.
             Row(Modifier.fillMaxWidth()) {
@@ -322,7 +322,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(16.dp)
-            Text(tr("Money in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Money in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 InColor.entries.forEach { v ->
@@ -331,7 +331,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(16.dp)
-            Text(tr("Money out"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Money out"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutColor.entries.forEach { v ->
@@ -340,15 +340,15 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(16.dp)
-            Text(tr("Over budget"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Over budget"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WarnColor.entries.forEach { v ->
-                    ColourChoice(warnName(v), p.warnColor(v), s.overColor == v, Modifier.weight(1f), v.name.lowercase()) { set { it.copy(overColor = v) } }
+                    ColourChoice(Money.format(-4500), p.warnColor(v), s.overColor == v, Modifier.weight(1f), warnName(v)) { set { it.copy(overColor = v) } }
                 }
             }
             Gap(16.dp)
-            Text(tr("Minus and card debt"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Minus and card debt"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WarnColor.entries.forEach { v ->
@@ -364,7 +364,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             TitleInfo(tr("Home shows")) { look = "home" }
             Segmented(listOf(HomeShows.BOTH to tr("Both"), HomeShows.TOTAL to tr("Total"), HomeShows.ACCOUNTS to tr("Accounts")), s.homeShows, { h -> set { it.copy(homeShows = h) } })
             Gap(6.dp)
-            Text(tr("Hide single accounts from Home in each account. They still count in the total."), color = p.muted, fontSize = 12.sp)
+            EvenText(tr("Hide single accounts from Home in each account. They still count in the total."), color = p.muted, fontSize = 12.sp)
             ToggleRow(tr("Show money owed to you"), tr("Off: hidden on Home and Money. Still one tap away, and counted when it arrives."), s.showOwed, { set { it.copy(showOwed = !it.showOwed) }; ui.owedPeek = false })
             Divider()
             Gap(12.dp)
@@ -380,30 +380,30 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             TitleInfo(tr("Money lists")) { look = "list" }
             Segmented(listOf(MoneyListStyle.BUTTONS to tr("Buttons"), MoneyListStyle.TICK to tr("Tick off")), s.moneyListStyle, { v -> set { it.copy(moneyListStyle = v) } })
             Gap(6.dp)
-            Text(tr("For planned payments and money coming to you."), color = p.muted, fontSize = 13.sp)
+            EvenText(tr("For planned payments and money coming to you."), color = p.muted, fontSize = 13.sp)
             Gap(16.dp)
             TitleInfo(tr("“Paid” button")) { look = "paid" }
             Segmented(listOf(PaidStyle.BRACKETS to tr("In brackets"), PaidStyle.TWO_LINES to tr("Two lines")), s.paidStyle, { v -> set { it.copy(paidStyle = v) } })
             Gap(6.dp)
-            Text(tr("In a planned payment or money owed to you."), color = p.muted, fontSize = 13.sp)
+            EvenText(tr("In a planned payment or money owed to you."), color = p.muted, fontSize = 13.sp)
             Gap(16.dp)
-            Text(tr("Dates"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Dates"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             val sample = java.time.LocalDate.of(vm.today.year, 12, 8)
             Segmented(listOf("dmy", "mdy", "name").map { it to shortDate(sample, style = it) }, Dates.of(s), { v -> set { it.copy(dateStyle = v) } })
             Gap(6.dp)
-            Text(tr("Used in lists, Coming up, the calendar and reminders."), color = p.muted, fontSize = 13.sp)
+            EvenText(tr("Used in lists, Coming up, the calendar and reminders."), color = p.muted, fontSize = 13.sp)
             Gap(4.dp)
             ToggleRow(tr("Show account in Recent"), tr("Under each amount, e.g. “Konto 1”"), s.recentAccount, { set { it.copy(recentAccount = !it.recentAccount) } })
             Divider()
             Gap(12.dp)
-            Text(tr("Everyday amounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Everyday amounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Segmented(listOf(Rounding.EXACT to Money.format(1249), Rounding.EURO to Money.format(1200)), s.roundSmall, { r -> set { it.copy(roundSmall = r) } })
             Gap(6.dp)
-            Text(tr("Spending, lists and budgets"), color = p.muted, fontSize = 12.sp)
+            EvenText(tr("Spending, lists and budgets"), color = p.muted, fontSize = 12.sp)
             Gap(16.dp)
-            Text(tr("Balances and totals"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Balances and totals"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Segmented(listOf(Rounding.EXACT to tr("Exact"), Rounding.EURO to Money.format(100), Rounding.TEN to Money.format(1000), Rounding.HUNDRED to Money.format(10000)), s.roundBig, { r -> set { it.copy(roundBig = r) } })
             Gap(6.dp)
@@ -427,7 +427,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 ToggleRow(tr("Recognise category from text"), tr("Type “Lidl”, “tanken” or “Amazon” and the category is picked for you. German and English. It learns when you change it."), s.recognise, { set { it.copy(recognise = !it.recognise) } })
                 if (d.learned.isNotEmpty()) {
                     Divider()
-                    NavRow(tr("Forget learned words"), "${d.learned.size}") { vm.update(tr("Forgot %1\$s learned words", d.learned.size)) { it.copy(learned = emptyMap()) } }
+                    NavRow(tr("Learned words"), "${d.learned.size}", sub = tr("What it learned when you changed a category")) { ui.page = Page.LEARNED }
                 }
         }
 
@@ -447,16 +447,16 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (lock.on) {
                 if (act?.canUseBiometric() == true) ToggleRow(tr("Fingerprint or face"), tr("The PIN still works when it doesn't."), lock.useBio, { lock.changeBio(!lock.useBio) })
                 Gap(6.dp)
-                Text(tr("Lock after"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Lock after"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
                 Segmented(listOf(0 to tr("Right away"), 60 to tr("1 min"), 300 to tr("5 min")), lock.afterSec, { v -> if (v > lock.afterSec) pinCheck = { lock.changeAfter(v) } else lock.changeAfter(v) })
                 Gap(6.dp)
-                Text(tr("How long you can be in another app before it asks again."), color = p.muted, fontSize = 12.sp)
+                EvenText(tr("How long you can be in another app before it asks again."), color = p.muted, fontSize = 12.sp)
                 ToggleRow(tr("Amounts in reminders on the lock screen"), tr("Off: “Tomorrow: Rent”, the amount shows after unlocking."), lock.notifyAmounts, { if (!lock.notifyAmounts) pinCheck = { lock.changeNotifyAmounts(true) } else lock.changeNotifyAmounts(false) })
                 ToggleRow(tr("Mark paid without unlocking"), tr("From a reminder, while the app is locked."), lock.payUnlocked, { if (!lock.payUnlocked) pinCheck = { lock.changePayUnlocked(true) } else lock.changePayUnlocked(false) })
                 ToggleRow(tr("Hide content in recent apps"), tr("Blank preview in the app switcher; screenshots are blocked too."), lock.hideRecents, { lock.changeHideRecents(!lock.hideRecents); act?.applySecure() })
                 NavRow(tr("Change PIN")) { pinCheck = { pinSetup = true } }
-                Text(tr("Forgot the PIN? Your phone's screen lock opens the app and turns the lock off. Nothing is deleted."), color = p.muted, fontSize = 12.sp)
+                EvenText(tr("Forgot the PIN? Your phone's screen lock opens the app and turns the lock off. Nothing is deleted."), color = p.muted, fontSize = 12.sp)
             }
         }
 
@@ -467,9 +467,9 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 (ctx as? app.simplewallet.MainActivity)?.let { a -> if (vm.data.settings.remindOn) a.askNotifyNow() else app.simplewallet.PaymentReminders.schedule(a, false) }
             })
             if (s.remindOn) {
-                if (!app.simplewallet.PaymentReminders.canNotify(ctx)) Text(tr("Notifications are off for SimpleWallet. Allow them in Android's settings to get reminders."), color = p.warn, fontSize = 12.sp)
+                if (!app.simplewallet.PaymentReminders.canNotify(ctx)) EvenText(tr("Notifications are off for SimpleWallet. Allow them in Android's settings to get reminders."), color = p.warn, fontSize = 12.sp)
                 Gap(6.dp)
-                Text(tr("How early"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("How early"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
                 Segmented(listOf(0 to trAs("remind.same", "Same day"), 1 to trAs("remind.1", "1 day before"), 3 to trAs("remind.3", "3 days before")), s.remindDays, { v -> set { it.copy(remindDays = v) } })
                 Gap(4.dp)
@@ -480,7 +480,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // 0 = everything, 1 = balances + this month's entries, 2 = balances only.
         val scope = if (s.backupHistory) 0 else if (s.backupMonth) 1 else 2
         FoldSection("bak" in openSecs, { flip("bak") }, "down", tr("Backup"), when (scope) { 0 -> tr("History included"); 1 -> tr("This month only"); else -> tr("Without history") }) {
-                Text(tr("Backups include"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Backups include"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
                 Segmented(listOf(0 to tr("Everything"), 1 to tr("This month"), 2 to tr("Balances")), scope, { v -> set { it.copy(backupHistory = v == 0, backupMonth = v != 2) } })
                 Gap(6.dp)
@@ -516,7 +516,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Text(lastDay?.let { ld -> java.time.temporal.ChronoUnit.DAYS.between(ld, vm.today).let { n -> if (n <= 0) tr("Last backup: today") else tr("Last backup: %1\$s days ago", n) } } ?: tr("Last backup: none yet"),
                     color = p.muted, fontSize = 13.sp)
                 Gap(16.dp)
-                Text(tr("Remind me to back up"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Remind me to back up"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
                 Segmented(listOf(0 to tr("Off"), 30 to tr("Monthly"), 7 to tr("Weekly")), s.backupRemind, { v -> set { it.copy(backupRemind = v) } })
                 Gap(12.dp)
@@ -524,15 +524,15 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 // Safety copies: made by themselves inside the app.
                 ToggleRow(tr("Safety copies on this phone"), tr("Made by themselves, kept inside the app. Delete all data never removes them."), s.safetyOn, { set { it.copy(safetyOn = !it.safetyOn) } })
                 if (s.safetyOn) {
-                    Text(tr("How often"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    EvenText(tr("How often"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Gap(8.dp)
                     Segmented(listOf(1 to tr("Daily"), 7 to tr("Weekly"), 30 to tr("Monthly")), s.safetyEvery, { v -> set { it.copy(safetyEvery = v) } })
                     Gap(12.dp)
-                    Text(tr("Keep"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    EvenText(tr("Keep"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Gap(8.dp)
                     Segmented(listOf(3, 7, 14, 30).map { it to it.toString() }, s.safetyKeep, { v -> set { it.copy(safetyKeep = v) } })
                     Gap(12.dp)
-                    Text(tr("What"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    EvenText(tr("What"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Gap(8.dp)
                     Segmented(listOf(0 to tr("Everything"), 1 to tr("This month"), 2 to tr("Balances")), s.safetyScope, { v -> set { it.copy(safetyScope = v) } })
                     Gap(4.dp)
@@ -547,7 +547,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             title = { Text(tr("Restore an earlier copy")) },
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    Text(tr("What's in the app now is kept as a copy first."), color = p.muted, fontSize = 13.sp)
+                    EvenText(tr("What's in the app now is kept as a copy first."), color = p.muted, fontSize = 13.sp)
                     vm.safetyCopies().forEach { f ->
                         val n = f.name.removePrefix("copy-").removeSuffix(".json")
                         val day = runCatching { java.time.LocalDate.parse(n.take(10)) }.getOrNull()
@@ -577,7 +577,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 title = { Text(tr("Delete all data?")) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(tr("Removes every account, entry and setting from the app. Your backup files and safety copies are not deleted, so you can restore them."), color = p.text, fontSize = 14.sp)
+                        EvenText(tr("Removes every account, entry and setting from the app. Your backup files and safety copies are not deleted, so you can restore them."), color = p.text, fontSize = 14.sp)
                         InputField(typed, { typed = it }, tr("Type %1\$s", word), bg = p.surface)
                     }
                 },
@@ -593,9 +593,9 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val upd = vm.updater.state
         FoldSection("abt" in openSecs, { flip("abt") }, "book", tr("About"),
             if (upd is app.simplewallet.UpdateState.Available) tr("Version %1\$s · %2\$s is ready", version, upd.version) else tr("Version %1\$s · updates · privacy", version)) {
-            Text(tr("Kept only in this app on your phone. Android's backup to your Google account copies it too (encrypted with your screen lock), so a new phone can get it back. Your PIN is never in it."), color = p.muted, fontSize = 13.sp)
+            EvenText(tr("Kept only in this app on your phone. Android's backup to your Google account copies it too (encrypted with your screen lock), so a new phone can get it back. Your PIN is never in it."), color = p.muted, fontSize = 13.sp)
             Gap(8.dp)
-            Text(tr("SimpleWallet %1\$s", version), color = p.muted, fontSize = 13.sp)
+            EvenText(tr("SimpleWallet %1\$s", version), color = p.muted, fontSize = 13.sp)
             Gap(10.dp)
             Divider()
             Gap(4.dp)
@@ -619,7 +619,7 @@ private val SETTINGS_ICONS get() = mapOf(
     tr("Monthly budget") to "nav_budget", tr("Monthly savings goal") to "piggy", tr("Categories") to "grid", tr("Accounts") to "bank",
     tr("Recurring & income") to "repeat", tr("Hide amounts") to "eyeOff", tr("+ fits the page you're on") to "plus",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",
-    tr("Recognise category from text") to "sparkle", tr("Forget learned words") to "close", tr("Show hidden items") to "eye",
+    tr("Recognise category from text") to "sparkle", tr("Learned words") to "book", tr("Show hidden items") to "eye",
     tr("Include history in backups") to "eye", tr("Back up") to "down", tr("Save backup elsewhere") to "move", tr("Send a backup") to "share", tr("Restore a backup") to "up"
 )
 
@@ -710,7 +710,7 @@ private fun UpdateRow(vm: WalletViewModel, version: String) {
         is app.simplewallet.UpdateState.Available -> UpdLine(tr("%1\$s is ready", s.version), tr("You have %1\$s · %2\$s MB · your data stays", version, mb(s.size)), tr("Install"), filled = true) { u.download(install) }
         is app.simplewallet.UpdateState.Downloading -> Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Downloading %1\$s…", s.version), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                EvenText(tr("Downloading %1\$s…", s.version), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 TextButtonSmall(tr("Cancel")) { u.cancel() }
             }
             val frac = if (s.total > 0) (s.done.toFloat() / s.total).coerceIn(0f, 1f) else 0f
@@ -731,8 +731,8 @@ private fun UpdLine(title: String, sub: String?, button: String?, filled: Boolea
     val p = P
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            if (sub != null) Text(sub, color = p.muted, fontSize = 12.sp)
+            EvenText(title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            if (sub != null) EvenText(sub, color = p.muted, fontSize = 12.sp)
         }
         if (button != null) Box(
             Modifier.height(48.dp).clip(RoundedCornerShape(12.dp))

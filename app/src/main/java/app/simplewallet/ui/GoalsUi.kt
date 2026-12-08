@@ -2,6 +2,13 @@ package app.simplewallet.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,7 +62,7 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
     SectionLabel(tr("Goals")) { TextButtonSmall(tr("+ New goal")) { creating = true } }
     if (d.goals.isEmpty()) {
         Card(onClick = { creating = true }) {
-            Text(tr("Saving for something? Add a goal: a pot of your savings, or one that follows an account."), color = p.muted, fontSize = 14.sp)
+            EvenText(tr("Saving for something? Add a goal: a pot of your savings, or one that follows an account."), color = p.muted, fontSize = 14.sp)
         }
     } else Card(padding = 0.dp) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -79,7 +86,7 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(goalName(g), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(tr("%1\$s of %2\$s", fmt.inCur(have, cur), fmt.inCur(g.targetCents, cur)), style = num(14.sp, FontWeight.Medium, p.text))
-                        val where = if (g.monthly) tr("Resets each month") else g.accountId?.let { id -> l.account(id)?.let { tr("Follows %1\$s", it.name) } ?: tr("Its account was removed") } ?: tr("Pot")
+                        val where = if (g.monthly) (g.accountId?.let { id -> l.account(id)?.name?.let { n -> if (g.protect) tr("%1\$s · set aside when reached", n) else tr("%1\$s · resets each month", n) } } ?: tr("Resets each month")) else g.accountId?.let { id -> l.account(id)?.let { tr("Follows %1\$s", it.name) } ?: tr("Its account was removed") } ?: tr("Pot")
                         val pace = Goals.perMonth(l, g)?.let { tr("≈ %1\$s a month", fmt.inCur(it, cur)) } ?: if (have >= g.targetCents && g.targetCents > 0) tr("Reached") else null
                         Text(listOfNotNull(where, pace).joinToString(" · "), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Goals.potShort(l, g).takeIf { it > 0 }?.let { Text(tr("%1\$s of it was spent from your savings", fmt.inCur(it, cur)), color = p.muted, fontSize = 12.sp) }
@@ -110,7 +117,7 @@ private fun SmallButton(text: String, filled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun DialogCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val p = P
-    Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(p.bg).padding(18.dp), content = content)
+    Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(p.bg).verticalScroll(rememberScrollState()).padding(18.dp), content = content)
 }
 
 /** New goal, or edit / delete one. */
@@ -126,7 +133,11 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
     var mode by remember { mutableStateOf(if (g?.monthly == true) 2 else if (g?.accountId != null) 1 else 0) }
     val linked = mode == 1
     val savers = d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && (it.savings != SavingsMode.NONE || it.kind == AccountKind.DEPOT) }.ifEmpty { d.accounts.filter { it.kind != AccountKind.CARD } }
-    var acct by remember { mutableStateOf(g?.accountId ?: savers.firstOrNull()?.id) }
+    var acct by remember { mutableStateOf(g?.accountId?.takeIf { g.monthly != true } ?: savers.firstOrNull()?.id) }
+    // Every month: all accounts (null) or one account, and whether a reached month is set aside there.
+    val monthAccts = d.accounts.filter { !it.archived && it.kind != AccountKind.CARD }
+    var macct by remember { mutableStateOf(g?.accountId?.takeIf { g.monthly }) }
+    var protect by remember { mutableStateOf(g?.protect ?: true) }
     var color by remember { mutableStateOf(g?.color ?: GOAL_COLORS[d.goals.size % GOAL_COLORS.size]) }
     var pickDate by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onClose) {
@@ -135,28 +146,48 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
             Gap(14.dp)
             InputField(name, { name = it }, tr("Name, e.g. Japan trip"), bg = p.surface)
             Gap(10.dp)
-            val goalCur = if (linked) d.accounts.firstOrNull { it.id == acct }?.currency?.takeIf { it != d.settings.currency } else null
+            val goalCur = if (linked || mode == 2) d.accounts.firstOrNull { it.id == (if (linked) acct else macct) }?.currency?.takeIf { it != d.settings.currency } else null
             InputField(target, { target = it }, tr("Target amount") + " (" + app.simplewallet.core.Currency.of(goalCur ?: d.settings.currency).symbol + ")", numeric = true, bg = p.surface)
             Gap(10.dp)
             if (mode != 2) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("By (optional)"), color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                EvenText(tr("By (optional)"), color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 TextButtonSmall(by?.let { shortDate(it, withYear = true) } ?: tr("Pick a date")) { pickDate = true }
                 if (by != null) TextButtonSmall("✕", p.muted) { by = null }
             }
             Gap(6.dp)
-            Text(tr("How it fills"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("How it fills"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
-            Segmented(listOf(0 to tr("Own pot"), 1 to tr("Follows an account"), 2 to tr("Every month")), mode, { mode = it }, fitLabels = true)
-            Gap(6.dp)
-            Text(when (mode) {
-                1 -> tr("Progress is that account's savings. Put in moves money there.")
-                2 -> tr("Counts what you put aside or move to savings this month. Starts again each month.")
-                else -> tr("You give it part of the money you've saved. Nothing moves.")
-            }, color = p.muted, fontSize = 12.sp)
+            listOf(
+                Triple(0, tr("Own pot"), tr("Part of the money you've saved. Nothing moves.")),
+                Triple(1, tr("Follows an account"), tr("Progress is that account's savings. Put in moves money there.")),
+                Triple(2, tr("Every month"), tr("What you save this month. Starts again each month."))
+            ).forEach { (m, title, sub) -> FillChoice(title, sub, mode == m) { mode = m }; Gap(6.dp) }
             if (linked) {
                 Gap(8.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     savers.forEach { a -> Pill(a.name, acct == a.id) { acct = a.id } }
+                }
+            }
+            if (mode == 2) {
+                Gap(4.dp)
+                EvenText(tr("Counts savings in"), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Gap(8.dp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill(tr("All accounts"), macct == null) { macct = null }
+                    monthAccts.forEach { a -> Pill(a.name, macct == a.id) { macct = a.id } }
+                }
+                Gap(6.dp)
+                val an = monthAccts.firstOrNull { it.id == macct }?.name
+                Text(if (an == null) tr("Money put aside or moved to savings this month.") else tr("How much %1\$s grows this month.", an), color = p.muted, fontSize = 12.sp)
+                if (Goals.canProtect(d, macct)) {
+                    Gap(10.dp)
+                    Row(Modifier.fillMaxWidth().tap { protect = !protect }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            EvenText(tr("Protect it in my budget"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            EvenText(tr("Once reached, it's set aside in %1\$s and can't be spent.", an ?: ""), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
+                        }
+                        Switch(protect)
+                    }
                 }
             }
             Gap(12.dp)
@@ -168,18 +199,19 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
             Gap(16.dp)
             val amount = Money.parse(target)
             val ok = name.isNotBlank() && amount != null && amount > 0 && (!linked || acct != null)
+            val keep = mode == 2 && protect && Goals.canProtect(d, macct)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (g != null) TextButtonSmall(tr("Delete"), p.over) { vm.ask(tr("Delete %1\$s?", g.name), tr("Money stays where it is; only the goal goes."), tr("Delete")) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id) }; onClose() } }
                 Box(Modifier.weight(1f))
                 TextButtonSmall(tr("Cancel"), p.muted, onClose)
                 TextButtonSmall(tr("Save"), if (ok) p.acc else p.muted) {
                     if (!ok) return@TextButtonSmall
-                    val a = if (linked) acct else null
+                    val a = if (linked) acct else if (mode == 2) macct else null
                     val monthly = mode == 2
                     // The default name stays untranslated in the data, so it follows the language.
                     val saveName = if (monthly && name.trim() == tr(Goals.MONTHLY_NAME)) Goals.MONTHLY_NAME else name
-                    if (g == null) vm.update { Goals.add(it, saveName, amount!!, by, a, color, monthly) }
-                    else vm.update { Goals.update(it, g.copy(name = saveName.trim(), targetCents = amount!!, by = if (monthly) null else by, accountId = if (monthly) null else a, color = color, monthly = monthly)) }
+                    if (g == null) vm.update { Goals.add(it, saveName, amount!!, by, a, color, monthly, keep) }
+                    else vm.update { Goals.update(it, g.copy(name = saveName.trim(), targetCents = amount!!, by = if (monthly) null else by, accountId = a, color = color, monthly = monthly, protect = keep)) }
                     onClose()
                 }
             }
@@ -244,3 +276,22 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
 
 /** The goal's name; the one made from the old monthly savings goal follows the app language. */
 internal fun goalName(g: Goal): String = if (g.monthly && g.name == Goals.MONTHLY_NAME) tr(Goals.MONTHLY_NAME) else g.name
+
+/** One way a goal fills: a full-width choice with its own short explanation. */
+@Composable
+private fun FillChoice(title: String, sub: String, on: Boolean, onClick: () -> Unit) {
+    val p = P
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) p.accSoft else p.surface)
+            .then(if (on) Modifier.border(1.5.dp, p.acc, RoundedCornerShape(14.dp)) else Modifier)
+            .semantics(mergeDescendants = true) { selected = on; role = Role.RadioButton }
+            .tap(onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(Modifier.padding(top = 1.dp).size(20.dp).clip(CircleShape).border(if (on) 6.dp else 2.dp, if (on) p.acc else p.dash, CircleShape))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = if (on) p.acc else p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(sub, color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+    }
+}

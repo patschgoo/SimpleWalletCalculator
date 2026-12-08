@@ -106,10 +106,10 @@ fun SetupScreen(vm: WalletViewModel) {
                 .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(tr("Step %1\$s of 2", step + 1), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            EvenText(tr("Step %1\$s of 2", step + 1), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             if (step == 0) {
-                Text(tr("Which accounts do you have?"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
-                Text(tr("Add each bank account, your cash, your depot and credit cards if you have them. Type what is on them right now. You can change all of this later."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
+                EvenText(tr("Which accounts do you have?"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
+                EvenText(tr("Add each bank account, your cash, your depot and credit cards if you have them. Type what is on them right now. You can change all of this later."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
 
                 Card(onClick = restore) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -117,8 +117,8 @@ fun SetupScreen(vm: WalletViewModel) {
                             LineIcon("up", p.acc, 20.dp)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(tr("Restore from a backup"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text(tr("Used SimpleWallet before? Load your backup file and skip setup."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+                            EvenText(tr("Restore from a backup"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            EvenText(tr("Used SimpleWallet before? Load your backup file and skip setup."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
                         }
                         LineIcon("chevron", p.muted, 18.dp)
                     }
@@ -127,8 +127,8 @@ fun SetupScreen(vm: WalletViewModel) {
                 Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(tr("Number of accounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                            Text(tr("Including cash, depot and cards"), color = p.muted, fontSize = 12.sp)
+                            EvenText(tr("Number of accounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                            EvenText(tr("Including cash, depot and cards"), color = p.muted, fontSize = 12.sp)
                         }
                         IconButtonBox("minus", tr("One account less"), bg = p.surface2, size = 40.dp) { if (rows.size > 1) rows.removeAt(rows.lastIndex) }
                         Text("${rows.size}", style = num(22.sp, FontWeight.SemiBold, p.text), textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 44.dp))
@@ -153,16 +153,16 @@ fun SetupScreen(vm: WalletViewModel) {
                             Segmented(SetupType.entries.map { it to it.label }, r.type, { r.type = it }, height = 36.dp, fontSize = 11.sp, fitLabels = true)
                             Text(r.type.sub, color = p.muted, fontSize = 12.sp)
                             InputFieldOn(r.balance, { r.balance = it }, when (r.type) { SetupType.STOCKS -> tr("Cash in the depot, e.g. 1.442"); SetupType.CARD -> tr("Owed on the card now, e.g. 500"); else -> tr("Balance now, e.g. 1.240,50") }, numeric = true)
-                            if (bad) Text(tr("Type an amount like 1.240,50 (a minus for overdrawn)"), color = p.warn, fontSize = 12.sp)
+                            if (bad) EvenText(tr("Type an amount like 1.240,50 (a minus for overdrawn)"), color = p.warn, fontSize = 12.sp)
                         }
                     }
                 }
                 Text(tr("All together: %1\$s", Money.format(total)), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
-                if (rows.all { it.type == SetupType.CARD }) Text(tr("Add the account that pays your card too."), color = p.warn, fontSize = 13.sp)
+                if (rows.all { it.type == SetupType.CARD }) EvenText(tr("Add the account that pays your card too."), color = p.warn, fontSize = 13.sp)
                 BigButton(trAs("btn.next", "Next"), rowsOk) { step = 1 }
             } else {
-                Text(tr("How do you want to budget?"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
-                Text(tr("Pick one. You can switch any time in Settings."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
+                EvenText(tr("How do you want to budget?"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
+                EvenText(tr("Pick one. You can switch any time in Settings."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
                 ModeCard(
                     tr("Spend up to"), tr("A fixed amount you may spend each month. Recurring payments are not counted."),
                     mode == LimitMode.SPEND

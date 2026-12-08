@@ -57,7 +57,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(tr("Money"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+        EvenText(tr("Money"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
 
         // A trip on: the full Travel card on top. Off: a slim row under net worth.
         if (d.settings.travelMode) TravelCard(vm, ui)
@@ -65,11 +65,11 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val after = l.afterAll(d.settings.showOwed)
         val afterLabel = if (d.settings.showOwed) tr("After planned & owed") else tr("After planned payments")
         Card(padding = 18.dp) {
-            Text(tr("Net worth today"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Net worth today"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             val big = fmt.big(l.total)
             Text(big, style = num(fitSize(big, 40.sp, 11), FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
             if (fmt.showing) Text("= " + fmt.main(l.total) + " · " + tr("1 %1\$s = %2\$s %3\$s", Money.currency.code, d.settings.rates[fmt.view?.code]?.let { rateText(it) } ?: "?", fmt.view?.code ?: ""), color = p.muted, fontSize = 13.sp)
-            Text(tr("Accounts, cash and stocks. Money owed to you counts when it arrives."), color = p.muted, fontSize = 13.sp)
+            EvenText(tr("Accounts, cash and stocks. Money owed to you counts when it arrives."), color = p.muted, fontSize = 13.sp)
             Gap(14.dp)
             if (d.settings.moneySummaryStyle == MoneySummaryStyle.TILES) {
                 val stocks = d.accounts.filter { it.kind == AccountKind.DEPOT }.sumOf { l.balance(it.id) }
@@ -144,7 +144,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 // Cash in another currency: its own account with that currency's bills and coins.
                 Divider()
                 Row(Modifier.fillMaxWidth().tap { cashPick = true }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("+ Cash in another currency"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    EvenText(tr("+ Cash in another currency"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -157,13 +157,13 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         SectionLabel(tr("Income")) { if (incomes.isNotEmpty()) Text("+" + fmt.small(l.incomePerMonth) + tr(" a month"), style = num(13.sp, FontWeight.SemiBold, p.moneyIn)) }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                if (incomes.isEmpty()) Text(tr("Add your paycheck and any other income, like a second job. Each one is booked on its day."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 14.dp))
+                if (incomes.isEmpty()) EvenText(tr("Add your paycheck and any other income, like a second job. Each one is booked on its day."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 14.dp))
                 incomes.forEach { r ->
                     Row(Modifier.fillMaxWidth().tap { ui.recurringOpen = r.id }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Chip("arrowIn", p.posSoft, p.pos)
                         Column(Modifier.weight(1f)) {
                             Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(everyText(r.every, r.unit).replaceFirstChar { it.uppercase() } + tr(" · next ") + dateText(r.nextDate, today) + " · " + (l.account(r.accountId)?.name ?: ""), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(shortEvery(r.every, r.unit) + " · " + dateText(r.nextDate, today), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Text("+" + fmt.small(r.amountCents), style = num(16.sp, FontWeight.SemiBold, p.moneyIn))
                     }
@@ -270,7 +270,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
                 .border(1.5.dp, p.dash, RoundedCornerShape(14.dp)).tap { ui.itemForm = ItemForm.new(d.settings.defaultAccountId) }.padding(12.dp),
             contentAlignment = Alignment.Center
-        ) { Text(tr("+ Add a planned payment or money owed to you"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+        ) { EvenText(tr("+ Add a planned payment or money owed to you"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
     }
 }
 
@@ -372,8 +372,8 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
             }
         }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LineIcon("plane", p.muted, 18.dp)
-            Text(tr("Travel mode · off"), color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text(tr("Start trip ›"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            EvenText(tr("Travel mode · off"), color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            EvenText(tr("Start trip ›"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
         return
     }
@@ -386,7 +386,7 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
         }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip("plane", if (on) TRAVEL.copy(alpha = 0.18f) else p.surface2, if (on) TRAVEL else p.muted)
             Column(Modifier.weight(1f)) {
-                Text(tr("Travel mode"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Travel mode"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Text(if (on) tr("On · savings and locked accounts count as spendable") else tr("Make your savings spendable for a while"), color = p.muted, fontSize = 13.sp, lineHeight = 17.sp)
             }
             Switch(on)
@@ -428,7 +428,7 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
                 // Today's rate once; without a connection (and no saved rate) it is asked for.
                 if (code != null) vm.updateRatesNow(code) { got -> if (got == null && vm.data.settings.rates[code] == null) rateFor = code }
             }
-            Text(tr("Trip currency"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
+            EvenText(tr("Trip currency"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill(tr("None"), trip == null) { setTrip(null) }
                 (s.currencies.filter { it != s.currency } + listOfNotNull(trip)).distinct().sorted().forEach { c -> Pill(curLabel(c), trip == c) { setTrip(c) } }

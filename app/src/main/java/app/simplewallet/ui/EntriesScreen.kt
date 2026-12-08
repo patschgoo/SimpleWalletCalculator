@@ -59,7 +59,7 @@ fun EntriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp)
             )
         }
-        if (list.isEmpty()) item { Card { Text(tr("No entries here yet."), color = p.muted, fontSize = 14.sp) } }
+        if (list.isEmpty()) item { Card { EvenText(tr("No entries here yet."), color = p.muted, fontSize = 14.sp) } }
         itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
             val top = if (i == 0) 20.dp else 0.dp
             val bottom = if (i == list.lastIndex) 20.dp else 0.dp

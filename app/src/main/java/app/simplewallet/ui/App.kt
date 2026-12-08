@@ -60,7 +60,7 @@ import app.simplewallet.core.TxKind
 import java.time.YearMonth
 
 enum class Tab { HOME, BUDGET, MONEY, SETTINGS }
-enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC, ENTRIES, HELP }
+enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC, ENTRIES, HELP, LEARNED }
 
 /** What the entry sheet is doing. */
 sealed class Entry {
@@ -263,6 +263,7 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.CALC -> CalculatorScreen(vm, ui)
                             Page.ENTRIES -> EntriesScreen(vm, ui, fmt)
                             Page.HELP -> HelpScreen(vm, ui)
+                            Page.LEARNED -> LearnedScreen(vm, ui)
                             null -> when (ui.tab) {
                                 Tab.HOME -> HomeScreen(vm, ui, fmt)
                                 Tab.BUDGET -> BudgetScreen(vm, ui, fmt)
@@ -366,7 +367,7 @@ private fun ToastBar(vm: WalletViewModel, top: Boolean) {
                 Text(maskAmounts(shown.text, vm.data.settings.hideAmounts), color = p.bg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 12.dp), maxLines = 4, overflow = TextOverflow.Ellipsis)
                 if (shown.undo != null) {
                     Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).tap { vm.undoToast() }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                        Text(tr("Undo"), color = p.bg.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        EvenText(tr("Undo"), color = p.bg.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

@@ -105,12 +105,12 @@ fun CalculatorScreen(vm: WalletViewModel, ui: Ui) {
         Card(padding = 0.dp) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).tap { vm.update { it.copy(settings = it.settings.copy(calcList = !it.settings.calcList)) } }.padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Price list"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                EvenText(tr("Price list"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 Text(if (s.calcList) tr("Hide") + " ▴" else tr("Show") + " ▾", color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             if (s.calcList) {
                 val per = Ops.rateBetween(d, to, from)
-                if (per == null) Text(tr("Needs a rate first"), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                if (per == null) EvenText(tr("Needs a rate first"), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 else Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
                     priceSteps(per).forEach { units ->
                         Divider()

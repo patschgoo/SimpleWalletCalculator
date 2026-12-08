@@ -99,7 +99,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Gap(6.dp)
                 incomeLine()
                 Gap(4.dp)
-                Text(tr("Booked on their day by themselves. Not part of your spending limit."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+                EvenText(tr("Booked on their day by themselves. Not part of your spending limit."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
             }
             RecurringTotalStyle.SPLIT -> Card(padding = 18.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -118,7 +118,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Gap(10.dp)
                 incomeLine()
-                Text(tr("Not part of your spending limit."), color = p.muted, fontSize = 13.sp)
+                EvenText(tr("Not part of your spending limit."), color = p.muted, fontSize = 13.sp)
             }
             RecurringTotalStyle.DAYS30 -> Card(padding = 18.dp) {
                 val today = vm.today
@@ -134,7 +134,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         x = Recur.after(r, x); n++
                     }
                 }
-                Text(tr("Next 30 days"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Next 30 days"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 val dueText = fmt.small(due)
                 Text(dueText, style = num(fitSize(dueText, 40.sp, 11), FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
                 Gap(12.dp)
@@ -145,7 +145,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    Text(tr("Today"), color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    EvenText(tr("Today"), color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Text(dateText(end, today), color = p.muted, fontSize = 12.sp)
                 }
                 Gap(8.dp)
@@ -154,7 +154,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
         if (d.recurring.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(tr("Sort"), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp))
+            EvenText(tr("Sort"), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp))
             Pill(tr("Next payment"), !byPrice) { sortView = 0 }
             Pill(tr("Price"), byPrice) { sortView = 1 }
         }
@@ -174,7 +174,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text((if (r.income) tr("Income · ") else "") + everyText(r.every, r.unit).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text((if (r.income) tr("Income · ") else "") + shortEvery(r.every, r.unit) + " · " + (l.account(r.accountId)?.name ?: ""), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text((if (r.income) "+" else "−") + recAmount(r, fmt), style = num(17.sp, FontWeight.SemiBold, if (r.income) p.moneyIn else p.moneyOut))
@@ -188,7 +188,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, p.dash, RoundedCornerShape(14.dp))
                 .tap { ui.recurringForm = RecurringForm.new(d.settings.defaultAccountId, vm.today) }.padding(12.dp),
             contentAlignment = Alignment.Center
-        ) { Text(tr("+ Add a payment or income"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+        ) { EvenText(tr("+ Add a payment or income"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
     }
 }
 
@@ -218,7 +218,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val paused = r.pausedNext != null && r.nextDate.isAfter(vm.today)
         if (paused) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("Paused"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                EvenText(tr("Paused"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(tr("Starts again %1\$s", dateText(r.nextDate, vm.today)), color = p.muted, fontSize = 13.sp)
             }
             TextButtonSmall(tr("Resume now"), p.acc) { vm.update(tr("%1\$s resumed", r.name)) { Ops.resumeRecurring(it, r.id, vm.today) } }
@@ -364,7 +364,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         if (!f.oneTime) {
             // Label above, so all colours fit on one row; each has a full-size tap area.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(tr("Colour"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Colour"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     REC_COLORS.forEach { col ->
                         val on = col == f.color
@@ -415,7 +415,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             ui.recurringForm = null
         }
         if (!f.oneTime && f.first.isBefore(vm.today)) {
-            Text(tr("Payments before today aren't booked again: your balance already includes them."), color = p.muted, fontSize = 12.sp)
+            EvenText(tr("Payments before today aren't booked again: your balance already includes them."), color = p.muted, fontSize = 12.sp)
         }
     }
     if (curPick && f != null) CurrencyListDialog(tr("Billed in"), setOf(f.currency ?: Money.currency.code), multi = false,

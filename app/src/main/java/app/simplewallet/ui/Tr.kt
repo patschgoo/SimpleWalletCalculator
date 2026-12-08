@@ -35,6 +35,17 @@ fun everyText(every: Int, unit: RepeatUnit): String {
     else "alle $every " + when (unit) { RepeatUnit.WEEK -> "Wochen"; RepeatUnit.MONTH -> "Monate"; RepeatUnit.YEAR -> "Jahre" }
 }
 
+/** Short, capitalised: "Monthly" / "Every 2 weeks", or "Monatlich" / "Alle 2 Wochen". For rows with little room. */
+fun shortEvery(every: Int, unit: RepeatUnit): String {
+    val de = Tr.lang == Lang.DE
+    if (every == 1) return when (unit) {
+        RepeatUnit.WEEK -> if (de) "Wöchentlich" else "Weekly"
+        RepeatUnit.MONTH -> if (de) "Monatlich" else "Monthly"
+        RepeatUnit.YEAR -> if (de) "Jährlich" else "Yearly"
+    }
+    return everyText(every, unit).replaceFirstChar { it.uppercase() }
+}
+
 /** Built-in category names in both languages, so they follow the language until you rename them. */
 val CATEGORY_NAMES_DE = mapOf(
     "Groceries" to "Lebensmittel", "Eating out" to "Essen gehen", "Fuel" to "Tanken", "Shopping" to "Shopping",
@@ -734,6 +745,10 @@ private val DE: Map<String, String> = hashMapOf(
     "How do I move to a new phone?" to "Wie ziehe ich auf ein neues Handy um?",
     "Settings › “Backup” › “Back up”, and put the file on the new phone. There, tap “Restore from a backup” on the first screen." to "Optionen › „Sicherung“ › „Sichern“ und die Datei aufs neue Handy bringen. Dort auf dem ersten Bildschirm „Backup laden“ tippen.",
     "What is travel mode?" to "Was ist der Reisemodus?",
+    "How do I save a fixed amount each month in one account?" to "Wie spare ich jeden Monat einen festen Betrag auf einem Konto?",
+    "Money › “+ New goal”, pick “Every month” and the account. Turn on “Protect it in my budget”: once the account has grown by the target this month, that amount is set aside there, so it no longer counts as money you can spend." to "Geld › „+ Neues Ziel“, wähle „Jeden Monat“ und das Konto. Schalte „Im Budget schützen“ ein: Sobald das Konto diesen Monat um das Ziel gewachsen ist, wird der Betrag dort zurückgelegt und zählt nicht mehr als Geld zum Ausgeben.",
+    "How do I see or change what the app learned?" to "Wie sehe oder ändere ich, was die App gelernt hat?",
+    "Settings › “Adding entries” › “Learned words” lists each word under its category. Tap a word to give it another category or forget it. “Forget all learned words” asks first." to "Einstellungen › „Einträge hinzufügen“ › „Gelernte Wörter“ zeigt jedes Wort unter seiner Kategorie. Tippe auf ein Wort, um ihm eine andere Kategorie zu geben oder es zu vergessen. „Alle gelernten Wörter vergessen“ fragt vorher nach.",
     "A switch in Money. While it's on, your savings count as spendable, with an optional trip budget. When you end it, the app says how much savings you used." to "Ein Schalter unter Geld. Solange er an ist, zählen deine Ersparnisse als ausgebbar, auf Wunsch mit einem Reisebudget. Beim Beenden sagt die App, wie viel Erspartes du verwendet hast.",
     "Archive" to "Archivieren",
     "Archived" to "Archiviert",
@@ -1185,5 +1200,28 @@ private val DE: Map<String, String> = hashMapOf(
     "Tap “Remember this” to keep one view how you left it anyway." to "Tippe auf „Merken“, damit eine Ansicht trotzdem so bleibt, wie du sie verlassen hast.",
     "Remembered" to "Gemerkt",
     "Remember this" to "Merken",
-    "Screens" to "Bildschirme"
+    "Screens" to "Bildschirme",
+    "%1\$s · resets each month" to "%1\$s · jeden Monat neu",
+    "%1\$s · set aside when reached" to "%1\$s · wird zurückgelegt, wenn erreicht",
+    "All accounts" to "Alle Konten",
+    "Counts savings in" to "Zählt Erspartes in",
+    "Forget all" to "Alles vergessen",
+    "Forget all %1\$s words?" to "Alle %1\$s Wörter vergessen?",
+    "Forget all learned words" to "Alle gelernten Wörter vergessen",
+    "Forget this word" to "Dieses Wort vergessen",
+    "Forgot “%1\$s”" to "„%1\$s“ vergessen",
+    "Goal reached · %1\$s set aside in %2\$s" to "Ziel erreicht · %1\$s in %2\$s zurückgelegt",
+    "Grouped by category. Tap a word to move or forget it." to "Nach Kategorie sortiert. Tippe auf ein Wort, um es zu verschieben oder zu vergessen.",
+    "How much %1\$s grows this month." to "Wie viel %1\$s diesen Monat wächst.",
+    "Learned words" to "Gelernte Wörter",
+    "Money put aside or moved to savings this month." to "Was du diesen Monat zurücklegst oder aufs Sparkonto schiebst.",
+    "Nothing learned yet. When you change a picked category, the word is remembered here." to "Noch nichts gelernt. Wenn du eine vorgeschlagene Kategorie änderst, wird das Wort hier gemerkt.",
+    "Once reached, it's set aside in %1\$s and can't be spent." to "Wenn erreicht, wird es in %1\$s zurückgelegt und kann nicht ausgegeben werden.",
+    "Part of the money you've saved. Nothing moves." to "Ein Teil deines Ersparten. Nichts wird bewegt.",
+    "Pick the category this word should mean." to "Wähle die Kategorie, für die dieses Wort steht.",
+    "Protect it in my budget" to "Im Budget schützen",
+    "Recognition goes back to its built-in list. Your entries keep their categories. This can't be undone." to "Die Erkennung nutzt wieder nur ihre eingebaute Liste. Deine Einträge behalten ihre Kategorien. Das lässt sich nicht rückgängig machen.",
+    "Removed category" to "Entfernte Kategorie",
+    "What it learned when you changed a category" to "Was sie gelernt hat, als du eine Kategorie geändert hast",
+    "What you save this month. Starts again each month." to "Was du diesen Monat sparst. Beginnt jeden Monat neu."
 )

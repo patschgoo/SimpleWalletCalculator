@@ -125,7 +125,7 @@ fun CurrencyListDialog(
                             else if (on) Text("✓", color = p.acc, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    if (shown.isEmpty()) Text(tr("No currency found"), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+                    if (shown.isEmpty()) EvenText(tr("No currency found"), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
                 }
             }
         },
@@ -196,10 +196,10 @@ fun RatesScreen(vm: WalletViewModel, ui: Ui) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader(tr("Exchange rates")) { ui.page = null }
-        Text(tr("How much of each currency one %1\$s buys. Tap one to type your own rate.", Money.currency.code), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        EvenText(tr("How much of each currency one %1\$s buys. Tap one to type your own rate.", Money.currency.code), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                if (used.isEmpty()) Text(tr("No other currencies in use yet."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
+                if (used.isEmpty()) EvenText(tr("No other currencies in use yet."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
                 used.forEachIndexed { i, code ->
                     if (i > 0) Divider()
                     val r = s.rates[code]
@@ -214,7 +214,7 @@ fun RatesScreen(vm: WalletViewModel, ui: Ui) {
                             Text(src, color = if (r == null) p.warn else p.muted, fontSize = 12.sp)
                         }
                         Text(r?.let { Money.withSymbol("1") + " = " + rateText(it) + " " + Currency.of(code).symbol } ?: "–", style = num(14.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
-                        Text(tr("Edit"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        EvenText(tr("Edit"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

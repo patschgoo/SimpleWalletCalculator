@@ -160,4 +160,33 @@ class ReviewRound1Test {
         assertEquals(mapOf(2000 to 2, 1000 to 1), d.accounts.first { it.id == cash }.cashSpend)
         assertEquals(5_000L, Ledger(d, day).nativeBalance(cash))
     }
+
+    @Test fun monthlyGoalOnAccountSetsAsideWhenReached() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        val tg = d.accounts[1].id
+        d = Goals.add(d, "Konto savings", 100_000, null, giro, 0, monthly = true, protect = true)
+        val g = d.goals.last()
+        assertEquals(giro, g.accountId)
+        assertEquals(true, g.protect)
+        // Not reached yet: nothing happens.
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 60_000, "Lohn", giro, day)).first
+        assertEquals(0, Goals.protectReached(d, day).second.size)
+        assertEquals(60_000L, Goals.progress(Ledger(d, day), g))
+        // Reached: the target is set aside once.
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 90_000, "Lohn 2", giro, day)).first
+        val (d2, done) = Goals.protectReached(d, day)
+        assertEquals(listOf(100_000L), done.map { it.second })
+        assertEquals(100_000L, Ledger(d2, day).nativeSavedPart(giro))
+        assertEquals(0, Goals.protectReached(d2, day).second.size)
+        // Spending afterwards doesn't undo the goal for this month.
+        val d3 = Ops.addTx(d2, Tx(0, TxKind.OUT, 120_000, "Rent", giro, day)).first
+        assertEquals(100_000L, Goals.progress(Ledger(d3, day), g))
+        // A whole-savings account can't protect (it's all saved already).
+        val d4 = Goals.add(d3, "TG", 50_000, null, tg, 0, monthly = true, protect = true)
+        assertEquals(false, d4.goals.last().protect)
+        // Survives a backup round trip.
+        val back = WalletJson.read(WalletJson.write(d2), day)
+        assertEquals(true, back.goals.first { it.id == g.id }.protect)
+    }
 }

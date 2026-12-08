@@ -164,8 +164,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         refreshRates()
         today = LocalDate.now()
         // A broken entry must never stop the app from opening.
-        val next = try { Ops.processCards(Ops.processRecurring(data, today), today) } catch (e: Exception) { data }
+        val booked = try { Ops.processCards(Ops.processRecurring(data, today), today) } catch (e: Exception) { data }
+        val (next, goalMsg) = protectGoals(booked)
         if (next != data) set(next)
+        goalMsg?.let { showToast(it) }
         makeSafetyCopy()
         remindBackup()
     }
@@ -253,12 +255,21 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** Applies a change. With [message], shows a toast that can undo it. */
     fun update(message: String? = null, undoable: Boolean = true, change: (WalletData) -> WalletData) {
         val before = data
-        val after = change(before)
+        val (after, goalMsg) = protectGoals(change(before))
         if (after == before) { if (message != null) showToast(message, null); return }
         // An older undo would also throw away this change, so it is no longer offered.
         toast?.let { if (it.undo != null) toast = it.copy(undo = null) }
         set(after)
-        if (message != null) showToast(message, if (undoable) ({ set(before) }) else null)
+        val msg = listOfNotNull(message, goalMsg).joinToString(" · ").ifEmpty { null }
+        if (msg != null) showToast(msg, if (undoable && message != null) ({ set(before) }) else null)
+    }
+
+    /** Monthly goals that protect their savings set the target aside once reached; returns the data and a message. */
+    private fun protectGoals(d: WalletData): Pair<WalletData, String?> {
+        val (out, done) = try { app.simplewallet.core.Goals.protectReached(d, today) } catch (e: Exception) { return d to null }
+        val first = done.firstOrNull() ?: return d to null
+        val acct = out.accounts.firstOrNull { it.id == first.first.accountId }?.name ?: ""
+        return out to app.simplewallet.ui.tr("Goal reached · %1\$s set aside in %2\$s", app.simplewallet.core.Money.format(first.second), acct)
     }
 
     /** Saves a small preference without a message. An open undo would throw it away again, so that offer ends. */
