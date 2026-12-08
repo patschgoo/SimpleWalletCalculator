@@ -62,6 +62,7 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
             d.goals.forEachIndexed { i, g ->
                 if (i > 0) Divider()
                 val have = Goals.progress(l, g)
+                val cur = Goals.currencyOf(l, g)
                 val frac = if (g.targetCents > 0) (have.toFloat() / g.targetCents).coerceIn(0f, 1f) else 0f
                 val col = p.cat(g.color)
                 Row(Modifier.fillMaxWidth().tap { edit = g }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -77,9 +78,9 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(g.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(tr("%1\$s of %2\$s", fmt.small(have), fmt.small(g.targetCents)), style = num(14.sp, FontWeight.Medium, p.text))
+                        Text(tr("%1\$s of %2\$s", fmt.inCur(have, cur), fmt.inCur(g.targetCents, cur)), style = num(14.sp, FontWeight.Medium, p.text))
                         val where = g.accountId?.let { id -> l.account(id)?.let { tr("Follows %1\$s", it.name) } ?: tr("Its account was removed") } ?: tr("Pot")
-                        val pace = Goals.perMonth(l, g)?.let { tr("≈ %1\$s a month", fmt.small(it)) } ?: if (have >= g.targetCents && g.targetCents > 0) tr("Reached") else null
+                        val pace = Goals.perMonth(l, g)?.let { tr("≈ %1\$s a month", fmt.inCur(it, cur)) } ?: if (have >= g.targetCents && g.targetCents > 0) tr("Reached") else null
                         Text(listOfNotNull(where, pace).joinToString(" · "), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val canMove = g.accountId == null || l.account(g.accountId) != null
                         if (canMove) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,7 +132,8 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
             Gap(14.dp)
             InputField(name, { name = it }, tr("Name, e.g. Japan trip"), bg = p.surface)
             Gap(10.dp)
-            InputField(target, { target = it }, tr("Target amount"), numeric = true, bg = p.surface)
+            val goalCur = if (linked) d.accounts.firstOrNull { it.id == acct }?.currency?.takeIf { it != d.settings.currency } else null
+            InputField(target, { target = it }, tr("Target amount") + " (" + app.simplewallet.core.Currency.of(goalCur ?: d.settings.currency).symbol + ")", numeric = true, bg = p.surface)
             Gap(10.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("By (optional)"), color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
@@ -191,10 +193,11 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
         DialogCard {
             Text((if (putIn) tr("Put in") else tr("Take out")) + " · " + g.name, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Gap(14.dp)
-            InputField(amount, { amount = it }, tr("Amount"), numeric = true, bg = p.surface)
+            val cur = Goals.currencyOf(l, g)
+            InputField(amount, { amount = it }, tr("Amount") + " (" + app.simplewallet.core.Currency.of(cur ?: d.settings.currency).symbol + ")", numeric = true, bg = p.surface)
             Gap(8.dp)
             if (g.accountId == null) {
-                Text(if (putIn) tr("Saved and not in a goal yet: %1\$s", fmt.small(Goals.potRoom(l))) else tr("In this pot: %1\$s", fmt.small(g.potCents)), color = p.muted, fontSize = 12.sp)
+                Text(if (putIn) tr("Saved and not in a goal yet: %1\$s", fmt.main(Goals.potRoom(l))) else tr("In this pot: %1\$s", fmt.main(g.potCents)), color = p.muted, fontSize = 12.sp)
             } else {
                 Text(if (putIn) tr("From") else tr("To"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
@@ -219,7 +222,7 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
                 TextButtonSmall(tr("Cancel"), p.muted, onClose)
                 TextButtonSmall(if (putIn) tr("Put in") else tr("Take out"), if (ok) p.acc else p.muted) {
                     if (!ok) return@TextButtonSmall
-                    vm.update(if (putIn) tr("Put in %1\$s", fmt.small(cents!!)) else tr("Took out %1\$s", fmt.small(cents!!))) {
+                    vm.update(if (putIn) tr("Put in %1\$s", fmt.inCur(cents!!, cur)) else tr("Took out %1\$s", fmt.inCur(cents!!, cur))) {
                         if (putIn) Goals.putIn(it, g.id, cents, other, vm.today) else Goals.takeOut(it, g.id, cents, other, vm.today)
                     }
                     onClose()

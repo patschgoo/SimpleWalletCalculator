@@ -129,6 +129,16 @@ class Fmt(private val s: Settings) {
     fun big(c: Cents): String = if (hidden) Money.withSymbol("••••", view ?: Money.currency) else shown(c, s.roundBig)
     /** Not affected by hiding (e.g. limits you set yourself). */
     fun plain(c: Cents): String = shown(c, s.roundSmall)
+    /** A short whole number without the symbol, in the shown currency (calendar day cells and tiles). */
+    fun short(c: Cents): String {
+        if (hidden) return "••"
+        val cur = view ?: Money.currency
+        return Money.format(if (view != null) Math.round(c * viewRate) else c, app.simplewallet.core.Rounding.EURO, c = cur)
+            .replace(cur.symbol, "").replace('\u00A0', ' ').trim()
+    }
+    /** In [code] (an account kept in another currency), not converted; null code = like [small]. */
+    fun inCur(c: Cents, code: String?): String = if (code == null) small(c)
+        else if (hidden) Money.withSymbol("••••", app.simplewallet.core.Currency.of(code)) else Money.format(c, s.roundSmall, c = app.simplewallet.core.Currency.of(code))
     /** In the main currency, whatever is shown (e.g. under the net worth). */
     fun main(c: Cents): String = if (hidden) Money.withSymbol("••••") else Money.format(c, s.roundBig)
 }
