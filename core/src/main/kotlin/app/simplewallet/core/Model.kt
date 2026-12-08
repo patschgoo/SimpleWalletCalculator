@@ -70,7 +70,14 @@ data class Account(
     val paidMonth: String? = null,
     /** For cash: how many of each bill and coin (value in cents -> count), in the "to spend" and "saved" pockets. */
     val cashSpend: Map<Int, Int> = emptyMap(),
-    val cashSaved: Map<Int, Int> = emptyMap()
+    val cashSaved: Map<Int, Int> = emptyMap(),
+    /**
+     * The currency this account is kept in, null = the main currency. Its opening amounts, saved part, cash
+     * counts and stock prices are in this currency; totals convert it with the saved rate.
+     */
+    val currency: String? = null,
+    /** Fee in percent the bank or card adds to payments in another currency (e.g. 1.75). */
+    val feePercent: Double = 0.0
 ) {
     /** True once the cash has been counted bill by bill. */
     val cashCounted: Boolean get() = cashSpend.isNotEmpty() || cashSaved.isNotEmpty()
@@ -93,6 +100,12 @@ data class Category(
     val isIncome: Boolean = false
 )
 
+/**
+ * An amount in another currency: [cents] of [code] (a yen counts as 100, like everywhere), and the rate used,
+ * as how much of [code] one unit of the main currency bought (1 € = 1,08 $ -> 1.08).
+ */
+data class Fx(val code: String, val cents: Cents, val rate: Double, /** Card fee added on top, in the main currency (part of the entry's amount). */ val feeCents: Cents = 0)
+
 data class Tx(
     val id: Long,
     val kind: TxKind,
@@ -104,7 +117,13 @@ data class Tx(
     val categoryId: String? = null,
     val toAccountId: String? = null,
     /** Link to the owed entry, planned payment or recurring payment this came from. */
-    val sourceId: String? = null
+    val sourceId: String? = null,
+    /**
+     * Paid or received in another currency (or touching an account kept in one): the amount there and the rate.
+     * [amountCents] is always the value in the main currency. For a move, it is the amount on the side whose
+     * account is in [Fx.code].
+     */
+    val fx: Fx? = null
 )
 
 enum class RepeatUnit { WEEK, MONTH, YEAR }
@@ -124,7 +143,9 @@ data class Recurring(
     val income: Boolean = false,
     /** For income: how much of each payment goes to savings, and where to. */
     val saveCents: Cents = 0,
-    val saveTo: String? = null
+    val saveTo: String? = null,
+    /** Billed in another currency: [amountCents] is in it and is converted at the rate of the day it is paid. */
+    val currency: String? = null
 )
 
 /** A one-time payment you plan to make (e.g. "Something for Papa"). */
@@ -166,6 +187,9 @@ enum class MoneyListStyle { BUTTONS, TICK }
 
 /** The "paid" / "got it" button in a planned payment or money owed: amount in brackets, or a second line saying what happens. */
 enum class PaidStyle { BRACKETS, TWO_LINES }
+
+/** How an entry paid in another currency shows in lists: both amounts, or the main one with a small currency badge. */
+enum class FxStyle { BOTH, BADGE }
 
 /** App language. */
 enum class Lang { EN, DE }
@@ -241,7 +265,14 @@ data class Settings(
     /** When rates were last fetched, as local date-time "2026-12-08T11:32". */
     val ratesFetched: String? = null,
     /** Off: backups leave out the history of single entries (privacy), see [Backup]. */
-    val backupHistory: Boolean = true
+    val backupHistory: Boolean = true,
+    /** Other currencies also for recurring payments, money lent and moves (each can be turned off). */
+    val fxRecurring: Boolean = true,
+    val fxLent: Boolean = true,
+    val fxMove: Boolean = true,
+    /** Travel mode's currency: + opens in it while travel mode is on. Null = none. */
+    val tripCurrency: String? = null,
+    val fxStyle: FxStyle = FxStyle.BOTH
 )
 
 data class WalletData(

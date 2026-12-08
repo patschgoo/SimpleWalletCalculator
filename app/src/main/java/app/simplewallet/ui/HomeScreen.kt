@@ -116,7 +116,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Chip(a.icon, p.surface2, p.text, 32.dp, 18.dp, 10.dp)
                             Gap(10.dp)
                             Text(a.name, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            val amt = fmt.big(bal)
+                            val amt = fmt.acctShown(l, a)
                             Text(amt, style = num(fitSize(amt, 18.sp, 10), FontWeight.SemiBold, if (bal < 0) p.warn else p.text), maxLines = 1, softWrap = false)
                         }
                     }
@@ -270,6 +270,9 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 modifier = Modifier.alignByBaseline())
             if (limitSet) Text(tr("of %1\$s", fmt.plain(base)), style = num(15.sp, FontWeight.Normal, p.muted), modifier = Modifier.alignByBaseline())
         }
+        // Travelling with a trip currency: what's left, in it.
+        val tripCur = vm.data.settings.tripCurrency?.takeIf { travel && it != vm.data.settings.currency && vm.data.settings.rates[it] != null }
+        if (tripCur != null && left > 0) Text("≈ " + fmt.inCur(l.fromMain(left, tripCur), tripCur), style = num(14.sp, FontWeight.Medium, p.muted))
         Gap(14.dp)
         BoxWithConstraints(Modifier.fillMaxWidth().height(16.dp)) {
             val track = Modifier.align(Alignment.Center).fillMaxWidth().height(10.dp).clip(CircleShape)
@@ -332,7 +335,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     }
     d.recurring.sortedBy { it.nextDate }.forEach { r ->
         val c = Color(r.color)
-        rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + fmt.small(r.amountCents), if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(r.nextDate, l.account(r.accountId)?.name).copy(tile = c))
+        rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + recAmount(r, fmt), if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(r.nextDate, l.account(r.accountId)?.name).copy(tile = c))
     }
     l.openPlanned.filter { "p:${it.id}" !in d.hidden }.forEach { pl ->
         rows.add(Row3(pl.name, whenText(pl.date, tr("No date yet")) + " · " + (l.account(pl.accountId)?.name ?: ""), "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.moneyOut) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date, l.account(pl.accountId)?.name))

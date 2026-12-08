@@ -35,9 +35,65 @@ object Currency {
         CurrencyInfo("TRY", "₺", before = true, group = '.', decimal = ',',
             bills = listOf(500, 1000, 2000, 5000, 10000, 20000), coins = listOf(100, 50, 25, 10, 5), minor = "kr"),
         CurrencyInfo("INR", "₹", before = true, group = ',', decimal = '.',
-            bills = listOf(1000, 2000, 5000, 10000, 20000, 50000), coins = listOf(500, 200, 100))
+            bills = listOf(1000, 2000, 5000, 10000, 20000, 50000), coins = listOf(500, 200, 100)),
+        // The rest of the currencies the ECB publishes rates for (so live rates work for all of them).
+        CurrencyInfo("AUD", "A$", before = true, group = ',', decimal = '.',
+            bills = listOf(500, 1000, 2000, 5000, 10000), coins = listOf(200, 100, 50, 20, 10, 5), minor = "c"),
+        CurrencyInfo("BRL", "R$", before = true, group = '.', decimal = ',',
+            bills = listOf(200, 500, 1000, 2000, 5000, 10000, 20000), coins = listOf(100, 50, 25, 10, 5)),
+        CurrencyInfo("CAD", "C$", before = true, group = ',', decimal = '.',
+            bills = listOf(500, 1000, 2000, 5000, 10000), coins = listOf(200, 100, 25, 10, 5), minor = "¢"),
+        CurrencyInfo("CZK", "Kč", before = false, cents = false, group = ' ', decimal = ',',
+            bills = listOf(10000, 20000, 50000, 100000, 200000, 500000), coins = listOf(5000, 2000, 1000, 500, 200, 100)),
+        CurrencyInfo("DKK", "kr.", before = false, group = '.', decimal = ',',
+            bills = listOf(5000, 10000, 20000, 50000, 100000), coins = listOf(2000, 1000, 500, 200, 100, 50), minor = "øre"),
+        CurrencyInfo("HKD", "HK$", before = true, group = ',', decimal = '.',
+            bills = listOf(1000, 2000, 5000, 10000, 50000, 100000), coins = listOf(500, 200, 100, 50, 20, 10)),
+        CurrencyInfo("HUF", "Ft", before = false, cents = false, group = ' ', decimal = ',',
+            bills = listOf(50000, 100000, 200000, 500000, 1000000, 2000000), coins = listOf(20000, 10000, 5000, 2000, 1000, 500)),
+        CurrencyInfo("IDR", "Rp", before = true, cents = false, group = '.', decimal = ',',
+            bills = listOf(100000, 200000, 500000, 1000000, 2000000, 5000000, 10000000), coins = listOf(50000, 20000, 10000)),
+        CurrencyInfo("ILS", "₪", before = true, group = ',', decimal = '.',
+            bills = listOf(2000, 5000, 10000, 20000), coins = listOf(1000, 500, 200, 100, 50, 10)),
+        CurrencyInfo("ISK", "kr", before = false, cents = false, group = '.', decimal = ',',
+            bills = listOf(50000, 100000, 200000, 500000, 1000000), coins = listOf(10000, 5000, 1000, 500, 100)),
+        CurrencyInfo("KRW", "₩", before = true, cents = false, group = ',', decimal = '.',
+            bills = listOf(100000, 500000, 1000000, 5000000), coins = listOf(50000, 10000, 5000, 1000)),
+        CurrencyInfo("MXN", "MX$", before = true, group = ',', decimal = '.',
+            bills = listOf(2000, 5000, 10000, 20000, 50000, 100000), coins = listOf(1000, 500, 200, 100, 50)),
+        CurrencyInfo("MYR", "RM", before = true, group = ',', decimal = '.',
+            bills = listOf(100, 500, 1000, 2000, 5000, 10000), coins = listOf(50, 20, 10, 5), minor = "sen"),
+        CurrencyInfo("NOK", "kr", before = false, group = ' ', decimal = ',',
+            bills = listOf(5000, 10000, 20000, 50000, 100000), coins = listOf(2000, 1000, 500, 100)),
+        CurrencyInfo("NZD", "NZ$", before = true, group = ',', decimal = '.',
+            bills = listOf(500, 1000, 2000, 5000, 10000), coins = listOf(200, 100, 50, 20, 10), minor = "c"),
+        CurrencyInfo("PHP", "₱", before = true, group = ',', decimal = '.',
+            bills = listOf(2000, 5000, 10000, 20000, 50000, 100000), coins = listOf(1000, 500, 100, 25)),
+        CurrencyInfo("RON", "lei", before = false, group = '.', decimal = ',',
+            bills = listOf(100, 500, 1000, 5000, 10000, 20000, 50000), coins = listOf(50, 10, 5, 1), minor = "bani"),
+        CurrencyInfo("SGD", "S$", before = true, group = ',', decimal = '.',
+            bills = listOf(200, 500, 1000, 5000, 10000, 100000), coins = listOf(100, 50, 20, 10, 5), minor = "¢"),
+        CurrencyInfo("THB", "฿", before = true, group = ',', decimal = '.',
+            bills = listOf(2000, 5000, 10000, 50000, 100000), coins = listOf(1000, 500, 200, 100, 50, 25)),
+        CurrencyInfo("ZAR", "R", before = true, group = ' ', decimal = ',',
+            bills = listOf(1000, 2000, 5000, 10000, 20000), coins = listOf(500, 200, 100, 50, 20, 10), minor = "c")
     )
     fun of(code: String): CurrencyInfo = ALL.firstOrNull { it.code == code } ?: EUR
+    fun known(code: String): Boolean = ALL.any { it.code == code }
+
+    /** "$ USD", or just "CHF" when the symbol is the code. */
+    fun label(c: CurrencyInfo): String = if (c.symbol == c.code) c.code else c.symbol + " " + c.code
+
+    /**
+     * Rates are kept as "1 main = X other". When the main currency changes from [old] to [new], they are
+     * worked out again for the new one (1 new = X / (1 old in new)), and the old main gets its own rate.
+     * Without a rate for [new] nothing can be worked out, so the rates are dropped (live rates fetch new ones).
+     */
+    fun rebase(rates: Map<String, Double>, old: String, new: String): Map<String, Double> {
+        if (old == new) return rates
+        val k = rates[new]?.takeIf { it > 0 && it.isFinite() } ?: return emptyMap()
+        return rates.filterKeys { it != new && it != old }.mapValues { it.value / k } + (old to 1.0 / k)
+    }
 }
 
 object Money {

@@ -15,8 +15,8 @@ object Backup {
         val l = Ledger(d, today)
         val accounts = d.accounts.map { a ->
             a.copy(
-                openingCents = l.cashBalance(a.id),
-                openingSavedCents = if (a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT) l.savedPart(a.id) else a.openingSavedCents
+                openingCents = l.nativeCash(a.id),
+                openingSavedCents = if (a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT) l.nativeSavedPart(a.id) else a.openingSavedCents
             )
         }
         val txs = d.txs.filter { it.date.isAfter(today) }

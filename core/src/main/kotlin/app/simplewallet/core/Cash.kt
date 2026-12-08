@@ -7,6 +7,8 @@ import java.time.LocalDate
 object Cash {
     val BILLS get() = Money.currency.bills
     val COINS get() = Money.currency.coins
+    /** The currency a cash account is counted in: its own, else the main one. */
+    fun currencyOf(a: Account): CurrencyInfo = a.currency?.let { Currency.of(it) } ?: Money.currency
     /** Every piece of any currency: counts are kept even after switching currency. */
     val ALL: Set<Int> = Currency.ALL.flatMap { it.bills + it.coins }.toSet()
 
@@ -32,8 +34,8 @@ object Cash {
         val sp = clean(spend); val sv = clean(saved)
         var out = Ops.updateAccount(d, a.copy(cashSpend = sp, cashSaved = sv, savings = SavingsMode.PART))
         out = Ops.setBalance(out, accountId, total(sp) + total(sv), date)
-        val diff = total(sv) - Ledger(out, date).savedPart(accountId)
-        if (diff != 0L) out = Ops.addTx(out, Tx(0, TxKind.SAVE, diff, if (diff > 0) "Cash put aside" else "Cash taken from savings", accountId, date)).first
+        val diff = total(sv) - Ledger(out, date).nativeSavedPart(accountId)
+        if (diff != 0L) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.SAVE, diff, if (diff > 0) "Cash put aside" else "Cash taken from savings", accountId, date)).first
         return out
     }
 

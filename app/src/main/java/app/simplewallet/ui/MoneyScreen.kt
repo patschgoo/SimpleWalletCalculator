@@ -120,7 +120,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 if (a.locked && a.kind != AccountKind.CARD && !d.settings.travelMode) LineIcon("lock", p.muted, 13.dp)
-                                Text(fmt.big(bal), style = num(16.sp, FontWeight.SemiBold, if (bal < 0) p.warn else p.text), maxLines = 1, softWrap = false)
+                                Text(fmt.acctShown(l, a), style = num(16.sp, FontWeight.SemiBold, if (bal < 0) p.warn else p.text), maxLines = 1, softWrap = false)
                             }
                             Text(accountSub(l, a.id, fmt), color = p.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
                         }
@@ -255,6 +255,8 @@ fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
     val a = l.account(id) ?: return ""
     val debt = l.cardDebtOf(id)
     val lock = if (a.locked && a.kind != AccountKind.CARD) tr(" · locked") else ""
+    // Kept in another currency: what it's worth in the main one.
+    l.curOf(a)?.let { return tr("≈ %1\$s · in %2\$s", fmt.big(l.balance(id)), it) + lock }
     if (debt < 0) return tr("%1\$s on it · %2\$s on the card%3\$s", fmt.big(l.balance(id)), fmt.big(-debt), lock)
     return when {
         a.kind == AccountKind.CARD -> tr("Credit card · paid from %1\$s", l.account(a.payFromId)?.name ?: "–") + if (a.payDay > 0) tr(" on the %1\$s.", a.payDay) else ""
@@ -332,6 +334,7 @@ private fun ItemRow(
 
 
 /** Travel mode switch: savings and locked accounts count as spendable while it is on. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun TravelCard(vm: WalletViewModel) {
     val p = P
@@ -365,6 +368,30 @@ fun TravelCard(vm: WalletViewModel) {
                     vm.update(if (cents > 0) tr("Trip budget %1\$s", Money.format(cents)) else tr("Trip budget removed")) { Ops.setTripBudget(it, cents) }
                 }
             }
+            // Trip currency: + opens in it while travel mode is on, and the trip shows in it too.
+            val s = vm.data.settings
+            val trip = s.tripCurrency?.takeIf { it != s.currency }
+            var pick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            var rateFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            fun setTrip(code: String?) {
+                vm.update(code?.let { tr("Trip currency %1\$s · + opens in it", curLabel(it)) } ?: tr("No trip currency")) { it.copy(settings = it.settings.copy(tripCurrency = code)) }
+                // Today's rate once; without a connection (and no saved rate) it is asked for.
+                if (code != null) vm.updateRatesNow(code) { got -> if (got == null && vm.data.settings.rates[code] == null) rateFor = code }
+            }
+            Text(tr("Trip currency"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Pill(tr("None"), trip == null) { setTrip(null) }
+                (s.currencies.filter { it != s.currency } + listOfNotNull(trip)).distinct().sorted().forEach { c -> Pill(curLabel(c), trip == c) { setTrip(c) } }
+                Pill(tr("More…"), false) { pick = true }
+            }
+            if (trip != null) Text(
+                (s.rates[trip]?.let { r -> Money.withSymbol("1") + " = " + rateText(r) + "\u00A0" + app.simplewallet.core.Currency.of(trip).symbol + " · " + tr("fetched %1\$s", fetchedText(s.ratesFetched)) } ?: tr("No rate yet")) +
+                    (if (s.travelBudgetCents > 0) " · " + tr("≈ %1\$s left", app.simplewallet.core.Money.format(l.fromMain(maxOf(0, l.tripLeft), trip), c = app.simplewallet.core.Currency.of(trip))) else ""),
+                color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
+            )
+            if (pick) CurrencyListDialog(tr("Trip currency"), setOfNotNull(trip), multi = false, exclude = s.currency, first = s.currencies.sorted(),
+                extra = tr("None"), onExtra = { setTrip(null) }, onPick = { setTrip(it) }, onClose = { pick = false })
+            rateFor?.let { rc -> RateDialog(vm, rc) { rateFor = null } }
         }
     }
 }

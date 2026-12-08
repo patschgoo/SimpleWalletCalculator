@@ -33,30 +33,74 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         }
     }
 
+    // ---------- accounts kept in another currency ----------
+
+    private val main: String get() = data.settings.currency
+
+    /** The other currency an account is kept in; null for the main currency. */
+    fun curOf(a: Account?): String? = a?.currency?.takeIf { it != main }
+
+    /** Saved rate for [code]: how much of it one unit of the main currency buys. */
+    fun rate(code: String): Double? = data.settings.rates[code]?.takeIf { it > 0 && it.isFinite() }
+
+    /** An amount in [code] (null = main) in the main currency, at the saved rate (1:1 if there is none). */
+    fun toMain(cents: Cents, code: String?): Cents = if (code == null || code == main) cents else rate(code)?.let { Math.round(cents / it) } ?: cents
+
+    /** An amount in the main currency in [code], at the saved rate. */
+    fun fromMain(cents: Cents, code: String?): Cents = if (code == null || code == main) cents else rate(code)?.let { Math.round(cents * it) } ?: cents
+
+    /** What an entry amounts to in [code]: its own foreign amount when it was in that currency, else converted. */
+    fun amountIn(t: Tx, code: String?): Cents = when {
+        code == null || code == main -> t.amountCents
+        t.fx?.code == code -> t.fx.cents
+        else -> fromMain(t.amountCents, code)
+    }
+
+    /** Card fee for paying [mainCents] in [code] from an account: its fee %, unless the account is kept in [code]. */
+    fun feeFor(accountId: String, mainCents: Cents, code: String?): Cents {
+        val a = account(accountId) ?: return 0
+        if (code == null || code == main || code == curOf(a) || !(a.feePercent > 0)) return 0
+        return Math.round(mainCents * a.feePercent / 100.0)
+    }
+
+    /** Like [effect], but in the currency the account is kept in. */
+    fun nativeEffect(t: Tx, accountId: String): Cents {
+        val e = effect(t, accountId)
+        if (e == 0L || t.amountCents == 0L) return e
+        val code = curOf(account(accountId)) ?: return e
+        return (e / t.amountCents) * amountIn(t, code)
+    }
+
+    /** Balances in each account's own currency (cash part only for a depot). */
     private val balances: Map<String, Cents> by lazy {
         val m = HashMap<String, Long>()
         data.accounts.forEach { m[it.id] = it.openingCents }
         for (t in booked) {
-            when (t.kind) {
-                TxKind.SAVE -> Unit
-                TxKind.MOVE -> {
-                    m[t.accountId] = (m[t.accountId] ?: 0) - t.amountCents
-                    t.toAccountId?.let { m[it] = (m[it] ?: 0) + t.amountCents }
-                }
-                else -> m[t.accountId] = (m[t.accountId] ?: 0) + effect(t, t.accountId)
+            for (id in listOfNotNull(t.accountId, t.toAccountId.takeIf { t.kind == TxKind.MOVE }).distinct()) {
+                if (id in m) m[id] = m.getValue(id) + nativeEffect(t, id)
             }
         }
         m
     }
 
-    /** Cash part of an account (for a depot: the uninvested cash). */
-    fun cashBalance(accountId: String): Cents = balances[accountId] ?: 0
+    /** Cash part of an account in its own currency. */
+    fun nativeCash(accountId: String): Cents = balances[accountId] ?: 0
 
-    fun stocksValue(a: Account): Cents = a.stocks.sumOf { it.valueCents }
+    /** The whole balance in the account's own currency. */
+    fun nativeBalance(accountId: String): Cents {
+        val a = account(accountId) ?: return 0
+        return nativeCash(accountId) + a.stocks.sumOf { it.valueCents }
+    }
 
+    /** Cash part of an account (for a depot: the uninvested cash), in the main currency. */
+    fun cashBalance(accountId: String): Cents = toMain(nativeCash(accountId), curOf(account(accountId)))
+
+    fun stocksValue(a: Account): Cents = toMain(a.stocks.sumOf { it.valueCents }, curOf(a))
+
+    /** Balance in the main currency (converted at the saved rate for an account kept in another currency). */
     fun balance(accountId: String): Cents {
         val a = account(accountId) ?: return 0
-        return cashBalance(accountId) + stocksValue(a)
+        return toMain(nativeBalance(accountId), curOf(a))
     }
 
     /**
@@ -64,7 +108,10 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
      * the saved part (spent or moved away), the saved part shrinks with it and does not come back with
      * the next income.
      */
-    fun savedPart(accountId: String): Cents = savedParts[accountId] ?: 0
+    fun savedPart(accountId: String): Cents = toMain(nativeSavedPart(accountId), curOf(account(accountId)))
+
+    /** The saved part in the account's own currency. */
+    fun nativeSavedPart(accountId: String): Cents = savedParts[accountId] ?: 0
 
     private val savedParts: Map<String, Cents> by lazy {
         val out = HashMap<String, Long>()
@@ -77,9 +124,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             for (id in listOfNotNull(t.accountId, t.toAccountId).distinct()) {
                 val b = bal[id] ?: continue
                 if (t.kind == TxKind.SAVE) {
-                    if (t.accountId == id) out[id] = (out.getValue(id) + t.amountCents).coerceIn(0, max(0, b))
+                    if (t.accountId == id) out[id] = (out.getValue(id) + amountIn(t, curOf(account(id)))).coerceIn(0, max(0, b))
                 } else {
-                    val nb = b + effect(t, id)
+                    val nb = b + nativeEffect(t, id)
                     bal[id] = nb
                     if (out.getValue(id) > nb) out[id] = max(0, nb)
                 }
@@ -128,6 +175,13 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         return if (a.kind == AccountKind.CARD) balance(accountId) else balance(accountId) + cardDebtOf(accountId)
     }
 
+    /** [shown] in the account's own currency. */
+    fun nativeShown(accountId: String): Cents {
+        val a = account(accountId) ?: return 0
+        val code = curOf(a) ?: return shown(accountId)
+        return if (a.kind == AccountKind.CARD) nativeBalance(accountId) else nativeBalance(accountId) + fromMain(cardDebtOf(accountId), code)
+    }
+
     // ---------- what you can spend ----------
 
     /** Spendable part of one account, before card debt: nothing if locked, the saved part never counts. */
@@ -149,8 +203,10 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     private val cardsTotal: Cents get() = data.accounts.filter { it.kind == AccountKind.CARD }.sumOf { balance(it.id) }
 
     /** One account's balance at the end of [date] (cash part only for a depot). */
-    fun balanceOn(accountId: String, date: LocalDate): Cents =
-        (account(accountId)?.openingCents ?: 0) + data.txs.filter { !it.date.isAfter(date) }.sumOf { effect(it, accountId) }
+    fun balanceOn(accountId: String, date: LocalDate): Cents {
+        val a = account(accountId) ?: return 0
+        return toMain(a.openingCents + data.txs.filter { !it.date.isAfter(date) }.sumOf { nativeEffect(it, accountId) }, curOf(a))
+    }
 
     /** Roughly what was spendable at the end of [date]; saved parts are taken as they are now. */
     fun spendableOn(date: LocalDate): Cents = data.accounts.sumOf { a ->
@@ -185,10 +241,10 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     /** All your money at the end of [date]: entries up to that day, stocks at today's value. */
     fun totalOn(date: LocalDate): Cents =
-        data.accounts.sumOf { it.openingCents + stocksValue(it) } +
-            data.txs.filter { !it.date.isAfter(date) }.sumOf { t ->
-                if (t.kind == TxKind.MOVE) 0L else effect(t, t.accountId)
-            }
+        if (data.accounts.none { curOf(it) != null })
+            data.accounts.sumOf { it.openingCents + stocksValue(it) } +
+                data.txs.filter { !it.date.isAfter(date) }.sumOf { t -> if (t.kind == TxKind.MOVE) 0L else effect(t, t.accountId) }
+        else data.accounts.sumOf { balanceOn(it.id, date) + stocksValue(it) }
 
     /** Payments still to come this month: recurring ones not booked yet, and open planned ones (undated count too). */
     fun stillDueThisMonth(): Cents {
@@ -200,7 +256,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             var next = r.nextDate
             var guard = 0
             while (!next.isAfter(end) && guard < 400) {
-                if (next.isAfter(today)) sum += r.amountCents
+                if (next.isAfter(today)) sum += mainAmount(r)
                 next = Recur.after(r, next); guard++
             }
         }
@@ -326,10 +382,16 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     // ---------- recurring ----------
 
-    fun perMonth(r: Recurring): Cents = when (r.unit) {
-        RepeatUnit.WEEK -> Math.round(r.amountCents * 365.25 / 7.0 / 12.0 / r.every)
-        RepeatUnit.MONTH -> Math.round(r.amountCents.toDouble() / r.every)
-        RepeatUnit.YEAR -> Math.round(r.amountCents / 12.0 / r.every)
+    /** One payment of a recurring payment in the main currency (converted at today's saved rate). */
+    fun mainAmount(r: Recurring): Cents = toMain(r.amountCents, r.currency)
+
+    fun perMonth(r: Recurring): Cents {
+        val amt = mainAmount(r)
+        return when (r.unit) {
+            RepeatUnit.WEEK -> Math.round(amt * 365.25 / 7.0 / 12.0 / r.every)
+            RepeatUnit.MONTH -> Math.round(amt.toDouble() / r.every)
+            RepeatUnit.YEAR -> Math.round(amt / 12.0 / r.every)
+        }
     }
 
     /** Recurring payments (not income) per month. */

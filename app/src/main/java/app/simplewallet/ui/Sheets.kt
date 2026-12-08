@@ -248,6 +248,10 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
 @Composable
 fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val id = ui.accountOpen
+    var curPick by remember(id) { mutableStateOf(false) }
+    var rateFor by remember(id) { mutableStateOf<String?>(null) }
+    var feeEdit by remember(id) { mutableStateOf(false) }
+    var feeText by remember(id) { mutableStateOf("") }
     Sheet(id != null, onClose = { ui.accountOpen = null }) {
         val d = vm.data
         val l = Ledger(d)
@@ -256,8 +260,15 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val bal = l.shown(a.id)
         val isCard = a.kind == AccountKind.CARD
         SheetHeader(a.name, accountSub(l, a.id, fmt), a.icon, onClose = { ui.accountOpen = null })
-        val balText = fmt.big(bal)
+        val code = l.curOf(a)
+        // Amounts of an account kept in another currency are shown in it.
+        fun own(x: Long): String = code?.let { fmt.inCur(x, it) } ?: fmt.big(x)
+        val balText = fmt.acctShown(l, a)
         Text(balText, style = num(fitSize(balText, 40.sp, 11), androidx.compose.ui.text.font.FontWeight.Medium, if (bal < 0) p.warn else p.text), maxLines = 1, softWrap = false)
+        if (code != null) Text(
+            tr("≈ %1\$s at 1 %2\$s = %3\$s %4\$s. Totals and your budget count it like this.", fmt.big(bal), Money.currency.code, d.settings.rates[code]?.let { rateText(it) } ?: "?", code),
+            color = p.muted, fontSize = 13.sp, lineHeight = 18.sp
+        )
         if (!isCard && l.cardDebtOf(a.id) < 0) Text(
             tr("%1\$s are on the account. %2\$s of it is owed on your card, so it's already taken off.", fmt.big(l.balance(a.id)), fmt.big(-l.cardDebtOf(a.id))),
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp
@@ -293,11 +304,11 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Row {
                     Column(Modifier.weight(1f)) {
                         Text(tr("Saved in this account"), color = p.muted, fontSize = 13.sp)
-                        Text(fmt.big(saved), style = num(20.sp, color = p.pos))
+                        Text(own(saved), style = num(20.sp, color = p.pos))
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(tr("Free to use"), color = p.muted, fontSize = 13.sp)
-                        Text(fmt.big(room), style = num(20.sp, color = p.text))
+                        Text(own(room), style = num(20.sp, color = p.text))
                     }
                 }
                 Gap(12.dp)
@@ -351,8 +362,45 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 ToggleRow(tr("Show on Home"), tr("Off: hidden from the Home screen, still counted in the total"), a.showOnHome, {
                     vm.update { Ops.updateAccount(it, a.copy(showOnHome = !a.showOnHome)) }
                 })
+                if (a.kind != AccountKind.DEPOT) {
+                    Divider()
+                    val empty = d.txs.none { it.accountId == a.id || it.toAccountId == a.id }
+                    NavRow(tr("Currency"), curLabel(code ?: Money.currency.code),
+                        sub = if (empty) tr("For money kept in another currency, e.g. dollar cash") else tr("Can only be changed while the account has no entries")) {
+                        if (empty) curPick = true else vm.showToast(tr("Can only be changed while the account has no entries"))
+                    }
+                }
+                if (a.kind == AccountKind.BANK || a.kind == AccountKind.CARD) {
+                    Divider()
+                    NavRow(tr("Fee on other currencies"), if (a.feePercent > 0) rateText(a.feePercent) + "\u00A0%" else tr("None"),
+                        sub = tr("What your bank or card adds when you pay in another currency")) { feeText = if (a.feePercent > 0) rateText(a.feePercent) else ""; feeEdit = true }
+                }
             }
         }
+        if (curPick) CurrencyListDialog(tr("Currency of %1\$s", a.name), setOf(code ?: Money.currency.code), multi = false, first = listOf(Money.currency.code) + d.settings.currencies.sorted(), onPick = { c ->
+            val newCur = c.takeIf { it != Money.currency.code }
+            vm.update(tr("%1\$s is now in %2\$s · correct the balance if needed", a.name, c)) { Ops.updateAccount(it, a.copy(currency = newCur)) }
+            if (newCur != null && d.settings.rates[newCur] == null) rateFor = newCur
+        }, onClose = { curPick = false })
+        rateFor?.let { rc -> RateDialog(vm, rc) { rateFor = null } }
+        if (feeEdit) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { feeEdit = false },
+            title = { Text(tr("Fee on other currencies")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("Many bank cards add 1 to 2 %% when you pay in another currency. It's added to what you pay in other currencies from %1\$s, unless you type what the bank charged. 0 = no fee.", a.name), color = p.muted, fontSize = 13.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        InputField(feeText, { v -> feeText = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("e.g. 1,75"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface2)
+                        Text("%", color = p.text, fontSize = 15.sp)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                val v = feeText.trim().replace(',', '.').ifEmpty { "0" }.toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..20.0 }
+                if (v != null) { vm.update(if (v > 0) tr("Fee set") else tr("No fee")) { Ops.updateAccount(it, a.copy(feePercent = v)) }; feeEdit = false }
+            }) { Text(tr("Save")) } },
+            dismissButton = { TextButton(onClick = { feeEdit = false }) { Text(tr("Cancel")) } }
+        )
     }
 }
 
