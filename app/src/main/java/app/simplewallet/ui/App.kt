@@ -228,7 +228,7 @@ private fun BottomNav(ui: Ui, vm: WalletViewModel) {
                 ) { LineIcon("plus", p.accInk, 26.dp) }
             }
             NavItem(tr("Money"), "nav_money", ui.tab == Tab.MONEY && ui.page == null) { ui.go(Tab.MONEY) }
-            NavItem(tr("Settings"), "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.go(Tab.SETTINGS) }
+            NavItem(trAs("tab.settings", "Settings"), "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.go(Tab.SETTINGS) }
         }
     }
 }

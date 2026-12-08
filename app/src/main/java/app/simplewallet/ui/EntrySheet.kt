@@ -165,7 +165,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         if (switchable) {
             Box(Modifier.weight(1f)) {
                 Segmented(
-                    listOf(TxKind.OUT to tr("Spent"), TxKind.IN to tr("Received"), TxKind.MOVE to tr("Move")) + if (e is Entry.New) listOf(TxKind.LEND to tr("Lent")) else emptyList(),
+                    listOf(TxKind.OUT to trAs("kind.spent", "Spent"), TxKind.IN to tr("Received"), TxKind.MOVE to tr("Move")) + if (e is Entry.New) listOf(TxKind.LEND to tr("Lent")) else emptyList(),
                     f.kind, { f.kind = it }, height = 40.dp, fontSize = 13.sp
                 )
             }

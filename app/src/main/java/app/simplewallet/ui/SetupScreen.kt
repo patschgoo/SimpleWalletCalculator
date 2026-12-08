@@ -50,7 +50,7 @@ private enum class SetupType(private val labelEn: String, val icon: String, val 
     STOCKS("Stocks", "trend", AccountKind.DEPOT, SavingsMode.NONE, "Depot cash. Add single stocks later under Money. Locked.", "Stocks"),
     CARD("Card", "card", AccountKind.CARD, SavingsMode.NONE, "Credit card. What you owe is taken off your everyday account right away.", "Credit card")
     ;
-    val label get() = tr(labelEn)
+    val label get() = if (this == SAVINGS) trAs("setup.savings", labelEn) else tr(labelEn)
     val sub get() = tr(subEn)
     val base get() = if (baseEn == "Konto") baseEn else tr(baseEn)
 }
@@ -158,7 +158,7 @@ fun SetupScreen(vm: WalletViewModel) {
                 }
                 Text(tr("All together: %1\$s", Money.format(total)), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
                 if (rows.all { it.type == SetupType.CARD }) Text(tr("Add the account that pays your card too."), color = p.warn, fontSize = 13.sp)
-                BigButton(tr("Next"), rowsOk) { step = 1 }
+                BigButton(trAs("btn.next", "Next"), rowsOk) { step = 1 }
             } else {
                 Text(tr("How do you want to budget?"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
                 Text(tr("Pick one. You can switch any time in Settings."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)

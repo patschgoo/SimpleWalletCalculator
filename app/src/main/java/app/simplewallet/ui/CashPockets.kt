@@ -148,7 +148,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
         val sum = Cash.total(picked)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             SoftButton(tr("Cancel"), Modifier.weight(1f), height = 56.dp) { moving = false; picked = emptyMap() }
-            BigButton(if (sum > 0) maskAmounts(tr("Move %1\$s", Money.format(sum)), vm.data.settings.hideAmounts) else tr("Pick something"), sum > 0, Modifier.weight(1f)) {
+            BigButton(if (sum > 0) trAs("Move (button)", "Move") else tr("Pick something"), sum > 0, Modifier.weight(1f), sub = if (sum > 0) maskAmounts(Money.format(sum), vm.data.settings.hideAmounts) else null) {
                 vm.update(if (toSaved) tr("%1\$s cash put aside", Money.format(sum)) else tr("%1\$s cash taken from savings", Money.format(sum))) { Cash.move(it, a.id, picked, toSaved, vm.today) }
                 pocketSaved = toSaved; moving = false; picked = emptyMap()
             }

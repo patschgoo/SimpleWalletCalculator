@@ -223,7 +223,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 ).forEachIndexed { i, (k, v) ->
                     if (i > 0) Divider()
                     // Short values sit on the right; long ones (and notes) go under their label, left-aligned.
-                    if (k == tr("Note") || v.length > 22) Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (k == tr("Note") || k.length + v.length > 32) Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(k, color = p.muted, fontSize = 14.sp)
                         Text(v, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     } else Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -291,7 +291,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             }
             if ((Money.parse(f.save) ?: 0L) > 0 && targets.isNotEmpty()) {
                 val sel = f.saveTo?.takeIf { id -> targets.any { it.id == id } } ?: targets.firstOrNull { it.id != f.acct }?.id ?: targets.first().id
-                AccountPills(tr("Savings"), targets.map { it.id to (if (it.id == f.acct) tr("Savings in %1\$s", it.name) else it.name) }, sel) { ui.recurringForm = f.copy(saveTo = it) }
+                AccountPills(trAs("label.saveto", "Savings"), targets.map { it.id to (if (it.id == f.acct) tr("Savings in %1\$s", it.name) else it.name) }, sel) { ui.recurringForm = f.copy(saveTo = it) }
             }
         }
         if (!f.oneTime) {

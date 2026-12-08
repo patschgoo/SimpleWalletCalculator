@@ -124,7 +124,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(10.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Spent "), color = p.muted, fontSize = 14.sp)
-                Text(fmt.small(st.spentCents), style = num(14.sp, FontWeight.SemiBold, p.text), modifier = Modifier.weight(1f))
+                Text(fmt.small(st.spentCents), style = num(14.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
                 Text("${limitLabel} ", color = p.muted, fontSize = 14.sp)
                 Text(limitValue, style = num(14.sp, FontWeight.SemiBold, p.text))
             }
