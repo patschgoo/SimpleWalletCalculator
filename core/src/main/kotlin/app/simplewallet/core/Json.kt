@@ -17,6 +17,7 @@ object WalletJson {
             JSONObject().put("id", a.id).put("name", a.name).put("kind", a.kind.name).put("savings", a.savings.name)
                 .put("opening", a.openingCents).put("openingSaved", a.openingSavedCents).put("showOnHome", a.showOnHome)
                 .put("locked", a.locked).putOpt("payFrom", a.payFromId).put("payDay", a.payDay).putOpt("paidMonth", a.paidMonth)
+                .put("cashSpend", Cash.toJson(a.cashSpend)).put("cashSaved", Cash.toJson(a.cashSaved))
                 .put("stocks", JSONArray(a.stocks.map { s ->
                     JSONObject().put("id", s.id).put("name", s.name).put("shares", if (s.shares.isFinite()) s.shares else 0.0).put("price", s.priceCents)
                 }))
@@ -97,6 +98,7 @@ object WalletJson {
                 openingCents = a.optLong("opening"), openingSavedCents = a.optLong("openingSaved"),
                 showOnHome = a.optBoolean("showOnHome", true),
                 payFromId = a.str("payFrom"), payDay = a.optInt("payDay", 0).coerceIn(0, 31), paidMonth = a.str("paidMonth"),
+                cashSpend = Cash.fromJson(a.optJSONObject("cashSpend")), cashSaved = Cash.fromJson(a.optJSONObject("cashSaved")),
                 stocks = a.optJSONArray("stocks").list(c) { s -> Stock(s.getString("id"), s.getString("name"), s.optDouble("shares", 0.0).takeIf { it.isFinite() } ?: 0.0, s.optLong("price")) }
             ).let { acc -> if (a.has("locked")) acc.copy(locked = a.optBoolean("locked")) else acc }
         }.ifEmpty { Defaults.accounts }

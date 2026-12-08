@@ -67,8 +67,13 @@ data class Account(
     /** For a card: day of the month it is paid off in full by itself (0 = only by hand). */
     val payDay: Int = 0,
     /** For a card: the last month (yyyy-MM) it was paid off by itself. */
-    val paidMonth: String? = null
+    val paidMonth: String? = null,
+    /** For cash: how many of each bill and coin (value in cents -> count), in the "to spend" and "saved" pockets. */
+    val cashSpend: Map<Int, Int> = emptyMap(),
+    val cashSaved: Map<Int, Int> = emptyMap()
 ) {
+    /** True once the cash has been counted bill by bill. */
+    val cashCounted: Boolean get() = cashSpend.isNotEmpty() || cashSaved.isNotEmpty()
     val icon: String
         get() = when {
             kind == AccountKind.CASH -> "cash"

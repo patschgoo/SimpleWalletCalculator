@@ -233,14 +233,11 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
 
 // ---------------- account sheet ----------------
 
-private val NOTES = listOf(5, 10, 20, 50, 100, 200)
-private val NOTE_COLORS = mapOf(5 to 0xFF64748BL, 10 to 0xFFDC2626L, 20 to 0xFF2563EBL, 50 to 0xFFEA580CL, 100 to 0xFF16A34AL, 200 to 0xFFA16207L)
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val id = ui.accountOpen
-    val counts = remember(id) { mutableStateOf(NOTES.associateWith { 0 }) }
     Sheet(id != null, onClose = { ui.accountOpen = null }) {
         val d = vm.data
         val l = Ledger(d)
@@ -279,7 +276,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 vm.update { Ops.updateAccount(it, a.copy(savings = m, locked = m == SavingsMode.WHOLE)) }
             })
         }
-        if (a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT) {
+        if (a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT && a.kind != AccountKind.CASH) {
             val (room, saved) = Ops.asideRoom(d, a.id)
             Card {
                 Row {
@@ -326,35 +323,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        if (a.kind == AccountKind.CASH) {
-            val c = counts.value
-            val counted = c.entries.sumOf { (note, n) -> note * n * 100L }
-            Row(Modifier.padding(horizontal = 4.dp)) {
-                Text("Count your cash", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(Money.format(counted), style = num(15.sp, color = p.text))
-            }
-            Card(padding = 0.dp) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
-                    NOTES.forEach { note ->
-                        val col = p.cat(NOTE_COLORS.getValue(note))
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.width(56.dp).height(30.dp).clip(RoundedCornerShape(8.dp)).background(col.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-                                Text("$note €", color = col, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Text(if (c.getValue(note) > 0) Money.format(note * c.getValue(note) * 100L) else "–", color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            IconButtonBox("minus", "One less", bg = p.surface2, size = 40.dp) { counts.value = c + (note to maxOf(0, c.getValue(note) - 1)) }
-                            Text("${c.getValue(note)}", style = num(16.sp, color = p.text), modifier = Modifier.width(24.dp))
-                            IconButtonBox("plus", "One more", bg = p.surface2, size = 40.dp) { counts.value = c + (note to c.getValue(note) + 1) }
-                        }
-                    }
-                }
-            }
-            Text("Coins aren't counted: add them with Correct balance if you like.", color = p.muted, fontSize = 12.sp)
-            if (counted > 0) BigButton("Set cash to ${Money.format(counted)}") {
-                vm.update("Cash set to ${Money.format(counted)}") { Ops.setBalance(it, a.id, counted, vm.today) }
-                counts.value = NOTES.associateWith { 0 }
-            }
-        }
+        if (a.kind == AccountKind.CASH) CashPockets(vm, a, l, fmt)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton("Correct balance", Modifier.weight(1f)) { ui.entry = Entry.SetBalance(a.id) }
