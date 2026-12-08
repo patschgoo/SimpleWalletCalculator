@@ -69,10 +69,15 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
-        // List (the budget as today) or Calendar (past and coming money by day, month and year).
-        Segmented(listOf(0 to tr("List"), 1 to tr("Calendar")), if (ui.budgetView == 1) 1 else 0, { ui.budgetView = it })
+        // List (the budget), Chart (spending donut) or Calendar (past and coming money by day, month and year).
+        // List and Chart share the month picker above; Calendar pages on its own.
+        Segmented(listOf(0 to tr("List"), 2 to tr("Chart"), 1 to tr("Calendar")), ui.budgetView, { ui.budgetView = it })
         if (ui.budgetView == 1) {
             MoneyCalendarView(vm, ui, fmt)
+            return@Column
+        }
+        if (ui.budgetView == 2) {
+            SpendingDonut(vm, ui, fmt, month, l)
             return@Column
         }
 
@@ -90,7 +95,22 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Text(if (diff >= 0) tr("Stayed %1\$s under the limit", fmt.small(diff)) else tr("Went %1\$s over the limit", fmt.small(-diff)), color = if (diff >= 0) p.pos else p.over, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(tr("Uses today's limit. Recurring payments: %1\$s · Income: %2\$s", fmt.small(st.billsCents), fmt.small(st.incomeCents)), color = p.muted, fontSize = 12.sp)
             }
-            SpendingDonut(vm, ui, fmt, month, l)
+            Card(padding = 0.dp) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    val spent = st.byCategory.filter { it.spentCents > 0 }.sortedByDescending { it.spentCents }
+                    if (spent.isEmpty()) Text(tr("No spending logged in %1\$s.", monthName(month)), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
+                    spent.forEachIndexed { i, c ->
+                        if (i > 0) Divider()
+                        // Tap: the entries behind this row, for the month shown.
+                        Row(Modifier.fillMaxWidth().tap { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(month), categoryId = c.category.id, from = month.atDay(1), to = month.atEndOfMonth())) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val col = p.cat(c.category.color)
+                            Chip(c.category.icon, col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp, 11.dp)
+                            Text(c.category.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            Text(fmt.small(c.spentCents), style = num(15.sp, FontWeight.SemiBold, p.text))
+                        }
+                    }
+                }
+            }
             return@Column
         }
 
@@ -122,8 +142,6 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Text(limitValue, style = num(14.sp, FontWeight.SemiBold, p.text))
             }
         }
-
-        SpendingDonut(vm, ui, fmt, month, l)
 
         SectionLabel(tr("By category")) { TextButtonSmall(tr("Edit limits")) { ui.page = Page.CATEGORIES } }
         Card(padding = 0.dp) {

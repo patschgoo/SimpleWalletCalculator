@@ -96,6 +96,7 @@ private val FAQ = listOf(
     "How do I add money I received?" to "Tap +, pick “Received”, type the amount and pick the account. For a refund, switch to “Refund” and pick the category: it lowers what you spent there.",
     "How do I change or delete an entry?" to "Tap the entry, change it and save, or tap “Delete”. Right after, “Undo” brings it back.",
     "How do I change my budget?" to "On Budget, tap the pencil on the top card. There you also switch between “Spend up to” and “Keep at least”.",
+    "Where do I see what I spent per category?" to "On Budget, pick “Chart” at the top: a ring of this month’s spending and each category next to the month before. “List” shows your limits, “Calendar” past and coming money by day. Use ‹ › for other months.",
     "I lent someone money. How do I add that?" to "Tap +, pick “Lent” and type the name. It isn't spending: you see it in Money until you get it back.",
     "Where is my data? Who can see it?" to "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”.",
     "What's the difference between planned and recurring?" to "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring & income”.",
