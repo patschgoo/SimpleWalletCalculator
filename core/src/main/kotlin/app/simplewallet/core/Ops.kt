@@ -12,11 +12,32 @@ object Ops {
 
     fun addTx(d: WalletData, t: Tx): Pair<WalletData, Tx> {
         val (id, d2) = d.takeId()
-        val tx = t.copy(id = id)
+        val tx = withFx(d, t.copy(id = id))
         return d2.copy(txs = d2.txs + tx) to tx
     }
 
-    fun updateTx(d: WalletData, t: Tx): WalletData = d.copy(txs = d.txs.map { if (it.id == t.id) t else it })
+    fun updateTx(d: WalletData, t: Tx): WalletData { val tx = withFx(d, t); return d.copy(txs = d.txs.map { if (it.id == tx.id) tx else it }) }
+
+    /**
+     * An entry touching an account kept in another currency gets that currency's amount at the saved rate,
+     * unless it already has one (typed in another currency), so the account's own balance stays exact.
+     */
+    fun withFx(d: WalletData, t: Tx): Tx {
+        val l = Ledger(d)
+        val codes = listOfNotNull(l.curOf(l.account(t.accountId)), if (t.kind == TxKind.MOVE) l.curOf(l.account(t.toAccountId)) else null)
+        if (codes.isEmpty() || t.fx != null) return t
+        val code = codes.first()
+        val r = l.rate(code) ?: return t
+        return t.copy(fx = Fx(code, Math.round(t.amountCents * r), r))
+    }
+
+    /** An entry of [native] cents in [accountId]'s own currency: the main amount is converted, the exact one kept. */
+    fun nativeTx(d: WalletData, kind: TxKind, native: Cents, title: String, accountId: String, date: LocalDate): Tx {
+        val l = Ledger(d)
+        val code = l.curOf(l.account(accountId)) ?: return Tx(0, kind, native, title, accountId, date)
+        val r = l.rate(code) ?: 1.0
+        return Tx(0, kind, Math.round(native / r), title, accountId, date, fx = Fx(code, native, r))
+    }
 
     /** Deletes an entry and undoes what it caused (a lend removes its owed entry, a repayment reopens it). */
     fun deleteTx(d: WalletData, id: Long): WalletData {
@@ -118,24 +139,25 @@ object Ops {
     fun setBalance(d: WalletData, accountId: String, target: Cents, date: LocalDate): WalletData {
         val l = Ledger(d)
         val a = l.account(accountId) ?: return d
-        val current = if (a.kind == AccountKind.DEPOT) l.cashBalance(accountId) else l.balance(accountId)
+        // In the account's own currency, so an account kept in dollars is set to an exact dollar amount.
+        val current = if (a.kind == AccountKind.DEPOT) l.nativeCash(accountId) else l.nativeBalance(accountId)
         val diff = target - current
         if (diff == 0L) return d
-        return addTx(d, Tx(0, TxKind.ADJ, diff, "Balance corrected", accountId, date)).first
+        return addTx(d, nativeTx(d, TxKind.ADJ, diff, "Balance corrected", accountId, date)).first
     }
 
     /** Puts money aside (positive) or takes it out of savings (negative) inside a PART account. */
     fun putAside(d: WalletData, accountId: String, amount: Cents, date: LocalDate): WalletData {
         if (amount == 0L) return d
         val title = if (amount > 0) "Put aside" else "Taken from savings"
-        return addTx(d, Tx(0, TxKind.SAVE, amount, title, accountId, date)).first
+        return addTx(d, nativeTx(d, TxKind.SAVE, amount, title, accountId, date)).first
     }
 
-    /** How much can be put aside / taken out right now. */
+    /** How much can be put aside / taken out right now, in the account's own currency (like [putAside]). */
     fun asideRoom(d: WalletData, accountId: String): Pair<Cents, Cents> {
         val l = Ledger(d)
-        val bal = l.balance(accountId)
-        val saved = max(0, min(l.savedPart(accountId), bal))
+        val bal = l.nativeBalance(accountId)
+        val saved = max(0, min(l.nativeSavedPart(accountId), bal))
         return max(0, bal - saved) to saved
     }
 
@@ -150,7 +172,15 @@ object Ops {
             var guard = 0
             while (!next.isAfter(today) && guard < 1000) {
                 out = if (r.income) bookReceived(out, Tx(0, TxKind.IN, r.amountCents, r.name, r.accountId, next, categoryId = "income", sourceId = r.id), r.saveCents, r.saveTo)
-                else addTx(out, Tx(0, TxKind.BILL, r.amountCents, r.name, r.accountId, next, sourceId = r.id)).first
+                else {
+                    // Billed in another currency: converted at the rate saved when it is booked.
+                    val l = Ledger(out, today)
+                    val code = r.currency?.takeIf { it != out.settings.currency }
+                    val main = l.mainAmount(r)
+                    val fee = if (code != null) l.feeFor(r.accountId, main, code) else 0L
+                    val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it, fee) } }
+                    addTx(out, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, next, sourceId = r.id, fx = fx)).first
+                }
                 next = Recur.after(r, next)
                 guard++
             }
@@ -252,6 +282,21 @@ object Ops {
         return d.copy(accounts = d.accounts.map {
             if (it.id == cardId) it.copy(payDay = day, paidMonth = if (passed) MonthKey.of(today) else null) else it
         })
+    }
+
+    /**
+     * Makes [code] the main currency. Nothing you have is converted, but the saved rates are worked out again
+     * for the new main currency, and the old one becomes one of your other currencies.
+     */
+    fun switchMainCurrency(d: WalletData, code: String): WalletData {
+        val s = d.settings
+        if (code == s.currency || !Currency.known(code)) return d
+        val rates = Currency.rebase(s.rates, s.currency, code)
+        return d.copy(settings = s.copy(
+            currency = code, rates = rates, ratesDate = if (rates.isEmpty()) null else s.ratesDate,
+            currencies = s.currencies - code + s.currency,
+            lastForeign = s.lastForeign?.takeIf { it != code }, tripCurrency = s.tripCurrency?.takeIf { it != code }
+        ))
     }
 
     /** Turns travel mode on or off. Returns the new data and, when turning off, how much of your savings the trip used. */
@@ -366,7 +411,7 @@ object Ops {
         val leftover = max(0, stats.leftCents)
         // Putting aside only means something in an everyday account with a saved part.
         val acct = l.account(d.settings.defaultAccountId)
-        val room = if (d.settings.limitMode == LimitMode.SPEND && acct != null && acct.savings == SavingsMode.PART && acct.kind != AccountKind.DEPOT) asideRoom(d, acct.id).first else 0
+        val room = if (d.settings.limitMode == LimitMode.SPEND && acct != null && l.curOf(acct) == null && acct.savings == SavingsMode.PART && acct.kind != AccountKind.DEPOT) asideRoom(d, acct.id).first else 0
         return WrapUp(prev, stats, leftover, min(leftover, max(0, room)))
     }
 
