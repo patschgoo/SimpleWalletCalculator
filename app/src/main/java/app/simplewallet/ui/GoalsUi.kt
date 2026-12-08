@@ -163,7 +163,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
             val amount = Money.parse(target)
             val ok = name.isNotBlank() && amount != null && amount > 0 && (!linked || acct != null)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (g != null) TextButtonSmall(tr("Delete"), p.over) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id) }; onClose() }
+                if (g != null) TextButtonSmall(tr("Delete"), p.over) { vm.ask(tr("Delete %1\$s?", g.name), tr("Money stays where it is; only the goal goes."), tr("Delete")) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id) }; onClose() } }
                 Box(Modifier.weight(1f))
                 TextButtonSmall(tr("Cancel"), p.muted, onClose)
                 TextButtonSmall(tr("Save"), if (ok) p.acc else p.muted) {

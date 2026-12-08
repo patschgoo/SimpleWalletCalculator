@@ -235,8 +235,10 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(tr("Delete"), Modifier.weight(1f), fg = p.warn) {
-                vm.update(tr("Deleted %1\$s · past payments stay", r.name)) { Ops.deleteRecurring(it, r.id) }
-                ui.recurringOpen = null
+                vm.ask(tr("Delete %1\$s?", r.name), tr("Past payments stay in your history."), tr("Delete")) {
+                    vm.update(tr("Deleted %1\$s · past payments stay", r.name)) { Ops.deleteRecurring(it, r.id) }
+                    ui.recurringOpen = null
+                }
             }
             SoftButton(tr("Edit"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
                 ui.recurringForm = RecurringForm.edit(r); ui.recurringOpen = null

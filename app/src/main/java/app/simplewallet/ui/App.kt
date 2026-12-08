@@ -63,7 +63,7 @@ enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC }
 /** What the entry sheet is doing. */
 sealed class Entry {
     /** [fromPlus]: opened with the + button, so it may start on the type used last. */
-    data class New(val kind: TxKind = TxKind.OUT, val accountId: String? = null, val toAccountId: String? = null, val fromPlus: Boolean = false) : Entry()
+    data class New(val kind: TxKind = TxKind.OUT, val accountId: String? = null, val toAccountId: String? = null, val fromPlus: Boolean = false, /** Reopened from a half-typed draft after Android closed the app. */ val draft: Boolean = false) : Entry()
     data class Edit(val txId: Long) : Entry()
     data class SetBalance(val accountId: String) : Entry()
     data class Aside(val accountId: String, val takeOut: Boolean) : Entry()
@@ -167,7 +167,9 @@ fun WalletApp(vm: WalletViewModel) {
     }
     val scheme = if (dark) darkColorScheme(primary = pal.acc, onPrimary = pal.accInk, surface = pal.surface, background = pal.bg, onSurface = pal.text, surfaceContainerHigh = pal.surface)
     else lightColorScheme(primary = pal.acc, onPrimary = pal.accInk, surface = pal.surface, background = pal.bg, onSurface = pal.text, surfaceContainerHigh = pal.surface)
-    val ui = remember { Ui() }
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    // A half-typed new entry comes back if Android closed the app in the background.
+    val ui = remember { Ui().also { u -> if (EntryDraft.has(appCtx)) u.entry = Entry.New(draft = true) } }
 
     // Plain text defaults: no extra letter spacing or tall line boxes from Material's body style.
     val base = androidx.compose.ui.text.TextStyle(fontFamily = Inter, fontSize = 16.sp, letterSpacing = 0.sp, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
@@ -231,6 +233,15 @@ fun WalletApp(vm: WalletViewModel) {
                 // While a sheet is open, messages show at the top so they don't cover its buttons or the number pad.
                 val sheetOpen = ui.entry != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null
                 ToastBar(vm, top = sheetOpen)
+                vm.confirm?.let { q ->
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { vm.confirm = null },
+                        title = { androidx.compose.material3.Text(q.title) },
+                        text = q.body?.let { b -> { androidx.compose.material3.Text(b) } },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.confirm = null; q.action() }) { androidx.compose.material3.Text(q.yes, color = pal.warn) } },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = { vm.confirm = null }) { androidx.compose.material3.Text(tr("Cancel")) } }
+                    )
+                }
             }
         }
     }

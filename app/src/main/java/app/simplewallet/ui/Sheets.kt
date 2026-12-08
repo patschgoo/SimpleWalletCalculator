@@ -186,8 +186,10 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         }
         if (f.editId != null) {
             SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = P.warn) {
-                vm.update(tr("Deleted %1\$s", f.name)) { if (f.owed) Ops.deleteOwed(it, f.editId) else Ops.deletePlanned(it, f.editId) }
-                ui.itemForm = null
+                vm.ask(tr("Delete %1\$s?", f.name), null, tr("Delete")) {
+                    vm.update(tr("Deleted %1\$s", f.name)) { if (f.owed) Ops.deleteOwed(it, f.editId) else Ops.deletePlanned(it, f.editId) }
+                    ui.itemForm = null
+                }
             }
         }
     }
@@ -280,8 +282,10 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
             ui.stockForm = null
         }
         if (f.id != null) SoftButton(tr("Remove stock"), Modifier.fillMaxWidth(), fg = P.warn) {
-            vm.update(tr("Removed %1\$s", f.name)) { Ops.deleteStock(it, f.accountId, f.id) }
-            ui.stockForm = null
+            vm.ask(tr("Remove %1\$s?", f.name), null, tr("Remove")) {
+                vm.update(tr("Removed %1\$s", f.name)) { Ops.deleteStock(it, f.accountId, f.id) }
+                ui.stockForm = null
+            }
         }
     }
 }
@@ -487,7 +491,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                     vm.update(tr("New entries use %1\$s", a.name)) { it.copy(settings = it.settings.copy(defaultAccountId = a.id)) }; renaming = null
                                 }
                                 if (Ops.canDeleteAccount(d, a.id)) SoftButton(tr("Remove"), Modifier.weight(1f), fg = p.warn) {
-                                    vm.update(tr("Removed %1\$s", a.name)) { Ops.deleteAccount(it, a.id) }; renaming = null
+                                    vm.ask(tr("Remove %1\$s?", a.name), null, tr("Remove")) { vm.update(tr("Removed %1\$s", a.name)) { Ops.deleteAccount(it, a.id) }; renaming = null }
                                 }
                             }
                         }

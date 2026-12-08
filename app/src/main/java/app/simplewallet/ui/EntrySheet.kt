@@ -51,7 +51,32 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** Everything typed into the sheet. Reset each time it opens. */
-private class Form {
+/** The half-typed new entry, kept while the + sheet is open, so it survives Android closing the app. */
+object EntryDraft {
+    private fun prefs(ctx: android.content.Context) = ctx.getSharedPreferences("draft", android.content.Context.MODE_PRIVATE)
+    /** A draft from the last 6 hours. */
+    fun has(ctx: android.content.Context): Boolean = prefs(ctx).getLong("time", 0L).let { it > 0 && System.currentTimeMillis() - it < 6 * 3600_000L }
+    fun clear(ctx: android.content.Context) { prefs(ctx).edit().clear().apply() }
+    internal fun save(ctx: android.content.Context, f: Form) {
+        prefs(ctx).edit().putLong("time", System.currentTimeMillis()).putString("kind", f.kind.name).putString("amount", f.amount).putString("note", f.note)
+            .putString("cat", f.cat).putBoolean("catTouched", f.catTouched).putString("acct", f.acct).putString("to", f.to).putString("date", f.date.toString())
+            .putBoolean("noDate", f.noDate).putString("foreign", f.foreign).putString("rate", f.rate).putBoolean("flip", f.flip).apply()
+    }
+    internal fun apply(ctx: android.content.Context, f: Form, d: app.simplewallet.core.WalletData) {
+        val p = prefs(ctx)
+        p.getString("kind", null)?.let { k -> runCatching { TxKind.valueOf(k) }.getOrNull() }?.let { f.kind = it }
+        f.amount = p.getString("amount", "") ?: ""; f.note = p.getString("note", "") ?: ""
+        p.getString("cat", null)?.takeIf { c -> d.categories.any { it.id == c } }?.let { f.cat = it }
+        f.catTouched = p.getBoolean("catTouched", false)
+        p.getString("acct", null)?.takeIf { a -> d.accounts.any { it.id == a } }?.let { f.acct = it }
+        p.getString("to", null)?.takeIf { a -> d.accounts.any { it.id == a } }?.let { f.to = it }
+        p.getString("date", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let { f.date = it }
+        f.noDate = p.getBoolean("noDate", false)
+        f.foreign = p.getString("foreign", null); f.rate = p.getString("rate", "") ?: ""; f.flip = p.getBoolean("flip", false)
+    }
+}
+
+internal class Form {
     var kind by mutableStateOf(TxKind.OUT)
     var amount by mutableStateOf("")
     var note by mutableStateOf("")
@@ -140,6 +165,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val e = ui.entry
     val f = remember { Form() }
     val d = vm.data
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     // Fill the form whenever a new request opens the sheet.
     LaunchedEffect(e) {
         if (e == null) return@LaunchedEffect
@@ -155,6 +181,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 e.accountId?.let { f.acct = it }
                 e.toAccountId?.let { f.to = it }
                 f.autoCur(d)
+                if (e.draft) EntryDraft.apply(ctx, f, d)
             }
             is Entry.Edit -> {
                 val t = d.txs.firstOrNull { it.id == e.txId }
@@ -185,7 +212,16 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             is Entry.CategoryLimit -> f.kind = TxKind.OUT
         }
     }
-    Sheet(e != null, onClose = { ui.entry = null }, full = true, dim = ui.accountOpen == null && ui.recurringOpen == null) {
+    // Keep the half-typed new entry until it's saved or closed (Android may close the app meanwhile).
+    LaunchedEffect(e, f.amount, f.note, f.kind, f.cat, f.acct, f.to, f.date, f.noDate, f.foreign, f.rate, f.flip) {
+        if (e is Entry.New && ((Money.parse(f.amount) ?: 0L) != 0L || f.note.isNotBlank())) EntryDraft.save(ctx, f) else EntryDraft.clear(ctx)
+    }
+    // Closing a new entry with something typed asks first, so a stray tap doesn't lose it.
+    val close = {
+        if (e is Entry.New && ((Money.parse(f.amount) ?: 0L) != 0L || f.note.isNotBlank())) vm.ask(tr("Discard what you typed?"), null, tr("Discard")) { ui.entry = null }
+        else ui.entry = null
+    }
+    Sheet(e != null, onClose = close, full = true, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (e == null) return@Sheet
         EntryContent(vm, ui, fmt, e, f)
     }
@@ -243,7 +279,10 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         } else {
             Text(title ?: "", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2)
         }
-        IconButtonBox("close", tr("Close")) { ui.entry = null }
+        IconButtonBox("close", tr("Close")) {
+            if (e is Entry.New && ((Money.parse(f.amount) ?: 0L) != 0L || f.note.isNotBlank())) vm.ask(tr("Discard what you typed?"), null, tr("Discard")) { ui.entry = null }
+            else ui.entry = null
+        }
     }
 
     // Everything between the header and the keypad scrolls, so Save never gets pushed off small screens.
@@ -507,8 +546,10 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 ui.entry = null
             }
             SoftButton(tr("Delete"), Modifier.weight(1f), bg = p.surface, fg = p.warn) {
-                vm.update(tr("Deleted")) { Ops.deleteTx(it, editTx.id) }
-                ui.entry = null
+                vm.ask(tr("Delete this entry?"), sysTitle(editTx.title).ifBlank { null }, tr("Delete")) {
+                    vm.update(tr("Deleted")) { Ops.deleteTx(it, editTx.id) }
+                    ui.entry = null
+                }
             }
         }
     }
