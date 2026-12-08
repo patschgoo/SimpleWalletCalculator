@@ -191,6 +191,9 @@ enum class PaidStyle { BRACKETS, TWO_LINES }
 /** How an entry paid in another currency shows in lists: both amounts, or the main one with a small currency badge. */
 enum class FxStyle { BOTH, BADGE }
 
+/** Colour for over budget, and for balances below 0 and card debt (each chosen in Settings). */
+enum class WarnColor { ORANGE, RED, PLUM, PLAIN }
+
 /** App language. */
 enum class Lang { EN, DE }
 /** Colour of money coming in and going out. */
@@ -267,12 +270,19 @@ data class Settings(
     /** Off: backups leave out the history of single entries (privacy), see [Backup]. */
     val backupHistory: Boolean = true,
     /** Other currencies also for recurring payments, money lent and moves (each can be turned off). */
-    val fxRecurring: Boolean = true,
-    val fxLent: Boolean = true,
-    val fxMove: Boolean = true,
+    val fxRecurring: Boolean = false,
+    val fxLent: Boolean = false,
+    val fxMove: Boolean = false,
     /** Travel mode's currency: + opens in it while travel mode is on. Null = none. */
     val tripCurrency: String? = null,
-    val fxStyle: FxStyle = FxStyle.BOTH
+    val fxStyle: FxStyle = FxStyle.BOTH,
+    /** Rates typed by hand: code -> when ("2026-12-08T12:58"). Live rates replace them unless [pinnedRates] keeps them. */
+    val ratesTyped: Map<String, String> = emptyMap(),
+    val pinnedRates: Set<String> = emptySet(),
+    /** Quick buttons next to the main currency in Settings (a list of its own, apart from [currencies] on +). */
+    val quickCurrencies: Set<String> = emptySet(),
+    val overColor: WarnColor = WarnColor.ORANGE,
+    val minusColor: WarnColor = WarnColor.ORANGE
 )
 
 data class WalletData(

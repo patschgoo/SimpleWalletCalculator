@@ -80,6 +80,7 @@ private class Form {
     var bank by mutableStateOf("")
     /** [foreign] was set by the app (account currency or trip currency), not picked by hand. */
     var autoSet by mutableStateOf(false)
+    var rateAsk by mutableStateOf(false)
 }
 
 /** Whether this entry can be typed in another currency (Settings decide which kinds). */
@@ -338,7 +339,10 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             }
             val (_, fxNow) = f.convert(e, d)
             val typed = Money.parse(f.amount)
-            Text(
+            // No rate yet: say so plainly; saving waits until there is one (or the bank amount).
+            if (f.effRate() == null && f.bankCents() == null) NoRateNote(vm, code) { f.rateAsk = true }
+            if (f.rateAsk) RateDialog(vm, code) { r -> f.rateAsk = false; r?.let { f.rate = rateText(if (f.flip) 1.0 / it else it) } }
+            if (f.effRate() != null || f.bankCents() != null) Text(
                 when {
                     f.bankCents() != null && fxNow != null && typed != null -> tr("Rate worked out: %1\$s = %2\$s · booked %3\$s", Money.withSymbol("1"), rateText(fxNow.rate) + "\u00A0" + foreignCur.symbol, Money.format(amt ?: 0))
                     amt != null && amt != 0L -> tr("≈ %1\$s, booked in %2\$s", Money.format(amt), main.code) +
@@ -538,6 +542,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         e is Entry.Goal -> if (amt != null && amt > 0) tr("Set goal to %1\$s", Money.format(amt)) else tr("No goal")
         e is Entry.CategoryLimit -> if (amt != null && amt > 0) tr("Set limit to %1\$s", Money.format(amt)) else tr("No limit")
         e is Entry.Edit && amt != null && amt != 0L -> tr("Save changes")
+        amt == null && foreignCur != null && (Money.parse(f.amount) ?: 0L) != 0L -> tr("Needs a rate first")
         amt == null || amt <= 0 -> tr("Enter an amount")
         f.kind == TxKind.LEND -> if (f.note.isBlank()) tr("Type who you lent it to") else tr("Lend %1\$s", Money.format(amt))
         f.kind == TxKind.MOVE -> if (f.acct == f.to) tr("Pick two different accounts") else tr("Move %1\$s", Money.format(amt))
@@ -593,7 +598,11 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
             // don't keep them, so there the original amount goes into the name.
             val title = f.note.trim().let { t -> if (laterNoDate && fc != null && typed != null) (if (t.isEmpty()) "" else "$t ") + "(" + Money.format(typed, c = fc) + ")" else t }
             // A typed rate is remembered; one worked out from the bank amount includes fees, so it isn't.
-            if (fc != null && f.bankCents() == null) f.effRate()?.let { r -> vm.remember { it.copy(settings = it.settings.copy(rates = it.settings.rates + (fc.code to r), lastForeign = if (f.autoSet) it.settings.lastForeign else fc.code)) } }
+            if (fc != null && f.bankCents() == null) f.effRate()?.let { r -> vm.remember { d0 ->
+                val changed = d0.settings.rates[fc.code]?.let { kotlin.math.abs(it - r) > 1e-9 } != false
+                val d1 = if (changed) Ops.setRate(d0, fc.code, r, vm.nowText()) else d0
+                d1.copy(settings = d1.settings.copy(lastForeign = if (f.autoSet) d1.settings.lastForeign else fc.code))
+            } }
             when {
                 e is Entry.New && f.kind == TxKind.LEND ->
                     vm.update(tr("Lent %1\$s to %2\$s · added to money owed to you", Money.format(amt), title)) { Ops.lend(it, title, amt, f.acct, f.date, fx) }

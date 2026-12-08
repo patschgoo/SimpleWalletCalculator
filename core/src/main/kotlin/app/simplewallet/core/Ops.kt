@@ -299,6 +299,28 @@ object Ops {
         ))
     }
 
+    /** A rate typed by hand ("1 main = [rate] of [code]"), noted as typed; [pin] keeps it from live rates. */
+    fun setRate(d: WalletData, code: String, rate: Double, now: String, pin: Boolean? = null): WalletData {
+        if (!(rate > 0) || !rate.isFinite()) return d
+        val s = d.settings
+        val pinned = when (pin) { true -> s.pinnedRates + code; false -> s.pinnedRates - code; null -> s.pinnedRates }
+        return d.copy(settings = s.copy(rates = s.rates + (code to rate), ratesTyped = s.ratesTyped + (code to now), pinnedRates = pinned))
+    }
+
+    /** Fetched rates replace the saved ones, except rates you pinned; a replaced rate is no longer "typed by you". */
+    fun applyFetched(d: WalletData, got: Map<String, Double>, day: String, now: String): WalletData {
+        val s = d.settings
+        val use = got.filterKeys { it !in s.pinnedRates && it != s.currency }
+        return d.copy(settings = s.copy(rates = s.rates + use, ratesTyped = s.ratesTyped - use.keys, ratesDate = day, ratesFetched = now))
+    }
+
+    /** Other currencies in use (picked on +, accounts, recurring payments, trip) that have no rate yet. */
+    fun missingRates(d: WalletData): List<String> {
+        val s = d.settings
+        return ((if (s.multiCurrency) s.currencies else emptySet()) + d.accounts.mapNotNull { it.currency } + d.recurring.mapNotNull { it.currency } + listOfNotNull(s.tripCurrency))
+            .filter { it != s.currency && s.rates[it]?.let { r -> r > 0 && r.isFinite() } != true }.distinct().sorted()
+    }
+
     /** Turns travel mode on or off. Returns the new data and, when turning off, how much of your savings the trip used. */
     fun setTravel(d: WalletData, on: Boolean, today: LocalDate = LocalDate.now(), budget: Cents = d.settings.travelBudgetCents): Pair<WalletData, Cents> {
         val savings = Ledger(d).savingsTotal

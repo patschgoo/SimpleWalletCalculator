@@ -58,7 +58,7 @@ import app.simplewallet.core.TxKind
 import java.time.YearMonth
 
 enum class Tab { HOME, BUDGET, MONEY, SETTINGS }
-enum class Page { RECURRING, CATEGORIES, ACCOUNTS }
+enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES }
 
 /** What the entry sheet is doing. */
 sealed class Entry {
@@ -122,7 +122,7 @@ fun WalletApp(vm: WalletViewModel) {
     if (Tr.lang != d.settings.language) Tr.lang = d.settings.language
     val systemDark = isSystemInDarkTheme()
     val dark = when (d.settings.theme) { ThemeMode.SYSTEM -> systemDark; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
-    val pal = palette(dark, d.settings.accent).withMoney(d.settings.inColor, d.settings.outColor)
+    val pal = palette(dark, d.settings.accent).withMoney(d.settings.inColor, d.settings.outColor).withWarn(d.settings.overColor, d.settings.minusColor)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -168,6 +168,7 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.RECURRING -> RecurringScreen(vm, ui, fmt)
                             Page.CATEGORIES -> CategoriesScreen(vm, ui, fmt)
                             Page.ACCOUNTS -> AccountsScreen(vm, ui, fmt)
+                            Page.RATES -> RatesScreen(vm, ui)
                             null -> when (ui.tab) {
                                 Tab.HOME -> HomeScreen(vm, ui, fmt)
                                 Tab.BUDGET -> BudgetScreen(vm, ui, fmt)

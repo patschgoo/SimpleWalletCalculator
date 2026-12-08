@@ -284,9 +284,10 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             val typed = Money.parse(f.amount)
             val r = d.settings.rates[fcur]
             Text(
-                if (typed != null && r != null) tr("≈ %1\$s now · converted at the rate of the day it's paid", Money.format(Math.round(typed / r))) else tr("Needs a rate for %1\$s", fcur),
+                if (typed != null && r != null) tr("≈ %1\$s now · converted at the rate of the day it's paid", Money.format(Math.round(typed / r))) else "",
                 color = p.muted, fontSize = 12.sp
             )
+            if (r == null) NoRateNote(vm, fcur) { rateFor = fcur }
         }
         if (!f.oneTime) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -331,7 +332,8 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         // Income can stay unnamed: it becomes Income 1, Income 2…
         val autoIncome = tr("Income %1\$s", d.recurring.count { it.income && it.id != f.editId } + 1)
         val nm = f.name.trim().ifBlank { if (f.income) autoIncome else "" }
-        val ok = nm.isNotBlank() && amt != null && amt > 0
+        // Billed in another currency: needs a rate first.
+        val ok = nm.isNotBlank() && amt != null && amt > 0 && (f.currency == null || f.currency == Money.currency.code || f.income || f.oneTime || d.settings.rates[f.currency] != null)
         BigButton(if (f.editId != null) tr("Save") else if (f.oneTime) tr("Add planned payment") else if (f.income) tr("Add recurring income") else tr("Add recurring payment"), ok) {
             val cents = amt ?: return@BigButton
             val saveCents = if (f.income) (Money.parse(f.save) ?: 0L).coerceIn(0, cents) else 0L

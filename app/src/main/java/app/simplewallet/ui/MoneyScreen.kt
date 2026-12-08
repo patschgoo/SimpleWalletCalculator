@@ -120,7 +120,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 if (a.locked && a.kind != AccountKind.CARD && !d.settings.travelMode) LineIcon("lock", p.muted, 13.dp)
-                                Text(fmt.acctShown(l, a), style = num(16.sp, FontWeight.SemiBold, if (bal < 0) p.warn else p.text), maxLines = 1, softWrap = false)
+                                Text(fmt.acctShown(l, a), style = num(16.sp, FontWeight.SemiBold, if (bal < 0) p.minus else p.text), maxLines = 1, softWrap = false)
                             }
                             Text(accountSub(l, a.id, fmt), color = p.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
                         }

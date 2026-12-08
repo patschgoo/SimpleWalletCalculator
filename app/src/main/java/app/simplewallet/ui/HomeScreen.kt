@@ -104,6 +104,14 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
         if (wrap != null) block { WrapUpCard(vm, wrap, fmt) }
+        // A currency in use without a rate is counted 1:1 until one is set: say so.
+        val missing = Ops.missingRates(d)
+        if (missing.isNotEmpty()) block {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.warnSoft).tap { ui.page = Page.RATES }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("⚠ " + (if (missing.size == 1) tr("No rate for %1\$s yet", curLabel(missing[0])) else tr("%1\$s currencies have no rate", missing.size)), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(tr("Set rates"), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         block { HeroCard(vm, ui, fmt) }
         if (s.homeShows != HomeShows.TOTAL) {
             val accts = d.accounts.filter { it.showOnHome }
@@ -117,7 +125,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Gap(10.dp)
                             Text(a.name, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val amt = fmt.acctShown(l, a)
-                            Text(amt, style = num(fitSize(amt, 18.sp, 10), FontWeight.SemiBold, if (bal < 0) p.warn else p.text), maxLines = 1, softWrap = false)
+                            Text(amt, style = num(fitSize(amt, 18.sp, 10), FontWeight.SemiBold, if (bal < 0) p.minus else p.text), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -255,7 +263,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     Card(onClick = { ui.go(Tab.BUDGET) }, padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (trip) (if (over) tr("Over trip budget") else tr("Left of trip budget")) else if (travel) tr("Travel mode") else if (over) tr("Over budget in %1\$s", monthName(month)) else tr("Left to spend in %1\$s", monthName(month)),
-                color = if (over) p.warn else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (travel) Box(Modifier.touch48().heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap {
                 val spent = Ledger(vm.data, today).tripSpent
                 val (next, used) = Ops.setTravel(vm.data, false, today)
@@ -266,7 +274,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         Gap(4.dp)
         FlowRow(verticalArrangement = Arrangement.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text((if (over) "−" else "") + big.removePrefix("−"), style = num(size, FontWeight.SemiBold, if (over) p.warn else p.text), maxLines = 1,
+            Text((if (over) "−" else "") + big.removePrefix("−"), style = num(size, FontWeight.SemiBold, if (over) p.over else p.text), maxLines = 1,
                 modifier = Modifier.alignByBaseline())
             if (limitSet) Text(tr("of %1\$s", fmt.plain(base)), style = num(15.sp, FontWeight.Normal, p.muted), modifier = Modifier.alignByBaseline())
         }
@@ -276,7 +284,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Gap(14.dp)
         BoxWithConstraints(Modifier.fillMaxWidth().height(16.dp)) {
             val track = Modifier.align(Alignment.Center).fillMaxWidth().height(10.dp).clip(CircleShape)
-            if (over) Box(track.border(2.dp, p.warn, CircleShape))
+            if (over) Box(track.border(2.dp, p.over, CircleShape))
             else Box(track.background(p.track)) {
                 if (bar > 0f) Box(Modifier.fillMaxWidth(bar).height(10.dp).clip(CircleShape).background(if (travel) TRAVEL else p.acc))
             }
