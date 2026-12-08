@@ -43,6 +43,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private var toastJob: Job? = null
 
+    /** "Check for updates" in Settings › About; only runs when tapped. */
+    val updater = Updater(app, viewModelScope)
+
     init {
         refreshDay()
     }

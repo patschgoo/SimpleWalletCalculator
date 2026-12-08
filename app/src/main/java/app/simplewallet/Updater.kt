@@ -1,0 +1,171 @@
+package app.simplewallet
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Where the "Check for updates" row in Settings › About stands. */
+sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object Checking : UpdateState
+    data object UpToDate : UpdateState
+    data class Available(val version: String, val url: String, val size: Long) : UpdateState
+    data class Downloading(val version: String, val done: Long, val total: Long) : UpdateState
+    data class Ready(val version: String, val file: File) : UpdateState
+    /** Android needs "Install unknown apps" allowed for SimpleWallet first. */
+    data class NeedsPermission(val version: String, val file: File) : UpdateState
+    data class Failed(val download: Boolean) : UpdateState
+}
+
+/**
+ * Asks GitHub for the newest release ("latest") only when you tap Check, downloads the APK into the
+ * app's cache and hands it to Android's installer. Nothing about your money is sent.
+ */
+class Updater(private val app: Context, private val scope: CoroutineScope) {
+    var state: UpdateState by mutableStateOf(UpdateState.Idle)
+        private set
+    private var job: Job? = null
+
+    val installed: String get() = try { app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+
+    fun check() {
+        if (state is UpdateState.Checking || state is UpdateState.Downloading) return
+        state = UpdateState.Checking
+        job = scope.launch {
+            val found = withContext(Dispatchers.IO) { latest() }
+            state = when {
+                found == null -> UpdateState.Failed(download = false)
+                newer(found.first, installed) -> UpdateState.Available(found.first, found.second, found.third)
+                else -> UpdateState.UpToDate
+            }
+        }
+    }
+
+    fun download(onReady: () -> Unit) {
+        val a = state as? UpdateState.Available ?: return
+        state = UpdateState.Downloading(a.version, 0, a.size)
+        job = scope.launch {
+            val f = withContext(Dispatchers.IO) { fetch(a) }
+            if (!isActive) return@launch
+            if (f == null) state = UpdateState.Failed(download = true)
+            else { state = UpdateState.Ready(a.version, f); onReady() }
+        }
+    }
+
+    fun cancel() {
+        job?.cancel()
+        state = UpdateState.Idle
+        check()
+    }
+
+    /** Opens Android's "Install?" box, or first its "Install unknown apps" switch for SimpleWallet. */
+    fun install(ctx: Context) {
+        val (version, file) = when (val s = state) {
+            is UpdateState.Ready -> s.version to s.file
+            is UpdateState.NeedsPermission -> s.version to s.file
+            else -> return
+        }
+        if (!file.exists()) { state = UpdateState.Idle; check(); return }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
+            state = UpdateState.NeedsPermission(version, file)
+            ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName)))
+            return
+        }
+        state = UpdateState.Ready(version, file)
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { ctx.startActivity(i) } catch (e: Exception) { state = UpdateState.Failed(download = true) }
+    }
+
+    /** Newest release: version, APK link and size. Null when offline or GitHub doesn't answer. */
+    private fun latest(): Triple<String, String, Long>? = try {
+        val c = URL(RELEASE_API).openConnection() as HttpURLConnection
+        c.connectTimeout = 10000; c.readTimeout = 10000
+        c.setRequestProperty("Accept", "application/vnd.github+json")
+        c.setRequestProperty("User-Agent", "SimpleWallet")
+        try {
+            if (c.responseCode != 200) null
+            else {
+                val assets = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getJSONArray("assets")
+                (0 until assets.length()).map { assets.getJSONObject(it) }
+                    .mapNotNull { a -> APK.find(a.optString("name"))?.let { m -> Triple(m.groupValues[1], a.optString("browser_download_url"), a.optLong("size")) } }
+                    .filter { it.second.startsWith("https://") }
+                    .maxWithOrNull { x, y -> if (newer(x.first, y.first)) 1 else if (newer(y.first, x.first)) -1 else 0 }
+            }
+        } finally { c.disconnect() }
+    } catch (e: Exception) { null }
+
+    private fun fetch(a: UpdateState.Available): File? {
+        val dir = File(app.cacheDir, "updates").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val out = File(dir, "SimpleWallet-${a.version}.apk")
+        return try {
+            var url = URL(a.url)
+            var c: HttpURLConnection
+            var hops = 0
+            // GitHub sends the file from another host; follow the redirect (https only).
+            while (true) {
+                c = url.openConnection() as HttpURLConnection
+                c.connectTimeout = 15000; c.readTimeout = 30000; c.instanceFollowRedirects = false
+                c.setRequestProperty("User-Agent", "SimpleWallet")
+                val code = c.responseCode
+                if (code in 300..399 && hops++ < 5) {
+                    val next = URL(url, c.getHeaderField("Location") ?: return null.also { c.disconnect() })
+                    c.disconnect()
+                    if (next.protocol != "https") return null
+                    url = next; continue
+                }
+                if (code != 200) { c.disconnect(); return null }
+                break
+            }
+            val total = c.contentLengthLong.takeIf { it > 0 } ?: a.size
+            try {
+                c.inputStream.use { input ->
+                    out.outputStream().use { o ->
+                        val buf = ByteArray(64 * 1024)
+                        var done = 0L
+                        var shown = 0L
+                        while (true) {
+                            if (job?.isActive == false) return null
+                            val n = input.read(buf); if (n < 0) break
+                            o.write(buf, 0, n); done += n
+                            if (done - shown > 128 * 1024 && job?.isActive != false) { shown = done; state = UpdateState.Downloading(a.version, done, total) }
+                        }
+                    }
+                }
+            } finally { c.disconnect() }
+            if (a.size > 0 && out.length() != a.size) { out.delete(); null } else out
+        } catch (e: Exception) { out.delete(); null }
+    }
+
+    companion object {
+        private const val RELEASE_API = "https://api.github.com/repos/patschgoo/SimpleWalletCalculator/releases/tags/latest"
+        private val APK = Regex("""^SimpleWallet-(\d+(?:\.\d+)*)\.apk$""")
+
+        /** True when version [a] is higher than [b], e.g. 1.0.110 > 1.0.109. */
+        fun newer(a: String, b: String): Boolean {
+            val x = a.split('.').map { it.toIntOrNull() ?: 0 }
+            val y = b.split('.').map { it.toIntOrNull() ?: 0 }
+            for (i in 0 until maxOf(x.size, y.size)) {
+                val d = (x.getOrNull(i) ?: 0) - (y.getOrNull(i) ?: 0)
+                if (d != 0) return d > 0
+            }
+            return false
+        }
+    }
+}
