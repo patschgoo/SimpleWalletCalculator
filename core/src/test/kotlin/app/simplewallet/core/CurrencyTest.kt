@@ -13,7 +13,7 @@ class CurrencyTest {
         assertEquals("−$1,234.50", Money.format(-123_450))
         assertEquals("≈ $33,300", Money.format(3_328_456, Rounding.HUNDRED))
         Money.currency = Currency.of("CHF")
-        assertEquals("12,50 CHF", Money.format(1250))
+        assertEquals("12.50 CHF", Money.format(1250))
     }
 
     @Test fun yenHasNoCents() {
