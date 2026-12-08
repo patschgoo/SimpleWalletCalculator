@@ -68,7 +68,8 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     var saved by remember(a.id, a.cashSaved) { mutableStateOf(a.cashSaved) }
     val both = a.savings == SavingsMode.PART
     var pocketSaved by remember(a.id, a.savings) { mutableStateOf(a.savings == SavingsMode.WHOLE) }
-    var coins by remember(a.id) { mutableStateOf(false) }
+    var coinsView by rememberView(vm, app.simplewallet.core.Views.CASH, a.id)
+    val coins = coinsView == 1
     var moving by remember(a.id) { mutableStateOf(false) }
     var toSaved by remember(a.id) { mutableStateOf(true) }
     var picked by remember(a.id) { mutableStateOf(mapOf<Int, Int>()) }
@@ -128,7 +129,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (pocketSaved) tr("Count: saved") else tr("Count: to spend"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Box(Modifier.widthIn(max = 170.dp)) { Segmented(listOf(false to tr("Bills"), true to tr("Coins")), coins, { coins = it }) }
+            Box(Modifier.widthIn(max = 170.dp)) { Segmented(listOf(false to tr("Bills"), true to tr("Coins")), coins, { coinsView = if (it) 1 else 0 }) }
         }
         val list = if (coins) cc.coins else cc.bills
         Card(padding = 0.dp) {

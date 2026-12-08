@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import app.simplewallet.WalletViewModel
+import app.simplewallet.core.ViewPrefs
+import app.simplewallet.core.Views
 import app.simplewallet.core.Cents
 import app.simplewallet.core.Money
 import app.simplewallet.core.Settings
@@ -73,10 +75,23 @@ sealed class Entry {
     data class PayCard(val cardId: String) : Entry()
 }
 
-/** Screen state that is not saved. */
+/**
+ * Screen state that is not saved, except the switchable views (tab, Budget view, calendar mode): those start
+ * how you left them or from their defaults, as Settings › Screens says (see [Views]).
+ */
 @Stable
-class Ui {
-    var tab by mutableStateOf(Tab.HOME)
+class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs: () -> ViewPrefs = { ViewPrefs() }) {
+    private fun start(id: String) = Views.start(prefs(), id, mem?.get(id))
+
+    private var tabState by mutableStateOf(Tab.entries.getOrElse(start(Views.TAB)) { Tab.HOME })
+    var tab: Tab
+        get() = tabState
+        set(v) {
+            val from = tabState
+            tabState = v
+            mem?.set(Views.TAB, v.ordinal)
+            if (from == Tab.BUDGET && v != Tab.BUDGET) leftBudget()
+        }
     var page by mutableStateOf<Page?>(null)
     var entry by mutableStateOf<Entry?>(null)
     /** What the entries page shows (an account, a category in a month, or a day). */
@@ -90,22 +105,45 @@ class Ui {
     var stockForm by mutableStateOf<StockForm?>(null)
     /** One month for the whole Budget tab: the list, the donut and the calendar all follow it. */
     var budgetMonth by mutableStateOf<YearMonth?>(null)
-    // Budget tab: List or Calendar, and where the calendar stands.
-    var budgetView by mutableStateOf(0)
-    var calMode by mutableStateOf(1)
+    // Budget tab: List, Chart or Calendar, and where the calendar stands.
+    private var budgetViewState by mutableStateOf(start(Views.BUDGET))
+    var budgetView: Int
+        get() = budgetViewState
+        set(v) { budgetViewState = v; mem?.set(Views.BUDGET, v) }
+    private var calModeState by mutableStateOf(start(Views.CAL))
+    var calMode: Int
+        get() = calModeState
+        set(v) { calModeState = v; mem?.set(Views.CAL, v) }
     var calMonth: YearMonth?
         get() = budgetMonth
         set(v) { budgetMonth = v }
     var calDay by mutableStateOf<java.time.LocalDate?>(null)
     var calPicked by mutableStateOf<java.time.LocalDate?>(null)
     var calYear by mutableStateOf<Int?>(null)
-    var calYearChart by mutableStateOf(false)
+    // Year view Tiles or Chart goes with "Calendar shows".
+    private var calYearChartState by mutableStateOf(Views.remembers(prefs(), Views.CAL) && mem?.get(YEAR_CHART) == 1)
+    var calYearChart: Boolean
+        get() = calYearChartState
+        set(v) { calYearChartState = v; mem?.set(YEAR_CHART, if (v) 1 else 0) }
     var showAllRecent by mutableStateOf(false)
     var query by mutableStateOf("")
     var showHidden by mutableStateOf(false)
     var owedPeek by mutableStateOf(false)
 
     fun go(t: Tab) { tab = t; page = null }
+
+    /**
+     * Leaving the Budget tab: it comes back on this month, and with Start fresh the views go back to their
+     * defaults (except ones set to always remember).
+     */
+    private fun leftBudget() {
+        budgetMonth = null; calDay = null; calPicked = null; calYear = null
+        val p = prefs()
+        if (!Views.remembers(p, Views.BUDGET)) budgetViewState = Views.default(p, Views.BUDGET)
+        if (!Views.remembers(p, Views.CAL)) { calModeState = Views.default(p, Views.CAL); calYearChartState = false }
+    }
+
+    private companion object { const val YEAR_CHART = "calYearChart" }
 }
 
 /** With "Hide amounts" on, every amount in [text] becomes •••• € (or $••••, in the chosen currency). */
@@ -177,7 +215,7 @@ fun WalletApp(vm: WalletViewModel) {
     else lightColorScheme(primary = pal.acc, onPrimary = pal.accInk, surface = pal.surface, background = pal.bg, onSurface = pal.text, surfaceContainerHigh = pal.surface)
     val appCtx = androidx.compose.ui.platform.LocalContext.current
     // A half-typed new entry comes back if Android closed the app in the background.
-    val ui = remember { Ui().also { u -> if (EntryDraft.has(appCtx)) u.entry = Entry.New(draft = true) } }
+    val ui = remember { Ui(vm.views) { vm.data.settings.views }.also { u -> if (EntryDraft.has(appCtx)) u.entry = Entry.New(draft = true) } }
 
     // Plain text defaults: no extra letter spacing or tall line boxes from Material's body style.
     val base = androidx.compose.ui.text.TextStyle(fontFamily = Inter, fontSize = 16.sp, letterSpacing = 0.sp, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)

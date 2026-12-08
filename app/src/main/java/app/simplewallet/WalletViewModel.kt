@@ -65,6 +65,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     val updater = Updater(app, viewModelScope)
     /** App lock (off by default); see Settings › Privacy. */
     val lock = AppLock(app)
+    /** How the switchable views were last left; see Settings › Screens. */
+    val views = ViewMemory(app)
 
     init {
         refreshDay()

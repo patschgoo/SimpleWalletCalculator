@@ -193,9 +193,9 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         if (accentPick) AccentPicker(s.accentHue, s.accentBright, onUse = { h, b -> set { it.copy(accent = "custom", accentHue = h, accentBright = b) } }, onClose = { accentPick = false })
 
-        // The rest sits in sections that start closed each time you open Settings.
-        var openSecs by remember { mutableStateOf(setOf<String>()) }
-        fun flip(id: String) { openSecs = if (id in openSecs) openSecs - id else openSecs + id }
+        // The rest sits in sections that start closed (or open, or how you left them: Settings › Screens).
+        var openSecs by remember { mutableStateOf(startOpenSections(vm, ALL_SECTIONS)) }
+        fun flip(id: String) { openSecs = if (id in openSecs) openSecs - id else openSecs + id; vm.views.setSet(OPEN_SECTIONS, openSecs) }
 
         val othersOn = s.currencies.count { it != s.currency }
         val missingNow = if (s.multiCurrency || d.accounts.any { it.currency != null } || d.recurring.any { it.currency != null }) Ops.missingRates(d) else emptyList()
@@ -379,6 +379,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(4.dp)
                 val hiddenCount = d.hidden.size
                 ToggleRow(tr("Show hidden items"), if (hiddenCount == 0) tr("Nothing is hidden. Hide single entries, planned payments or people from their row.") else tr("%1\$s hidden. They always count in your totals.", hiddenCount), ui.showHidden, { ui.showHidden = !ui.showHidden })
+        }
+
+        FoldSection("scr" in openSecs, { flip("scr") }, "grid", tr("Screens"), screensSummary(s.views)) {
+            ScreensSettings(s.views) { v -> set { it.copy(views = v) } }
         }
 
         FoldSection("add" in openSecs, { flip("add") }, "plus", tr("Adding entries"), listOf(
@@ -652,6 +656,9 @@ private fun FoldSection(open: Boolean, onToggle: () -> Unit, icon: String, title
         }
     }
 }
+
+/** Every fold section of Settings, for "All open". */
+private val ALL_SECTIONS = setOf("cur", "col", "home", "scr", "add", "lock", "rem", "bak", "abt")
 
 private fun inName(v: InColor): String = when (v) { InColor.PLAIN -> tr("Plain"); InColor.BLUE -> tr("Blue"); InColor.GREEN -> tr("Green") }
 private fun outName(v: OutColor): String = when (v) { OutColor.PLAIN -> tr("Plain"); OutColor.GREY -> tr("Grey"); OutColor.RED -> tr("Red") }

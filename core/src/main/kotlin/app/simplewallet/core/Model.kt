@@ -254,6 +254,8 @@ data class Settings(
     val plusFollowsPage: Boolean = true,
     /** Recurring payments and income are listed in the Budget tab instead of on their own page. */
     val recurringInBudget: Boolean = false,
+    /** Settings › Screens: remember how you left each view, or start fresh from defaults (see [Views]). */
+    val views: ViewPrefs = ViewPrefs(),
     val lastKind: TxKind = TxKind.OUT,
     /** Account used by default for new entries. */
     val defaultAccountId: String = "k1",
