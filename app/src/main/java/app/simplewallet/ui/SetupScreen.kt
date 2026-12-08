@@ -82,6 +82,8 @@ fun SetupScreen(vm: WalletViewModel) {
     var amount by rememberSaveable { mutableStateOf("") }
 
     if (step == 1) BackHandler { step = 0 }
+    // Nothing is in the app yet, so a backup is restored straight away without asking.
+    val restore = rememberBackupPicker(vm) { if (!vm.importText(it, fromSetup = true)) vm.showToast("That file isn't a SimpleWallet backup") }
 
     val balances = rows.map { it.cents() }
     val names = rows.map { it.finalName(rows) }
@@ -101,6 +103,19 @@ fun SetupScreen(vm: WalletViewModel) {
             if (step == 0) {
                 Text("Which accounts do you have?", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
                 Text("Add each bank account, your cash, your depot and credit cards if you have them. Type what is on them right now. You can change all of this later.", color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
+
+                Card(onClick = restore) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(p.accSoft), contentAlignment = Alignment.Center) {
+                            LineIcon("down", p.acc, 20.dp)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Restore from a backup", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Used SimpleWallet before? Load your backup file and skip setup.", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+                        }
+                        LineIcon("chevron", p.muted, 18.dp)
+                    }
+                }
 
                 Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
