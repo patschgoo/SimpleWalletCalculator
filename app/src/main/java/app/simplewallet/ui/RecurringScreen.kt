@@ -77,8 +77,10 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val d = vm.data
     val l = vm.ledger
-    var yearly by remember { mutableStateOf(false) }
-    var byPrice by remember { mutableStateOf(false) }
+    var totalView by rememberView(vm, app.simplewallet.core.Views.REC_TOTAL)
+    var sortView by rememberView(vm, app.simplewallet.core.Views.REC_SORT)
+    val yearly = totalView == 1
+    val byPrice = sortView == 1
     val list = if (byPrice) d.recurring.sortedByDescending { l.perMonth(it) } else d.recurring.sortedBy { it.nextDate }
     run {
         val perMonth = l.recurringPerMonth
@@ -89,7 +91,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         when (d.settings.recurringTotalStyle) {
             RecurringTotalStyle.TILES -> Card {
                 // The switch has its own row, so the total gets the full width and never wraps.
-                Segmented(listOf(false to tr("Month"), true to tr("Year")), yearly, { yearly = it })
+                Segmented(listOf(false to tr("Month"), true to tr("Year")), yearly, { totalView = if (it) 1 else 0 })
                 Gap(12.dp)
                 Text(if (yearly) tr("Per year") else tr("Per month"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 val total = fmt.small(if (yearly) perMonth * 12 else perMonth)
@@ -102,7 +104,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             RecurringTotalStyle.SPLIT -> Card(padding = 18.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (yearly) tr("Per year") else tr("Per month"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Box(Modifier.width(150.dp)) { Segmented(listOf(false to tr("Month"), true to tr("Year")), yearly, { yearly = it }) }
+                    Box(Modifier.width(150.dp)) { Segmented(listOf(false to tr("Month"), true to tr("Year")), yearly, { totalView = if (it) 1 else 0 }) }
                 }
                 val total = fmt.small(if (yearly) perMonth * 12 else perMonth)
                 Text(total, style = num(fitSize(total, 40.sp, 11), FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
@@ -153,8 +155,8 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         if (d.recurring.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(tr("Sort"), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp))
-            Pill(tr("Next payment"), !byPrice) { byPrice = false }
-            Pill(tr("Price"), byPrice) { byPrice = true }
+            Pill(tr("Next payment"), !byPrice) { sortView = 0 }
+            Pill(tr("Price"), byPrice) { sortView = 1 }
         }
         list.forEach { r ->
             val c = Color(r.color)

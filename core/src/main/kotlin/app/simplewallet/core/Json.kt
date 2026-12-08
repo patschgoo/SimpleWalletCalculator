@@ -57,7 +57,8 @@ object WalletJson {
             .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("showOwed", s.showOwed)
             .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents)
             .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
-            .put("plusRemembers2", s.plusRemembers).put("plusFollowsPage", s.plusFollowsPage).put("recurringInBudget", s.recurringInBudget).put("lastKind", s.lastKind.name)
+            .put("plusRemembers2", s.plusRemembers).put("plusFollowsPage", s.plusFollowsPage).put("recurringInBudget", s.recurringInBudget)
+            .put("views", JSONObject().put("remember", s.views.remember).put("pins", JSONArray(s.views.pins.sorted())).put("defaults", JSONObject(s.views.defaults))).put("lastKind", s.lastKind.name)
             .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("tripBudget", s.travelBudgetCents).put("tripBudgetOn", s.tripBudgetOn).putOpt("tripStart", s.travelStartDate?.toString()).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
             .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId)
             .put("comingStyle", s.comingStyle.name).put("recTotal", s.recurringTotalStyle.name).put("moneySummary", s.moneySummaryStyle.name)
@@ -177,6 +178,11 @@ object WalletJson {
             // A new key: the first version of this switch was on by default, now it starts off.
             plusRemembers = so.optBoolean("plusRemembers2", false),
             plusFollowsPage = so.optBoolean("plusFollowsPage", true), recurringInBudget = so.optBoolean("recurringInBudget", false),
+            views = so.optJSONObject("views")?.let { v -> ViewPrefs(
+                remember = v.optBoolean("remember", false),
+                pins = v.optJSONArray("pins")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { k -> k in Views.ALL } }.toSet() } ?: emptySet(),
+                defaults = v.optJSONObject("defaults")?.let { o -> o.keys().asSequence().filter { it in Views.ALL }.mapNotNull { k -> o.optInt(k, -1).takeIf { it in Views.defaultChoices(k) }?.let { k to it } }.toMap() } ?: emptyMap(),
+            ) } ?: ViewPrefs(),
             lastKind = enumOr<TxKind>(so.str("lastKind"), TxKind.OUT).takeIf { it in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE, TxKind.LEND) } ?: TxKind.OUT,
             comingStyle = enumOr(so.str("comingStyle"), def.comingStyle), recurringTotalStyle = enumOr(so.str("recTotal"), def.recurringTotalStyle),
             moneySummaryStyle = enumOr(so.str("moneySummary"), def.moneySummaryStyle), moneyListStyle = enumOr(so.str("moneyList"), def.moneyListStyle),
