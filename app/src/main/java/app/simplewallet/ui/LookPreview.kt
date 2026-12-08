@@ -200,3 +200,28 @@ fun ColumnScope.DrawFxStyle(v: FxStyle) {
         }
     }
 }
+
+@Composable
+fun ColumnScope.DrawCalcTravel(on: Boolean) {
+    val p = P
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(p.surface).padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(12.dp).clip(CircleShape).background(TRAVEL.copy(alpha = 0.3f))); Box(Modifier.width(4.dp)); Tiny(tr("Travel mode"), size = 9)
+        }
+        Ln(0.8f, 4.dp); Ln(0.6f, 4.dp)
+        Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(5.dp)).background(p.surface2))
+        if (on) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(TRAVEL.copy(alpha = 0.14f)).padding(2.dp), contentAlignment = Alignment.Center) { Tiny("🧮", TRAVEL, size = 9) }
+    }
+    Tile(Modifier.fillMaxWidth()) { Ln(0.7f); Ln(0.4f, 4.dp) }
+}
+
+@Composable
+fun ColumnScope.DrawCalcHome(on: Boolean) {
+    val p = P
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Ln(0.6f, 4.dp); Ln(0.9f, 8.dp, p.text) }
+        if (on) Box(Modifier.clip(RoundedCornerShape(99.dp)).background(p.surface2).padding(horizontal = 3.dp, vertical = 1.dp)) { Tiny("🧮", size = 9) }
+    }
+    Tile(Modifier.fillMaxWidth()) { Ln(0.5f, 4.dp); Ln(0.8f, 8.dp, p.text) }
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { Tile(Modifier.weight(1f)); Tile(Modifier.weight(1f)) }
+}

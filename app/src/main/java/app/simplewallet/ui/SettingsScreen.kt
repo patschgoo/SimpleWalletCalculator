@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -144,6 +145,9 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     sub = (if (missing.isNotEmpty()) tr("No rate yet: %1\$s", missing.joinToString(", ")) + "\n" else "") + tr("See, type and keep rates · last fetched %1\$s", fetchedText(s.ratesFetched)),
                     valueColor = p.warn) { ui.page = Page.RATES }
             }
+            NavRow(tr("Currency calculator"), sub = tr("Check a price in your own money")) { ui.page = Page.CALC }
+            QuickSwitch(tr("Button on Travel card"), s.calcTravel, { look = "calcTravel" }) { set { it.copy(calcTravel = !it.calcTravel) } }
+            QuickSwitch(tr("Button on Home"), s.calcHome, { look = "calcHome" }) { set { it.copy(calcHome = !it.calcHome) } }
         }
         when (curDialog) {
             "main" -> CurrencyListDialog(tr("Main currency"), setOf(s.currency), multi = false, first = s.quickCurrencies.sorted(), onPick = { code ->
@@ -165,6 +169,8 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             "rec" -> LookPreviewDialog(tr("Recurring total"), listOf(RecurringTotalStyle.TILES to tr("Tiles"), RecurringTotalStyle.SPLIT to tr("Split bar"), RecurringTotalStyle.DAYS30 to tr("30 days")), s.recurringTotalStyle, { v -> set { it.copy(recurringTotalStyle = v) } }, closeLook) { DrawRecurringTotal(it) }
             "sum" -> LookPreviewDialog(tr("Money summary"), listOf(MoneySummaryStyle.TILES to tr("Tiles"), MoneySummaryStyle.SPLIT to tr("Split bar")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } }, closeLook) { DrawMoneySummary(it) }
             "list" -> LookPreviewDialog(tr("Money lists"), listOf(MoneyListStyle.BUTTONS to tr("Buttons"), MoneyListStyle.TICK to tr("Tick off")), s.moneyListStyle, { v -> set { it.copy(moneyListStyle = v) } }, closeLook) { DrawMoneyList(it) }
+            "calcTravel" -> LookPreviewDialog(tr("Button on Travel card"), listOf(false to tr("Off"), true to tr("On")), s.calcTravel, { v -> set { it.copy(calcTravel = v) } }, closeLook) { DrawCalcTravel(it) }
+            "calcHome" -> LookPreviewDialog(tr("Button on Home"), listOf(false to tr("Off"), true to tr("On")), s.calcHome, { v -> set { it.copy(calcHome = v) } }, closeLook) { DrawCalcHome(it) }
             "paid" -> LookPreviewDialog(tr("“Paid” button"), listOf(PaidStyle.BRACKETS to tr("Amount in brackets"), PaidStyle.TWO_LINES to tr("Two lines")), s.paidStyle, { v -> set { it.copy(paidStyle = v) } }, closeLook) { DrawPaid(it) }
         }
 
@@ -362,6 +368,15 @@ private val SETTINGS_ICONS get() = mapOf(
 )
 
 /** One choice of the money in/out colour: the sample amount in that colour. */
+/** A switch with an (i) that previews what it adds. */
+@Composable
+private fun QuickSwitch(label: String, on: Boolean, onInfo: () -> Unit, onFlip: () -> Unit) {
+    Row(Modifier.fillMaxWidth().tap(onFlip).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { TitleInfo(label, onInfo) }
+        Switch(on)
+    }
+}
+
 @Composable
 private fun ColourChoice(sample: String, color: Color, on: Boolean, modifier: Modifier, name: String, onClick: () -> Unit) {
     val p = P
