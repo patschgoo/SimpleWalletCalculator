@@ -167,6 +167,15 @@ class SwitchMainTest {
         assertNull(d.settings.tripCurrency)
         assertEquals(FxStyle.BOTH, WalletJson.read(WalletJson.write(d), day).settings.fxStyle)
     }
+
+    @Test fun noRateKeepsRates() {
+        val day = LocalDate.of(2026, 12, 8)
+        var d = WalletData.fresh(day)
+        d = d.copy(settings = d.settings.copy(rates = mapOf("USD" to 1.08)))
+        val after = Ops.switchMainCurrency(d, "JPY")
+        assertEquals("EUR", after.settings.currency)
+        assertEquals(mapOf("USD" to 1.08), after.settings.rates)
+    }
 }
 
 class RatesTest {

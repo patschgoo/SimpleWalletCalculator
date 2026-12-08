@@ -303,6 +303,8 @@ object Ops {
     fun switchMainCurrency(d: WalletData, code: String): WalletData {
         val s = d.settings
         if (code == s.currency || !Currency.known(code)) return d
+        // Without a rate for the new currency the saved rates can't be worked out again: don't lose them.
+        if (s.rates.isNotEmpty() && s.rates[code]?.let { it > 0 && it.isFinite() } != true) return d
         val rates = Currency.rebase(s.rates, s.currency, code)
         return d.copy(settings = s.copy(
             currency = code, rates = rates, ratesDate = if (rates.isEmpty()) null else s.ratesDate,

@@ -216,3 +216,56 @@ fun RatesScreen(vm: WalletViewModel, ui: Ui) {
     }
     editing?.let { c -> RateDialog(vm, c) { editing = null } }
 }
+
+/** Chips in a single row: as many as fit, then a "+N" chip for the rest. No "+N" when all fit. */
+@Composable
+fun OneRowChips(count: Int, chip: @Composable (Int) -> Unit, more: @Composable (Int) -> Unit) {
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
+    androidx.compose.ui.layout.SubcomposeLayout(Modifier.fillMaxWidth()) { c ->
+        val loose = c.copy(minWidth = 0, minHeight = 0)
+        val chips = (0 until count).map { i -> subcompose("c$i") { chip(i) }.map { it.measure(loose) } }
+        val widths = chips.map { ps -> ps.maxOfOrNull { it.width } ?: 0 }
+        fun widthOf(k: Int) = widths.take(k).sum() + gap * maxOf(0, k - 1)
+        var shown = count
+        var morePl: List<androidx.compose.ui.layout.Placeable> = emptyList()
+        if (widthOf(count) > c.maxWidth) {
+            // Leave room for "+N" (measured with the widest N we could show).
+            val probe = subcompose("probe") { more(count) }.map { it.measure(loose) }
+            val mw = probe.maxOfOrNull { it.width } ?: 0
+            shown = (count - 1 downTo 1).firstOrNull { k -> widthOf(k) + gap + mw <= c.maxWidth } ?: 1
+            morePl = subcompose("more") { more(count - shown) }.map { it.measure(loose) }
+        }
+        val all = chips.take(shown) + listOfNotNull(morePl.takeIf { it.isNotEmpty() })
+        val h = all.maxOfOrNull { ps -> ps.maxOfOrNull { it.height } ?: 0 } ?: 0
+        layout(c.maxWidth, h) {
+            var x = 0
+            all.forEach { ps -> ps.forEach { it.place(x, (h - it.height) / 2) }; x += (ps.maxOfOrNull { it.width } ?: 0) + gap }
+        }
+    }
+}
+
+/** A short list of the currencies you picked; tapping one hands it on. */
+@Composable
+fun PickedListDialog(title: String, codes: List<String>, checked: Set<String>, onPick: (String) -> Unit, onClose: () -> Unit) {
+    val p = P
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                codes.forEachIndexed { i, code ->
+                    if (i > 0) Divider()
+                    Row(Modifier.fillMaxWidth().tap { onPick(code); onClose() }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(Currency.of(code).symbol, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.widthIn(min = 44.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(currencyName(code), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(code, color = p.muted, fontSize = 12.sp)
+                        }
+                        if (code in checked) Text("✓", color = p.acc, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(tr("Close")) } }
+    )
+}
