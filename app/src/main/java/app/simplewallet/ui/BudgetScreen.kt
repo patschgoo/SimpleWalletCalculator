@@ -62,11 +62,18 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Budget"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Row(Modifier.clip(CircleShape).background(p.surface), verticalAlignment = Alignment.CenterVertically) {
+            if (!ui.budgetCal) Row(Modifier.clip(CircleShape).background(p.surface), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).alpha(if (idx > 0) 1f else 0.3f).tap { if (idx > 0) ui.budgetMonth = months[idx - 1] }.semanticsLabel(tr("Earlier month")), contentAlignment = Alignment.Center) { LineIcon("back", p.text, 16.dp) }
                 Text(if (month.year == current.year) monthName(month) else "${monthName(month)} ${month.year}", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(112.dp))
                 Box(Modifier.size(48.dp).alpha(if (!isNow) 1f else 0.3f).tap { if (!isNow) ui.budgetMonth = months[idx + 1] }.semanticsLabel(tr("Later month")), contentAlignment = Alignment.Center) { LineIcon("chevron", p.text, 16.dp) }
             }
+        }
+
+        // List (the budget as today) or Calendar (past and coming money by day, month and year).
+        Segmented(listOf(false to tr("List"), true to tr("Calendar")), ui.budgetCal, { ui.budgetCal = it })
+        if (ui.budgetCal) {
+            MoneyCalendarView(vm, ui, fmt)
+            return@Column
         }
 
         if (!isNow) {
@@ -174,7 +181,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 }
 
 @Composable
-private fun Stat(label: String, value: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.TextUnit = 18.sp) {
+internal fun Stat(label: String, value: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.TextUnit = 18.sp) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, color = P.muted, fontSize = 12.sp)
         Text(value, style = num(size, FontWeight.SemiBold, color), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
