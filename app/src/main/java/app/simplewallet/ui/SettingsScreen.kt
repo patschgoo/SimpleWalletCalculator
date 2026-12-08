@@ -408,5 +408,5 @@ fun rememberBackupPicker(vm: WalletViewModel, onText: (String) -> Unit): () -> U
 }
 
 private fun warnName(v: WarnColor): String = when (v) {
-    WarnColor.ORANGE -> tr("Orange"); WarnColor.RED -> tr("Red"); WarnColor.PLUM -> tr("Plum"); WarnColor.PLAIN -> tr("Plain")
+    WarnColor.PLAIN -> tr("Plain"); WarnColor.GREY -> tr("Grey"); WarnColor.RED -> tr("Red")
 }

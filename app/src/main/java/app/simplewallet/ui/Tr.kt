@@ -744,6 +744,7 @@ private val DE: Map<String, String> = hashMapOf(
     "Plum" to "Pflaume",
     "Rates you keep stay as you typed them" to "Behaltene Kurse bleiben, wie du sie eingegeben hast",
     "Red" to "Rot",
+    "Grey" to "Grau",
     "See, type and keep rates · last fetched %1\$s" to "Kurse ansehen, eingeben und behalten · zuletzt abgerufen %1\$s",
     "Set rates" to "Kurse festlegen",
     "Show what each option looks like" to "Zeigen, wie jede Option aussieht",

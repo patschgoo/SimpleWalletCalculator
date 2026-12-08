@@ -192,13 +192,13 @@ enum class PaidStyle { BRACKETS, TWO_LINES }
 enum class FxStyle { BOTH, BADGE }
 
 /** Colour for over budget, and for balances below 0 and card debt (each chosen in Settings). */
-enum class WarnColor { ORANGE, RED, PLUM, PLAIN }
+enum class WarnColor { PLAIN, GREY, RED }
 
 /** App language. */
 enum class Lang { EN, DE }
 /** Colour of money coming in and going out. */
-enum class InColor { GREEN, BLUE, PLAIN }
-enum class OutColor { PLAIN, RED, GREY }
+enum class InColor { PLAIN, BLUE, GREEN }
+enum class OutColor { PLAIN, GREY, RED }
 
 /** How the monthly budget is worked out. */
 enum class LimitMode {
@@ -281,8 +281,8 @@ data class Settings(
     val pinnedRates: Set<String> = emptySet(),
     /** Quick buttons next to the main currency in Settings (a list of its own, apart from [currencies] on +). */
     val quickCurrencies: Set<String> = emptySet(),
-    val overColor: WarnColor = WarnColor.ORANGE,
-    val minusColor: WarnColor = WarnColor.ORANGE,
+    val overColor: WarnColor = WarnColor.RED,
+    val minusColor: WarnColor = WarnColor.RED,
     /** Currency calculator: quick buttons on the Travel card and Home (both off by default), price list open, last picked currencies. */
     val calcTravel: Boolean = false,
     val calcHome: Boolean = false,

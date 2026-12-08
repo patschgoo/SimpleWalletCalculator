@@ -103,16 +103,15 @@ fun Palette.withMoney(inc: InColor, out: OutColor): Palette = copy(
 
 /** The colour of a warning choice ([WarnColor]); orange is the app's own warning colour. */
 fun Palette.warnColor(w: app.simplewallet.core.WarnColor): Color = when (w) {
-    app.simplewallet.core.WarnColor.ORANGE -> warn
-    app.simplewallet.core.WarnColor.RED -> if (dark) Color(0xFFF87171) else Color(0xFFB91C1C)
-    app.simplewallet.core.WarnColor.PLUM -> if (dark) Color(0xFFF472B6) else Color(0xFF9D174D)
     app.simplewallet.core.WarnColor.PLAIN -> text
+    app.simplewallet.core.WarnColor.GREY -> muted
+    app.simplewallet.core.WarnColor.RED -> if (dark) Color(0xFFF87171) else Color(0xFFB91C1C)
 }
 
 /** Applies the over-budget and minus colours chosen in Settings. */
 fun Palette.withWarn(over: app.simplewallet.core.WarnColor, minus: app.simplewallet.core.WarnColor): Palette = copy(
     over = warnColor(over),
-    overSoft = if (over == app.simplewallet.core.WarnColor.ORANGE) warnSoft else warnColor(over).copy(alpha = if (dark) 0.16f else 0.08f),
+    overSoft = warnColor(over).copy(alpha = if (dark) 0.16f else 0.08f),
     minus = warnColor(minus)
 )
 
