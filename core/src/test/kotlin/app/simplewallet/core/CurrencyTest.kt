@@ -24,4 +24,21 @@ class CurrencyTest {
     @Test fun unknownCodeFallsBackToEuro() {
         assertEquals("EUR", Currency.of("XXX").code)
     }
+
+    @Test fun separatorsFollowCurrency() {
+        Money.currency = Currency.of("USD")
+        assertEquals("$1,234.50", Money.format(123_450))
+        assertEquals(123_450L, Money.parse("1,234.50"))
+        assertEquals(1_250L, Money.parse("12,5")) // keypad input keeps its comma
+        assertEquals("1,240.50", Money.localNum("1.240,50"))
+        Money.currency = Currency.of("CHF")
+        assertEquals("1'234.50\u00A0CHF", Money.format(123_450))
+    }
+
+    @Test fun eachCurrencyHasUniquePieces() {
+        Currency.ALL.forEach { c ->
+            val all = c.bills + c.coins
+            assertEquals(c.code, all.size, all.toSet().size)
+        }
+    }
 }

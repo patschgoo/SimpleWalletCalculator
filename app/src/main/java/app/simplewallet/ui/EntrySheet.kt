@@ -355,9 +355,10 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     // Shorter keys on short phones, so the first row of categories stays in view.
     val padHeight = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 720) 180.dp else 224.dp
     if (!imeOpen && f.keypad) Column(Modifier.fillMaxWidth().height(padHeight), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'), listOf(',', '0', '<')).forEach { row ->
+        listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'), listOf(if (Money.currency.cents) ',' else ' ', '0', '<')).forEach { row ->
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { k ->
+                    if (k == ' ') { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)); return@forEach }
                     Box(
                         Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(p.surface)
                             .then(if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(16.dp)) else Modifier)
@@ -366,7 +367,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                         contentAlignment = Alignment.Center
                     ) {
                         if (k == '<') LineIcon("backspace", p.text, 24.dp)
-                        else Text(k.toString(), style = num(24.sp, FontWeight.Medium, p.text))
+                        else Text(if (k == ',') Money.currency.decimal.toString() else k.toString(), style = num(24.sp, FontWeight.Medium, p.text))
                     }
                 }
             }
@@ -505,7 +506,8 @@ fun inputDisplay(raw: String): String {
     val neg = raw.startsWith("-") || raw.startsWith("−")
     val body = raw.removePrefix("-").removePrefix("−")
     val whole = body.substringBefore(',')
-    val dec = if (body.contains(',')) "," + body.substringAfter(',') else ""
-    val grouped = whole.reversed().chunked(3).joinToString(".").reversed()
+    val c = Money.currency
+    val dec = if (body.contains(',')) c.decimal + body.substringAfter(',') else ""
+    val grouped = whole.reversed().chunked(3).joinToString(if (c.group == ' ') "\u00A0" else c.group.toString()).reversed()
     return (if (neg) "−" else "") + grouped + dec
 }

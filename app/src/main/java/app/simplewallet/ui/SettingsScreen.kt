@@ -86,7 +86,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (l != s.language) vm.update { withCategoryLanguage(it.copy(settings = it.settings.copy(language = l)), l) }
             })
             Gap(16.dp)
-            Text(tr("Currency"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(tr("Main currency"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Currency.ALL.forEach { c ->
@@ -94,7 +94,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(6.dp)
-            Text(tr("Numbers keep the 1.234,50 style. Cash bills and coins stay euro pieces."), color = p.muted, fontSize = 12.sp)
+            Text(tr("Your main currency: amounts, number style and cash bills and coins follow it. Switching doesn't convert what you have."), color = p.muted, fontSize = 12.sp)
         }
 
         SectionLabel(tr("Look"))

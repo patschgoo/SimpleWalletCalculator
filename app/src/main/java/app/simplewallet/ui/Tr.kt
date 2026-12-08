@@ -14,7 +14,8 @@ object Tr {
 
 /** Translates an English UI text. Placeholders are %1\$s, %2\$s… in both languages. */
 fun tr(en: String, vararg args: Any?): String {
-    val t = if (Tr.lang == Lang.DE) DE[en] ?: en else en
+    // Number examples in texts ("1.240,50") follow the main currency's style.
+    val t = app.simplewallet.core.Money.localNum(if (Tr.lang == Lang.DE) DE[en] ?: en else en)
     return if (args.isEmpty()) t else String.format(Locale.ROOT, t, *args)
 }
 
@@ -629,8 +630,8 @@ private val DE: Map<String, String> = hashMapOf(
     "Backup restored · %1\$s broken entries skipped" to "Backup wiederhergestellt · %1\$s kaputte Einträge übersprungen",
     "Language and currency" to "Sprache und Währung",
     "Language" to "Sprache",
-    "Currency" to "Währung",
-    "Numbers keep the 1.234,50 style. Cash bills and coins stay euro pieces." to "Zahlen bleiben im Stil 1.234,50. Scheine und Münzen beim Bargeld bleiben Euro-Stücke.",
+    "Main currency" to "Hauptwährung",
+    "Your main currency: amounts, number style and cash bills and coins follow it. Switching doesn't convert what you have." to "Deine Hauptwährung: Beträge, Zahlenformat und Scheine und Münzen folgen ihr. Wechseln rechnet nichts um.",
     "Cash put aside" to "Bargeld zurückgelegt",
     "Cash taken from savings" to "Bargeld aus Ersparnissen genommen"
 )
