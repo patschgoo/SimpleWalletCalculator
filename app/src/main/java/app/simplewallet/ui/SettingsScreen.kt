@@ -199,6 +199,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Text(if (shownNow == s.currency) tr("Only changes what you see. Your accounts keep the currency they hold.")
                 else tr("Shown in %1\$s at 1 %2\$s = %3\$s %1\$s. Your accounts keep what they hold.", shownNow, s.currency, s.rates[shownNow]?.let { rateText(it) } ?: "?"), color = p.muted, fontSize = 12.sp)
             Gap(8.dp)
+            if (shownNow != s.currency) {
+                ToggleRow(tr("+ compares with the shown currency"), tr("The + sheet shows rates and the Add amount in %1\$s. Entries are still kept in %2\$s.", shownNow, s.currency), s.plusFollowsShown, { set { it.copy(plusFollowsShown = !it.plusFollowsShown) } })
+                Gap(8.dp)
+            }
             ToggleRow(tr("Other currencies on +"), tr("Type an amount in another currency and it's converted to your main one."), s.multiCurrency, {
                 set { it.copy(multiCurrency = !it.multiCurrency) }; vm.refreshRates()
             })
