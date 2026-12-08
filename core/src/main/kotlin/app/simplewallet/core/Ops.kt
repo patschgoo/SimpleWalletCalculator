@@ -216,11 +216,11 @@ object Ops {
 
     fun updateAccount(d: WalletData, a: Account): WalletData = d.copy(accounts = d.accounts.map { if (it.id == a.id) a else it })
 
-    fun addAccount(d: WalletData, name: String, kind: AccountKind, savings: SavingsMode): WalletData {
+    fun addAccount(d: WalletData, name: String, kind: AccountKind, savings: SavingsMode, currency: String? = null): WalletData {
         val (id, d1) = d.takeId()
         val payFrom = if (kind == AccountKind.CARD) payerFor(d1.accounts, d1.settings.defaultAccountId) else null
         val s = if (kind == AccountKind.CARD || kind == AccountKind.DEPOT) SavingsMode.NONE else savings
-        return d1.copy(accounts = d1.accounts + Account("a$id", name.trim(), kind, s, payFromId = payFrom))
+        return d1.copy(accounts = d1.accounts + Account("a$id", name.trim(), kind, s, payFromId = payFrom, currency = currency?.takeIf { it != d1.settings.currency }))
     }
 
     /** The account a new card is paid from: the default account if it can pay, else the first bank account. */
@@ -309,7 +309,8 @@ object Ops {
         return d.copy(settings = s.copy(
             currency = code, rates = rates, ratesDate = if (rates.isEmpty()) null else s.ratesDate,
             currencies = s.currencies - code + s.currency,
-            lastForeign = s.lastForeign?.takeIf { it != code }, tripCurrency = s.tripCurrency?.takeIf { it != code }
+            lastForeign = s.lastForeign?.takeIf { it != code }, tripCurrency = s.tripCurrency?.takeIf { it != code },
+            showIn = s.showIn?.takeIf { it != code }
         ))
     }
 

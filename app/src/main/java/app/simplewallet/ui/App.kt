@@ -107,10 +107,21 @@ fun maskAmounts(text: String, hide: Boolean): String {
 /** Formats money with the user's rounding and the hide-amounts switch. */
 class Fmt(private val s: Settings) {
     val hidden = s.hideAmounts
-    fun small(c: Cents): String = if (hidden) Money.withSymbol("••••") else Money.format(c, s.roundSmall)
-    fun big(c: Cents): String = if (hidden) Money.withSymbol("••••") else Money.format(c, s.roundBig)
+    /** "Show amounts in": another currency amounts are shown in (display only, at the saved rate). */
+    val view: app.simplewallet.core.CurrencyInfo? = s.showIn?.takeIf { it != s.currency && (s.rates[it] ?: 0.0) > 0 }?.let { app.simplewallet.core.Currency.of(it) }
+    private val viewRate: Double = view?.let { s.rates[it.code] } ?: 1.0
+    val showing: Boolean get() = view != null
+    private fun shown(c: Cents, r: app.simplewallet.core.Rounding): String {
+        val v = view ?: return Money.format(c, r)
+        val t = Money.format(Math.round(c * viewRate), r, c = v)
+        return if (t.contains('≈')) t else "≈\u00A0$t"
+    }
+    fun small(c: Cents): String = if (hidden) Money.withSymbol("••••", view ?: Money.currency) else shown(c, s.roundSmall)
+    fun big(c: Cents): String = if (hidden) Money.withSymbol("••••", view ?: Money.currency) else shown(c, s.roundBig)
     /** Not affected by hiding (e.g. limits you set yourself). */
-    fun plain(c: Cents): String = Money.format(c, s.roundSmall)
+    fun plain(c: Cents): String = shown(c, s.roundSmall)
+    /** In the main currency, whatever is shown (e.g. under the net worth). */
+    fun main(c: Cents): String = if (hidden) Money.withSymbol("••••") else Money.format(c, s.roundBig)
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

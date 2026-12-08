@@ -95,6 +95,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     if (s.homeShows != HomeShows.ACCOUNTS) {
                         Text(tr("Total balance"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         fmt.big(l.total).let { t -> Text(t, style = num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text), maxLines = 1, softWrap = false) }
+                        if (fmt.showing) Text("= " + fmt.main(l.total), color = p.muted, fontSize = 13.sp, maxLines = 1)
                     } else {
                         Text(monthName(YearMonth.from(today)), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -135,6 +136,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Text(a.name, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val amt = fmt.acctShown(l, a)
                             Text(amt, style = num(fitSize(amt, 18.sp, 10), FontWeight.SemiBold, if (bal < 0) p.minus else p.text), maxLines = 1, softWrap = false)
+                            fmt.acctReal(l, a)?.let { Text(it, color = p.muted, fontSize = 12.sp, maxLines = 1, softWrap = false) }
                         }
                     }
                 }

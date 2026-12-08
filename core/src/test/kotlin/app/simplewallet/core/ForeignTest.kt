@@ -214,3 +214,15 @@ class CalcTest {
         assertEquals(500L, Ops.convertBetween(d, 500, "EUR", "EUR"))
     }
 }
+
+class ShowInTest {
+    @Test fun showInSurvivesJsonAndMainSwitch() {
+        val day = LocalDate.of(2026, 12, 8)
+        var d = WalletData.fresh(day)
+        d = d.copy(settings = d.settings.copy(rates = mapOf("JPY" to 174.31), showIn = "JPY"))
+        assertEquals("JPY", WalletJson.read(WalletJson.write(d), day).settings.showIn)
+        d = Ops.addAccount(d, "Cash ¥", AccountKind.CASH, SavingsMode.PART, "JPY")
+        assertEquals("JPY", d.accounts.last().currency)
+        assertNull(Ops.switchMainCurrency(d, "JPY").settings.showIn)
+    }
+}

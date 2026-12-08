@@ -265,6 +265,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         fun own(x: Long): String = code?.let { fmt.inCur(x, it) } ?: fmt.big(x)
         val balText = fmt.acctShown(l, a)
         Text(balText, style = num(fitSize(balText, 40.sp, 11), androidx.compose.ui.text.font.FontWeight.Medium, if (bal < 0) p.minus else p.text), maxLines = 1, softWrap = false)
+        fmt.acctReal(l, a)?.let { Text(tr("Holds %1\$s", it), color = p.muted, fontSize = 14.sp) }
         if (code != null && d.settings.rates[code] == null) NoRateNote(vm, code, tr("counted 1:1 in totals")) { rateFor = code }
         else if (code != null) Text(
             tr("≈ %1\$s at 1 %2\$s = %3\$s %4\$s. Totals and your budget count it like this.", fmt.big(bal), Money.currency.code, d.settings.rates[code]?.let { rateText(it) } ?: "?", code),
