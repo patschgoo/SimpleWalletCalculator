@@ -189,7 +189,7 @@ private fun DayView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today:
 }
 
 private fun dayTitle(d: LocalDate): String =
-    d.dayOfWeek.getDisplayName(TextStyle.SHORT, appLocale()) + " " + String.format("%02d.%02d.", d.dayOfMonth, d.monthValue)
+    d.dayOfWeek.getDisplayName(TextStyle.SHORT, appLocale()) + " " + shortDate(d)
 
 @Composable
 private fun DayList(items: List<CalItem>, d: LocalDate, today: LocalDate, fmt: Fmt, col: CalColors, header: Boolean, onOpen: (() -> Unit)? = null) {

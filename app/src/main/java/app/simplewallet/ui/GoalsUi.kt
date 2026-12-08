@@ -140,7 +140,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
             Gap(10.dp)
             if (mode != 2) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("By (optional)"), color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                TextButtonSmall(by?.let { String.format("%02d.%02d.%d", it.dayOfMonth, it.monthValue, it.year) } ?: tr("Pick a date")) { pickDate = true }
+                TextButtonSmall(by?.let { shortDate(it, withYear = true) } ?: tr("Pick a date")) { pickDate = true }
                 if (by != null) TextButtonSmall("✕", p.muted) { by = null }
             }
             Gap(6.dp)

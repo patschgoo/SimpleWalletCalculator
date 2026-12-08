@@ -302,6 +302,8 @@ data class Settings(
     val plusFollowsShown: Boolean = true,
     /** + sheet: the "More" row (currency, note, date, accounts, split) stays open once opened. */
     val plusMoreOpen: Boolean = false,
+    /** How dates show: "dmy" 08.12., "mdy" 12.08., "name" 8 Dec; null follows the language (German dmy, English name). */
+    val dateStyle: String? = null,
     val calcTravel: Boolean = false,
     val calcHome: Boolean = false,
     val calcList: Boolean = false,
