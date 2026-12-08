@@ -180,6 +180,11 @@ fun WalletApp(vm: WalletViewModel) {
                 }
                 return@CompositionLocalProvider
             }
+            // App lock: nothing of your money is drawn until it's unlocked.
+            if (vm.lock.locked) {
+                LockScreen(vm)
+                return@CompositionLocalProvider
+            }
             Box(Modifier.fillMaxSize().background(pal.bg)) {
                 val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
                 Column(Modifier.fillMaxSize().then(if (ui.entry == null) Modifier.imePadding() else Modifier)) {

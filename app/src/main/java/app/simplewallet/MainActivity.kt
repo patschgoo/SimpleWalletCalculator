@@ -1,25 +1,40 @@
 package app.simplewallet
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import app.simplewallet.core.Ops
 import app.simplewallet.ui.WalletApp
 import app.simplewallet.ui.tr
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val vm: WalletViewModel by viewModels()
     private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    /** “Forgot PIN?”: your phone's own screen lock proves it's you; then the app lock is turned off. */
+    private val confirmDevice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) {
+            vm.lock.turnOff()
+            applySecure()
+            vm.showToast(tr("App lock is off. Turn it on again in Settings › Privacy with a new PIN."))
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        applySecure()
         setContent { WalletApp(vm) }
         handle(intent)
     }
@@ -27,6 +42,47 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        vm.lock.cameBack()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        vm.lock.left()
+    }
+
+    /** Blank preview in the app switcher (and no screenshots) while the app lock is on with that switch. */
+    fun applySecure() {
+        if (vm.lock.on && vm.lock.hideRecents) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    fun canUseBiometric(): Boolean = BiometricManager.from(this).canAuthenticate(BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+
+    /** Android's own fingerprint/face box; it knows where the sensor is. */
+    fun promptBiometric() {
+        if (!vm.lock.locked || !canUseBiometric()) return
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { vm.lock.unlock() }
+        })
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(tr("Unlock SimpleWallet"))
+            .setSubtitle(tr("Use your fingerprint"))
+            .setNegativeButtonText(tr("Use PIN"))
+            .setAllowedAuthenticators(BIOMETRIC_WEAK)
+            .build()
+        try { prompt.authenticate(info) } catch (e: Exception) { }
+    }
+
+    fun forgotPin() {
+        val km = getSystemService(KeyguardManager::class.java)
+        @Suppress("DEPRECATION")
+        val i = km?.createConfirmDeviceCredentialIntent(tr("Forgot your PIN?"), tr("Use your phone's screen lock. The app lock is then turned off; nothing is deleted."))
+        if (i == null) vm.showToast(tr("Your phone has no screen lock, so the PIN can't be reset this way."))
+        else confirmDevice.launch(i)
     }
 
     /** “Mark paid” on a reminder for a planned payment. */
