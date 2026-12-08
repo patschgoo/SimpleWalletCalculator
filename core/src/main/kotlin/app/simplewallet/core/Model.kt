@@ -292,6 +292,8 @@ data class Settings(
     /** Currency calculator: quick buttons on the Travel card and Home (both off by default), price list open, last picked currencies. */
     /** Show amounts in another currency (display only, at the saved rate); null = the main currency. */
     val showIn: String? = null,
+    /** With [showIn] set, the + sheet compares with that currency (rate row, Add amount) instead of the main one. */
+    val plusFollowsShown: Boolean = true,
     val calcTravel: Boolean = false,
     val calcHome: Boolean = false,
     val calcList: Boolean = false,

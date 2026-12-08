@@ -204,6 +204,13 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     LaunchedEffect(f.acct, f.to, f.kind) { if (e is Entry.New) f.autoCur(vm.data) }
     val amt = if (isNewOrEdit) f.mainAmount(e, d) else Money.parse(f.amount)
     val foreignCur = f.foreignCur(e, d)
+    // "Show amounts in" is set: the sheet compares with that currency instead of the main one (data stays in main).
+    val sv = fmt.view?.takeIf { d.settings.plusFollowsShown && isNewOrEdit && f.kind in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE, TxKind.LEND, TxKind.BILL, TxKind.REPAY) }
+    val svRate = sv?.let { d.settings.rates[it.code] }
+    val typedShown = sv != null && foreignCur?.code == sv.code
+    val mainTyped = sv != null && foreignCur == null
+    // Typed in the shown currency: its saved rate is used without asking.
+    LaunchedEffect(typedShown) { if (typedShown && f.effRate() == null && f.bankCents() == null) svRate?.let { f.rate = rateText(it); f.flip = false } }
     // Correcting or putting aside in an account kept in another currency is typed in that currency.
     val sheetCur: app.simplewallet.core.CurrencyInfo? = when (e) {
         is Entry.SetBalance -> l.curOf(l.account(e.accountId))
@@ -310,7 +317,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 }
             }
         }
-        if (foreignCur != null) {
+        if (typedShown) Text(tr("Same as the shown currency · no rate needed"), color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        if (foreignCur != null && !typedShown) {
             val code = foreignCur.code
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text((if (f.flip) Money.withSymbol("1", foreignCur) else Money.withSymbol("1")) + " =", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -353,6 +361,18 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+
+    // Typed in the main currency while amounts are shown in another: the rate to that one, for comparing.
+    if (mainTyped && sv != null && svRate != null) {
+        var flipView by remember { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (!flipView) Money.withSymbol("1") + " = " + Money.withSymbol(rateText(svRate), sv) else Money.withSymbol("1", sv) + " = " + Money.withSymbol(rateText(1.0 / svRate)),
+                color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Box(Modifier.semanticsLabel(tr("Flip rate"))) { Pill("⇄", flipView) { flipView = !flipView } }
+        }
+        Text(if (amt != null && amt > 0) tr("Kept as %1\$s (your main currency)", Money.format(amt)) else tr("Kept in %1\$s, your main currency", Money.currency.code),
+            color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 
     // ---- category grid (spending only) ----
@@ -533,6 +553,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             !(f.kind == TxKind.MOVE && f.acct == f.to) &&
             !(f.kind == TxKind.LEND && f.note.isBlank())
     }
+    // Typed in the shown currency: the button says that amount (the main one goes underneath).
+    val typedAbs = Money.parse(f.amount)?.let { kotlin.math.abs(it) }
+    fun shownAmt(x: Long): String = if (typedShown && sv != null && typedAbs != null) Money.format(typedAbs, c = sv) else Money.format(x)
     val label = when {
         e is Entry.SetBalance -> if (amt != null) tr("Set to %1\$s", fm(amt)) else tr("Type the real balance")
         e is Entry.Aside -> if (amt != null && amt > 0) (if (e.takeOut) tr("Take out %1\$s", fm(amt)) else tr("Put aside %1\$s", fm(amt))) else tr("Enter an amount")
@@ -544,10 +567,17 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         e is Entry.Edit && amt != null && amt != 0L -> tr("Save changes")
         amt == null && foreignCur != null && (Money.parse(f.amount) ?: 0L) != 0L -> tr("Needs a rate first")
         amt == null || amt <= 0 -> tr("Enter an amount")
-        f.kind == TxKind.LEND -> if (f.note.isBlank()) tr("Type who you lent it to") else tr("Lend %1\$s", Money.format(amt))
-        f.kind == TxKind.MOVE -> if (f.acct == f.to) tr("Pick two different accounts") else tr("Move %1\$s", Money.format(amt))
-        f.kind == TxKind.IN -> tr("Add +%1\$s", Money.format(amt))
-        else -> tr("Add −%1\$s", Money.format(amt))
+        f.kind == TxKind.LEND -> if (f.note.isBlank()) tr("Type who you lent it to") else tr("Lend %1\$s", shownAmt(amt))
+        f.kind == TxKind.MOVE -> if (f.acct == f.to) tr("Pick two different accounts") else tr("Move %1\$s", shownAmt(amt))
+        f.kind == TxKind.IN -> tr("Add +%1\$s", shownAmt(amt))
+        else -> tr("Add −%1\$s", shownAmt(amt))
+    }
+    // The other side of the comparison, small under the button: main currency, or the shown one.
+    val approx = when {
+        e !is Entry.New || amt == null || amt <= 0 -> null
+        typedShown -> "≈ " + Money.format(amt)
+        mainTyped && sv != null && svRate != null -> "≈ " + Money.format(Math.round(amt * svRate), c = sv)
+        else -> null
     }
     // Who or what goes on a small second line, so the button never wraps.
     val labelSub = when {
@@ -555,11 +585,11 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         f.kind == TxKind.LEND -> f.note.trim().takeIf { it.isNotEmpty() }?.let { tr("to %1\$s", it) }
         f.kind == TxKind.OUT -> validCats.firstOrNull { it.id == f.cat }?.name
         else -> null
-    }
+    }.let { who -> listOfNotNull(approx, who).joinToString(" · ").ifEmpty { null } }
     // New spending or income for a later day (or no day yet) goes to Coming up, like on the Money tab.
     val toComingUp = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && (f.noDate || f.date.isAfter(vm.today))
     val laterEdit = editTx != null && f.date.isAfter(vm.today)
-    BigButton(if (toComingUp && amt != null && amt > 0) tr("Add to Coming up · ") + (if (f.kind == TxKind.IN) "+" else "−") + Money.format(amt) else label, ok, sub = if (toComingUp) null else labelSub) { save(vm, ui, e, f, editTx, amt ?: 0) }
+    BigButton(if (toComingUp && amt != null && amt > 0) tr("Add to Coming up · ") + (if (f.kind == TxKind.IN) "+" else "−") + shownAmt(amt) else label, ok, sub = if (toComingUp) approx else labelSub) { save(vm, ui, e, f, editTx, amt ?: 0) }
     if (toComingUp) Text(
         (if (f.noDate) tr("No date yet.") else tr("Due %1\$s.", dateText(f.date, vm.today))) + tr(" It waits under Coming up and doesn't touch your balance until you mark it ") + (if (f.kind == TxKind.IN) tr("received.") else tr("paid.")),
         color = p.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
