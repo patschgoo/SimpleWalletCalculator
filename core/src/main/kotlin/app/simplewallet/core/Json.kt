@@ -62,7 +62,7 @@ object WalletJson {
             .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("tripBudget", s.travelBudgetCents).put("tripBudgetOn", s.tripBudgetOn).putOpt("tripStart", s.travelStartDate?.toString()).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
             .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId)
             .put("comingStyle", s.comingStyle.name).put("recTotal", s.recurringTotalStyle.name).put("moneySummary", s.moneySummaryStyle.name)
-            .put("moneyList", s.moneyListStyle.name).put("recentAccount", s.recentAccount).put("inColor", s.inColor.name).put("outColor", s.outColor.name)
+            .put("moneyList", s.moneyListStyle.name).put("recentAccount", s.recentAccount).put("colorAcctIcons", s.colorAcctIcons).put("colorCatIcons", s.colorCatIcons).put("inColor", s.inColor.name).put("outColor", s.outColor.name)
             .put("paidStyle", s.paidStyle.name).put("currency", s.currency).put("language", s.language.name)
             .put("rates", JSONObject().also { o -> s.rates.forEach { (k, v) -> if (v > 0 && v.isFinite()) o.put(k, v) } }).put("lastForeign", s.lastForeign ?: JSONObject.NULL).put("plusStart", s.plusStart.name).putOpt("plusFixed", s.plusFixed).putOpt("lastPicked", s.lastPicked)
             .put("multiCurrency", s.multiCurrency).put("currencies", JSONArray(s.currencies.sorted())).put("liveRates", s.liveRates).put("ratesDate", s.ratesDate ?: JSONObject.NULL).put("ratesFetched", s.ratesFetched ?: JSONObject.NULL).put("backupHistory", s.backupHistory).put("backupMonth", s.backupMonth).put("safetyOn", s.safetyOn).put("safetyEvery", s.safetyEvery).put("safetyKeep", s.safetyKeep).put("safetyScope", s.safetyScope).put("backupRemind", s.backupRemind).putOpt("lastBackupAt", s.lastBackupAt)
@@ -186,7 +186,7 @@ object WalletJson {
             lastKind = enumOr<TxKind>(so.str("lastKind"), TxKind.OUT).takeIf { it in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE, TxKind.LEND) } ?: TxKind.OUT,
             comingStyle = enumOr(so.str("comingStyle"), def.comingStyle), recurringTotalStyle = enumOr(so.str("recTotal"), def.recurringTotalStyle),
             moneySummaryStyle = enumOr(so.str("moneySummary"), def.moneySummaryStyle), moneyListStyle = enumOr(so.str("moneyList"), def.moneyListStyle),
-            recentAccount = so.optBoolean("recentAccount", false), inColor = enumOr(so.str("inColor"), def.inColor), outColor = enumOr(so.str("outColor"), def.outColor),
+            recentAccount = so.optBoolean("recentAccount", false), colorAcctIcons = so.optBoolean("colorAcctIcons", false), colorCatIcons = so.optBoolean("colorCatIcons", false), inColor = enumOr(so.str("inColor"), def.inColor), outColor = enumOr(so.str("outColor"), def.outColor),
             paidStyle = enumOr(so.str("paidStyle"), def.paidStyle), currency = so.str("currency") ?: def.currency, language = enumOr(so.str("language"), def.language),
             rates = so.optJSONObject("rates")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optDouble(k, 0.0).takeIf { it > 0 && it.isFinite() }?.let { k to it } }.toMap() } ?: emptyMap(),
             lastForeign = so.str("lastForeign"),

@@ -483,7 +483,7 @@ private val DE: Map<String, String> = hashMapOf(
     "Spending, lists and budgets" to "Ausgaben, Listen und Budgets",
     "Balances and totals" to "Kontostände und Summen",
     "Exact" to "Genau",
-    "Example: %1\$s shows as %2\$s ·\n%3\$s as %4\$s" to "Beispiel: %1\$s wird zu %2\$s ·\n%3\$s zu %4\$s",
+    "%1\$s shows as %2\$s · %3\$s as %4\$s" to "%1\$s wird zu %2\$s · %3\$s zu %4\$s",
     "Keep at least this · spend what is above" to "Das mindestens behalten · Rest ausgeben",
     "Spend up to this · recurring not counted" to "Bis dahin ausgeben · ohne Wiederkehrendes",
     "Pictures, colours and limits" to "Bilder, Farben und Limits",
@@ -1223,5 +1223,10 @@ private val DE: Map<String, String> = hashMapOf(
     "Recognition goes back to its built-in list. Your entries keep their categories. This can't be undone." to "Die Erkennung nutzt wieder nur ihre eingebaute Liste. Deine Einträge behalten ihre Kategorien. Das lässt sich nicht rückgängig machen.",
     "Removed category" to "Entfernte Kategorie",
     "What it learned when you changed a category" to "Was sie gelernt hat, als du eine Kategorie geändert hast",
-    "What you save this month. Starts again each month." to "Was du diesen Monat sparst. Beginnt jeden Monat neu."
+    "What you save this month. Starts again each month." to "Was du diesen Monat sparst. Beginnt jeden Monat neu.",
+    "+ Add planned or owed money" to "+ Geplant oder ausstehend hinzufügen",
+    "Coloured account icons" to "Farbige Konto-Symbole",
+    "Coloured category icons" to "Farbige Kategorie-Symbole",
+    "On the account buttons, e.g. “From” on +. Off: grey." to "Auf den Konto-Knöpfen, z. B. „Von“ bei +. Aus: grau.",
+    "On the category buttons, e.g. in planned payments. Off: grey." to "Auf den Kategorie-Knöpfen, z. B. bei geplanten Zahlungen. Aus: grau."
 )

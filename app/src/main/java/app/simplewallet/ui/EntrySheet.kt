@@ -309,7 +309,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             Box(Modifier.weight(1f)) {
                 Segmented(
                     listOf(TxKind.OUT to trAs("kind.spent", "Spent"), TxKind.IN to tr("Received"), TxKind.MOVE to tr("Move")) + if (e is Entry.New) listOf(TxKind.LEND to tr("Lent")) else emptyList(),
-                    f.kind, { f.kind = it }, height = 40.dp, fontSize = 13.sp
+                    f.kind, { f.kind = it }, height = 40.dp, fontSize = 12.sp
                 )
             }
         } else {
@@ -613,7 +613,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     // ---- accounts ----
     val usable = d.accounts.filter { !it.archived || it.id == f.acct }.filter { it.kind != AccountKind.DEPOT || f.kind == TxKind.MOVE || f.kind == TxKind.IN }
     if (isNewOrEdit && !folded) {
-        AccountPills(if (f.kind == TxKind.IN) tr("To") else tr("From"), usable.map { it.id to it.name }, f.acct) { f.acct = it }
+        AccountPills(if (f.kind == TxKind.IN) tr("To") else tr("From"), usable.map { it.id to it.name }, f.acct, { id -> usable.firstOrNull { it.id == id }?.icon }, acctColors(d)) { f.acct = it }
         if (f.kind == TxKind.MOVE) {
             AccountPills(tr("To"), d.accounts.filter { it.id != f.acct && (!it.archived || it.id == f.to) }.map { it.id to it.name }, f.to) { f.to = it }
             EvenText(tr("Moving money between your accounts never counts as spending."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 2.dp))

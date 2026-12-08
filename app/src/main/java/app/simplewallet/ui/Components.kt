@@ -235,16 +235,18 @@ fun Divider() {
 }
 
 @Composable
-fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
+fun Pill(text: String, on: Boolean, icon: String? = null, iconColor: Color? = null, onClick: () -> Unit) {
     val p = P
-    Box(
+    Row(
         Modifier.touch48().height(36.dp).clip(CircleShape)
             .background(if (on) p.accSoft else Color.Transparent)
             .then(if (on) Modifier else Modifier.border(1.dp, p.line, CircleShape))
             .semantics { selected = on; role = Role.Button }
-            .tap(onClick).padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center
+            .tap(onClick).padding(start = if (icon != null) 11.dp else 14.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        if (icon != null) LineIcon(icon, iconColor ?: if (on) p.acc else p.muted, 16.dp)
         Text(text, color = if (on) p.acc else p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -419,4 +421,35 @@ private fun loneLastWord(r: androidx.compose.ui.text.TextLayoutResult): Boolean 
     val last = r.lineCount - 1
     val t = r.layoutInput.text.text.substring(r.getLineStart(last), r.getLineEnd(last)).trim()
     return t.isNotEmpty() && !t.contains(' ')
+}
+
+/** A small sheet from the bottom with a title and one choice per row (radio style). */
+@Composable
+fun BottomChoices(title: String, choices: List<Pair<String, Boolean>>, onPick: (Int) -> Unit, onClose: () -> Unit) {
+    val p = P
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().clickable(interactionSource = MutableInteractionSource(), indication = null, onClick = onClose), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(p.bg)
+                    .clickable(interactionSource = MutableInteractionSource(), indication = null) { }
+                    .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
+                Text(title, color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 6.dp))
+                choices.forEachIndexed { i, (label, on) ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(if (on) p.accSoft else p.surface)
+                            .then(if (on) Modifier.border(1.5.dp, p.acc, RoundedCornerShape(14.dp)) else Modifier)
+                            .semantics { selected = on; role = Role.RadioButton }
+                            .tap { onPick(i) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(Modifier.size(20.dp).clip(CircleShape).border(if (on) 6.dp else 2.dp, if (on) p.acc else p.dash, CircleShape))
+                        Text(label, color = if (on) p.acc else p.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
+            }
+        }
+    }
 }

@@ -61,7 +61,7 @@ private val DARK_CAT = mapOf(
     0xFF16A34AL to 0xFF4ADE80L, 0xFFEA580CL to 0xFFFB923CL, 0xFF0284C7L to 0xFF38BDF8L, 0xFF7C3AEDL to 0xFFA78BFAL,
     0xFFDB2777L to 0xFFF472B6L, 0xFF4F46E5L to 0xFF818CF8L, 0xFF0D9488L to 0xFF2DD4BFL, 0xFFE11D48L to 0xFFFB7185L,
     0xFFA16207L to 0xFFFACC15L, 0xFF059669L to 0xFF34D399L, 0xFF64748BL to 0xFF94A3B8L, 0xFFDC2626L to 0xFFF87171L,
-    0xFF2563EBL to 0xFF60A5FAL
+    0xFF2563EBL to 0xFF60A5FAL, 0xFF65A30DL to 0xFFA3E635L
 )
 
 /** Your own accent: a deep shade for light mode (white text stays readable) and a lighter one for dark mode. */
@@ -129,3 +129,10 @@ val LocalPalette = staticCompositionLocalOf { palette(false, "cobalt") }
 
 val P: Palette
     @Composable get() = LocalPalette.current
+
+/** Each account's colour (by its place in the list), the same in the money bar, its list and coloured icons. */
+fun Palette.accountColor(d: app.simplewallet.core.WalletData, id: String?): Color {
+    val cols = listOf(acc, pos, cat(0xFFA16207), cat(0xFF7C3AED), cat(0xFF0284C7), cat(0xFFDB2777), cat(0xFF64748B))
+    val i = d.accounts.indexOfFirst { it.id == id }.coerceAtLeast(0)
+    return cols[i % cols.size]
+}

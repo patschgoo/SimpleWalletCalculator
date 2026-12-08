@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -91,7 +92,7 @@ fun DateRow(date: LocalDate, today: LocalDate, noDate: Boolean = false, onNoDate
 
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun AccountPills(label: String, accounts: List<Pair<String, String>>, selected: String?, onPick: (String) -> Unit) {
+fun AccountPills(label: String, accounts: List<Pair<String, String>>, selected: String?, icons: (String) -> String? = { null }, colors: (String) -> Color? = { null }, onPick: (String) -> Unit) {
     // All accounts stay visible: the buttons wrap onto more lines instead of running off the edge.
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W).padding(top = 16.dp))
@@ -99,7 +100,7 @@ fun AccountPills(label: String, accounts: List<Pair<String, String>>, selected: 
             Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            accounts.forEach { (id, name) -> Pill(name, id == selected) { onPick(id) } }
+            accounts.forEach { (id, name) -> Pill(name, id == selected, icons(id), colors(id)) { onPick(id) } }
         }
     }
 }
@@ -132,7 +133,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         if (f.editId == null) Segmented(listOf(false to tr("I'll pay"), true to tr("I'll get money")), f.owed, { ui.itemForm = f.copy(owed = it) })
         InputField(f.name, { ui.itemForm = f.copy(name = it) }, if (f.owed) tr("Who or what? e.g. Hans") else tr("What for? e.g. Gift for Papa"), icon = "pencil")
         InputField(f.amount, { v -> ui.itemForm = f.copy(amount = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Amount in %1\$s", Money.currency.symbol), icon = "cash", numeric = true)
-        AccountPills(if (f.owed) tr("To") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT && (!it.archived || it.id == f.accountId) }.map { it.id to it.name }, f.accountId) { ui.itemForm = f.copy(accountId = it) }
+        AccountPills(if (f.owed) tr("To") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT && (!it.archived || it.id == f.accountId) }.map { it.id to it.name }, f.accountId, { id -> d.accounts.firstOrNull { it.id == id }?.icon }, acctColors(d)) { ui.itemForm = f.copy(accountId = it) }
         if (f.owed) InputField(f.note, { ui.itemForm = f.copy(note = it) }, tr("Note, e.g. Return 1 of 3"), icon = "pencil")
         if (!f.owed) PlannedCategoryRow(d, f.name, f.cat) { ui.itemForm = f.copy(cat = it) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -213,7 +214,7 @@ fun PlannedCategoryRow(d: app.simplewallet.core.WalletData, name: String, picked
     val now = plannedCategory(d, name, picked)
     EvenText(if (picked == null && now != null) tr("Category · guessed from the name") else tr("Category (optional)"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        d.categories.filter { !it.isIncome }.forEach { c -> Pill(c.name, now == c.id) { onPick(if (now == c.id && picked != null) null else c.id) } }
+        d.categories.filter { !it.isIncome }.forEach { c -> Pill(c.name, now == c.id, c.icon, catColor(d, c)) { onPick(if (now == c.id && picked != null) null else c.id) } }
         Pill(tr("None"), now == null) { onPick("") }
     }
     EvenText(if (now == null) tr("No category: a bill, not counted in the budget.") else tr("Counts in the budget once paid."), color = P.muted, fontSize = 12.sp)
@@ -582,3 +583,14 @@ fun PageHeader(title: String, trailing: (@Composable () -> Unit)? = null, onBack
         trailing?.invoke()
     }
 }
+
+/** Colours for account icons on chips when "Coloured account icons" is on; otherwise none (grey). */
+@Composable
+fun acctColors(d: app.simplewallet.core.WalletData): (String) -> Color? {
+    val p = P
+    return if (d.settings.colorAcctIcons) { id -> p.accountColor(d, id) } else { _ -> null }
+}
+
+/** A category's icon colour on chips when "Coloured category icons" is on; otherwise none (grey). */
+@Composable
+fun catColor(d: app.simplewallet.core.WalletData, c: app.simplewallet.core.Category): Color? = if (d.settings.colorCatIcons) P.cat(c.color) else null

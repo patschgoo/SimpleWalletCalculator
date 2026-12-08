@@ -246,17 +246,14 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     EvenText(tr("New entries start in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Text("$startLabel ▾", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
-                androidx.compose.material3.DropdownMenu(startOpen, { startOpen = false }, Modifier.background(p.surface)) {
-                    listOf(
+                if (startOpen) {
+                    val opts = listOf(
                         Triple(tr("Main currency") + " (" + s.currency + ")", s.plusStart == PS.MAIN) { set { it.copy(plusStart = PS.MAIN) } },
                         Triple(tr("Shown currency") + " (" + (s.showIn ?: s.currency) + ")", s.plusStart == PS.SHOWN) { set { it.copy(plusStart = PS.SHOWN) } },
                         Triple(tr("Last used") + (s.lastPicked?.let { " ($it)" } ?: ""), s.plusStart == PS.LAST) { set { it.copy(plusStart = PS.LAST) } },
                         Triple(tr("Choose…") + (s.plusFixed?.takeIf { s.plusStart == PS.FIXED }?.let { " ($it)" } ?: ""), s.plusStart == PS.FIXED) { curDialog = "plusFixed" }
-                    ).forEach { (text, on, click) ->
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(text, color = if (on) p.acc else p.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) },
-                            onClick = { startOpen = false; click() })
-                    }
+                    )
+                    BottomChoices(tr("New entries start in"), opts.map { it.first to it.second }, { i -> startOpen = false; opts[i].third() }) { startOpen = false }
                 }
             }
             Gap(6.dp)
@@ -355,6 +352,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     ColourChoice(Money.format(-32000), p.warnColor(v), s.minusColor == v, Modifier.weight(1f), v.name.lowercase()) { set { it.copy(minusColor = v) } }
                 }
             }
+            Gap(8.dp)
+            ToggleRow(tr("Coloured account icons"), tr("On the account buttons, e.g. “From” on +. Off: grey."), s.colorAcctIcons, { set { it.copy(colorAcctIcons = !it.colorAcctIcons) } })
+            Divider()
+            ToggleRow(tr("Coloured category icons"), tr("On the category buttons, e.g. in planned payments. Off: grey."), s.colorCatIcons, { set { it.copy(colorCatIcons = !it.colorCatIcons) } })
         }
 
         val homeName = when (s.homeShows) { HomeShows.BOTH -> tr("Both"); HomeShows.TOTAL -> tr("Total"); HomeShows.ACCOUNTS -> tr("Accounts") }
@@ -407,7 +408,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(10.dp)
             Segmented(listOf(Rounding.EXACT to tr("Exact"), Rounding.EURO to Money.format(100), Rounding.TEN to Money.format(1000), Rounding.HUNDRED to Money.format(10000)), s.roundBig, { r -> set { it.copy(roundBig = r) } })
             Gap(6.dp)
-            EvenText(tr("Example: %1\$s shows as %2\$s ·\n%3\$s as %4\$s", Money.format(3_328_456), Money.format(3_328_456, s.roundBig), Money.format(1249), Money.format(1249, s.roundSmall)), color = p.muted, fontSize = 12.sp)
+            EvenText(tr("%1\$s shows as %2\$s · %3\$s as %4\$s", Money.format(3_328_456), Money.format(3_328_456, s.roundBig), Money.format(1249), Money.format(1249, s.roundSmall)), color = p.muted, fontSize = 12.sp)
             Gap(4.dp)
                 val hiddenCount = d.hidden.size
                 ToggleRow(tr("Show hidden items"), if (hiddenCount == 0) tr("Nothing is hidden. Hide single entries, planned payments or people from their row.") else tr("%1\$s hidden. They always count in your totals.", hiddenCount), ui.showHidden, { ui.showHidden = !ui.showHidden })
@@ -619,7 +620,7 @@ private val SETTINGS_ICONS get() = mapOf(
     tr("Monthly budget") to "nav_budget", tr("Monthly savings goal") to "piggy", tr("Categories") to "grid", tr("Accounts") to "bank",
     tr("Recurring & income") to "repeat", tr("Hide amounts") to "eyeOff", tr("+ fits the page you're on") to "plus",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",
-    tr("Recognise category from text") to "sparkle", tr("Learned words") to "book", tr("Show hidden items") to "eye",
+    tr("Recognise category from text") to "sparkle", tr("Learned words") to "book", tr("Coloured account icons") to "card", tr("Coloured category icons") to "grid", tr("Show hidden items") to "eye",
     tr("Include history in backups") to "eye", tr("Back up") to "down", tr("Save backup elsewhere") to "move", tr("Send a backup") to "share", tr("Restore a backup") to "up"
 )
 

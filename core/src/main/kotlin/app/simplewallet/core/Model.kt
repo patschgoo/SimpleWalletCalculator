@@ -268,6 +268,9 @@ data class Settings(
     val moneyListStyle: MoneyListStyle = MoneyListStyle.BUTTONS,
     /** Recent shows the account under each amount. */
     val recentAccount: Boolean = false,
+    /** Account / category icons on chips in their own colour instead of grey. */
+    val colorAcctIcons: Boolean = false,
+    val colorCatIcons: Boolean = false,
     val inColor: InColor = InColor.GREEN,
     val outColor: OutColor = OutColor.RED,
     val paidStyle: PaidStyle = PaidStyle.TWO_LINES,
