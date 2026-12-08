@@ -48,7 +48,7 @@ object WalletJson {
                 .putOpt("expected", w.expected?.toString())
         }))
         val s = d.settings
-        o.put("settings", JSONObject().put("theme", s.theme.name).put("accent", s.accent).put("hide", s.hideAmounts)
+        o.put("settings", JSONObject().put("theme", s.theme.name).put("accent", s.accent).put("accentHue", s.accentHue.toDouble()).put("accentBright", s.accentBright.toDouble()).put("hide", s.hideAmounts)
             .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("showOwed", s.showOwed)
             .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents)
             .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
@@ -152,7 +152,7 @@ object WalletJson {
         val so = o.optJSONObject("settings") ?: JSONObject()
         val def = Settings()
         val settings = Settings(
-            theme = enumOr(so.str("theme"), def.theme), accent = so.optString("accent", def.accent),
+            theme = enumOr(so.str("theme"), def.theme), accent = so.optString("accent", def.accent), accentHue = so.optDouble("accentHue", def.accentHue.toDouble()).toFloat().coerceIn(0f, 360f), accentBright = so.optDouble("accentBright", def.accentBright.toDouble()).toFloat().coerceIn(0f, 1f),
             hideAmounts = so.optBoolean("hide", def.hideAmounts), recognise = so.optBoolean("recognise", def.recognise),
             homeShows = enumOr(so.str("homeShows"), def.homeShows), showOwed = so.optBoolean("showOwed", def.showOwed),
             roundSmall = enumOr(so.str("roundSmall"), def.roundSmall), roundBig = enumOr(so.str("roundBig"), def.roundBig),

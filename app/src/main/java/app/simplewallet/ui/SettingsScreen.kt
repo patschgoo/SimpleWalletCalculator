@@ -70,6 +70,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var pendingImport by remember { mutableStateOf<String?>(null) }
     var curDialog by remember { mutableStateOf<String?>(null) }
     var look by remember { mutableStateOf<String?>(null) }
+    var accentPick by remember { mutableStateOf(false) }
     val importer = rememberBackupPicker(vm) { pendingImport = it }
     // Older Android can't write to Downloads directly, so it asks where to save instead.
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -184,16 +185,25 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(16.dp)
             Text(tr("Accent colour"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Four ready colours and your own, all in one row.
+            Row(Modifier.fillMaxWidth()) {
                 ACCENTS.forEach { a ->
                     val c = if (p.dark) a.dark else a.light
                     val on = s.accent == a.id
-                    Column(Modifier.clip(RoundedCornerShape(12.dp)).tap { set { it.copy(accent = a.id) } }.semanticsLabel(a.label).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).tap { set { it.copy(accent = a.id) } }.semanticsLabel(a.label).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(48.dp).then(if (on) Modifier.border(2.dp, p.text, CircleShape) else Modifier).padding(4.dp).clip(CircleShape).background(c))
-                        Text(a.label, color = if (on) p.text else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                        Text(tr(a.label), color = if (on) p.text else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
                     }
                 }
+                val own = s.accent == "custom"
+                val ownC = customAccent(s.accentHue, s.accentBright).let { if (p.dark) it.dark else it.light }
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).tap { accentPick = true }.semanticsLabel(tr("Your own colour")).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(48.dp).then(if (own) Modifier.border(2.dp, p.text, CircleShape) else Modifier).padding(4.dp).clip(CircleShape)
+                        .background(if (own) androidx.compose.ui.graphics.SolidColor(ownC) else androidx.compose.ui.graphics.Brush.sweepGradient(RAINBOW)))
+                    Text(if (own) tr("Yours") else tr("Own"), color = if (own) p.text else p.muted, fontSize = 12.sp, fontWeight = if (own) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                }
             }
+            if (accentPick) AccentPicker(s.accentHue, s.accentBright, onUse = { h, b -> set { it.copy(accent = "custom", accentHue = h, accentBright = b) } }, onClose = { accentPick = false })
         }
 
         SectionLabel(tr("What you see"))
@@ -408,5 +418,5 @@ fun rememberBackupPicker(vm: WalletViewModel, onText: (String) -> Unit): () -> U
 }
 
 private fun warnName(v: WarnColor): String = when (v) {
-    WarnColor.ORANGE -> tr("Orange"); WarnColor.RED -> tr("Red"); WarnColor.PLUM -> tr("Plum"); WarnColor.PLAIN -> tr("Plain")
+    WarnColor.PLAIN -> tr("Plain"); WarnColor.GREY -> tr("Grey"); WarnColor.RED -> tr("Red")
 }
