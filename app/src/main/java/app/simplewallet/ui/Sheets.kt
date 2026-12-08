@@ -105,7 +105,9 @@ fun AccountPills(label: String, accounts: List<Pair<String, String>>, selected: 
 
 data class ItemForm(
     val owed: Boolean, val editId: String?, val name: String, val amount: String,
-    val accountId: String, val date: LocalDate?, val note: String
+    val accountId: String, val date: LocalDate?, val note: String,
+    /** A partial payback being typed in. */
+    val part: String = ""
 ) {
     companion object {
         fun new(acct: String) = ItemForm(false, null, "", "", acct, null, "")
@@ -142,13 +144,31 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         val open = f.editId != null && (if (f.owed) d.owed.any { it.id == f.editId && !it.done } else d.planned.any { it.id == f.editId && !it.done })
         if (open && f.editId != null) {
             // Edits made in the form (amount, account) are saved first, so the booked amount is the one shown.
-            SoftButton(if (f.owed) "Got it · add +${Money.format(amt ?: 0)} now" else "Paid · take −${Money.format(amt ?: 0)} off now", Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc) {
+            val paid = if (f.owed) d.owed.firstOrNull { it.id == f.editId }?.let { app.simplewallet.core.Ledger(d, vm.today).owedPaid(it) } ?: 0L else 0L
+            val left = maxOf(0L, (amt ?: 0L) - paid)
+            if (f.owed && paid > 0) Text("${Money.format(paid)} of ${Money.format(amt ?: 0)} paid back so far · ${Money.format(left)} left", color = P.muted, fontSize = 13.sp)
+            SoftButton(if (f.owed) "Got it all · add +${Money.format(left)} now" else "Paid · take −${Money.format(amt ?: 0)} off now", Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc) {
                 val cents = amt?.takeIf { f.name.isNotBlank() && it > 0 }
                 vm.update(if (f.owed) "Received ${f.name}" else "Paid ${f.name}") { d0 ->
                     val d1 = if (cents != null) saveItem(f, d0, cents, vm.today) else d0
                     if (f.owed) Ops.settleOwed(d1, f.editId, vm.today) else Ops.payPlanned(d1, f.editId, vm.today)
                 }
                 ui.itemForm = null
+            }
+            if (f.owed) {
+                // Partial payback: books what came in, the rest stays open.
+                val part = Money.parse(f.part)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InputField(f.part, { v -> ui.itemForm = f.copy(part = v.filter { it.isDigit() || it == ',' || it == '.' }) }, "Got part of it? €", icon = "cash", numeric = true, modifier = Modifier.weight(1f))
+                    val okPart = part != null && part > 0 && part < left && amt != null && f.name.isNotBlank()
+                    SoftButton("Add part", bg = if (okPart) P.accSoft else P.surface2, fg = if (okPart) P.acc else P.muted) {
+                        if (!okPart || part == null || amt == null) return@SoftButton
+                        vm.update("Got +${Money.format(part)} from ${f.name.trim()} · ${Money.format(left - part)} left") { d0 ->
+                            Ops.settleOwed(saveItem(f, d0, amt, vm.today), f.editId, vm.today, part)
+                        }
+                        ui.itemForm = null
+                    }
+                }
             }
         }
         if (f.editId != null) {
@@ -169,10 +189,10 @@ private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents:
                     f.owed -> {
                         val old = data.owed.firstOrNull { it.id == f.editId }
                         var nd = data.copy(owed = data.owed.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, note = f.note.trim(), expected = f.date) else it })
-                        // Lent money: the lend entry (and a repayment already booked) follow the new amount.
+                        // Lent money: the lend entry follows the new amount (paybacks keep what really came back).
                         if (old != null && old.lent) nd = nd.copy(txs = nd.txs.map { t ->
-                            if (t.sourceId == old.id && (t.kind == app.simplewallet.core.TxKind.LEND || t.kind == app.simplewallet.core.TxKind.REPAY))
-                                t.copy(amountCents = cents, accountId = f.accountId, title = if (t.kind == app.simplewallet.core.TxKind.LEND) "Lent to ${f.name.trim()}" else "${f.name.trim()} paid back")
+                            if (t.sourceId == old.id && t.kind == app.simplewallet.core.TxKind.LEND)
+                                t.copy(amountCents = cents, accountId = f.accountId, title = "Lent to ${f.name.trim()}")
                             else t
                         })
                         nd

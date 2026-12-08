@@ -184,20 +184,23 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         if (i > 0) Divider()
                         val hidden = "o:${o.id}" in d.hidden
                         val acct = l.account(o.accountId)?.name ?: ""
+                        val back = l.owedPaid(o)
+                        val left = l.owedLeft(o)
                         ItemRow(
                             icon = if (o.lent) "user" else "receipt", chipBg = p.posSoft, chipFg = p.pos,
                             name = if (o.lent) "${o.name} owes you" else o.name,
                             sub = (if (hidden) "Hidden · " else "") + when {
                                 o.done -> "Received on $acct"
+                                back > 0 -> "${fmt.small(back)} of ${fmt.small(o.amountCents)} back · tap to add more"
                                 o.lent -> "Lent ${dateText(o.since, today)} from $acct"
                                 else -> (o.expected?.let { "Expected " + dateText(it, today) + " · " } ?: "") + o.note.ifBlank { "Into $acct" }
                             },
-                            amount = "+" + fmt.small(o.amountCents), amountColor = p.pos, faded = o.done || hidden,
+                            amount = "+" + fmt.small(if (o.done) o.amountCents else left), amountColor = p.pos, faded = o.done || hidden,
                             button = if (o.done) "Undo" else "Got it", hidden = hidden,
                             onHide = { vm.update(if (hidden) "Showing ${o.name} again" else "${o.name} hidden · still counted") { Ops.toggleHidden(it, "o:${o.id}") } },
                             onButton = {
                                 if (o.done) vm.update("Marked as not received") { Ops.unsettleOwed(it, o.id) }
-                                else vm.update("Got +${fmt.plain(o.amountCents)} · $acct") { Ops.settleOwed(it, o.id, today) }
+                                else vm.update("Got +${fmt.plain(left)} · $acct") { Ops.settleOwed(it, o.id, today) }
                             },
                             onOpen = { ui.itemForm = ItemForm.edit(o) }
                         )
@@ -266,9 +269,11 @@ private fun ItemRow(
 fun TravelCard(vm: WalletViewModel) {
     val p = P
     val on = vm.data.settings.travelMode
+    val l = Ledger(vm.data, vm.today)
     Card(onClick = {
-        val (next, used) = Ops.setTravel(vm.data, !on)
-        vm.update(if (!on) "Travel mode on · your savings count as spendable" else if (used > 0) "Travel mode off · the trip used ${Money.format(used)} of savings" else "Travel mode off · savings locked again") { next }
+        val spent = l.tripSpent
+        val (next, used) = Ops.setTravel(vm.data, !on, vm.today)
+        vm.update(if (!on) "Travel mode on · your savings count as spendable" else "Travel mode off · trip spending ${Money.format(spent)}" + (if (used > 0) " · used ${Money.format(used)} of savings" else " · savings locked again")) { next }
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip("plane", if (on) TRAVEL.copy(alpha = 0.18f) else p.surface2, if (on) TRAVEL else p.muted)
@@ -277,6 +282,21 @@ fun TravelCard(vm: WalletViewModel) {
                 Text(if (on) "On · savings and locked accounts count as spendable" else "Make your savings spendable for a while", color = p.muted, fontSize = 13.sp, lineHeight = 17.sp)
             }
             Switch(on)
+        }
+        if (on) {
+            // Optional budget for the whole trip; the Home card then counts down from it.
+            val budget = vm.data.settings.travelBudgetCents
+            var text by androidx.compose.runtime.saveable.rememberSaveable(budget) { androidx.compose.runtime.mutableStateOf(if (budget > 0) Money.toInput(budget) else "") }
+            Text(if (budget > 0) "Trip: ${Money.format(l.tripSpent)} of ${Money.format(budget)} spent · ${Money.format(maxOf(0, l.tripLeft))} left" else "Trip so far: ${Money.format(l.tripSpent)} spent · set a trip budget to count down from it",
+                color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InputField(text, { v -> text = v.filter { it.isDigit() || it == ',' || it == '.' } }, "Trip budget in € (optional)", icon = "plane", numeric = true, modifier = Modifier.weight(1f))
+                val cents = if (text.isBlank()) 0L else Money.parse(text)
+                SoftButton("Set", bg = p.accSoft, fg = p.acc) {
+                    if (cents == null || cents < 0) return@SoftButton
+                    vm.update(if (cents > 0) "Trip budget ${Money.format(cents)}" else "Trip budget removed") { Ops.setTripBudget(it, cents) }
+                }
+            }
         }
     }
 }

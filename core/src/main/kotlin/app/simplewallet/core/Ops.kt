@@ -62,14 +62,21 @@ object Ops {
         return d1.copy(owed = d1.owed + Owed("o$id", name.trim(), amount, accountId, lent = false, note = note, since = date, expected = expected))
     }
 
-    /** Marks money owed to you as received: a repayment (not income) for lent money, income otherwise. */
-    fun settleOwed(d: WalletData, owedId: String, date: LocalDate): WalletData {
+    /**
+     * Books money owed to you as received: a repayment (not income) for lent money, income otherwise.
+     * With [amount] below what is left, it is a partial payback and the rest stays open.
+     */
+    fun settleOwed(d: WalletData, owedId: String, date: LocalDate, amount: Cents? = null): WalletData {
         val o = d.owed.firstOrNull { it.id == owedId } ?: return d
         if (o.done) return d
-        val tx = if (o.lent) Tx(0, TxKind.REPAY, o.amountCents, "${o.name} paid back", o.accountId, date, sourceId = o.id)
-        else Tx(0, TxKind.IN, o.amountCents, o.name, o.accountId, date, categoryId = "income", sourceId = o.id)
-        val (d2, _) = addTx(d, tx)
-        return d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
+        val left = Ledger(d, date).owedLeft(o)
+        val pay = amount?.coerceIn(0, left) ?: left
+        if (pay <= 0 && left > 0) return d
+        val part = pay < left
+        val tx = if (o.lent) Tx(0, TxKind.REPAY, pay, if (part) "${o.name} paid back part" else "${o.name} paid back", o.accountId, date, sourceId = o.id)
+        else Tx(0, TxKind.IN, pay, if (part) "${o.name} (part)" else o.name, o.accountId, date, categoryId = "income", sourceId = o.id)
+        val d2 = if (pay > 0) addTx(d, tx).first else d
+        return if (part) d2 else d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
     }
 
     fun unsettleOwed(d: WalletData, owedId: String): WalletData =
@@ -248,11 +255,14 @@ object Ops {
     }
 
     /** Turns travel mode on or off. Returns the new data and, when turning off, how much of your savings the trip used. */
-    fun setTravel(d: WalletData, on: Boolean): Pair<WalletData, Cents> {
+    fun setTravel(d: WalletData, on: Boolean, today: LocalDate = LocalDate.now(), budget: Cents = d.settings.travelBudgetCents): Pair<WalletData, Cents> {
         val savings = Ledger(d).savingsTotal
-        return if (on) d.copy(settings = d.settings.copy(travelMode = true, travelSavingsStart = savings)) to 0L
+        return if (on) d.copy(settings = d.settings.copy(travelMode = true, travelSavingsStart = savings, travelStartDate = today, travelBudgetCents = max(0, budget))) to 0L
         else d.copy(settings = d.settings.copy(travelMode = false)) to maxOf(0, d.settings.travelSavingsStart - savings)
     }
+
+    /** Sets the budget for the current trip (0 = no trip budget). */
+    fun setTripBudget(d: WalletData, cents: Cents): WalletData = d.copy(settings = d.settings.copy(travelBudgetCents = max(0, cents)))
 
     /** One account typed in during the first-start setup. */
     data class SetupAccount(val name: String, val kind: AccountKind, val savings: SavingsMode, val balanceCents: Cents)

@@ -168,7 +168,13 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** Open money owed, leaving out lends dated in the future (the money hasn't left yet). */
     val openOwed: List<Owed> get() = data.owed.filter { o -> !o.done && !(o.lent && scheduled.any { it.sourceId == o.id && it.kind == TxKind.LEND }) }
     val openPlannedCents: Cents get() = openPlanned.sumOf { it.amountCents }
-    val openOwedCents: Cents get() = openOwed.sumOf { it.amountCents }
+    val openOwedCents: Cents get() = openOwed.sumOf { owedLeft(it) }
+
+    /** What was paid back of money owed so far (partial paybacks add up). */
+    fun owedPaid(o: Owed): Cents = data.txs.filter { it.sourceId == o.id && (it.kind == TxKind.REPAY || it.kind == TxKind.IN) }.sumOf { it.amountCents }
+
+    /** What is still to come of money owed. */
+    fun owedLeft(o: Owed): Cents = if (o.done) 0 else max(0, o.amountCents - owedPaid(o))
 
     /** Total after planned payments are made and money owed has come in. */
     fun afterAll(includeOwed: Boolean): Cents = total - openPlannedCents + (if (includeOwed) openOwedCents else 0)
@@ -214,6 +220,19 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     private fun keepRoomSigned(): Cents =
         if (data.settings.travelMode) travelSpendable - stillDueThisMonth()
         else spendable - data.settings.keepCents - stillDueThisMonth()
+
+    // ---------- trip ----------
+
+    /** Spending since travel mode was turned on (0 when it is off). */
+    val tripSpent: Cents get() {
+        val s = data.settings
+        val start = s.travelStartDate
+        if (!s.travelMode || start == null) return 0
+        return booked.filter { it.kind == TxKind.OUT && !it.date.isBefore(start) }.sumOf { it.amountCents }
+    }
+
+    /** What is left of the trip budget; negative when over. Only meaningful with a trip budget set. */
+    val tripLeft: Cents get() = data.settings.travelBudgetCents - tripSpent
 
     // ---------- months ----------
 

@@ -216,14 +216,20 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val month = YearMonth.from(today)
     val st = l.monthStats(month)
     val pace = l.pace(today)
-    val over = st.over
-    val left = st.leftCents
-    val leftFrac = if (st.limitCents > 0) (left.toFloat() / st.limitCents).coerceIn(0f, 1f) else 0f
+    val travel = vm.data.settings.travelMode
+    // With a trip budget, the card counts down the trip instead of the month.
+    val tripBudget = if (travel) vm.data.settings.travelBudgetCents else 0L
+    val trip = tripBudget > 0
+    val over = if (trip) l.tripLeft < 0 else st.over
+    val left = if (trip) l.tripLeft else st.leftCents
+    val base = if (trip) tripBudget else st.limitCents
+    val leftFrac = if (base > 0) (left.toFloat() / base).coerceIn(0f, 1f) else 0f
     val bar by animateFloatAsState(leftFrac, tween(500), label = "hero")
     val big = if (over) fmt.small(-left) else fmt.small(left)
     val size = when { big.length <= 7 -> 48.sp; big.length <= 9 -> 42.sp; else -> 36.sp }
-    val travel = vm.data.settings.travelMode
     val paceText = when {
+        trip && over -> "Over the trip budget · savings still unlocked"
+        trip -> "Travel mode · savings unlocked"
         over -> "Time to ease up"
         travel -> "≈ ${fmt.small(pace.perDayCents)} a day for the rest of the month"
         st.limitCents == 0L && vm.data.settings.limitMode == LimitMode.KEEP -> "Nothing above what you keep"
@@ -237,10 +243,11 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (travel) "Travel mode · savings unlocked" else if (over) "Over budget in ${monthName(month)}" else "Left to spend in ${monthName(month)}", color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(if (trip) (if (over) "Over trip budget" else "Left of trip budget") else if (travel) "Travel mode · savings unlocked" else if (over) "Over budget in ${monthName(month)}" else "Left to spend in ${monthName(month)}", color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (travel) Box(Modifier.clip(CircleShape).background(p.heroTrack).tap {
-                val (next, used) = Ops.setTravel(vm.data, false)
-                vm.update(if (used > 0) "Travel mode off · the trip used ${Money.format(used)} of savings" else "Travel mode off · savings locked again") { next }
+                val spent = Ledger(vm.data, today).tripSpent
+                val (next, used) = Ops.setTravel(vm.data, false, today)
+                vm.update("Travel mode off · trip spending ${Money.format(spent)}" + (if (used > 0) " · used ${Money.format(used)} of savings" else " · savings locked again")) { next }
             }.padding(horizontal = 12.dp, vertical = 6.dp)) {
                 Text("Turn off", color = p.heroInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             } else Box(Modifier.clip(CircleShape).background(p.heroTrack).padding(horizontal = 10.dp, vertical = 4.dp)) {
@@ -254,10 +261,11 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
             // Pace marker: where the bar "should" be today if spending were even.
             val markerX = maxWidth * (1f - pace.fraction).coerceIn(0f, 1f)
-            if (st.limitCents > 0) Box(Modifier.offset(x = markerX - 1.dp).width(2.dp).height(14.dp).clip(RoundedCornerShape(1.dp)).background(p.heroInk.copy(alpha = 0.55f)))
+            if (st.limitCents > 0 && !trip) Box(Modifier.offset(x = markerX - 1.dp).width(2.dp).height(14.dp).clip(RoundedCornerShape(1.dp)).background(p.heroInk.copy(alpha = 0.55f)))
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (travel) "${fmt.small(st.spentCents)} spent · all your money counts"
+            Text(if (trip) "${fmt.small(l.tripSpent)} of ${fmt.plain(tripBudget)} spent on this trip"
+                else if (travel) "${fmt.small(st.spentCents)} spent · all your money counts"
                 else if (vm.data.settings.limitMode == LimitMode.KEEP) "${fmt.small(st.spentCents)} spent · only unlocked accounts count" + (if (vm.data.settings.keepCents > 0) " · keeping ${fmt.plain(vm.data.settings.keepCents)}" else "") else "${fmt.small(st.spentCents)} of ${fmt.plain(st.limitCents)} spent", color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(paceText, color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -295,7 +303,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         rows.add(Row3(pl.name, whenText(pl.date, "No date yet") + " · " + (l.account(pl.accountId)?.name ?: ""), "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.text) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date))
     }
     if (d.settings.showOwed) l.openOwed.filter { "o:${it.id}" !in d.hidden }.forEach { o ->
-        rows.add(Row3(if (o.lent) "${o.name} owes you" else o.name, if (o.lent) "Lent " + dateText(o.since, today) else whenText(o.expected, "No date yet") + " · " + (l.account(o.accountId)?.name ?: ""), if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(o.amountCents), p.pos) { ui.itemForm = ItemForm.edit(o) }.on(o.expected))
+        rows.add(Row3(if (o.lent) "${o.name} owes you" else o.name, if (o.lent) "Lent " + dateText(o.since, today) else whenText(o.expected, "No date yet") + " · " + (l.account(o.accountId)?.name ?: ""), if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(l.owedLeft(o)), p.pos) { ui.itemForm = ItemForm.edit(o) }.on(o.expected))
     }
     // Soonest first; things without a date at the end. The full lists are on the Money tab.
     val sorted = rows.sortedBy { it.date ?: today.plusYears(50) }

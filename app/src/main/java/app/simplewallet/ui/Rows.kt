@@ -22,8 +22,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-private val DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+// German date style, like in your notes: 02.01. and 02.01.2027.
+private val DAY_MONTH = DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY)
+private val DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY)
 
 fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {
     today -> "Today"
