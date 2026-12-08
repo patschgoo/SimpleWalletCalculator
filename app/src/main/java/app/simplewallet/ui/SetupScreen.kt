@@ -107,7 +107,7 @@ fun SetupScreen(vm: WalletViewModel) {
                 Card(onClick = restore) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(p.accSoft), contentAlignment = Alignment.Center) {
-                            LineIcon("down", p.acc, 20.dp)
+                            LineIcon("up", p.acc, 20.dp)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("Restore from a backup", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)

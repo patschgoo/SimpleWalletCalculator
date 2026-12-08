@@ -60,6 +60,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     fun set(change: (Settings) -> Settings) = vm.update { it.copy(settings = change(it.settings)) }
     var pendingImport by remember { mutableStateOf<String?>(null) }
     val importer = rememberBackupPicker(vm) { pendingImport = it }
+    // Older Android can't write to Downloads directly, so it asks where to save instead.
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) vm.showToast(if (vm.saveTo(uri)) "Backup saved" else "Couldn't save the backup")
+    }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalRowIcons provides SETTINGS_ICONS) {
     Column(
@@ -199,7 +203,13 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         SectionLabel("Your data")
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                NavRow("Back up", sub = "Save or send a file with everything") {
+                NavRow("Back up", sub = "Saves a file with everything to your Downloads folder") {
+                    val name = vm.saveToDownloads()
+                    if (name != null) vm.showToast("Saved to Downloads · $name")
+                    else saver.launch("simplewallet-backup-${java.time.LocalDate.now()}.json")
+                }
+                Divider()
+                NavRow("Send a backup", sub = "Share the file to Drive, mail or a chat") {
                     val f = vm.exportFile()
                     val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
                     val send = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -231,7 +241,7 @@ private val SETTINGS_ICONS = mapOf(
     "Recurring payments & income" to "repeat", "Hide amounts" to "eyeOff", "+ fits the page you're on" to "plus",
     "+ opens on the type you used last" to "repeat", "Recurring payments in the Budget tab" to "nav_budget",
     "Recognise category from text" to "sparkle", "Forget learned words" to "close", "Show hidden items" to "eye",
-    "Back up" to "share", "Restore a backup" to "down"
+    "Back up" to "down", "Send a backup" to "share", "Restore a backup" to "up"
 )
 
 /** One choice of the money in/out colour: the sample amount in that colour. */
