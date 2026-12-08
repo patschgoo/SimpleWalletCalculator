@@ -199,6 +199,9 @@ enum class PaidStyle { BRACKETS, TWO_LINES }
 /** How an entry paid in another currency shows in lists: both amounts, or the main one with a small currency badge. */
 enum class FxStyle { BOTH, BADGE }
 
+/** Which currency a new entry on + starts in: main, the shown one ("Show amounts in"), the last one picked, or [Settings.plusFixed]. */
+enum class PlusStart { MAIN, SHOWN, LAST, FIXED }
+
 /** Colour for over budget, and for balances below 0 and card debt (each chosen in Settings). */
 enum class WarnColor { PLAIN, GREY, RED }
 
@@ -275,6 +278,12 @@ data class Settings(
     val rates: Map<String, Double> = emptyMap(),
     /** The other currency last used on +, offered first next time. */
     val lastForeign: String? = null,
+    /** New entries on + start in this; cash accounts and moves always use their accounts' currency. */
+    val plusStart: PlusStart = PlusStart.SHOWN,
+    /** The currency for [PlusStart.FIXED] (set in Settings or by holding the sign on +). */
+    val plusFixed: String? = null,
+    /** The currency last picked by hand on + (main included), for [PlusStart.LAST]. */
+    val lastPicked: String? = null,
     /** Lets + take amounts in the other [currencies] you switched on. */
     val multiCurrency: Boolean = false,
     val currencies: Set<String> = emptySet(),

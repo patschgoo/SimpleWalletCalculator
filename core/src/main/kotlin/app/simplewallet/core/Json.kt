@@ -64,7 +64,7 @@ object WalletJson {
             .put("comingStyle", s.comingStyle.name).put("recTotal", s.recurringTotalStyle.name).put("moneySummary", s.moneySummaryStyle.name)
             .put("moneyList", s.moneyListStyle.name).put("recentAccount", s.recentAccount).put("inColor", s.inColor.name).put("outColor", s.outColor.name)
             .put("paidStyle", s.paidStyle.name).put("currency", s.currency).put("language", s.language.name)
-            .put("rates", JSONObject().also { o -> s.rates.forEach { (k, v) -> if (v > 0 && v.isFinite()) o.put(k, v) } }).put("lastForeign", s.lastForeign ?: JSONObject.NULL)
+            .put("rates", JSONObject().also { o -> s.rates.forEach { (k, v) -> if (v > 0 && v.isFinite()) o.put(k, v) } }).put("lastForeign", s.lastForeign ?: JSONObject.NULL).put("plusStart", s.plusStart.name).putOpt("plusFixed", s.plusFixed).putOpt("lastPicked", s.lastPicked)
             .put("multiCurrency", s.multiCurrency).put("currencies", JSONArray(s.currencies.sorted())).put("liveRates", s.liveRates).put("ratesDate", s.ratesDate ?: JSONObject.NULL).put("ratesFetched", s.ratesFetched ?: JSONObject.NULL).put("backupHistory", s.backupHistory).put("backupMonth", s.backupMonth).put("safetyOn", s.safetyOn).put("safetyEvery", s.safetyEvery).put("safetyKeep", s.safetyKeep).put("safetyScope", s.safetyScope).put("backupRemind", s.backupRemind).putOpt("lastBackupAt", s.lastBackupAt)
             .put("fxRecurring", s.fxRecurring).put("fxLent", s.fxLent).put("fxMove", s.fxMove).putOpt("tripCurrency", s.tripCurrency).put("fxStyle", s.fxStyle.name)
             .put("ratesTyped", JSONObject(s.ratesTyped as Map<*, *>)).put("pinnedRates", JSONArray(s.pinnedRates.sorted()))
@@ -190,6 +190,7 @@ object WalletJson {
             paidStyle = enumOr(so.str("paidStyle"), def.paidStyle), currency = so.str("currency") ?: def.currency, language = enumOr(so.str("language"), def.language),
             rates = so.optJSONObject("rates")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optDouble(k, 0.0).takeIf { it > 0 && it.isFinite() }?.let { k to it } }.toMap() } ?: emptyMap(),
             lastForeign = so.str("lastForeign"),
+            plusStart = enumOr(so.str("plusStart"), def.plusStart), plusFixed = so.str("plusFixed")?.takeIf { Currency.known(it) }, lastPicked = so.str("lastPicked")?.takeIf { Currency.known(it) },
             multiCurrency = so.optBoolean("multiCurrency", false), liveRates = so.optBoolean("liveRates", false), ratesDate = so.str("ratesDate"), ratesFetched = so.str("ratesFetched"), backupHistory = so.optBoolean("backupHistory", true), backupMonth = so.optBoolean("backupMonth", true), safetyOn = so.optBoolean("safetyOn", true), safetyEvery = so.optInt("safetyEvery", 7).takeIf { it in listOf(1, 7, 30) } ?: 7, safetyKeep = so.optInt("safetyKeep", 7).coerceIn(1, 60), safetyScope = so.optInt("safetyScope", 0).coerceIn(0, 2), backupRemind = so.optInt("backupRemind", 30).takeIf { it in listOf(0, 7, 30) } ?: 30, lastBackupAt = so.str("lastBackupAt"),
             fxRecurring = so.optBoolean("fxRecurring", false), fxLent = so.optBoolean("fxLent", false), fxMove = so.optBoolean("fxMove", false),
             ratesTyped = so.optJSONObject("ratesTyped")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optString(k).takeIf { it.isNotEmpty() }?.let { k to it } }.toMap() } ?: emptyMap(),

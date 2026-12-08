@@ -165,6 +165,8 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
 
         when (curDialog) {
+            "plusFixed" -> CurrencyListDialog(tr("New entries start in"), setOfNotNull(s.plusFixed), multi = false, first = (listOf(s.currency) + s.currencies + listOfNotNull(s.showIn, s.lastPicked)).distinct(),
+                onPick = { c -> set { it.copy(plusStart = app.simplewallet.core.PlusStart.FIXED, plusFixed = c) }; curDialog = null }, onClose = { curDialog = null })
             "showAll" -> CurrencyListDialog(tr("Show amounts in"), setOf(s.showIn ?: s.currency), multi = false, first = (listOf(s.currency) + s.quickCurrencies + s.currencies).distinct(), onPick = { setShow(it) }, onClose = { curDialog = null })
             "mainAll" -> PickedListDialog(tr("Main currency"), listOf(s.currency) + s.quickCurrencies.filter { it != s.currency }.sorted(), setOf(s.currency), { switchMain(it) }) { curDialog = null }
             "favAll" -> PickedListDialog(tr("On +"), s.currencies.filter { it != s.currency }.sorted(), emptySet(), { curDialog = "fav" }) { if (curDialog == "favAll") curDialog = null }
@@ -228,6 +230,18 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 ToggleRow(tr("+ compares with the shown currency"), tr("The + sheet shows rates and the Add amount in %1\$s. Entries are still kept in %2\$s.", shownNow, s.currency), s.plusFollowsShown, { set { it.copy(plusFollowsShown = !it.plusFollowsShown) } })
                 Gap(8.dp)
             }
+            // Which currency a new entry on + starts in. Cash accounts and moves keep their accounts' currency.
+            Text(tr("New entries start in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Gap(8.dp)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Pill(tr("Main currency"), s.plusStart == app.simplewallet.core.PlusStart.MAIN) { set { it.copy(plusStart = app.simplewallet.core.PlusStart.MAIN) } }
+                Pill(tr("Shown currency"), s.plusStart == app.simplewallet.core.PlusStart.SHOWN) { set { it.copy(plusStart = app.simplewallet.core.PlusStart.SHOWN) } }
+                Pill(tr("Last used"), s.plusStart == app.simplewallet.core.PlusStart.LAST) { set { it.copy(plusStart = app.simplewallet.core.PlusStart.LAST) } }
+                Pill(if (s.plusStart == app.simplewallet.core.PlusStart.FIXED && s.plusFixed != null) curLabel(s.plusFixed!!) + " ▾" else tr("Choose…"), s.plusStart == app.simplewallet.core.PlusStart.FIXED) { curDialog = "plusFixed" }
+            }
+            Gap(6.dp)
+            Text(tr("Now: %1\$s. Cash accounts always use their own currency, moves the currency of the From account. Hold the sign on + to make a currency the default.", curLabel(app.simplewallet.core.PlusCurrency.default(s))), color = p.muted, fontSize = 12.sp)
+            Gap(14.dp)
             ToggleRow(tr("Favourite currencies on +"), tr("Tap € on + for any currency. Your favourites show first."), s.multiCurrency, {
                 set { it.copy(multiCurrency = !it.multiCurrency) }; vm.refreshRates()
             })
