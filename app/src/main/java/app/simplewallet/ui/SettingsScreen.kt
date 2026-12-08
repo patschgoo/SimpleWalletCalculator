@@ -59,18 +59,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val ctx = LocalContext.current
     fun set(change: (Settings) -> Settings) = vm.update { it.copy(settings = change(it.settings)) }
     var pendingImport by remember { mutableStateOf<String?>(null) }
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            val text = try { ctx.contentResolver.openInputStream(uri)?.use { input ->
-                    // A real backup is far smaller; a huge file is refused instead of freezing the phone.
-                    val out = java.io.ByteArrayOutputStream()
-                    val buf = ByteArray(64 * 1024)
-                    while (out.size() <= 20_000_000) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
-                    if (out.size() > 20_000_000) null else out.toString("UTF-8")
-                } } catch (e: Exception) { null }
-            if (text == null) vm.showToast("Couldn't read that file") else pendingImport = text
-        }
-    }
+    val importer = rememberBackupPicker(vm) { pendingImport = it }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalRowIcons provides SETTINGS_ICONS) {
     Column(
@@ -217,7 +206,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     ctx.startActivity(Intent.createChooser(send, "Back up SimpleWallet"))
                 }
                 Divider()
-                NavRow("Restore a backup", sub = "Replaces what's in the app now") { importer.launch(arrayOf("application/json", "text/plain", "*/*")) }
+                NavRow("Restore a backup", sub = "Replaces what's in the app now") { importer() }
             }
         }
         Text("Everything stays on your phone. Android's own backup includes it too.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
@@ -255,4 +244,23 @@ private fun ColourChoice(sample: String, color: Color, on: Boolean, modifier: Mo
             .tap(onClick).semanticsLabel(name),
         contentAlignment = Alignment.Center
     ) { Text(sample, style = num(15.sp, FontWeight.Bold, color)) }
+}
+
+/** Opens the file picker for a backup and hands its text on; a file that can't be read shows a message. */
+@Composable
+fun rememberBackupPicker(vm: WalletViewModel, onText: (String) -> Unit): () -> Unit {
+    val ctx = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val text = try { ctx.contentResolver.openInputStream(uri)?.use { input ->
+                    // A real backup is far smaller; a huge file is refused instead of freezing the phone.
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(64 * 1024)
+                    while (out.size() <= 20_000_000) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                    if (out.size() > 20_000_000) null else out.toString("UTF-8")
+                } } catch (e: Exception) { null }
+            if (text == null) vm.showToast("Couldn't read that file") else onText(text)
+        }
+    }
+    return { launcher.launch(arrayOf("application/json", "text/plain", "*/*")) }
 }

@@ -137,13 +137,15 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Replaces everything with a backup. Returns false if the file could not be read. */
-    fun importText(text: String): Boolean {
+    fun importText(text: String, fromSetup: Boolean = false): Boolean {
         if (!WalletJson.looksLikeBackup(text)) return false
         return try {
             val r = WalletJson.readReport(text, today)
             today = LocalDate.now()
             // Recurring payments and card pay days that fell due since the backup are booked now.
-            val d = try { Ops.processCards(Ops.processRecurring(r.data, today), today) } catch (e: Exception) { r.data }
+            val d0 = try { Ops.processCards(Ops.processRecurring(r.data, today), today) } catch (e: Exception) { r.data }
+            // Restoring from the first-start screen always leads into the app, never back to setup.
+            val d = if (fromSetup) d0.copy(settings = d0.settings.copy(setupDone = true)) else d0
             update(if (r.skipped > 0) "Backup restored · ${r.skipped} broken entries skipped" else "Backup restored") { d }
             true
         } catch (e: Exception) {
