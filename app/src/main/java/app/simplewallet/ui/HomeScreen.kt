@@ -60,7 +60,7 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
-fun monthName(m: YearMonth): String = m.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+fun monthName(m: YearMonth): String = m.month.getDisplayName(TextStyle.FULL, appLocale())
 
 /** Entries newest first; hidden ones only when asked for. */
 fun sortedTxs(l: Ledger, showHidden: Boolean): List<Tx> =
@@ -92,13 +92,13 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (s.homeShows != HomeShows.ACCOUNTS) {
-                        Text("Total balance", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(tr("Total balance"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         fmt.big(l.total).let { t -> Text(t, style = num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text), maxLines = 1, softWrap = false) }
                     } else {
                         Text(monthName(YearMonth.from(today)), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                IconButtonBox(if (s.hideAmounts) "eyeOff" else "eye", "Hide or show amounts", tint = p.muted) {
+                IconButtonBox(if (s.hideAmounts) "eyeOff" else "eye", tr("Hide or show amounts"), tint = p.muted) {
                     vm.update { it.copy(settings = it.settings.copy(hideAmounts = !it.settings.hideAmounts)) }
                 }
             }
@@ -127,20 +127,20 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // ---- Recent ----
         block {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Recent", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (filtered.size > 5 && !ui.showAllRecent) TextButtonSmall("See all") { ui.showAllRecent = true }
+                Text(tr("Recent"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (filtered.size > 5 && !ui.showAllRecent) TextButtonSmall(tr("See all")) { ui.showAllRecent = true }
             }
         }
         if (ui.showAllRecent) block {
-            InputField(ui.query, { ui.query = it }, "Search, e.g. Amazon or Fuel", icon = "search")
+            InputField(ui.query, { ui.query = it }, tr("Search, e.g. Amazon or Fuel"), icon = "search")
         }
         if (shown.isEmpty()) item {
             Card(Modifier.padding(top = 4.dp)) {
                 Text(
                     when {
-                        d.txs.isEmpty() -> "Nothing yet. Tap + to log what you spend."
-                        q.isNotEmpty() -> "Nothing matches “${ui.query.trim()}”."
-                        else -> "Everything here is hidden."
+                        d.txs.isEmpty() -> tr("Nothing yet. Tap + to log what you spend.")
+                        q.isNotEmpty() -> tr("Nothing matches “%1\$s”.", ui.query.trim())
+                        else -> tr("Everything here is hidden.")
                     },
                     color = p.muted, fontSize = 14.sp
                 )
@@ -174,12 +174,12 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 horizontalArrangement = Arrangement.Center
             ) {
                 if (ui.showAllRecent) {
-                    TextButtonSmall("Show less") {
+                    TextButtonSmall(tr("Show less")) {
                         ui.showAllRecent = !ui.showAllRecent; if (!ui.showAllRecent) ui.query = ""
                     }
                 }
                 if (hiddenTx > 0) {
-                    TextButtonSmall(if (ui.showHidden) "Hide $hiddenTx hidden again" else "$hiddenTx hidden · Show", color = p.muted) { ui.showHidden = !ui.showHidden }
+                    TextButtonSmall(if (ui.showHidden) tr("Hide %1\$s hidden again", hiddenTx) else tr("%1\$s hidden · Show", hiddenTx), color = p.muted) { ui.showHidden = !ui.showHidden }
                 }
             }
         }
@@ -201,20 +201,20 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
     val p = P
     val acct = Ledger(vm.data).account(vm.data.settings.defaultAccountId)
     Card {
-        Text("${monthName(w.month)} is done", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr("%1\$s is done", monthName(w.month)), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Gap(4.dp)
-        val line = if (w.stats.over) "You spent ${fmt.small(w.stats.spentCents)} of ${fmt.plain(w.stats.limitCents)}, ${fmt.small(-w.stats.leftCents)} over."
-        else "You spent ${fmt.small(w.stats.spentCents)} of ${fmt.plain(w.stats.limitCents)}. ${fmt.small(w.leftover)} left over."
+        val line = if (w.stats.over) tr("You spent %1\$s of %2\$s, %3\$s over.", fmt.small(w.stats.spentCents), fmt.plain(w.stats.limitCents), fmt.small(-w.stats.leftCents))
+        else tr("You spent %1\$s of %2\$s. %3\$s left over.", fmt.small(w.stats.spentCents), fmt.plain(w.stats.limitCents), fmt.small(w.leftover))
         Text(line, color = p.muted, fontSize = 14.sp, lineHeight = 20.sp)
-        Text("A new month has started: your limit is back to full. Balances and savings stay as they are.", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+        Text(tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
         Gap(12.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (w.canPutAside > 0 && acct != null) {
-                SoftButton("Put ${fmt.plain(w.canPutAside)} aside", Modifier.weight(2f), bg = p.posSoft, fg = p.pos) {
-                    vm.update("${fmt.plain(w.canPutAside)} put aside in ${acct.name}") { d -> Ops.applyWrapUp(d, w, vm.today) }
+                SoftButton(tr("Put %1\$s aside", fmt.plain(w.canPutAside)), Modifier.weight(2f), bg = p.posSoft, fg = p.pos) {
+                    vm.update(tr("%1\$s put aside in %2\$s", fmt.plain(w.canPutAside), acct.name)) { d -> Ops.applyWrapUp(d, w, vm.today) }
                 }
             }
-            SoftButton(if (w.canPutAside > 0) "Not now" else "Got it", Modifier.weight(1f)) {
+            SoftButton(if (w.canPutAside > 0) tr("Not now") else tr("Got it"), Modifier.weight(1f)) {
                 vm.update { Ops.dismissWrapUp(it, vm.today) }
             }
         }
@@ -242,33 +242,33 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val big = if (over) fmt.small(-left) else fmt.small(left)
     val size = when { big.length <= 8 -> 44.sp; big.length <= 10 -> 38.sp; else -> 32.sp }
     val paceText = when {
-        trip && over -> "Over the trip budget · savings still unlocked"
-        trip -> "Travel mode · savings unlocked"
-        over -> "Time to ease up"
-        travel -> "≈ ${fmt.small(pace.perDayCents)} a day for the rest of the month"
-        st.limitCents == 0L && vm.data.settings.limitMode == LimitMode.KEEP -> "Nothing above what you keep"
-        st.limitCents == 0L -> "No limit set"
-        pace.ahead -> "Faster than planned · ≈ ${fmt.small(pace.perDayCents)} a day left"
-        else -> "On track · ≈ ${fmt.small(pace.perDayCents)} a day left"
+        trip && over -> tr("Over the trip budget · savings still unlocked")
+        trip -> tr("Travel mode · savings unlocked")
+        over -> tr("Time to ease up")
+        travel -> tr("≈ %1\$s a day for the rest of the month", fmt.small(pace.perDayCents))
+        st.limitCents == 0L && vm.data.settings.limitMode == LimitMode.KEEP -> tr("Nothing above what you keep")
+        st.limitCents == 0L -> tr("No limit set")
+        pace.ahead -> tr("Faster than planned · ≈ %1\$s a day left", fmt.small(pace.perDayCents))
+        else -> tr("On track · ≈ %1\$s a day left", fmt.small(pace.perDayCents))
     }
     val limitSet = base > 0
     Card(onClick = { ui.go(Tab.BUDGET) }, padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (trip) (if (over) "Over trip budget" else "Left of trip budget") else if (travel) "Travel mode" else if (over) "Over budget in ${monthName(month)}" else "Left to spend in ${monthName(month)}",
+            Text(if (trip) (if (over) tr("Over trip budget") else tr("Left of trip budget")) else if (travel) tr("Travel mode") else if (over) tr("Over budget in %1\$s", monthName(month)) else tr("Left to spend in %1\$s", monthName(month)),
                 color = if (over) p.warn else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (travel) Box(Modifier.touch48().heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap {
                 val spent = Ledger(vm.data, today).tripSpent
                 val (next, used) = Ops.setTravel(vm.data, false, today)
-                vm.update("Travel mode off · trip spending ${Money.format(spent)}" + (if (used > 0) " · used ${Money.format(used)} of savings" else " · savings locked again")) { next }
+                vm.update(tr("Travel mode off · trip spending %1\$s", Money.format(spent)) + (if (used > 0) tr(" · used %1\$s of savings", Money.format(used)) else tr(" · savings locked again"))) { next }
             }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                Text("Turn off", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            } else IconButtonBox("pencil", "Change the limit", bg = p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
+                Text(tr("Turn off"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            } else IconButtonBox("pencil", tr("Change the limit"), bg = p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
         }
         Gap(4.dp)
         FlowRow(verticalArrangement = Arrangement.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text((if (over) "−" else "") + big.removePrefix("−"), style = num(size, FontWeight.SemiBold, if (over) p.warn else p.text), maxLines = 1,
                 modifier = Modifier.alignByBaseline())
-            if (limitSet) Text("of ${fmt.plain(base)}", style = num(15.sp, FontWeight.Normal, p.muted), modifier = Modifier.alignByBaseline())
+            if (limitSet) Text(tr("of %1\$s", fmt.plain(base)), style = num(15.sp, FontWeight.Normal, p.muted), modifier = Modifier.alignByBaseline())
         }
         Gap(14.dp)
         BoxWithConstraints(Modifier.fillMaxWidth().height(16.dp)) {
@@ -284,12 +284,12 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Gap(16.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val first = when {
-                trip -> fmt.small(l.tripSpent) to "on this trip"
-                over -> fmt.plain(0L) to "a day left"
-                !limitSet -> "–" to "no limit set"
-                else -> "≈ ${fmt.small(pace.perDayCents)}" to "a day"
+                trip -> fmt.small(l.tripSpent) to tr("on this trip")
+                over -> fmt.plain(0L) to tr("a day left")
+                !limitSet -> "–" to tr("no limit set")
+                else -> "≈ ${fmt.small(pace.perDayCents)}" to tr("a day")
             }
-            val second = if (pace.daysLeft == 1) "Last day" to "of the month" else "${pace.daysLeft} days" to "left in the month"
+            val second = if (pace.daysLeft == 1) tr("Last day") to tr("of the month") else tr("%1\$s days", pace.daysLeft) to tr("left in the month")
             listOf(first, second).forEach { (v, t) ->
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(horizontal = 12.dp, vertical = 10.dp)) {
                     Text(v, style = num(16.sp, FontWeight.SemiBold, p.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -299,8 +299,8 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         val note = when {
             trip || travel -> paceText.takeIf { trip && over }
-            vm.data.settings.limitMode == LimitMode.KEEP -> "Only unlocked accounts count" + (if (vm.data.settings.keepCents > 0) " · keeping ${fmt.plain(vm.data.settings.keepCents)}" else "")
-            !over && pace.ahead -> "Faster than planned"
+            vm.data.settings.limitMode == LimitMode.KEEP -> tr("Only unlocked accounts count") + (if (vm.data.settings.keepCents > 0) tr(" · keeping %1\$s", fmt.plain(vm.data.settings.keepCents)) else "")
+            !over && pace.ahead -> tr("Faster than planned")
             else -> null
         }
         if (note != null) { Gap(10.dp); Text(note, color = p.muted, fontSize = 13.sp, maxLines = 2) }
@@ -318,15 +318,15 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     fun Row3.on(day: java.time.LocalDate?, account: String? = null) = copy(date = day, acct = account ?: "")
     fun whenText(day: java.time.LocalDate?, none: String) = when {
         day == null -> none
-        day.isBefore(today) -> "Was due " + dateText(day, today) + " · tap to mark done"
-        day == today -> "Today · tap to mark done"
+        day.isBefore(today) -> tr("Was due ") + dateText(day, today) + tr(" · tap to mark done")
+        day == today -> tr("Today · tap to mark done")
         else -> inDays(l.daysUntil(day, today)).replaceFirstChar { it.uppercase() }
     }
     // Entries you dated in the future wait here until their day.
     l.scheduled.filter { "t:${it.id}" !in d.hidden }.forEach { t ->
         val plus = t.kind == TxKind.IN || t.kind == TxKind.REPAY
         val cat = l.category(t.categoryId)
-        rows.add(Row3(t.title.ifBlank { cat?.name ?: "Entry" }, inDays(l.daysUntil(t.date, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(t.accountId)?.name ?: ""),
+        rows.add(Row3(t.title.ifBlank { cat?.name ?: tr("Entry") }, inDays(l.daysUntil(t.date, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(t.accountId)?.name ?: ""),
             cat?.icon ?: "calendar", null, if (cat != null) p.cat(cat.color).copy(alpha = 0.15f) else p.surface2, if (cat != null) p.cat(cat.color) else p.muted,
             (if (plus) "+" else "−") + fmt.small(t.amountCents), if (plus) p.moneyIn else p.moneyOut) { ui.entry = Entry.Edit(t.id) }.on(t.date, l.account(t.accountId)?.name))
     }
@@ -335,29 +335,29 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + fmt.small(r.amountCents), if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(r.nextDate, l.account(r.accountId)?.name).copy(tile = c))
     }
     l.openPlanned.filter { "p:${it.id}" !in d.hidden }.forEach { pl ->
-        rows.add(Row3(pl.name, whenText(pl.date, "No date yet") + " · " + (l.account(pl.accountId)?.name ?: ""), "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.moneyOut) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date, l.account(pl.accountId)?.name))
+        rows.add(Row3(pl.name, whenText(pl.date, tr("No date yet")) + " · " + (l.account(pl.accountId)?.name ?: ""), "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.moneyOut) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date, l.account(pl.accountId)?.name))
     }
     if (d.settings.showOwed) l.openOwed.filter { "o:${it.id}" !in d.hidden }.forEach { o ->
-        rows.add(Row3(if (o.lent) "${o.name} owes you" else o.name, if (o.lent) "Lent " + dateText(o.since, today) else whenText(o.expected, "No date yet") + " · " + (l.account(o.accountId)?.name ?: ""), if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(l.owedLeft(o)), p.moneyIn) { ui.itemForm = ItemForm.edit(o) }.on(o.expected, if (o.lent) "Lent" else l.account(o.accountId)?.name))
+        rows.add(Row3(if (o.lent) tr("%1\$s owes you", o.name) else o.name, if (o.lent) tr("Lent ") + dateText(o.since, today) else whenText(o.expected, tr("No date yet")) + " · " + (l.account(o.accountId)?.name ?: ""), if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(l.owedLeft(o)), p.moneyIn) { ui.itemForm = ItemForm.edit(o) }.on(o.expected, if (o.lent) tr("Lent") else l.account(o.accountId)?.name))
     }
     // Soonest first; things without a date at the end. The full lists are on the Money tab.
     val sorted = rows.sortedBy { it.date ?: today.plusYears(50) }
     val total = sorted.size
     rows.clear(); rows.addAll(sorted.take(6))
     fun short(day: java.time.LocalDate?) = when {
-        day == null -> "No date"
-        day.isBefore(today) -> "Due"
-        day == today -> "Today"
+        day == null -> tr("No date")
+        day.isBefore(today) -> tr("Due")
+        day == today -> tr("Today")
         else -> inDays(l.daysUntil(day, today))
     }
     val style = d.settings.comingStyle
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Coming up", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            TextButtonSmall("See all") { ui.go(Tab.MONEY) }
+            Text(tr("Coming up"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            TextButtonSmall(tr("See all")) { ui.go(Tab.MONEY) }
         }
         Gap(4.dp)
-        if (rows.isEmpty()) Card { Text("Nothing coming up. Pick a later day or “Later, no date” when you add something with +.", color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
+        if (rows.isEmpty()) Card { Text(tr("Nothing coming up. Pick a later day or “Later, no date” when you add something with +."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
         else when (style) {
             ComingStyle.TILES -> Row(Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 rows.forEach { r ->
@@ -400,13 +400,13 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).tap(r.onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             Column(Modifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(r.date?.dayOfMonth?.toString() ?: "–", style = num(20.sp, FontWeight.Bold, p.text))
-                                Text(r.date?.month?.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)?.removeSuffix(".") ?: "any", color = p.muted, fontSize = 12.sp, maxLines = 1)
+                                Text(r.date?.month?.getDisplayName(TextStyle.SHORT, appLocale())?.removeSuffix(".") ?: tr("any"), color = p.muted, fontSize = 12.sp, maxLines = 1)
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(p.line))
                             Column(Modifier.weight(1f)) {
                                 Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 // The date is already on the left, so only say if it's due and where it's paid from.
-                                val due = when { r.date == null -> null; r.date.isBefore(today) -> "Due"; r.date == today -> "Today"; else -> null }
+                                val due = when { r.date == null -> null; r.date.isBefore(today) -> tr("Due"); r.date == today -> tr("Today"); else -> null }
                                 Text(listOfNotNull(due, r.acct.ifBlank { null }).joinToString(" · ").ifBlank { r.sub }, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(r.amount, style = num(16.sp, FontWeight.SemiBold, r.tone))
@@ -415,7 +415,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        if (total > rows.size) Text("${total - rows.size} more on the Money tab", color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.heightIn(min = 48.dp).tap { ui.go(Tab.MONEY) }.padding(start = 4.dp, top = 14.dp, end = 8.dp))
+        if (total > rows.size) Text(tr("%1\$s more on the Money tab", total - rows.size), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.heightIn(min = 48.dp).tap { ui.go(Tab.MONEY) }.padding(start = 4.dp, top = 14.dp, end = 8.dp))
     }
 }
 
@@ -428,15 +428,15 @@ private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip("repeat", p.surface2, p.text)
             Column(Modifier.weight(1f)) {
-                Text("Recurring payments", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("Recurring payments"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // The monthly total sits in the line under the title, so the title never has to wrap.
-                val counts = recs.count { !it.income }.let { n -> recs.count { it.income }.let { i -> listOfNotNull(if (n > 0) "$n payment${if (n == 1) "" else "s"}" else null, if (i > 0) "$i income" else null).joinToString(" · ") } }
+                val counts = recs.count { !it.income }.let { n -> recs.count { it.income }.let { i -> listOfNotNull(if (n > 0) (if (n == 1) tr("1 payment") else tr("%1\$s payments", n)) else null, if (i > 0) tr("%1\$s income", i) else null).joinToString(" · ") } }
                 Text(
-                    if (recs.isEmpty()) androidx.compose.ui.text.AnnotatedString("Subscriptions, rent, insurance")
+                    if (recs.isEmpty()) androidx.compose.ui.text.AnnotatedString(tr("Subscriptions, rent, insurance"))
                     else androidx.compose.ui.text.buildAnnotatedString {
                         pushStyle(androidx.compose.ui.text.SpanStyle(color = p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
                         append(fmt.small(l.recurringPerMonth)); pop()
-                        append(" a month · $counts")
+                        append(tr(" a month · %1\$s", counts))
                     },
                     color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )

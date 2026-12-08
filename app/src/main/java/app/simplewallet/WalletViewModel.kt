@@ -51,7 +51,12 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         // The last good version is kept as a backup in case the main file was cut off mid-write.
         if (!file.exists() || file.length() == 0L) {
             if (backup.exists()) try { return WalletJson.read(backup.readText(), now) } catch (_: Exception) {}
-            if (!file.exists()) return WalletData.fresh(now)
+            if (!file.exists()) {
+                // A phone set to German starts in German.
+                val fresh = WalletData.fresh(now)
+                return if (java.util.Locale.getDefault().language != "de") fresh
+                else app.simplewallet.ui.withCategoryLanguage(fresh.copy(settings = fresh.settings.copy(language = app.simplewallet.core.Lang.DE)), app.simplewallet.core.Lang.DE)
+            }
         }
         return try {
             val r = WalletJson.readReport(file.readText(), now)
@@ -178,7 +183,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             val d0 = try { Ops.processCards(Ops.processRecurring(r.data, today), today) } catch (e: Exception) { r.data }
             // Restoring from the first-start screen always leads into the app, never back to setup.
             val d = if (fromSetup) d0.copy(settings = d0.settings.copy(setupDone = true)) else d0
-            update(if (r.skipped > 0) "Backup restored · ${r.skipped} broken entries skipped" else "Backup restored") { d }
+            update(if (r.skipped > 0) app.simplewallet.ui.tr("Backup restored · %1\$s broken entries skipped", r.skipped) else app.simplewallet.ui.tr("Backup restored")) { d }
             true
         } catch (e: Exception) {
             false

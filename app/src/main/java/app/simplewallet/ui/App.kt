@@ -93,16 +93,21 @@ class Ui {
     fun go(t: Tab) { tab = t; page = null }
 }
 
-private val AMOUNT = Regex("(≈\\u00A0)?[−+-]?\\d{1,3}(\\.\\d{3})*(,\\d{2})?\\u00A0€")
-
-/** With "Hide amounts" on, every amount in [text] becomes •••• €. */
-fun maskAmounts(text: String, hide: Boolean): String = if (hide) AMOUNT.replace(text, "••••\u00A0€") else text
+/** With "Hide amounts" on, every amount in [text] becomes •••• € (or $••••, in the chosen currency). */
+fun maskAmounts(text: String, hide: Boolean): String {
+    if (!hide) return text
+    val c = Money.currency
+    val sym = Regex.escape(c.symbol)
+    val num = "\\d{1,3}(\\.\\d{3})*(,\\d{2})?"
+    val re = if (c.before) Regex("(≈\u00A0)?[−+-]?${sym}${num}") else Regex("(≈\u00A0)?[−+-]?${num}\u00A0${sym}")
+    return re.replace(text, Money.withSymbol("••••"))
+}
 
 /** Formats money with the user's rounding and the hide-amounts switch. */
 class Fmt(private val s: Settings) {
     val hidden = s.hideAmounts
-    fun small(c: Cents): String = if (hidden) "••••\u00A0€" else Money.format(c, s.roundSmall)
-    fun big(c: Cents): String = if (hidden) "••••\u00A0€" else Money.format(c, s.roundBig)
+    fun small(c: Cents): String = if (hidden) Money.withSymbol("••••") else Money.format(c, s.roundSmall)
+    fun big(c: Cents): String = if (hidden) Money.withSymbol("••••") else Money.format(c, s.roundBig)
     /** Not affected by hiding (e.g. limits you set yourself). */
     fun plain(c: Cents): String = Money.format(c, s.roundSmall)
 }
@@ -111,6 +116,9 @@ class Fmt(private val s: Settings) {
 @Composable
 fun WalletApp(vm: WalletViewModel) {
     val d = vm.data
+    // Every amount in the app is shown in the chosen currency.
+    Money.currency = app.simplewallet.core.Currency.of(d.settings.currency)
+    if (Tr.lang != d.settings.language) Tr.lang = d.settings.language
     val systemDark = isSystemInDarkTheme()
     val dark = when (d.settings.theme) { ThemeMode.SYSTEM -> systemDark; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
     val pal = palette(dark, d.settings.accent).withMoney(d.settings.inColor, d.settings.outColor)
@@ -208,18 +216,18 @@ private fun BottomNav(ui: Ui, vm: WalletViewModel) {
             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(64.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NavItem("Home", "nav_home", ui.tab == Tab.HOME && ui.page == null) { ui.go(Tab.HOME) }
-            NavItem("Budget", "nav_budget", ui.tab == Tab.BUDGET && ui.page == null) { ui.go(Tab.BUDGET) }
+            NavItem(tr("Home"), "nav_home", ui.tab == Tab.HOME && ui.page == null) { ui.go(Tab.HOME) }
+            NavItem(tr("Budget"), "nav_budget", ui.tab == Tab.BUDGET && ui.page == null) { ui.go(Tab.BUDGET) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier.offset(y = (-8).dp).size(56.dp).shadow(6.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = p.acc, spotColor = p.acc)
                         .clip(androidx.compose.foundation.shape.CircleShape).background(p.acc).tap { plus(ui, vm) }
-                        .semanticsLabel("Log spending"),
+                        .semanticsLabel(tr("Log spending")),
                     contentAlignment = Alignment.Center
                 ) { LineIcon("plus", p.accInk, 26.dp) }
             }
-            NavItem("Money", "nav_money", ui.tab == Tab.MONEY && ui.page == null) { ui.go(Tab.MONEY) }
-            NavItem("Settings", "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.go(Tab.SETTINGS) }
+            NavItem(tr("Money"), "nav_money", ui.tab == Tab.MONEY && ui.page == null) { ui.go(Tab.MONEY) }
+            NavItem(tr("Settings"), "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.go(Tab.SETTINGS) }
         }
     }
 }
@@ -253,7 +261,7 @@ private fun ToastBar(vm: WalletViewModel, top: Boolean) {
                 Text(maskAmounts(shown.text, vm.data.settings.hideAmounts), color = p.bg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (shown.undo != null) {
                     Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).tap { vm.undoToast() }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                        Text("Undo", color = p.bg.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Undo"), color = p.bg.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

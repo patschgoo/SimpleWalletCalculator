@@ -28,19 +28,19 @@ private val DAY_MONTH = DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY)
 private val DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY)
 
 fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {
-    today -> "Today"
-    today.minusDays(1) -> "Yesterday"
-    today.plusDays(1) -> "Tomorrow"
+    today -> tr("Today")
+    today.minusDays(1) -> tr("Yesterday")
+    today.plusDays(1) -> tr("Tomorrow")
     else -> if (d.year == today.year) d.format(DAY_MONTH) else d.format(DAY_MONTH_YEAR)
 }
 
 fun dateText(d: LocalDate, today: LocalDate): String = if (d.year == today.year) d.format(DAY_MONTH) else d.format(DAY_MONTH_YEAR)
 
 fun inDays(n: Long): String = when {
-    n < 0 -> "due"
-    n == 0L -> "today"
-    n == 1L -> "tomorrow"
-    else -> "in $n days"
+    n < 0 -> tr("due")
+    n == 0L -> tr("today")
+    n == 1L -> tr("tomorrow")
+    else -> tr("in %1\$s days", n)
 }
 
 data class TxLook(val icon: String, val color: Color, val meta: String, val amount: String, val amountColor: Color)
@@ -51,23 +51,23 @@ fun txLook(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
     val acct = l.account(t.accountId)?.name ?: "?"
     val date = dayLabel(t.date, today)
     return when (t.kind) {
-        TxKind.LEND -> TxLook("user", p.cat(0xFF0284C7), "$date · Lent from $acct · not spending", "−" + fmt.small(t.amountCents), p.moneyOut)
-        TxKind.REPAY -> TxLook("user", p.cat(0xFF0284C7), "$date · Back to $acct · not income", "+" + fmt.small(t.amountCents), p.moneyIn)
-        TxKind.SAVE -> TxLook("piggy", p.cat(0xFF16A34A), "$date · Savings in $acct", (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
-        TxKind.MOVE -> TxLook("move", p.cat(0xFF64748B), "$date · $acct → ${l.account(t.toAccountId)?.name ?: "?"}", fmt.small(t.amountCents), p.muted)
-        TxKind.ADJ -> TxLook("adjust", p.cat(0xFF64748B), "$date · $acct", (if (t.amountCents > 0) "+" else "−") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
+        TxKind.LEND -> TxLook("user", p.cat(0xFF0284C7), tr("%1\$s · Lent from %2\$s · not spending", date, acct), "−" + fmt.small(t.amountCents), p.moneyOut)
+        TxKind.REPAY -> TxLook("user", p.cat(0xFF0284C7), tr("%1\$s · Back to %2\$s · not income", date, acct), "+" + fmt.small(t.amountCents), p.moneyIn)
+        TxKind.SAVE -> TxLook("piggy", p.cat(0xFF16A34A), tr("%1\$s · Savings in %2\$s", date, acct), (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
+        TxKind.MOVE -> TxLook("move", p.cat(0xFF64748B), "${date} · ${acct} → ${l.account(t.toAccountId)?.name ?: "?"}", fmt.small(t.amountCents), p.muted)
+        TxKind.ADJ -> TxLook("adjust", p.cat(0xFF64748B), "${date} · ${acct}", (if (t.amountCents > 0) "+" else "−") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.BILL -> {
             val rec = l.data.recurring.firstOrNull { it.id == t.sourceId }
             TxLook(if (rec != null) "repeat" else "receipt", if (rec != null) Color(rec.color).let { if (it.luminance() > 0.85f) p.muted else it } else p.cat(0xFF64748B),
-                "$date · ${if (rec != null) "Recurring" else "Planned"} · $acct", "−" + fmt.small(t.amountCents), p.moneyOut)
+                "${date} · ${if (rec != null) tr("Recurring") else tr("Planned")} · ${acct}", "−" + fmt.small(t.amountCents), p.moneyOut)
         }
         TxKind.IN -> {
             val c = l.category(t.categoryId) ?: l.category("income")
-            TxLook(c?.icon ?: "arrowIn", p.cat(c?.color ?: 0xFF16A34A), "$date · ${c?.name ?: "Income"} · $acct", "+" + fmt.small(t.amountCents), p.moneyIn)
+            TxLook(c?.icon ?: "arrowIn", p.cat(c?.color ?: 0xFF16A34A), "${date} · ${c?.name ?: tr("Income")} · ${acct}", "+" + fmt.small(t.amountCents), p.moneyIn)
         }
         TxKind.OUT -> {
             val c = l.category(t.categoryId) ?: l.category("other")
-            TxLook(c?.icon ?: "grid", p.cat(c?.color ?: 0xFF64748B), "$date · ${c?.name ?: "Other"} · $acct", "−" + fmt.small(t.amountCents), p.moneyOut)
+            TxLook(c?.icon ?: "grid", p.cat(c?.color ?: 0xFF64748B), "${date} · ${c?.name ?: tr("Other")} · ${acct}", "−" + fmt.small(t.amountCents), p.moneyOut)
         }
     }
 }
@@ -84,15 +84,15 @@ fun TxRow(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, onClick
         Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(t.title.ifBlank { kindName(t.kind) }, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text((if (hidden) "Hidden · " else "") + look.meta, color = P.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text((if (hidden) tr("Hidden · ") else "") + look.meta, color = P.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(look.amount, style = num(16.sp, FontWeight.SemiBold, look.amountColor))
     }
 }
 
 fun kindName(k: TxKind): String = when (k) {
-    TxKind.OUT -> "Spent"; TxKind.IN -> "Received"; TxKind.MOVE -> "Moved"; TxKind.LEND -> "Lent"
-    TxKind.REPAY -> "Paid back"; TxKind.SAVE -> "Savings"; TxKind.ADJ -> "Balance corrected"; TxKind.BILL -> "Payment"
+    TxKind.OUT -> tr("Spent"); TxKind.IN -> tr("Received"); TxKind.MOVE -> tr("Moved"); TxKind.LEND -> tr("Lent")
+    TxKind.REPAY -> tr("Paid back"); TxKind.SAVE -> tr("Savings"); TxKind.ADJ -> tr("Balance corrected"); TxKind.BILL -> tr("Payment")
 }
 
 /** One-line entry row for Recent: round icon, title, amount (and the account under it if wanted). */

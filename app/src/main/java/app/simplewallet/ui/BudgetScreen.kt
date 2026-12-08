@@ -61,32 +61,32 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Budget", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(tr("Budget"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Row(Modifier.clip(CircleShape).background(p.surface), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).alpha(if (idx > 0) 1f else 0.3f).tap { if (idx > 0) ui.budgetMonth = months[idx - 1] }.semanticsLabel("Earlier month"), contentAlignment = Alignment.Center) { LineIcon("back", p.text, 16.dp) }
+                Box(Modifier.size(48.dp).alpha(if (idx > 0) 1f else 0.3f).tap { if (idx > 0) ui.budgetMonth = months[idx - 1] }.semanticsLabel(tr("Earlier month")), contentAlignment = Alignment.Center) { LineIcon("back", p.text, 16.dp) }
                 Text(if (month.year == current.year) monthName(month) else "${monthName(month)} ${month.year}", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(112.dp))
-                Box(Modifier.size(48.dp).alpha(if (!isNow) 1f else 0.3f).tap { if (!isNow) ui.budgetMonth = months[idx + 1] }.semanticsLabel("Later month"), contentAlignment = Alignment.Center) { LineIcon("chevron", p.text, 16.dp) }
+                Box(Modifier.size(48.dp).alpha(if (!isNow) 1f else 0.3f).tap { if (!isNow) ui.budgetMonth = months[idx + 1] }.semanticsLabel(tr("Later month")), contentAlignment = Alignment.Center) { LineIcon("chevron", p.text, 16.dp) }
             }
         }
 
         if (!isNow) {
             Card {
-                Text("${monthName(month)} is closed · read only", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(tr("%1\$s is closed · read only", monthName(month)), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Gap(10.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat("Spent", fmt.small(st.spentCents), p.text, Modifier.weight(1f), 14.sp)
-                    Stat("Limit", fmt.plain(st.limitCents), p.text, Modifier.weight(1f), 14.sp)
-                    Stat("Saved", fmt.small(st.savedCents), p.pos, Modifier.weight(1f), 14.sp)
+                    Stat(tr("Spent"), fmt.small(st.spentCents), p.text, Modifier.weight(1f), 14.sp)
+                    Stat(tr("Limit"), fmt.plain(st.limitCents), p.text, Modifier.weight(1f), 14.sp)
+                    Stat(tr("Saved"), fmt.small(st.savedCents), p.pos, Modifier.weight(1f), 14.sp)
                 }
                 Gap(10.dp)
                 val diff = st.leftCents
-                Text(if (diff >= 0) "Stayed ${fmt.small(diff)} under the limit" else "Went ${fmt.small(-diff)} over the limit", color = if (diff >= 0) p.pos else p.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Uses today's limit. Recurring payments: ${fmt.small(st.billsCents)} · Income: ${fmt.small(st.incomeCents)}", color = p.muted, fontSize = 12.sp)
+                Text(if (diff >= 0) tr("Stayed %1\$s under the limit", fmt.small(diff)) else tr("Went %1\$s over the limit", fmt.small(-diff)), color = if (diff >= 0) p.pos else p.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Uses today's limit. Recurring payments: %1\$s · Income: %2\$s", fmt.small(st.billsCents), fmt.small(st.incomeCents)), color = p.muted, fontSize = 12.sp)
             }
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     val spent = st.byCategory.filter { it.spentCents > 0 }.sortedByDescending { it.spentCents }
-                    if (spent.isEmpty()) Text("No spending logged in ${monthName(month)}.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
+                    if (spent.isEmpty()) Text(tr("No spending logged in %1\$s.", monthName(month)), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
                     spent.forEachIndexed { i, c ->
                         if (i > 0) Divider()
                         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -105,16 +105,16 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val over = st.over
         val frac = if (st.limitCents > 0) (st.leftCents.toFloat() / st.limitCents).coerceIn(0f, 1f) else 0f
         val drain by animateFloatAsState(frac, tween(600), label = "drain")
-        val limitLabel = if (d.settings.travelMode) "Travel mode" else if (d.settings.limitMode == LimitMode.KEEP) "Keeping" else "Limit"
-        val limitValue = if (d.settings.travelMode) "All money" else if (d.settings.limitMode == LimitMode.KEEP) fmt.plain(d.settings.keepCents) else fmt.plain(st.limitCents)
+        val limitLabel = if (d.settings.travelMode) tr("Travel mode") else if (d.settings.limitMode == LimitMode.KEEP) tr("Keeping") else tr("Limit")
+        val limitValue = if (d.settings.travelMode) tr("All money") else if (d.settings.limitMode == LimitMode.KEEP) fmt.plain(d.settings.keepCents) else fmt.plain(st.limitCents)
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (over) p.warnSoft else p.surface)
                 .then(if (over) Modifier.border(1.5.dp, p.warn, RoundedCornerShape(20.dp)) else if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(20.dp)) else Modifier)
                 .tap { ui.entry = Entry.Limit }.padding(18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (over) "Over budget by" else "Left this month", color = if (over) p.warn else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                IconButtonBox("pencil", "Change the limit", bg = if (over) Color.Transparent else p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
+                Text(if (over) tr("Over budget by") else tr("Left this month"), color = if (over) p.warn else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                IconButtonBox("pencil", tr("Change the limit"), bg = if (over) Color.Transparent else p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
             }
             val big = fmt.small(if (over) -st.leftCents else st.leftCents)
             Text(big, style = num(fitSize(big, 40.sp, 10), FontWeight.SemiBold, if (over) p.warn else p.text), maxLines = 1, softWrap = false)
@@ -123,9 +123,9 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             else ProgressBar(drain, p.acc, p.track, height = 12.dp)
             Gap(10.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Spent ", color = p.muted, fontSize = 14.sp)
+                Text(tr("Spent "), color = p.muted, fontSize = 14.sp)
                 Text(fmt.small(st.spentCents), style = num(14.sp, FontWeight.SemiBold, p.text), modifier = Modifier.weight(1f))
-                Text("$limitLabel ", color = p.muted, fontSize = 14.sp)
+                Text("${limitLabel} ", color = p.muted, fontSize = 14.sp)
                 Text(limitValue, style = num(14.sp, FontWeight.SemiBold, p.text))
             }
         }
@@ -135,35 +135,35 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card(onClick = { ui.entry = Entry.Goal }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip("piggy", p.posSoft, p.pos, 32.dp, 18.dp, 10.dp)
-                Text("Saved this month", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("Saved this month"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(fmt.small(st.savedCents), style = num(14.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
             }
             if (goal > 0) { Gap(12.dp); ProgressBar(st.savedCents.toFloat() / goal, p.pos, p.track, height = 4.dp) }
             Gap(8.dp)
-            Text(if (goal > 0) "Goal ${fmt.plain(goal)} · counts money you put aside or move to a savings account." else "Counts money you put aside or move to a savings account. Tap to set a goal.", color = p.muted, fontSize = 12.sp)
+            Text(if (goal > 0) tr("Goal %1\$s · counts money you put aside or move to a savings account.", fmt.plain(goal)) else tr("Counts money you put aside or move to a savings account. Tap to set a goal."), color = p.muted, fontSize = 12.sp)
         }
 
         // Recurring, outside the limit: the whole list here, or a link to its own page.
         if (d.settings.recurringInBudget) {
-            SectionLabel("Recurring payments & income")
+            SectionLabel(tr("Recurring payments & income"))
             RecurringBody(vm, ui, fmt)
         } else Card(onClick = { openRecurring(ui, vm.data.settings) }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip("repeat", p.surface2, p.muted, 32.dp, 18.dp, 10.dp)
                 Column(Modifier.weight(1f)) {
-                    Text("Recurring payments", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Paid on their own, not part of your spending limit", color = p.muted, fontSize = 12.sp)
+                    Text(tr("Recurring payments"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Paid on their own, not part of your spending limit"), color = p.muted, fontSize = 12.sp)
                 }
                 Text(fmt.small(l.recurringPerMonth), style = num(14.sp, FontWeight.SemiBold, p.text))
             }
         }
 
-        SectionLabel("By category") { TextButtonSmall("Edit limits") { ui.page = Page.CATEGORIES } }
+        SectionLabel(tr("By category")) { TextButtonSmall(tr("Edit limits")) { ui.page = Page.CATEGORIES } }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 val withLimit = st.byCategory.filter { it.category.limitCents > 0 }
                 val noLimit = st.byCategory.filter { it.category.limitCents == 0L && it.spentCents > 0 }
-                if (withLimit.isEmpty() && noLimit.isEmpty()) Text("No category limits yet. Tap Edit limits to add some.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
+                if (withLimit.isEmpty() && noLimit.isEmpty()) Text(tr("No category limits yet. Tap Edit limits to add some."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
                 (withLimit + noLimit).forEachIndexed { i, c ->
                     if (i > 0) Divider()
                     CategoryBar(c, fmt)
@@ -202,17 +202,17 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt) {
             if (lim > 0) {
                 ProgressBar(w, if (over) p.warn else col, p.track, height = 8.dp)
                 val note = when {
-                    over -> fmt.small(sp - lim) + " over"
-                    sp == 0L -> "Nothing yet"
-                    else -> fmt.small(lim - sp) + " left"
+                    over -> fmt.small(sp - lim) + tr(" over")
+                    sp == 0L -> tr("Nothing yet")
+                    else -> fmt.small(lim - sp) + tr(" left")
                 }
                 Text(androidx.compose.ui.text.buildAnnotatedString {
                     pushStyle(androidx.compose.ui.text.SpanStyle(color = if (over) p.warn else p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
                     append(note); pop()
-                    if (sp > 0) append(" · ${fmt.small(sp)} of ${fmt.plain(lim)}") else append(" · limit ${fmt.plain(lim)}")
+                    if (sp > 0) append(tr(" · %1\$s of %2\$s", fmt.small(sp), fmt.plain(lim))) else append(tr(" · limit %1\$s", fmt.plain(lim)))
                 }, color = p.muted, fontSize = 13.sp)
             } else {
-                Text("No limit", color = p.muted, fontSize = 13.sp)
+                Text(tr("No limit"), color = p.muted, fontSize = 13.sp)
             }
         }
     }

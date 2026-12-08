@@ -64,7 +64,7 @@ fun DatePickDialog(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: (
                 onDismiss()
             }) { Text("OK") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } }
     ) { DatePicker(state = state) }
 }
 
@@ -77,13 +77,13 @@ val LABEL_W = 72.dp
 fun DateRow(date: LocalDate, today: LocalDate, noDate: Boolean = false, onNoDate: (() -> Unit)? = null, onPick: (LocalDate) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("When", color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W).padding(top = 16.dp))
+        Text(tr("When"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W).padding(top = 16.dp))
         androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Pill("Today", !noDate && date == today) { onPick(today) }
-            Pill("Yesterday", !noDate && date == today.minusDays(1)) { onPick(today.minusDays(1)) }
+            Pill(tr("Today"), !noDate && date == today) { onPick(today) }
+            Pill(tr("Yesterday"), !noDate && date == today.minusDays(1)) { onPick(today.minusDays(1)) }
             val other = !noDate && date != today && date != today.minusDays(1)
-            Pill(if (other) dateText(date, today) else "Other day", other) { picking = true }
-            if (onNoDate != null) Pill("Later, no date", noDate) { onNoDate() }
+            Pill(if (other) dateText(date, today) else tr("Other day"), other) { picking = true }
+            if (onNoDate != null) Pill(tr("Later, no date"), noDate) { onNoDate() }
         }
     }
     if (picking) DatePickDialog(date, onPick) { picking = false }
@@ -126,22 +126,22 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
     Sheet(f != null, onClose = { ui.itemForm = null }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (f == null) return@Sheet
         val d = vm.data
-        SheetHeader(if (f.editId != null) (if (f.owed) "Money owed to you" else "Planned payment") else "Add", onClose = { ui.itemForm = null })
-        if (f.editId == null) Segmented(listOf(false to "I'll pay", true to "I'll get money"), f.owed, { ui.itemForm = f.copy(owed = it) })
-        InputField(f.name, { ui.itemForm = f.copy(name = it) }, if (f.owed) "Who or what? e.g. Hans" else "What for? e.g. Gift for Papa", icon = "pencil")
-        InputField(f.amount, { v -> ui.itemForm = f.copy(amount = v.filter { it.isDigit() || it == ',' || it == '.' }) }, "Amount in €", icon = "cash", numeric = true)
-        AccountPills(if (f.owed) "To" else "From", d.accounts.filter { it.kind != AccountKind.DEPOT }.map { it.id to it.name }, f.accountId) { ui.itemForm = f.copy(accountId = it) }
-        if (f.owed) InputField(f.note, { ui.itemForm = f.copy(note = it) }, "Note, e.g. Return 1 of 3", icon = "pencil")
+        SheetHeader(if (f.editId != null) (if (f.owed) tr("Money owed to you") else tr("Planned payment")) else tr("Add"), onClose = { ui.itemForm = null })
+        if (f.editId == null) Segmented(listOf(false to tr("I'll pay"), true to tr("I'll get money")), f.owed, { ui.itemForm = f.copy(owed = it) })
+        InputField(f.name, { ui.itemForm = f.copy(name = it) }, if (f.owed) tr("Who or what? e.g. Hans") else tr("What for? e.g. Gift for Papa"), icon = "pencil")
+        InputField(f.amount, { v -> ui.itemForm = f.copy(amount = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Amount in %1\$s", Money.currency.symbol), icon = "cash", numeric = true)
+        AccountPills(if (f.owed) tr("To") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT }.map { it.id to it.name }, f.accountId) { ui.itemForm = f.copy(accountId = it) }
+        if (f.owed) InputField(f.note, { ui.itemForm = f.copy(note = it) }, tr("Note, e.g. Return 1 of 3"), icon = "pencil")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (f.owed) "Expected" else "When", color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W))
-            Pill("No date", f.date == null) { ui.itemForm = f.copy(date = null) }
-            Pill(f.date?.let { dateText(it, vm.today) } ?: "Pick a date", f.date != null) { picking = true }
+            Text(if (f.owed) tr("Expected") else tr("When"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W))
+            Pill(tr("No date"), f.date == null) { ui.itemForm = f.copy(date = null) }
+            Pill(f.date?.let { dateText(it, vm.today) } ?: tr("Pick a date"), f.date != null) { picking = true }
         }
         val amt = Money.parse(f.amount)
         val ok = f.name.isNotBlank() && amt != null && amt > 0
-        BigButton(if (f.editId != null) "Save" else if (f.owed) "Add money owed" else "Add planned payment", ok) {
+        BigButton(if (f.editId != null) tr("Save") else if (f.owed) tr("Add money owed") else tr("Add planned payment"), ok) {
             val cents = amt ?: return@BigButton
-            vm.update(if (f.editId == null) "Added ${f.name.trim()}" else "Saved") { data -> saveItem(f, data, cents, vm.today) }
+            vm.update(if (f.editId == null) tr("Added %1\$s", f.name.trim()) else tr("Saved")) { data -> saveItem(f, data, cents, vm.today) }
             ui.itemForm = null
         }
         val open = f.editId != null && (if (f.owed) d.owed.any { it.id == f.editId && !it.done } else d.planned.any { it.id == f.editId && !it.done })
@@ -150,16 +150,16 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
             val paid = if (f.owed) d.owed.firstOrNull { it.id == f.editId }?.let { app.simplewallet.core.Ledger(d, vm.today).owedPaid(it) } ?: 0L else 0L
             val left = maxOf(0L, (amt ?: 0L) - paid)
             val hide = d.settings.hideAmounts
-            if (f.owed && paid > 0) Text(maskAmounts("${Money.format(paid)} of ${Money.format(amt ?: 0)} paid back so far · ${Money.format(left)} left", hide), color = P.muted, fontSize = 13.sp)
+            if (f.owed && paid > 0) Text(maskAmounts(tr("%1\$s of %2\$s paid back so far · %3\$s left", Money.format(paid), Money.format(amt ?: 0), Money.format(left)), hide), color = P.muted, fontSize = 13.sp)
             val acctName = d.accounts.firstOrNull { it.id == f.accountId }?.name ?: ""
             val money = if (f.owed) "+${Money.format(left)}" else "−${Money.format(amt ?: 0)}"
             // Two looks, chosen in Settings: amount in brackets, or a small second line saying what happens.
             val twoLines = d.settings.paidStyle == app.simplewallet.core.PaidStyle.TWO_LINES
-            val main = if (twoLines) (if (f.owed) "Got it all" else "Mark as paid") else maskAmounts(if (f.owed) "Mark as received ($money)" else "Mark as paid ($money)", hide)
-            val sub = if (!twoLines) null else maskAmounts(if (f.owed) "adds $money to $acctName now" else "takes $money off $acctName now", hide)
+            val main = if (twoLines) (if (f.owed) tr("Got it all") else tr("Mark as paid")) else maskAmounts(if (f.owed) tr("Mark as received (%1\$s)", money) else tr("Mark as paid (%1\$s)", money), hide)
+            val sub = if (!twoLines) null else maskAmounts(if (f.owed) tr("adds %1\$s to %2\$s now", money, acctName) else tr("takes %1\$s off %2\$s now", money, acctName), hide)
             BigButton(main, true, Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc, sub = sub) {
                 val cents = amt?.takeIf { f.name.isNotBlank() && it > 0 }
-                vm.update(if (f.owed) "Received ${f.name}" else "Paid ${f.name}") { d0 ->
+                vm.update(if (f.owed) tr("Received %1\$s", f.name) else tr("Paid %1\$s", f.name)) { d0 ->
                     val d1 = if (cents != null) saveItem(f, d0, cents, vm.today) else d0
                     if (f.owed) Ops.settleOwed(d1, f.editId, vm.today) else Ops.payPlanned(d1, f.editId, vm.today)
                 }
@@ -169,11 +169,11 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
                 // Partial payback: books what came in, the rest stays open.
                 val part = Money.parse(f.part)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InputField(f.part, { v -> ui.itemForm = f.copy(part = v.filter { it.isDigit() || it == ',' || it == '.' }) }, "Got part of it? €", icon = "cash", numeric = true, modifier = Modifier.weight(1f))
+                    InputField(f.part, { v -> ui.itemForm = f.copy(part = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Got part of it? %1\$s", Money.currency.symbol), icon = "cash", numeric = true, modifier = Modifier.weight(1f))
                     val okPart = part != null && part > 0 && part < left && amt != null && f.name.isNotBlank()
-                    SoftButton("Add part", bg = if (okPart) P.accSoft else P.surface2, fg = if (okPart) P.acc else P.muted) {
+                    SoftButton(tr("Add part"), bg = if (okPart) P.accSoft else P.surface2, fg = if (okPart) P.acc else P.muted) {
                         if (!okPart || part == null || amt == null) return@SoftButton
-                        vm.update("Got +${Money.format(part)} from ${f.name.trim()} · ${Money.format(left - part)} left") { d0 ->
+                        vm.update(tr("Got +%1\$s from %2\$s · %3\$s left", Money.format(part), f.name.trim(), Money.format(left - part))) { d0 ->
                             Ops.settleOwed(saveItem(f, d0, amt, vm.today), f.editId, vm.today, part)
                         }
                         ui.itemForm = null
@@ -182,8 +182,8 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
             }
         }
         if (f.editId != null) {
-            SoftButton("Delete", Modifier.fillMaxWidth(), fg = P.warn) {
-                vm.update("Deleted ${f.name}") { if (f.owed) Ops.deleteOwed(it, f.editId) else Ops.deletePlanned(it, f.editId) }
+            SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = P.warn) {
+                vm.update(tr("Deleted %1\$s", f.name)) { if (f.owed) Ops.deleteOwed(it, f.editId) else Ops.deletePlanned(it, f.editId) }
                 ui.itemForm = null
             }
         }
@@ -202,7 +202,7 @@ private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents:
                         // Lent money: the lend entry follows the new amount (paybacks keep what really came back).
                         if (old != null && old.lent) nd = nd.copy(txs = nd.txs.map { t ->
                             if (t.sourceId == old.id && t.kind == app.simplewallet.core.TxKind.LEND)
-                                t.copy(amountCents = cents, accountId = f.accountId, title = "Lent to ${f.name.trim()}")
+                                t.copy(amountCents = cents, accountId = f.accountId, title = tr("Lent to %1\$s", f.name.trim()))
                             else t
                         })
                         nd
@@ -219,23 +219,23 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
     val f = ui.stockForm
     Sheet(f != null, onClose = { ui.stockForm = null }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (f == null) return@Sheet
-        SheetHeader(if (f.id == null) "Add a stock" else f.name, sub = "Update the price whenever you like", onClose = { ui.stockForm = null })
-        InputField(f.name, { ui.stockForm = f.copy(name = it) }, "Name, e.g. Microsoft", icon = "trend")
-        InputField(f.shares, { v -> ui.stockForm = f.copy(shares = v.filter { it.isDigit() || it == ',' || it == '.' }) }, "Shares, e.g. 3 or 0,5", icon = "grid", numeric = true)
-        InputField(f.price, { v -> ui.stockForm = f.copy(price = v.filter { it.isDigit() || it == ',' || it == '.' }) }, "Price per share in €", icon = "cash", numeric = true)
+        SheetHeader(if (f.id == null) tr("Add a stock") else f.name, sub = tr("Update the price whenever you like"), onClose = { ui.stockForm = null })
+        InputField(f.name, { ui.stockForm = f.copy(name = it) }, tr("Name, e.g. Microsoft"), icon = "trend")
+        InputField(f.shares, { v -> ui.stockForm = f.copy(shares = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Shares, e.g. 3 or 0,5"), icon = "grid", numeric = true)
+        InputField(f.price, { v -> ui.stockForm = f.copy(price = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Price per share in %1\$s", Money.currency.symbol), icon = "cash", numeric = true)
         val shares = f.shares.replace(',', '.').toDoubleOrNull()
         val price = Money.parse(f.price)
         val ok = f.name.isNotBlank() && shares != null && shares >= 0 && price != null
-        if (ok) Text("Worth ${Money.format(Math.round(shares!! * price!!))}", color = P.muted, fontSize = 14.sp)
-        BigButton("Save", ok) {
-            vm.update("Saved ${f.name.trim()}") { d ->
+        if (ok) Text(tr("Worth %1\$s", Money.format(Math.round(shares!! * price!!))), color = P.muted, fontSize = 14.sp)
+        BigButton(tr("Save"), ok) {
+            vm.update(tr("Saved %1\$s", f.name.trim())) { d ->
                 val (id, d1) = if (f.id != null) f.id to d else Ops.newStockId(d)
                 Ops.upsertStock(d1, f.accountId, Stock(id, f.name.trim(), shares!!, price!!))
             }
             ui.stockForm = null
         }
-        if (f.id != null) SoftButton("Remove stock", Modifier.fillMaxWidth(), fg = P.warn) {
-            vm.update("Removed ${f.name}") { Ops.deleteStock(it, f.accountId, f.id) }
+        if (f.id != null) SoftButton(tr("Remove stock"), Modifier.fillMaxWidth(), fg = P.warn) {
+            vm.update(tr("Removed %1\$s", f.name)) { Ops.deleteStock(it, f.accountId, f.id) }
             ui.stockForm = null
         }
     }
@@ -259,31 +259,31 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val balText = fmt.big(bal)
         Text(balText, style = num(fitSize(balText, 40.sp, 11), androidx.compose.ui.text.font.FontWeight.Medium, if (bal < 0) p.warn else p.text), maxLines = 1, softWrap = false)
         if (!isCard && l.cardDebtOf(a.id) < 0) Text(
-            "${fmt.big(l.balance(a.id))} are on the account. ${fmt.big(-l.cardDebtOf(a.id))} of it is owed on your card, so it's already taken off.",
+            tr("%1\$s are on the account. %2\$s of it is owed on your card, so it's already taken off.", fmt.big(l.balance(a.id)), fmt.big(-l.cardDebtOf(a.id))),
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp
         )
         if (isCard) {
             val payers = d.accounts.filter { it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT }
-            Text(if (bal < 0) "You owe ${fmt.big(-bal)} on this card. It's already taken off ${l.account(a.payFromId)?.name ?: "the paying account"}." else "Nothing owed on this card.", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
-            AccountPills("Paid from", payers.map { it.id to it.name }, a.payFromId) { pid -> vm.update { Ops.updateAccount(it, a.copy(payFromId = pid)) } }
-            BigButton(if (bal < 0) "Pay off card" else "Nothing to pay off", bal < 0 && a.payFromId != null) { ui.entry = Entry.PayCard(a.id) }
-            Text("Pay off in full by itself each month", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(if (bal < 0) tr("You owe %1\$s on this card. It's already taken off %2\$s.", fmt.big(-bal), l.account(a.payFromId)?.name ?: tr("the paying account")) else tr("Nothing owed on this card."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            AccountPills(tr("Paid from"), payers.map { it.id to it.name }, a.payFromId) { pid -> vm.update { Ops.updateAccount(it, a.copy(payFromId = pid)) } }
+            BigButton(if (bal < 0) tr("Pay off card") else tr("Nothing to pay off"), bal < 0 && a.payFromId != null) { ui.entry = Entry.PayCard(a.id) }
+            Text(tr("Pay off in full by itself each month"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(0, 1, 5, 10, 15, 20, 25, 28).forEach { day ->
-                    Pill(if (day == 0) "Off" else "On the $day.", a.payDay == day) {
-                        vm.update(if (day == 0) "Pay off by hand" else "Paid off on the $day. each month") { Ops.setPayDay(it, a.id, day, vm.today) }
+                    Pill(if (day == 0) tr("Off") else tr("On the %1\$s.", day), a.payDay == day) {
+                        vm.update(if (day == 0) tr("Pay off by hand") else tr("Paid off on the %1\$s. each month", day)) { Ops.setPayDay(it, a.id, day, vm.today) }
                     }
                 }
             }
         }
         if (bal < 0 && !isCard) Text(
-            if (a.kind == AccountKind.CASH) "Cash can't be below 0. You probably took money from an ATM without logging it: use Move money from your bank, or correct the balance."
-            else "This account is below 0. If that's not right, correct the balance.",
+            if (a.kind == AccountKind.CASH) tr("Cash can't be below 0. You probably took money from an ATM without logging it: use Move money from your bank, or correct the balance.")
+            else tr("This account is below 0. If that's not right, correct the balance."),
             color = p.warn, fontSize = 13.sp, lineHeight = 18.sp
         )
 
         if (a.kind == AccountKind.BANK) {
-            Segmented(listOf(SavingsMode.PART to "Partly savings", SavingsMode.WHOLE to "All savings"), a.savings, { m ->
+            Segmented(listOf(SavingsMode.PART to tr("Partly savings"), SavingsMode.WHOLE to tr("All savings")), a.savings, { m ->
                 vm.update { Ops.updateAccount(it, a.copy(savings = m, locked = m == SavingsMode.WHOLE)) }
             })
         }
@@ -292,18 +292,18 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Card {
                 Row {
                     Column(Modifier.weight(1f)) {
-                        Text("Saved in this account", color = p.muted, fontSize = 13.sp)
+                        Text(tr("Saved in this account"), color = p.muted, fontSize = 13.sp)
                         Text(fmt.big(saved), style = num(20.sp, color = p.pos))
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("Free to use", color = p.muted, fontSize = 13.sp)
+                        Text(tr("Free to use"), color = p.muted, fontSize = 13.sp)
                         Text(fmt.big(room), style = num(20.sp, color = p.text))
                     }
                 }
                 Gap(12.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SoftButton("Put aside", Modifier.weight(1f), bg = p.posSoft, fg = p.pos) { ui.entry = Entry.Aside(a.id, false) }
-                    SoftButton("Take out", Modifier.weight(1f)) { ui.entry = Entry.Aside(a.id, true) }
+                    SoftButton(tr("Put aside"), Modifier.weight(1f), bg = p.posSoft, fg = p.pos) { ui.entry = Entry.Aside(a.id, false) }
+                    SoftButton(tr("Take out"), Modifier.weight(1f)) { ui.entry = Entry.Aside(a.id, true) }
                 }
             }
         }
@@ -312,8 +312,8 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Row(Modifier.fillMaxWidth().tap { ui.entry = Entry.SetBalance(a.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Cash in depot", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                            Text("Not invested · tap to correct", color = p.muted, fontSize = 13.sp)
+                            Text(tr("Cash in depot"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                            Text(tr("Not invested · tap to correct"), color = p.muted, fontSize = 13.sp)
                         }
                         Text(fmt.big(l.cashBalance(a.id)), style = num(16.sp, color = p.text))
                     }
@@ -322,14 +322,14 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         Row(Modifier.fillMaxWidth().tap { ui.stockForm = StockForm(a.id, s.id, s.name, s.shares.toString().removeSuffix(".0").replace('.', ','), Money.toInput(s.priceCents)) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                Text("${s.shares.toString().removeSuffix(".0").replace('.', ',')} shares × ${if (fmt.hidden) "••••\u00A0€" else Money.format(s.priceCents)} · tap to update price", color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tr("%1\$s shares × %2\$s · tap to update price", s.shares.toString().removeSuffix(".0").replace('.', ','), if (fmt.hidden) Money.withSymbol("••••") else Money.format(s.priceCents)), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(fmt.big(s.valueCents), style = num(16.sp, color = p.text))
                         }
                     }
                     Divider()
                     Box(Modifier.fillMaxWidth().tap { ui.stockForm = StockForm(a.id, null, "", "", "") }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                        Text("+ Add a stock", color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(tr("+ Add a stock"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -337,18 +337,18 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (a.kind == AccountKind.CASH) CashPockets(vm, a, l, fmt)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftButton("Correct balance", Modifier.weight(1f)) { ui.entry = Entry.SetBalance(a.id) }
-            SoftButton("Move money", Modifier.weight(1f)) { ui.entry = Entry.New(app.simplewallet.core.TxKind.MOVE, a.id, d.accounts.firstOrNull { it.id != a.id }?.id) }
+            SoftButton(tr("Correct balance"), Modifier.weight(1f)) { ui.entry = Entry.SetBalance(a.id) }
+            SoftButton(tr("Move money"), Modifier.weight(1f)) { ui.entry = Entry.New(app.simplewallet.core.TxKind.MOVE, a.id, d.accounts.firstOrNull { it.id != a.id }?.id) }
         }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 if (!isCard) {
-                    ToggleRow("Counts for spending", if (a.locked) "Locked: not part of what you can spend (travel mode still uses it)" else "Part of what you can spend each month", !a.locked, {
-                        vm.update(if (a.locked) "${a.name} counts for spending" else "${a.name} locked") { Ops.updateAccount(it, a.copy(locked = !a.locked)) }
+                    ToggleRow(tr("Counts for spending"), if (a.locked) tr("Locked: not part of what you can spend (travel mode still uses it)") else tr("Part of what you can spend each month"), !a.locked, {
+                        vm.update(if (a.locked) tr("%1\$s counts for spending", a.name) else tr("%1\$s locked", a.name)) { Ops.updateAccount(it, a.copy(locked = !a.locked)) }
                     })
                     Divider()
                 }
-                ToggleRow("Show on Home", "Off: hidden from the Home screen, still counted in the total", a.showOnHome, {
+                ToggleRow(tr("Show on Home"), tr("Off: hidden from the Home screen, still counted in the total"), a.showOnHome, {
                     vm.update { Ops.updateAccount(it, a.copy(showOnHome = !a.showOnHome)) }
                 })
             }
@@ -370,8 +370,8 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PageHeader("Accounts") { ui.page = null }
-        Text("Tap an account to rename it, use it for new entries, or remove it. Use the arrows to sort: Home shows them in this order.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        PageHeader(tr("Accounts")) { ui.page = null }
+        Text(tr("Tap an account to rename it, use it for new entries, or remove it. Use the arrows to sort: Home shows them in this order."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 d.accounts.forEachIndexed { i, a ->
@@ -379,20 +379,20 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     if (renaming == a.id) {
                         var name by remember(a.id) { mutableStateOf(a.name) }
                         Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InputField(name, { name = it }, "Account name", bg = p.surface2)
+                            InputField(name, { name = it }, tr("Account name"), bg = p.surface2)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SoftButton("Cancel", Modifier.weight(1f)) { renaming = null }
-                                SoftButton("Save name", Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
+                                SoftButton(tr("Cancel"), Modifier.weight(1f)) { renaming = null }
+                                SoftButton(tr("Save name"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
                                     if (name.isNotBlank()) vm.update { Ops.updateAccount(it, a.copy(name = name.trim())) }
                                     renaming = null
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (a.id != d.settings.defaultAccountId) SoftButton("Make default", Modifier.weight(1f)) {
-                                    vm.update("New entries use ${a.name}") { it.copy(settings = it.settings.copy(defaultAccountId = a.id)) }; renaming = null
+                                if (a.id != d.settings.defaultAccountId) SoftButton(tr("Make default"), Modifier.weight(1f)) {
+                                    vm.update(tr("New entries use %1\$s", a.name)) { it.copy(settings = it.settings.copy(defaultAccountId = a.id)) }; renaming = null
                                 }
-                                if (Ops.canDeleteAccount(d, a.id)) SoftButton("Remove", Modifier.weight(1f), fg = p.warn) {
-                                    vm.update("Removed ${a.name}") { Ops.deleteAccount(it, a.id) }; renaming = null
+                                if (Ops.canDeleteAccount(d, a.id)) SoftButton(tr("Remove"), Modifier.weight(1f), fg = p.warn) {
+                                    vm.update(tr("Removed %1\$s", a.name)) { Ops.deleteAccount(it, a.id) }; renaming = null
                                 }
                             }
                         }
@@ -401,36 +401,36 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Chip(a.icon, p.accSoft, p.acc)
                             Column(Modifier.weight(1f)) {
                                 Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                Text(when (a.kind) { AccountKind.BANK -> "Bank account"; AccountKind.CASH -> "Cash"; AccountKind.DEPOT -> "Depot (cash + stocks)"; AccountKind.CARD -> "Credit card" } + if (a.id == d.settings.defaultAccountId) " · used for new entries" else "", color = p.muted, fontSize = 13.sp)
+                                Text(when (a.kind) { AccountKind.BANK -> tr("Bank account"); AccountKind.CASH -> tr("Cash"); AccountKind.DEPOT -> tr("Depot (cash + stocks)"); AccountKind.CARD -> tr("Credit card") } + if (a.id == d.settings.defaultAccountId) tr(" · used for new entries") else "", color = p.muted, fontSize = 13.sp)
                             }
                             // An empty space stands in for a missing arrow, so the arrows stay in two straight columns.
-                            if (i > 0) IconButtonBox("up", "Move ${a.name} up", bg = p.surface2, size = 36.dp) { vm.update { Ops.moveAccount(it, a.id, -1) } }
+                            if (i > 0) IconButtonBox("up", tr("Move %1\$s up", a.name), bg = p.surface2, size = 36.dp) { vm.update { Ops.moveAccount(it, a.id, -1) } }
                             else Spacer(Modifier.size(48.dp))
-                            if (i < d.accounts.lastIndex) IconButtonBox("down", "Move ${a.name} down", bg = p.surface2, size = 36.dp) { vm.update { Ops.moveAccount(it, a.id, 1) } }
+                            if (i < d.accounts.lastIndex) IconButtonBox("down", tr("Move %1\$s down", a.name), bg = p.surface2, size = 36.dp) { vm.update { Ops.moveAccount(it, a.id, 1) } }
                             else Spacer(Modifier.size(48.dp))
                         }
                     }
                 }
             }
         }
-        Text("Accounts with entries can't be removed, so your history stays right.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
-        SectionLabel("Add an account")
+        Text(tr("Accounts with entries can't be removed, so your history stays right."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        SectionLabel(tr("Add an account"))
         Card {
-            InputField(newName, { newName = it }, "Name, e.g. Tagesgeld", bg = p.surface2)
+            InputField(newName, { newName = it }, tr("Name, e.g. Tagesgeld"), bg = p.surface2)
             Gap(10.dp)
-            Segmented(listOf(AccountKind.BANK to "Bank", AccountKind.CASH to "Cash", AccountKind.DEPOT to "Depot", AccountKind.CARD to "Card"), newKind, { newKind = it })
+            Segmented(listOf(AccountKind.BANK to tr("Bank"), AccountKind.CASH to tr("Cash"), AccountKind.DEPOT to tr("Depot"), AccountKind.CARD to tr("Card")), newKind, { newKind = it })
             Gap(10.dp)
-            BigButton("Add account") {
-                val kindName = when (newKind) { AccountKind.BANK -> "Konto"; AccountKind.CASH -> "Cash"; AccountKind.DEPOT -> "Stocks"; AccountKind.CARD -> "Credit card" }
+            BigButton(tr("Add account")) {
+                val kindName = when (newKind) { AccountKind.BANK -> "Konto"; AccountKind.CASH -> tr("Cash"); AccountKind.DEPOT -> tr("Stocks"); AccountKind.CARD -> tr("Credit card") }
                 // Plain name for the first of a kind; numbers once there are two ("Stocks" becomes "Stocks 1").
                 val sameKind = d.accounts.count { it.kind == newKind }
                 val auto = newName.isBlank()
-                if (auto) newName = if (sameKind == 0) kindName else "$kindName ${sameKind + 1}"
+                if (auto) newName = if (sameKind == 0) kindName else "${kindName} ${sameKind + 1}"
                 val renameFirst = auto && sameKind == 1 && d.accounts.firstOrNull { it.kind == newKind }?.name == kindName
                 val savings = when (newKind) { AccountKind.DEPOT, AccountKind.CARD -> SavingsMode.NONE; else -> SavingsMode.PART }
                 val firstId = d.accounts.firstOrNull { it.kind == newKind }?.id
-                vm.update("Added ${newName.trim()}") { dd ->
-                    val renamed = if (renameFirst && firstId != null) dd.copy(accounts = dd.accounts.map { if (it.id == firstId) it.copy(name = "$kindName 1") else it }) else dd
+                vm.update(tr("Added %1\$s", newName.trim())) { dd ->
+                    val renamed = if (renameFirst && firstId != null) dd.copy(accounts = dd.accounts.map { if (it.id == firstId) it.copy(name = "${kindName} 1") else it }) else dd
                     Ops.addAccount(renamed, newName, newKind, savings)
                 }
                 newName = ""
@@ -442,7 +442,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 @Composable
 fun PageHeader(title: String, trailing: (@Composable () -> Unit)? = null, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButtonBox("back", "Back", onClick = onBack)
+        IconButtonBox("back", tr("Back"), onClick = onBack)
         Text(title, color = P.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         trailing?.invoke()
     }

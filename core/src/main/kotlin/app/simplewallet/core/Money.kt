@@ -2,7 +2,38 @@ package app.simplewallet.core
 
 import kotlin.math.abs
 
+/** A currency the app can show: its symbol, whether the symbol goes before the number, and whether it has cents. */
+data class CurrencyInfo(val code: String, val symbol: String, val before: Boolean, val cents: Boolean = true)
+
+object Currency {
+    val EUR = CurrencyInfo("EUR", "€", before = false)
+    val ALL = listOf(
+        EUR,
+        CurrencyInfo("USD", "$", before = true),
+        CurrencyInfo("GBP", "£", before = true),
+        CurrencyInfo("CHF", "CHF", before = false),
+        CurrencyInfo("JPY", "¥", before = true, cents = false),
+        CurrencyInfo("CNY", "CN¥", before = true),
+        CurrencyInfo("PLN", "zł", before = false),
+        CurrencyInfo("SEK", "kr", before = false),
+        CurrencyInfo("TRY", "₺", before = true),
+        CurrencyInfo("INR", "₹", before = true)
+    )
+    fun of(code: String): CurrencyInfo = ALL.firstOrNull { it.code == code } ?: EUR
+}
+
 object Money {
+    /** The currency every amount is shown in; set from Settings. Numbers keep the German style (1.234,50). */
+    @Volatile var currency: CurrencyInfo = Currency.EUR
+
+    /** Puts the currency symbol on [number] ("12" -> "12 €" or "$12"), with no-break spaces. */
+    fun withSymbol(number: String, c: CurrencyInfo = currency): String {
+        if (!c.before) return number + "\u00A0" + c.symbol
+        // A sign or "≈ " stays in front of the symbol: −$12, ≈ $33.300.
+        val lead = number.takeWhile { it == '−' || it == '-' || it == '+' || it == '≈' || it == '\u00A0' }
+        return lead + c.symbol + number.substring(lead.length)
+    }
+
     /**
      * German format: 12.277,50 €, with no-break spaces so a line never splits the number from "€" or "≈".
      * Whole amounts drop the cents (12 €).
@@ -28,6 +59,7 @@ object Money {
                 showCents = false
             }
         }
+        if (!currency.cents) { v = roundTo(v, 100); showCents = false }
         val euros = v / 100
         val rest = v % 100
         val sb = StringBuilder()
@@ -35,8 +67,7 @@ object Money {
         if (cents < 0 && v != 0L) sb.append('−')
         sb.append(group(euros))
         if (showCents) sb.append(',').append(rest.toString().padStart(2, '0'))
-        sb.append("\u00A0€")
-        return sb.toString()
+        return withSymbol(sb.toString())
     }
 
     private fun roundTo(v: Long, step: Long): Long = ((v + step / 2) / step) * step

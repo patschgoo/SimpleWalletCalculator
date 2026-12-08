@@ -43,12 +43,16 @@ import app.simplewallet.core.Ops
 import app.simplewallet.core.SavingsMode
 
 /** The kinds of account you can pick when starting. */
-private enum class SetupType(val label: String, val icon: String, val kind: AccountKind, val savings: SavingsMode, val sub: String, val base: String) {
+private enum class SetupType(private val labelEn: String, val icon: String, val kind: AccountKind, val savings: SavingsMode, private val subEn: String, private val baseEn: String) {
     EVERYDAY("Everyday", "card", AccountKind.BANK, SavingsMode.PART, "For paying and daily spending. Counts for spending.", "Konto"),
     SAVINGS("Savings", "piggy", AccountKind.BANK, SavingsMode.WHOLE, "The whole account is savings. Locked: not for spending.", "Konto"),
     CASH("Cash", "cash", AccountKind.CASH, SavingsMode.PART, "Money in your wallet. Counts for spending.", "Cash"),
     STOCKS("Stocks", "trend", AccountKind.DEPOT, SavingsMode.NONE, "Depot cash. Add single stocks later under Money. Locked.", "Stocks"),
     CARD("Card", "card", AccountKind.CARD, SavingsMode.NONE, "Credit card. What you owe is taken off your everyday account right away.", "Credit card")
+    ;
+    val label get() = tr(labelEn)
+    val sub get() = tr(subEn)
+    val base get() = if (baseEn == "Konto") baseEn else tr(baseEn)
 }
 
 private class SetupRow(type: SetupType) {
@@ -85,7 +89,7 @@ fun SetupScreen(vm: WalletViewModel) {
 
     if (step == 1) BackHandler { step = 0 }
     // Nothing is in the app yet, so a backup is restored straight away without asking.
-    val restore = rememberBackupPicker(vm) { if (!vm.importText(it, fromSetup = true)) vm.showToast("That file isn't a SimpleWallet backup") }
+    val restore = rememberBackupPicker(vm) { if (!vm.importText(it, fromSetup = true)) vm.showToast(tr("That file isn't a SimpleWallet backup")) }
 
     val balances = rows.map { it.cents() }
     val names = rows.map { it.finalName(rows) }
@@ -101,10 +105,10 @@ fun SetupScreen(vm: WalletViewModel) {
                 .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Step ${step + 1} of 2", color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Step %1\$s of 2", step + 1), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             if (step == 0) {
-                Text("Which accounts do you have?", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
-                Text("Add each bank account, your cash, your depot and credit cards if you have them. Type what is on them right now. You can change all of this later.", color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
+                Text(tr("Which accounts do you have?"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
+                Text(tr("Add each bank account, your cash, your depot and credit cards if you have them. Type what is on them right now. You can change all of this later."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
 
                 Card(onClick = restore) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -112,8 +116,8 @@ fun SetupScreen(vm: WalletViewModel) {
                             LineIcon("up", p.acc, 20.dp)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Restore from a backup", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Used SimpleWallet before? Load your backup file and skip setup.", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+                            Text(tr("Restore from a backup"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(tr("Used SimpleWallet before? Load your backup file and skip setup."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
                         }
                         LineIcon("chevron", p.muted, 18.dp)
                     }
@@ -122,12 +126,12 @@ fun SetupScreen(vm: WalletViewModel) {
                 Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Number of accounts", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                            Text("Including cash, depot and cards", color = p.muted, fontSize = 12.sp)
+                            Text(tr("Number of accounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                            Text(tr("Including cash, depot and cards"), color = p.muted, fontSize = 12.sp)
                         }
-                        IconButtonBox("minus", "One account less", bg = p.surface2, size = 40.dp) { if (rows.size > 1) rows.removeAt(rows.lastIndex) }
+                        IconButtonBox("minus", tr("One account less"), bg = p.surface2, size = 40.dp) { if (rows.size > 1) rows.removeAt(rows.lastIndex) }
                         Text("${rows.size}", style = num(22.sp, FontWeight.SemiBold, p.text), textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 44.dp))
-                        IconButtonBox("plus", "One account more", bg = p.surface2, size = 40.dp) {
+                        IconButtonBox("plus", tr("One account more"), bg = p.surface2, size = 40.dp) {
                             if (rows.size < 12) rows.add(SetupRow(if (rows.none { it.type == SetupType.SAVINGS }) SetupType.SAVINGS else SetupType.EVERYDAY))
                         }
                     }
@@ -142,46 +146,46 @@ fun SetupScreen(vm: WalletViewModel) {
                                     LineIcon(r.type.icon, p.acc, 20.dp)
                                 }
                                 Text(names[i], color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                if (rows.size > 1) IconButtonBox("close", "Remove account ${i + 1}", bg = p.surface2, size = 36.dp) { rows.removeAt(i) }
+                                if (rows.size > 1) IconButtonBox("close", tr("Remove account %1\$s", i + 1), bg = p.surface2, size = 36.dp) { rows.removeAt(i) }
                             }
-                            InputFieldOn(if (r.edited) r.name else "", { r.name = it; r.edited = it.isNotBlank() }, "${autoName(rows, r)} (or type a name)")
+                            InputFieldOn(if (r.edited) r.name else "", { r.name = it; r.edited = it.isNotBlank() }, tr("%1\$s (or type a name)", autoName(rows, r)))
                             Segmented(SetupType.entries.map { it to it.label }, r.type, { r.type = it }, height = 36.dp, fontSize = 11.sp)
                             Text(r.type.sub, color = p.muted, fontSize = 12.sp)
-                            InputFieldOn(r.balance, { r.balance = it }, when (r.type) { SetupType.STOCKS -> "Cash in the depot, e.g. 1.442"; SetupType.CARD -> "Owed on the card now, e.g. 500"; else -> "Balance now, e.g. 1.240,50" }, numeric = true)
-                            if (bad) Text("Type an amount like 1.240,50 (a minus for overdrawn)", color = p.warn, fontSize = 12.sp)
+                            InputFieldOn(r.balance, { r.balance = it }, when (r.type) { SetupType.STOCKS -> tr("Cash in the depot, e.g. 1.442"); SetupType.CARD -> tr("Owed on the card now, e.g. 500"); else -> tr("Balance now, e.g. 1.240,50") }, numeric = true)
+                            if (bad) Text(tr("Type an amount like 1.240,50 (a minus for overdrawn)"), color = p.warn, fontSize = 12.sp)
                         }
                     }
                 }
-                Text("All together: ${Money.format(total)}", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
-                if (rows.all { it.type == SetupType.CARD }) Text("Add the account that pays your card too.", color = p.warn, fontSize = 13.sp)
-                BigButton("Next", rowsOk) { step = 1 }
+                Text(tr("All together: %1\$s", Money.format(total)), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+                if (rows.all { it.type == SetupType.CARD }) Text(tr("Add the account that pays your card too."), color = p.warn, fontSize = 13.sp)
+                BigButton(tr("Next"), rowsOk) { step = 1 }
             } else {
-                Text("How do you want to budget?", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
-                Text("Pick one. You can switch any time in Settings.", color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
+                Text(tr("How do you want to budget?"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
+                Text(tr("Pick one. You can switch any time in Settings."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
                 ModeCard(
-                    "Spend up to", "A fixed amount you may spend each month. Recurring payments are not counted.",
+                    tr("Spend up to"), tr("A fixed amount you may spend each month. Recurring payments are not counted."),
                     mode == LimitMode.SPEND
                 ) { mode = LimitMode.SPEND }
                 ModeCard(
-                    "Keep at least", "Only accounts that count for spending (everyday and cash) are used; savings and stocks are locked. Say how much of it should always stay: the rest is yours to spend. 0 means spend what's there.",
+                    tr("Keep at least"), tr("Only accounts that count for spending (everyday and cash) are used; savings and stocks are locked. Say how much of it should always stay: the rest is yours to spend. 0 means spend what's there."),
                     mode == LimitMode.KEEP
                 ) { mode = LimitMode.KEEP }
-                InputFieldOn(amount, { amount = it }, if (mode == LimitMode.SPEND) "Per month, e.g. 800" else "Keep at least, e.g. 30.000", numeric = true)
+                InputFieldOn(amount, { amount = it }, if (mode == LimitMode.SPEND) tr("Per month, e.g. 800") else tr("Keep at least, e.g. 30.000"), numeric = true)
                 val hint = when {
-                    amount.isNotBlank() && (amt == null || amt < 0) -> "Type an amount like 800 or 30.000"
+                    amount.isNotBlank() && (amt == null || amt < 0) -> tr("Type an amount like 800 or 30.000")
                     mode == LimitMode.KEEP && amt != null -> {
                         val room = spendable - amt
-                        if (room >= 0) "You have ${Money.format(spendable)} for spending. Keeping ${Money.format(amt)} leaves ${Money.format(room)} you can spend."
-                        else "That is ${Money.format(-room)} more than you have for spending now (${Money.format(spendable)}). You would start over budget."
+                        if (room >= 0) tr("You have %1\$s for spending. Keeping %2\$s leaves %3\$s you can spend.", Money.format(spendable), Money.format(amt), Money.format(room))
+                        else tr("That is %1\$s more than you have for spending now (%2\$s). You would start over budget.", Money.format(-room), Money.format(spendable))
                     }
-                    mode == LimitMode.KEEP -> "You have ${Money.format(spendable)} for spending, after cards."
+                    mode == LimitMode.KEEP -> tr("You have %1\$s for spending, after cards.", Money.format(spendable))
                     else -> null
                 }
                 if (hint != null) Text(hint, color = if (amt == null && amount.isNotBlank()) p.warn else p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp))
                 val ok = amt != null && (amt > 0 || (mode == LimitMode.KEEP && amt == 0L))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SoftButton("Back", Modifier.weight(1f), height = 56.dp) { step = 0 }
-                    BigButton("Start", ok, Modifier.weight(2f)) {
+                    SoftButton(tr("Back"), Modifier.weight(1f), height = 56.dp) { step = 0 }
+                    BigButton(tr("Start"), ok, Modifier.weight(2f)) {
                         val list = rows.mapIndexed { i, r -> Ops.SetupAccount(names[i], r.type.kind, r.type.savings, balances[i] ?: 0L) }
                         vm.update(undoable = false) { Ops.finishSetup(it, list, mode, amt ?: 0L) }
                     }
