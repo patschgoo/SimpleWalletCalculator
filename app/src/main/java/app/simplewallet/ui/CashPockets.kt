@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import app.simplewallet.core.SavingsMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +66,8 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     val p = P
     var spend by remember(a.id, a.cashSpend) { mutableStateOf(a.cashSpend) }
     var saved by remember(a.id, a.cashSaved) { mutableStateOf(a.cashSaved) }
-    var pocketSaved by remember(a.id) { mutableStateOf(false) }
+    val both = a.savings == SavingsMode.PART
+    var pocketSaved by remember(a.id, a.savings) { mutableStateOf(a.savings == SavingsMode.WHOLE) }
     var coins by remember(a.id) { mutableStateOf(false) }
     var moving by remember(a.id) { mutableStateOf(false) }
     var toSaved by remember(a.id) { mutableStateOf(true) }
@@ -73,6 +75,12 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     val changed = spend != a.cashSpend || saved != a.cashSaved
     val bal = l.nativeBalance(a.id)
     val countedNow = Cash.total(a.cashSpend) + Cash.total(a.cashSaved)
+
+    // What this cash is for: one pocket (spending or savings) or both.
+    Text(tr("This cash is for"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    Segmented(listOf(SavingsMode.NONE to tr("Spending"), SavingsMode.WHOLE to trAs("cash.savings", "Savings"), SavingsMode.PART to tr("Both")), a.savings, { v ->
+        vm.update(when (v) { SavingsMode.NONE -> tr("Cash is for spending"); SavingsMode.WHOLE -> tr("Cash is savings"); else -> tr("Cash has two pockets: to spend and saved") }) { Cash.setUse(it, a.id, v, vm.today) }
+    })
 
     // How the balance and the last count relate.
     when {
@@ -84,7 +92,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(false to spend, true to saved).forEach { (isSaved, m) ->
+        listOf(false to spend, true to saved).filter { (isSaved, _) -> both || isSaved == (a.savings == SavingsMode.WHOLE) }.forEach { (isSaved, m) ->
             val on = pocketSaved == isSaved && !moving
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(p.surface)
@@ -125,7 +133,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
         if (changed) BigButton(maskAmounts(tr("Save count · cash is %1\$s", cf(Cash.total(spend) + Cash.total(saved))), vm.data.settings.hideAmounts)) {
             vm.update(tr("Cash counted · %1\$s", cf(Cash.total(spend) + Cash.total(saved)))) { Cash.setCounts(it, a.id, spend, saved, vm.today) }
         }
-        val canMove = !changed && (a.cashSpend.isNotEmpty() || a.cashSaved.isNotEmpty())
+        val canMove = both && !changed && (a.cashSpend.isNotEmpty() || a.cashSaved.isNotEmpty())
         if (canMove) SoftButton(tr("Move between pockets"), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc) {
             toSaved = !pocketSaved || a.cashSaved.isEmpty(); moving = true; picked = emptyMap()
         }

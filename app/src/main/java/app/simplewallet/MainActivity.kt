@@ -35,6 +35,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         applySecure()
+        vm.lock.onUnlock = { pendingPay?.let { pendingPay = null; payNow(it) } }
         setContent { WalletApp(vm) }
         handle(intent)
     }
@@ -90,6 +91,14 @@ class MainActivity : FragmentActivity() {
         val id = i?.getStringExtra(PaymentReminders.EXTRA_PAY_PLANNED) ?: return
         i.removeExtra(PaymentReminders.EXTRA_PAY_PLANNED)
         i.getStringExtra("tag")?.let { PaymentReminders.cancel(this, it) }
+        // Locked: it waits until the app is unlocked, unless Settings allow paying without unlocking.
+        if (vm.lock.on && vm.lock.locked && !vm.lock.payUnlocked) { pendingPay = id; return }
+        payNow(id)
+    }
+
+    private var pendingPay: String? = null
+
+    private fun payNow(id: String) {
         val p = vm.data.planned.firstOrNull { it.id == id && !it.done } ?: return
         vm.update(tr("Marked paid: %1\$s", p.name)) { Ops.payPlanned(it, id, vm.today) }
     }

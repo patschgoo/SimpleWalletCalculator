@@ -98,7 +98,8 @@ object PaymentReminders {
     /** The amount for a note, or nothing when amounts are hidden in the app. */
     private fun amountText(d: app.simplewallet.core.WalletData, cents: Long): String = if (d.settings.hideAmounts) "" else Money.format(cents)
 
-    private fun lockOn(ctx: Context): Boolean = ctx.getSharedPreferences("lock", Context.MODE_PRIVATE).let { it.getBoolean("on", false) && it.getString("hash", null) != null }
+    /** App lock on and amounts not allowed on the lock screen (Settings › Privacy). */
+    private fun lockOn(ctx: Context): Boolean = ctx.getSharedPreferences("lock", Context.MODE_PRIVATE).let { it.getBoolean("on", false) && it.getString("hash", null) != null && !it.getBoolean("notifyAmounts", false) }
 
     private fun title(it: CalItem, days: Int, amt: String): String = titleWith(it, days, amt).trim()
 

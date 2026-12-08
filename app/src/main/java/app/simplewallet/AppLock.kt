@@ -27,6 +27,14 @@ class AppLock(ctx: Context) {
         private set
     var hideRecents by mutableStateOf(prefs.getBoolean("secure", true))
         private set
+    /** Reminders show their amount on the lock screen too (off: "Tomorrow: Rent", amount after unlocking). */
+    var notifyAmounts by mutableStateOf(prefs.getBoolean("notifyAmounts", false))
+        private set
+    /** "Mark paid" on a reminder works without unlocking the app first. */
+    var payUnlocked by mutableStateOf(prefs.getBoolean("payUnlocked", false))
+        private set
+    /** Runs once the app is unlocked (e.g. a "Mark paid" that waited for it). */
+    var onUnlock: (() -> Unit)? = null
     var locked by mutableStateOf(on)
         private set
 
@@ -55,6 +63,8 @@ class AppLock(ctx: Context) {
     fun checkPin(pin: String): Boolean { val was = locked; val ok = tryPin(pin); if (ok) locked = was; return ok }
     fun changeBio(v: Boolean) { prefs.edit().putBoolean("bio", v).apply(); useBio = v }
     fun changeAfter(v: Int) { prefs.edit().putInt("after", v).apply(); afterSec = v }
+    fun changeNotifyAmounts(v: Boolean) { prefs.edit().putBoolean("notifyAmounts", v).apply(); notifyAmounts = v }
+    fun changePayUnlocked(v: Boolean) { prefs.edit().putBoolean("payUnlocked", v).apply(); payUnlocked = v }
     fun changeHideRecents(v: Boolean) { prefs.edit().putBoolean("secure", v).apply(); hideRecents = v }
 
     /** True when [pin] is right; unlocks. */
@@ -76,7 +86,7 @@ class AppLock(ctx: Context) {
         return ok
     }
 
-    fun unlock() { locked = false; leftAt = 0 }
+    fun unlock() { locked = false; leftAt = 0; onUnlock?.invoke() }
 
     /** Set just before the app itself opens a file picker, share sheet or permission box. */
     private var ownScreen = false

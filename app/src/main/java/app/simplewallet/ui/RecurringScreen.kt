@@ -250,7 +250,9 @@ data class RecurringForm(
     val first: LocalDate, val color: Long, val acct: String, val note: String, val oneTime: Boolean,
     val income: Boolean = false, val save: String = "", val saveTo: String? = null,
     /** Billed in another currency (null = main). */
-    val currency: String? = null
+    val currency: String? = null,
+    /** One-time payment: category picked by hand (null = guessed from the name, "" = none). */
+    val cat: String? = null
 ) {
     companion object {
         fun new(acct: String, today: LocalDate) = RecurringForm(null, "", "", 1, RepeatUnit.MONTH, today, REC_COLORS[2], acct, "", false)
@@ -280,6 +282,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             InputField(f.amount, { v -> ui.recurringForm = f.copy(amount = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Amount in %1\$s", fcur?.let { app.simplewallet.core.Currency.of(it).symbol } ?: Money.currency.symbol), icon = "cash", numeric = true, modifier = Modifier.weight(1f))
             if (canFx) Pill(curLabel(fcur ?: Money.currency.code) + " ▾", fcur != null) { curPick = true }
         }
+        if (f.oneTime && !f.income) PlannedCategoryRow(d, f.name, f.cat) { ui.recurringForm = f.copy(cat = it) }
         if (fcur != null && !f.oneTime && !f.income) {
             val typed = Money.parse(f.amount)
             val r = d.settings.rates[fcur]
@@ -343,7 +346,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                 ?: d.accounts.firstOrNull { it.id != f.acct && it.kind != AccountKind.CARD && (it.savings == SavingsMode.WHOLE || it.locked) }?.id
                 ?: f.acct else null
             when {
-                f.oneTime -> vm.update(tr("Added %1\$s to planned payments", nm)) { Ops.addPlanned(it, nm, cents, f.acct, f.first) }
+                f.oneTime -> vm.update(tr("Added %1\$s to planned payments", nm)) { Ops.addPlanned(it, nm, cents, f.acct, f.first, plannedCategory(it, nm, f.cat)) }
                 f.editId == null -> vm.update(tr("Added %1\$s", nm)) { data ->
                     // Payments before today are already in your balance, so only future ones get booked.
                     val r0 = Recurring("", nm, cents, f.every, f.unit, f.first, f.acct, f.color, f.note.trim(), f.first, f.income, saveCents, saveTo,

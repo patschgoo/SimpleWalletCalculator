@@ -11,15 +11,17 @@ object Backup {
      * are left out; learned shop words stay (user choice). Open planned payments and money owed stay when [keepUpcoming]
      * (a partly paid-back amount becomes what is still open); finished ones are dropped.
      */
-    fun withoutHistory(d: WalletData, today: LocalDate, keepUpcoming: Boolean = true, keepLearned: Boolean = true): WalletData {
-        val l = Ledger(d, today)
+    fun withoutHistory(d: WalletData, today: LocalDate, keepUpcoming: Boolean = true, keepLearned: Boolean = true, keepMonth: Boolean = false): WalletData {
+        // With [keepMonth], balances are baked in as of the end of last month and this month's entries stay.
+        val cut = if (keepMonth) today.withDayOfMonth(1).minusDays(1) else today
+        val l = Ledger(d, cut)
         val accounts = d.accounts.map { a ->
             a.copy(
                 openingCents = l.nativeCash(a.id),
                 openingSavedCents = if (a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT) l.nativeSavedPart(a.id) else a.openingSavedCents
             )
         }
-        val txs = d.txs.filter { it.date.isAfter(today) }
+        val txs = d.txs.filter { it.date.isAfter(cut) }
         val keptIds = txs.map { it.id }.toSet()
         val owed = if (!keepUpcoming) emptyList() else d.owed.filter { !it.done }.mapNotNull { o ->
             val left = o.amountCents - l.owedPaid(o)
@@ -37,5 +39,5 @@ object Backup {
 
     /** The text of a backup file, with or without the history of single entries (Settings > Your data). */
     fun text(d: WalletData, today: LocalDate): String =
-        WalletJson.write(if (d.settings.backupHistory) d else withoutHistory(d, today))
+        WalletJson.write(if (d.settings.backupHistory) d else withoutHistory(d, today, keepMonth = d.settings.backupMonth))
 }

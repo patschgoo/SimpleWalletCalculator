@@ -277,6 +277,8 @@ data class Settings(
     val ratesFetched: String? = null,
     /** Off: backups leave out the history of single entries (privacy), see [Backup]. */
     val backupHistory: Boolean = true,
+    /** Without history: still keep this month's entries (so the budget keeps what you spent). */
+    val backupMonth: Boolean = true,
     /** Other currencies also for recurring payments, money lent and moves (each can be turned off). */
     val fxRecurring: Boolean = false,
     val fxLent: Boolean = false,

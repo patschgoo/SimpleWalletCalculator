@@ -31,12 +31,33 @@ object Cash {
      */
     fun setCounts(d: WalletData, accountId: String, spend: Map<Int, Int>, saved: Map<Int, Int>, date: LocalDate): WalletData {
         val a = d.accounts.firstOrNull { it.id == accountId && it.kind == AccountKind.CASH } ?: return d
-        val sp = clean(spend); val sv = clean(saved)
-        var out = Ops.updateAccount(d, a.copy(cashSpend = sp, cashSaved = sv, savings = SavingsMode.PART))
+        // Only "Both" has two pockets; spending-only or savings-only cash keeps everything in its one pocket.
+        val all = clean((spend.keys + saved.keys).associateWith { (spend[it] ?: 0) + (saved[it] ?: 0) })
+        val sp = when (a.savings) { SavingsMode.PART -> clean(spend); SavingsMode.WHOLE -> emptyMap(); SavingsMode.NONE -> all }
+        val sv = when (a.savings) { SavingsMode.PART -> clean(saved); SavingsMode.WHOLE -> all; SavingsMode.NONE -> emptyMap() }
+        var out = Ops.updateAccount(d, a.copy(cashSpend = sp, cashSaved = sv))
         out = Ops.setBalance(out, accountId, total(sp) + total(sv), date)
+        if (a.savings != SavingsMode.PART) return out
         val diff = total(sv) - Ledger(out, date).nativeSavedPart(accountId)
         if (diff != 0L) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.SAVE, diff, if (diff > 0) "Cash put aside" else "Cash taken from savings", accountId, date)).first
         return out
+    }
+
+    /**
+     * What this cash is for: spending only (NONE), savings only (WHOLE, locked) or both (PART, two pockets).
+     * Counts move into the one pocket that is left; the balance stays the same.
+     */
+    fun setUse(d: WalletData, accountId: String, mode: SavingsMode, date: LocalDate): WalletData {
+        val a = d.accounts.firstOrNull { it.id == accountId && it.kind == AccountKind.CASH } ?: return d
+        if (a.savings == mode) return d
+        var out = Ops.updateAccount(d, a.copy(savings = mode, locked = mode == SavingsMode.WHOLE))
+        // Back to "both": nothing is set aside yet, so the saved part starts empty again.
+        if (mode == SavingsMode.PART) {
+            val saved = Ledger(out, date).nativeSavedPart(accountId)
+            if (saved != 0L) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.SAVE, -saved, "Cash taken from savings", accountId, date)).first
+            return Ops.updateAccount(out, out.accounts.first { it.id == accountId }.copy(cashSpend = clean((a.cashSpend.keys + a.cashSaved.keys).associateWith { (a.cashSpend[it] ?: 0) + (a.cashSaved[it] ?: 0) }), cashSaved = emptyMap()))
+        }
+        return if (a.cashCounted) setCounts(out, accountId, a.cashSpend, a.cashSaved, date) else out
     }
 
     /** Moves picked bills and coins from one pocket to the other. Only what is there can move. */

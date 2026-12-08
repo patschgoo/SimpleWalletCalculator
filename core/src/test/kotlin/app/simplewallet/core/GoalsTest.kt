@@ -133,4 +133,31 @@ class ReviewRound1Test {
         assertEquals(8_500L, back.txs.last().toFx?.cents)
         assertEquals(11_000L, back.txs.last().fx?.cents)
     }
+
+    @Test fun backupWithoutHistoryCanKeepThisMonth() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 2_000, "Old", giro, LocalDate.of(2026, 11, 20))).first
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 5_000, "Shop", giro, LocalDate.of(2026, 12, 3))).first
+        val kept = Backup.withoutHistory(d, day, keepMonth = true)
+        assertEquals(listOf("Shop"), kept.txs.map { it.title })
+        assertEquals(Ledger(d, day).nativeBalance(giro), Ledger(kept, day).nativeBalance(giro))
+        assertEquals(5_000L, Ledger(kept, day).monthStats(java.time.YearMonth.from(day)).spentCents)
+        assertEquals(0, Backup.withoutHistory(d, day).txs.size)
+    }
+
+    @Test fun cashCanBeSpendingSavingsOrBoth() {
+        var d = setUp()
+        d = Ops.addAccount(d, "Cash 1", AccountKind.CASH, SavingsMode.PART)
+        val cash = d.accounts.last().id
+        d = Cash.setUse(d, cash, SavingsMode.WHOLE, day)
+        d = Cash.setCounts(d, cash, mapOf(2000 to 2), mapOf(1000 to 1), day)
+        val a = d.accounts.first { it.id == cash }
+        assertEquals(SavingsMode.WHOLE, a.savings)
+        assertEquals(mapOf(2000 to 2, 1000 to 1), a.cashSaved)
+        assertEquals(5_000L, Ledger(d, day).nativeBalance(cash))
+        d = Cash.setUse(d, cash, SavingsMode.NONE, day)
+        assertEquals(mapOf(2000 to 2, 1000 to 1), d.accounts.first { it.id == cash }.cashSpend)
+        assertEquals(5_000L, Ledger(d, day).nativeBalance(cash))
+    }
 }

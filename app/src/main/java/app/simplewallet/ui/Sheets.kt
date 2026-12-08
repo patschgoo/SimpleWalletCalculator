@@ -110,11 +110,13 @@ data class ItemForm(
     val owed: Boolean, val editId: String?, val name: String, val amount: String,
     val accountId: String, val date: LocalDate?, val note: String,
     /** A partial payback being typed in. */
-    val part: String = ""
+    val part: String = "",
+    /** Category picked by hand for a planned payment: null = guess from the name, "" = none (a bill). */
+    val cat: String? = null
 ) {
     companion object {
         fun new(acct: String) = ItemForm(false, null, "", "", acct, null, "")
-        fun edit(p: Planned) = ItemForm(false, p.id, p.name, Money.toInput(p.amountCents), p.accountId, p.date, "")
+        fun edit(p: Planned) = ItemForm(false, p.id, p.name, Money.toInput(p.amountCents), p.accountId, p.date, "", cat = p.categoryId ?: "")
         fun edit(o: Owed) = ItemForm(true, o.id, o.name, Money.toInput(o.amountCents), o.accountId, o.expected, o.note)
     }
 }
@@ -132,6 +134,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         InputField(f.amount, { v -> ui.itemForm = f.copy(amount = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Amount in %1\$s", Money.currency.symbol), icon = "cash", numeric = true)
         AccountPills(if (f.owed) tr("To") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT }.map { it.id to it.name }, f.accountId) { ui.itemForm = f.copy(accountId = it) }
         if (f.owed) InputField(f.note, { ui.itemForm = f.copy(note = it) }, tr("Note, e.g. Return 1 of 3"), icon = "pencil")
+        if (!f.owed) PlannedCategoryRow(d, f.name, f.cat) { ui.itemForm = f.copy(cat = it) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (f.owed) tr("Expected") else tr("When"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W))
             Pill(tr("No date"), f.date == null) { ui.itemForm = f.copy(date = null) }
@@ -191,11 +194,34 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
     if (picking && f != null) DatePickDialog(f.date ?: vm.today, { ui.itemForm = ui.itemForm?.copy(date = it) }) { picking = false }
 }
 
+/**
+ * The category a planned payment gets: the one picked by hand ("" = none, a bill outside the budget),
+ * else guessed from its name like on +. With a category it counts as spending once paid.
+ */
+fun plannedCategory(d: app.simplewallet.core.WalletData, name: String, picked: String?): String? {
+    val spend = d.categories.filter { !it.isIncome }
+    if (picked != null) return picked.takeIf { id -> spend.any { it.id == id } }
+    return app.simplewallet.core.Recognition.guess(name, d.learned, spend.map { it.id }.toSet())?.categoryId
+}
+
+/** Category row for planned payments: guessed from the name until one is picked; "None" makes it a bill. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun PlannedCategoryRow(d: app.simplewallet.core.WalletData, name: String, picked: String?, onPick: (String?) -> Unit) {
+    val now = plannedCategory(d, name, picked)
+    Text(if (picked == null && now != null) tr("Category · guessed from the name") else tr("Category (optional)"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        d.categories.filter { !it.isIncome }.forEach { c -> Pill(c.name, now == c.id) { onPick(if (now == c.id && picked != null) null else c.id) } }
+        Pill(tr("None"), now == null) { onPick("") }
+    }
+    Text(if (now == null) tr("No category: a bill, not counted in the budget.") else tr("Counts in the budget once paid."), color = P.muted, fontSize = 12.sp)
+}
+
 /** Adds or saves a planned payment / money owed from the form. */
 private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents: Long, today: java.time.LocalDate): app.simplewallet.core.WalletData =
                 when {
                     f.editId == null && f.owed -> Ops.addOwed(data, f.name, cents, f.accountId, f.note.trim(), today, f.date)
-                    f.editId == null -> Ops.addPlanned(data, f.name, cents, f.accountId, f.date)
+                    f.editId == null -> Ops.addPlanned(data, f.name, cents, f.accountId, f.date, plannedCategory(data, f.name, f.cat))
                     f.owed -> {
                         val old = data.owed.firstOrNull { it.id == f.editId }
                         var nd = data.copy(owed = data.owed.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, note = f.note.trim(), expected = f.date) else it })
@@ -207,7 +233,7 @@ private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents:
                         })
                         nd
                     }
-                    else -> data.copy(planned = data.planned.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, date = f.date) else it })
+                    else -> data.copy(planned = data.planned.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, date = f.date, categoryId = plannedCategory(data, f.name, f.cat)) else it })
                 }
 
 // ---------------- stocks ----------------
