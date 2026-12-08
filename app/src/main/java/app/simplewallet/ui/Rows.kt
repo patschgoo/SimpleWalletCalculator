@@ -78,11 +78,11 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
         }
         TxKind.IN -> {
             val c = l.category(t.categoryId) ?: l.category("income")
-            TxLook(c?.icon ?: "arrowIn", p.cat(c?.color ?: 0xFF16A34A), "${date} · ${c?.name ?: tr("Income")} · ${acct}", "+" + fmt.small(t.amountCents), p.moneyIn)
+            TxLook(c?.icon ?: "arrowIn", p.cat(c?.color ?: 0xFF16A34A), if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.name ?: tr("Income")} · ${acct}", "+" + fmt.small(t.amountCents), p.moneyIn)
         }
         TxKind.OUT -> {
             val c = l.category(t.categoryId) ?: l.category("other")
-            TxLook(c?.icon ?: "grid", p.cat(c?.color ?: 0xFF64748B), "${date} · ${c?.name ?: tr("Other")} · ${acct}", "−" + fmt.small(t.amountCents), p.moneyOut)
+            TxLook(c?.icon ?: "grid", p.cat(c?.color ?: 0xFF64748B), if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.name ?: tr("Other")} · ${acct}", "−" + fmt.small(t.amountCents), p.moneyOut)
         }
     }
 }
@@ -99,13 +99,18 @@ fun TxRow(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, onClick
         Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(t.title.ifBlank { kindName(t.kind) }, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(txName(t, l), color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 look.badge?.let { CurBadge(it) }
             }
             Text((if (hidden) tr("Hidden · ") else "") + look.meta, color = P.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         AmountColumn(look, 16.sp)
     }
+}
+
+/** An entry's name; without one, its category (e.g. "Tanken", "Family & friends"), else its kind. */
+fun txName(t: Tx, l: Ledger): String = t.title.ifBlank {
+    (if (t.kind == TxKind.OUT || t.kind == TxKind.IN) t.categoryId?.let { l.category(it)?.name } else null) ?: kindName(t.kind)
 }
 
 fun kindName(k: TxKind): String = when (k) {
@@ -125,7 +130,7 @@ fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, 
         // The account (if shown) sits under the title, so the amount stays alone on the right and nothing gets squeezed.
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(t.title.ifBlank { kindName(t.kind) }, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(txName(t, l), color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 look.badge?.let { CurBadge(it) }
                 if (hidden) LineIcon("eyeOff", P.muted, 14.dp)
             }
