@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -329,7 +330,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             listOf(first, second).forEach { (v, t) ->
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(horizontal = 12.dp, vertical = 10.dp)) {
                     Text(v, style = num(16.sp, FontWeight.SemiBold, p.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(t, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    FitText(t, p.muted, 12.sp, FontWeight.Normal, textAlign = TextAlign.Start)
                 }
             }
         }

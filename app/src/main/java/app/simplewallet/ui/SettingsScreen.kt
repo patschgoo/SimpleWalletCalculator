@@ -276,7 +276,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val on = s.accent == a.id
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).tap { set { it.copy(accent = a.id) } }.semanticsLabel(a.label).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(48.dp).then(if (on) Modifier.border(2.dp, p.text, CircleShape) else Modifier).padding(4.dp).clip(CircleShape).background(c))
-                        Text(tr(a.label), color = if (on) p.text else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                        FitText(tr(a.label), if (on) p.text else p.muted, 12.sp, if (on) FontWeight.SemiBold else FontWeight.Normal)
                     }
                 }
                 val own = s.accent == "custom"
@@ -284,7 +284,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).tap { accentPick = true }.semanticsLabel(tr("Your own colour")).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(48.dp).then(if (own) Modifier.border(2.dp, p.text, CircleShape) else Modifier).padding(4.dp).clip(CircleShape)
                         .background(if (own) androidx.compose.ui.graphics.SolidColor(ownC) else androidx.compose.ui.graphics.Brush.sweepGradient(RAINBOW)))
-                    Text(if (own) tr("Yours") else tr("Own"), color = if (own) p.text else p.muted, fontSize = 12.sp, fontWeight = if (own) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                    FitText(if (own) tr("Yours") else tr("Own"), if (own) p.text else p.muted, 12.sp, if (own) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
             Gap(16.dp)
@@ -705,6 +705,6 @@ private fun UpdLine(title: String, sub: String?, button: String?, filled: Boolea
                 .then(if (filled) Modifier.background(p.acc) else Modifier.border(1.5.dp, p.line, RoundedCornerShape(12.dp)))
                 .tap(onClick).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center
-        ) { Text(button, color = if (filled) p.accInk else p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+        ) { FitText(button, if (filled) p.accInk else p.acc, 14.sp, FontWeight.SemiBold) }
     }
 }

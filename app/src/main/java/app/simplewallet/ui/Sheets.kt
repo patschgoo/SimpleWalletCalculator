@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +78,7 @@ val LABEL_W = 72.dp
 fun DateRow(date: LocalDate, today: LocalDate, noDate: Boolean = false, onNoDate: (() -> Unit)? = null, onPick: (LocalDate) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("When"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W).padding(top = 16.dp))
+        FitText(tr("When"), P.muted, 13.sp, FontWeight.Medium, textAlign = TextAlign.Start, modifier = Modifier.width(LABEL_W).padding(top = 16.dp))
         androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill(tr("Today"), !noDate && date == today) { onPick(today) }
             Pill(tr("Yesterday"), !noDate && date == today.minusDays(1)) { onPick(today.minusDays(1)) }
@@ -94,7 +95,7 @@ fun DateRow(date: LocalDate, today: LocalDate, noDate: Boolean = false, onNoDate
 fun AccountPills(label: String, accounts: List<Pair<String, String>>, selected: String?, onPick: (String) -> Unit) {
     // All accounts stay visible: the buttons wrap onto more lines instead of running off the edge.
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W).padding(top = 16.dp))
+        FitText(label, P.muted, 13.sp, FontWeight.Medium, textAlign = TextAlign.Start, modifier = Modifier.width(LABEL_W).padding(top = 16.dp))
         androidx.compose.foundation.layout.FlowRow(
             Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -136,7 +137,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         if (f.owed) InputField(f.note, { ui.itemForm = f.copy(note = it) }, tr("Note, e.g. Return 1 of 3"), icon = "pencil")
         if (!f.owed) PlannedCategoryRow(d, f.name, f.cat) { ui.itemForm = f.copy(cat = it) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (f.owed) tr("Expected") else tr("When"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W))
+            FitText(if (f.owed) tr("Expected") else tr("When"), P.muted, 13.sp, FontWeight.Medium, textAlign = TextAlign.Start, modifier = Modifier.width(LABEL_W))
             Pill(tr("No date"), f.date == null) { ui.itemForm = f.copy(date = null) }
             Pill(f.date?.let { dateText(it, vm.today) } ?: tr("Pick a date"), f.date != null) { picking = true }
         }

@@ -104,7 +104,7 @@ private fun SmallButton(text: String, filled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(10.dp)).background(if (filled) p.acc else p.surface2).tap(onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = if (filled) p.accInk else p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { FitText(text, if (filled) p.accInk else p.text, 13.sp, FontWeight.SemiBold) }
 }
 
 @Composable

@@ -57,6 +57,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -124,28 +127,72 @@ fun LetterChip(letter: String, bg: Color, fg: Color, size: Dp = 40.dp) {
     }
 }
 
-/** Segmented control. */
+/**
+ * One line of text that shrinks (down to 70 %) instead of being cut off or breaking mid-word.
+ * Only if even the smallest size doesn't fit, it wraps onto a second line.
+ */
+@Composable
+fun FitText(text: String, color: Color, fontSize: TextUnit, fontWeight: FontWeight, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Center, minScale: Float = 0.7f) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier, contentAlignment = if (textAlign == TextAlign.Start) Alignment.TopStart else Alignment.Center) {
+        val maxW = constraints.maxWidth
+        val bounded = maxW != androidx.compose.ui.unit.Constraints.Infinity
+        fun width(s: Float) = measurer.measure(text, TextStyle(fontSize = fontSize * s, fontWeight = fontWeight), softWrap = false, maxLines = 1).size.width
+        var scale = 1f
+        if (bounded) while (scale > minScale + 0.001f && width(scale) > maxW) scale -= 0.05f
+        val fits = !bounded || width(scale) <= maxW
+        val fs = fontSize * scale
+        Text(text, color = color, fontSize = fs, fontWeight = fontWeight, textAlign = textAlign,
+            maxLines = if (fits) 1 else 2, softWrap = !fits, overflow = TextOverflow.Ellipsis, lineHeight = fs * 1.15f)
+    }
+}
+
+/**
+ * Segmented control. Each pill gets room for its own label (plus an equal share of what is left),
+ * so a long word like "Everyday" never breaks mid-word. If all labels together still don't fit
+ * (big font size, narrow phone, German), the text shrinks a little; only as a last resort it wraps.
+ */
 @Composable
 fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, height: Dp = 44.dp, fontSize: TextUnit = 13.sp, onSheet: Boolean = false) {
     val p = P
     val track = p.surface2
     val selBg = p.accSoft
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(track).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        options.forEach { (value, label) ->
-            val on = value == selected
-            Box(
-                Modifier.weight(1f).heightIn(min = height)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (on) selBg else Color.Transparent)
-                    .semantics { this.selected = on; role = Role.Tab }
-                    .tap { onSelect(value) },
-                contentAlignment = Alignment.Center
-            ) {
-                // Long words (German, big text sizes) wrap to a second line instead of being cut off.
-                Text(label, color = if (on) p.acc else p.muted, fontSize = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, lineHeight = fontSize * 1.15f, modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp))
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val n = options.size.coerceAtLeast(1)
+        val style = TextStyle(fontSize = fontSize, fontWeight = FontWeight.SemiBold)
+        val widths = options.map { (_, label) ->
+            // Longest single word decides the minimum; measure the whole label on one line.
+            measurer.measure(label, style, softWrap = false, maxLines = 1).size.width.toFloat() + 1f
+        }
+        val fixed = with(density) { (8.dp + 4.dp * (n - 1) + 12.dp * n).toPx() }
+        val avail = (constraints.maxWidth - fixed).coerceAtLeast(1f)
+        val total = widths.sum().coerceAtLeast(1f)
+        val scale = if (total > avail) (avail * 0.97f / total).coerceAtLeast(0.72f) else 1f
+        val fits = total * scale <= avail + 0.5f
+        val slack = ((avail - total * scale) / n).coerceAtLeast(0f)
+        val fs = fontSize * scale
+        val padPx = with(density) { 12.dp.toPx() }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(track).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            options.forEachIndexed { i, (value, label) ->
+                val on = value == selected
+                Box(
+                    Modifier.weight(if (fits) widths[i] * scale + slack + padPx else 1f).heightIn(min = height)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (on) selBg else Color.Transparent)
+                        .semantics { this.selected = on; role = Role.Tab }
+                        .tap { onSelect(value) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = if (on) p.acc else p.muted, fontSize = fs, fontWeight = FontWeight.SemiBold,
+                        maxLines = if (fits) 1 else 2, softWrap = !fits, overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center, lineHeight = fs * 1.15f,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+                }
             }
         }
     }
@@ -211,7 +258,7 @@ fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
             .tap(onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (on) p.acc else p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(text, if (on) p.acc else p.muted, 13.sp, FontWeight.SemiBold)
     }
 }
 
@@ -226,15 +273,15 @@ fun BigButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifi
             .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)
     ) {
-        Text(text, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (sub != null) Text(sub, color = ink.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(text, ink, 16.sp, FontWeight.Bold)
+        if (sub != null) FitText(sub, ink.copy(alpha = 0.85f), 12.sp, FontWeight.Medium)
     }
 }
 
 @Composable
 fun SoftButton(text: String, modifier: Modifier = Modifier, bg: Color = P.surface2, fg: Color = P.text, height: Dp = 48.dp, onClick: () -> Unit) {
     Box(modifier.touch48().height(height).clip(RoundedCornerShape(12.dp)).background(bg).tap(onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(text, fg, 14.sp, FontWeight.SemiBold)
     }
 }
 
