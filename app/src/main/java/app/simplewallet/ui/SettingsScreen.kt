@@ -385,10 +385,16 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
 
         val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { "" }
-        FoldSection("abt" in openSecs, { flip("abt") }, "book", tr("About"), tr("Version %1\$s · privacy", version)) {
+        val upd = vm.updater.state
+        FoldSection("abt" in openSecs, { flip("abt") }, "book", tr("About"),
+            if (upd is app.simplewallet.UpdateState.Available) tr("Version %1\$s · %2\$s is ready", version, upd.version) else tr("Version %1\$s · updates · privacy", version)) {
             Text(tr("Everything stays on your phone. Android's own backup includes it too."), color = p.muted, fontSize = 13.sp)
             Gap(8.dp)
             Text(tr("SimpleWallet %1\$s", version), color = p.muted, fontSize = 13.sp)
+            Gap(10.dp)
+            Divider()
+            Gap(4.dp)
+            UpdateRow(vm, version)
         }
     }
     }
@@ -480,3 +486,51 @@ private fun FoldSection(open: Boolean, onToggle: () -> Unit, icon: String, title
 
 private fun inName(v: InColor): String = when (v) { InColor.PLAIN -> tr("Plain"); InColor.BLUE -> tr("Blue"); InColor.GREEN -> tr("Green") }
 private fun outName(v: OutColor): String = when (v) { OutColor.PLAIN -> tr("Plain"); OutColor.GREY -> tr("Grey"); OutColor.RED -> tr("Red") }
+
+/** "Check for updates": checks only when tapped, downloads in the app, then Android asks "Install?". */
+@Composable
+private fun UpdateRow(vm: WalletViewModel, version: String) {
+    val p = P
+    val ctx = LocalContext.current
+    val u = vm.updater
+    fun mb(b: Long) = String.format(java.util.Locale.GERMANY, "%.1f", b / 1_048_576.0)
+    val install = { u.install(ctx) }
+    when (val s = u.state) {
+        app.simplewallet.UpdateState.Idle -> UpdLine(tr("Check for updates"), tr("You have %1\$s", version), tr("Check")) { u.check() }
+        app.simplewallet.UpdateState.Checking -> UpdLine(tr("Checking…"), tr("You have %1\$s", version), null)
+        app.simplewallet.UpdateState.UpToDate -> UpdLine(tr("You have the newest version"), tr("Checked just now"), tr("Check")) { u.check() }
+        is app.simplewallet.UpdateState.Available -> UpdLine(tr("%1\$s is ready", s.version), tr("You have %1\$s · %2\$s MB · your data stays", version, mb(s.size)), tr("Install"), filled = true) { u.download(install) }
+        is app.simplewallet.UpdateState.Downloading -> Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Downloading %1\$s…", s.version), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                TextButtonSmall(tr("Cancel")) { u.cancel() }
+            }
+            val frac = if (s.total > 0) (s.done.toFloat() / s.total).coerceIn(0f, 1f) else 0f
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(p.surface2)) {
+                Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(CircleShape).background(p.acc))
+            }
+            Gap(6.dp)
+            Text(tr("%1\$s of %2\$s MB", mb(s.done), mb(s.total)), color = p.muted, fontSize = 12.sp)
+        }
+        is app.simplewallet.UpdateState.Ready -> UpdLine(tr("%1\$s downloaded", s.version), tr("Android asks “Install?”. Your data stays."), tr("Install"), filled = true, onClick = install)
+        is app.simplewallet.UpdateState.NeedsPermission -> UpdLine(tr("Allow installs first"), tr("Turn on “Allow from this source” for SimpleWallet, come back and tap Install. Only needed once."), tr("Install"), filled = true, onClick = install)
+        is app.simplewallet.UpdateState.Failed -> UpdLine(if (s.download) tr("Download didn't finish") else tr("Couldn't check"), tr("Are you online? Try again."), tr("Try again")) { u.check() }
+    }
+}
+
+@Composable
+private fun UpdLine(title: String, sub: String?, button: String?, filled: Boolean = false, onClick: () -> Unit = {}) {
+    val p = P
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            if (sub != null) Text(sub, color = p.muted, fontSize = 12.sp)
+        }
+        if (button != null) Box(
+            Modifier.height(48.dp).clip(RoundedCornerShape(12.dp))
+                .then(if (filled) Modifier.background(p.acc) else Modifier.border(1.5.dp, p.line, RoundedCornerShape(12.dp)))
+                .tap(onClick).padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) { Text(button, color = if (filled) p.accInk else p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    }
+}
