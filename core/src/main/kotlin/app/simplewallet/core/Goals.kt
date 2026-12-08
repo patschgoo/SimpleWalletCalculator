@@ -58,12 +58,14 @@ object Goals {
             val id = g.accountId ?: continue
             if (!g.monthly || !g.protect || g.targetCents <= 0 || !canProtect(out, id)) continue
             val l = Ledger(out, today)
-            if (protectedThisMonth(l, g) > 0) continue
+            // Once a month: a set-aside the user deleted again stays deleted.
+            if (g.protectedMonth == MonthKey.of(today) || protectedThisMonth(l, g) > 0) continue
             if (grownThisMonth(l, id) < g.targetCents) continue
             val bal = l.nativeBalance(id)
             val amount = min(g.targetCents, max(0, bal - max(0, min(l.nativeSavedPart(id), bal))))
             if (amount <= 0) continue
             out = Ops.addTx(out, Ops.nativeTx(out, TxKind.SAVE, amount, g.name, id, today).copy(sourceId = g.id)).first
+            out = out.copy(goals = out.goals.map { if (it.id == g.id) it.copy(protectedMonth = MonthKey.of(today)) else it })
             done += g to amount
         }
         return out to done
