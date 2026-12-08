@@ -1,5 +1,10 @@
 package app.simplewallet.ui
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
+import app.simplewallet.core.RecurringTotalStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -75,20 +80,74 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var byPrice by remember { mutableStateOf(false) }
     val list = if (byPrice) d.recurring.sortedByDescending { l.perMonth(it) } else d.recurring.sortedBy { it.nextDate }
     run {
-        Card {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(if (yearly) "Per year" else "Per month", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Text(fmt.small(if (yearly) l.recurringPerMonth * 12 else l.recurringPerMonth), style = num(30.sp, FontWeight.Medium, p.text))
+        val perMonth = l.recurringPerMonth
+        val incomeLine = @Composable {
+            if (l.incomePerMonth > 0) Text("Income: +" + fmt.small(if (yearly) l.incomePerMonth * 12 else l.incomePerMonth) + (if (yearly) " a year" else " a month"), style = num(14.sp, FontWeight.SemiBold, p.moneyIn))
+        }
+        val payments = d.recurring.filter { !it.income }
+        when (d.settings.recurringTotalStyle) {
+            RecurringTotalStyle.TILES -> Card {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (yearly) "Per year" else "Per month", color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(fmt.small(if (yearly) perMonth * 12 else perMonth), style = num(32.sp, FontWeight.SemiBold, p.text))
+                    }
+                    Box(Modifier.width(150.dp)) { Segmented(listOf(false to "Month", true to "Year"), yearly, { yearly = it }) }
                 }
-                Box(Modifier.width(150.dp)) { Segmented(listOf(false to "Month", true to "Year"), yearly, { yearly = it }) }
-            }
-            if (l.incomePerMonth > 0) {
                 Gap(6.dp)
-                Text("Income: +" + fmt.small(if (yearly) l.incomePerMonth * 12 else l.incomePerMonth) + (if (yearly) " a year" else " a month"), style = num(15.sp, FontWeight.SemiBold, p.pos))
+                incomeLine()
+                Gap(4.dp)
+                Text("Booked on their day by themselves. Not part of your spending limit.", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
             }
-            Gap(6.dp)
-            Text("Booked on their day by themselves. Payments come off your balance, but not off your spending limit. Income like your paycheck is added, with its savings part.", color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
+            RecurringTotalStyle.SPLIT -> Card(padding = 18.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (yearly) "Per year" else "Per month", color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Box(Modifier.width(150.dp)) { Segmented(listOf(false to "Month", true to "Year"), yearly, { yearly = it }) }
+                }
+                Text(fmt.small(if (yearly) perMonth * 12 else perMonth), style = num(40.sp, FontWeight.SemiBold, p.text))
+                if (payments.isNotEmpty()) {
+                    Gap(12.dp)
+                    val shares = payments.sortedByDescending { l.perMonth(it) }
+                    val sum = shares.sumOf { l.perMonth(it) }.coerceAtLeast(1)
+                    Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        shares.forEach { r -> Box(Modifier.weight(l.perMonth(r).toFloat().coerceAtLeast(sum / 80f)).fillMaxHeight().background(recColor(r.color, p))) }
+                    }
+                }
+                Gap(10.dp)
+                incomeLine()
+                Text("Not part of your spending limit.", color = p.muted, fontSize = 13.sp)
+            }
+            RecurringTotalStyle.DAYS30 -> Card(padding = 18.dp) {
+                val today = vm.today
+                val end = today.plusDays(29)
+                val hits = HashMap<Int, Recurring>()
+                var due = 0L
+                payments.forEach { r ->
+                    var x = r.nextDate
+                    var n = 0
+                    while (!x.isAfter(end) && n < 40) {
+                        val i = l.daysUntil(x, today).toInt()
+                        if (i >= 0) { hits.putIfAbsent(i, r); due += r.amountCents }
+                        x = Recur.after(r, x); n++
+                    }
+                }
+                Text("Next 30 days", color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(fmt.small(due), style = num(40.sp, FontWeight.SemiBold, p.text))
+                Gap(12.dp)
+                Row(Modifier.fillMaxWidth().height(26.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+                    (0 until 30).forEach { i ->
+                        val r = hits[i]
+                        Box(Modifier.weight(1f).height(if (r != null) 26.dp else 12.dp).clip(RoundedCornerShape(3.dp)).background(if (r != null) recColor(r.color, p) else p.surface2))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Text("Today", color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(dateText(end, today), color = p.muted, fontSize = 12.sp)
+                }
+                Gap(8.dp)
+                Text("Per month ${fmt.small(perMonth)} · per year ${fmt.small(perMonth * 12)}", style = num(13.sp, FontWeight.Medium, p.muted))
+                incomeLine()
+            }
         }
         if (d.recurring.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Sort", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp))
@@ -97,24 +156,26 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         list.forEach { r ->
             val c = Color(r.color)
-            val ink = inkOn(c)
+            val tint = recColor(r.color, p)
             val days = l.daysUntil(r.nextDate, vm.today)
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c)
-                    .then(if (r.color == 0xFFFFFFFF) Modifier.border(1.dp, p.line, RoundedCornerShape(20.dp)) else Modifier)
-                    .tap { ui.recurringOpen = r.id }.padding(16.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(lerp(p.surface, tint, if (p.dark) 0.20f else 0.13f))
+                    .tap { ui.recurringOpen = r.id }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(ink.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                    Text(r.name.take(1).uppercase(), color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(c)
+                    .then(if (c.luminance() > 0.9f) Modifier.border(1.dp, p.line, RoundedCornerShape(13.dp)) else Modifier), contentAlignment = Alignment.Center) {
+                    Text(r.name.take(1).uppercase(), color = inkOn(c), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(r.name, color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text((if (r.income) "Income · " else "") + Recur.everyText(r.every, r.unit).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), color = ink.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 1)
+                    Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text((if (r.income) "Income · " else "") + Recur.everyText(r.every, r.unit).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text((if (r.income) "+" else "") + fmt.small(r.amountCents), style = num(16.sp, FontWeight.SemiBold, ink))
-                    Text(inDays(days), color = ink.copy(alpha = 0.75f), fontSize = 12.sp)
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text((if (r.income) "+" else "−") + fmt.small(r.amountCents), style = num(17.sp, FontWeight.SemiBold, if (r.income) p.moneyIn else p.moneyOut))
+                    Box(Modifier.clip(CircleShape).background(p.text.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                        Text(inDays(days), color = p.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
@@ -280,4 +341,10 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         }
     }
     if (picking && f != null) DatePickDialog(f.first, { ui.recurringForm = ui.recurringForm?.copy(first = it) }) { picking = false }
+}
+
+/** A recurring payment's colour, softened for dark mode; white and near-white become grey so they still show. */
+fun recColor(c: Long, p: Palette): Color {
+    val col = Color(c)
+    return if (col.luminance() > 0.85f) p.muted else p.cat(c)
 }

@@ -63,7 +63,7 @@ import androidx.compose.ui.unit.sp
 
 /** Numbers line up in lists: tabular figures. */
 fun num(size: TextUnit, weight: FontWeight = FontWeight.SemiBold, color: Color = Color.Unspecified) =
-    TextStyle(fontSize = size, fontWeight = weight, color = color, fontFeatureSettings = "tnum", letterSpacing = 0.sp)
+    TextStyle(fontFamily = Inter, fontSize = size, fontWeight = weight, color = color, fontFeatureSettings = "tnum", letterSpacing = 0.sp)
 
 fun Modifier.tap(onClick: () -> Unit): Modifier = this.clickable(onClick = onClick)
 
@@ -71,22 +71,22 @@ fun Modifier.tap(onClick: () -> Unit): Modifier = this.clickable(onClick = onCli
 fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = P
     var m = modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(p.surface)
-    if (p.dark) m = m.border(1.dp, Color.White.copy(alpha = 0.04f), RoundedCornerShape(20.dp))
+    if (p.dark) m = m.border(1.dp, p.edge, RoundedCornerShape(20.dp))
     if (onClick != null) m = m.tap(onClick)
     Column(m.padding(padding), content = content)
 }
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+    Row(modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         trailing?.invoke()
     }
 }
 
 @Composable
 fun TextButtonSmall(text: String, color: Color = P.acc, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).tap(onClick).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).tap(onClick).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
         Text(text, color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -107,25 +107,24 @@ fun LetterChip(letter: String, bg: Color, fg: Color, size: Dp = 40.dp) {
 
 /** Segmented control. */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, height: Dp = 40.dp, fontSize: TextUnit = 13.sp, onSheet: Boolean = false) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, height: Dp = 44.dp, fontSize: TextUnit = 13.sp, onSheet: Boolean = false) {
     val p = P
     // Light: white segment with a soft shadow on a grey track. Dark: darker segment on a lighter track.
     val track = if (onSheet && !p.dark) p.surface2 else p.surface2
-    val selBg = if (p.dark) p.bg else p.surface
+    val selBg = p.accSoft
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(track).padding(4.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(track).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         options.forEach { (value, label) ->
             val on = value == selected
             Box(
                 Modifier.weight(1f).height(height)
-                    .then(if (on && !p.dark) Modifier.shadow(1.5.dp, RoundedCornerShape(11.dp)) else Modifier)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(9.dp))
                     .background(if (on) selBg else Color.Transparent).tap { onSelect(value) },
                 contentAlignment = Alignment.Center
             ) {
-                Text(label, color = if (on) p.text else p.muted, fontSize = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label, color = if (on) p.acc else p.muted, fontSize = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -135,17 +134,27 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
 fun Switch(on: Boolean) {
     val p = P
     val x by animateDpAsState(if (on) 23.dp else 3.dp, tween(200), label = "switch")
-    Box(Modifier.width(48.dp).height(28.dp).clip(CircleShape).background(if (on) p.acc else p.track)) {
+    Box(Modifier.width(48.dp).height(28.dp).clip(CircleShape).background(if (on) p.acc else if (p.dark) p.dash else Color(0xFF9AA1AD))) {
         Box(Modifier.offset(x = x, y = 3.dp).size(22.dp).clip(CircleShape).background(Color.White))
     }
+}
+
+/** Settings rows show a small icon in front of the label when this map has one for it. */
+val LocalRowIcons = androidx.compose.runtime.staticCompositionLocalOf<Map<String, String>> { emptyMap() }
+
+@Composable
+private fun RowIcon(label: String) {
+    val icon = LocalRowIcons.current[label] ?: return
+    Chip(icon, P.surface2, P.text, 36.dp, 18.dp, 10.dp)
 }
 
 @Composable
 fun ToggleRow(label: String, sub: String?, on: Boolean, onFlip: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().tap(onFlip).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        RowIcon(label)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            if (sub != null) Text(sub, color = P.muted, fontSize = 12.sp, lineHeight = 16.sp)
+            if (sub != null) Text(sub, color = P.muted, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         Switch(on)
     }
@@ -153,7 +162,8 @@ fun ToggleRow(label: String, sub: String?, on: Boolean, onFlip: () -> Unit, modi
 
 @Composable
 fun NavRow(label: String, value: String = "", sub: String? = null, valueColor: Color = P.muted, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().tap(onClick).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().tap(onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (LocalRowIcons.current.containsKey(label)) { RowIcon(label); Spacer(Modifier.width(4.dp)) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             if (sub != null) Text(sub, color = P.muted, fontSize = 12.sp)
@@ -186,7 +196,7 @@ fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
 fun BigButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, bg: Color = P.acc, fg: Color = P.accInk, onClick: () -> Unit) {
     val p = P
     Box(
-        modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(16.dp))
+        modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp))
             .background(if (enabled) bg else p.surface2)
             .then(if (enabled) Modifier.tap(onClick) else Modifier),
         contentAlignment = Alignment.Center
@@ -203,7 +213,7 @@ fun SoftButton(text: String, modifier: Modifier = Modifier, bg: Color = P.surfac
 }
 
 @Composable
-fun IconButtonBox(icon: String, description: String, bg: Color = P.surface, tint: Color = P.text, size: Dp = 44.dp, onClick: () -> Unit) {
+fun IconButtonBox(icon: String, description: String, bg: Color = P.surface, tint: Color = P.text, size: Dp = 48.dp, onClick: () -> Unit) {
     Box(
         Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(bg).tap(onClick)
             .then(Modifier.semanticsLabel(description)),
@@ -221,7 +231,7 @@ fun InputField(
     val p = P
     Row(
         modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(bg)
-            .then(if (p.dark) Modifier.border(1.dp, Color.White.copy(alpha = 0.04f), RoundedCornerShape(14.dp)) else Modifier)
+            .then(if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(14.dp)) else Modifier)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {

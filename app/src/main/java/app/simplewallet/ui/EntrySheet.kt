@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -190,8 +191,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).tap { f.keypad = true }) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (f.amount.isEmpty()) "0" else f.amount, style = num(52.sp, FontWeight.Medium, if (f.kind == TxKind.IN) p.pos else p.text), modifier = Modifier.then(if (f.amount.isEmpty()) Modifier.padding(0.dp) else Modifier), maxLines = 1)
-            Text("€", style = num(26.sp, FontWeight.Medium, p.muted), modifier = Modifier.padding(bottom = 8.dp))
+            Text(if (f.amount.isEmpty()) "0" else f.amount, style = num(56.sp, FontWeight.SemiBold, if (f.kind == TxKind.IN) p.moneyIn else p.text), modifier = Modifier.then(if (f.amount.isEmpty()) Modifier.padding(0.dp) else Modifier), maxLines = 1)
+            Text("€", style = num(28.sp, FontWeight.Medium, p.muted), modifier = Modifier.padding(bottom = 9.dp))
         }
         if (hint != null) Text(hint, color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
         if (e is Entry.SetBalance || (editTx != null && (editTx.kind == TxKind.ADJ || editTx.kind == TxKind.SAVE))) {
@@ -211,17 +212,16 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                         val on = c != null && f.cat == c.id
                         val col = if (c != null) p.cat(c.color) else p.muted
                         Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) p.surface else Color.Transparent)
-                                .then(if (on) Modifier.background(col.copy(alpha = 0.06f)) else Modifier)
+                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                                 .tap { if (c == null) f.moreCats = true else { f.cat = c.id; f.catTouched = true; f.guess = null } }
                                 .padding(vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(if (c != null) col.copy(alpha = if (p.dark) 0.2f else 0.13f) else p.surface2)
-                                .then(if (on) Modifier.background(col.copy(alpha = 0.18f)) else Modifier), contentAlignment = Alignment.Center) {
-                                LineIcon(c?.icon ?: "grid", col, 19.dp)
+                            Box(Modifier.size(46.dp).then(if (on) Modifier.border(2.dp, col, RoundedCornerShape(16.dp)) else Modifier).padding(3.dp)
+                                .clip(RoundedCornerShape(13.dp)).background(if (c != null) col.copy(alpha = if (p.dark) 0.2f else 0.13f) else p.surface2), contentAlignment = Alignment.Center) {
+                                LineIcon(c?.icon ?: "grid", col, 21.dp)
                             }
-                            Text(c?.name ?: "More", color = if (on) p.text else p.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(c?.name ?: "More", color = if (on) p.text else p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     repeat(4 - rowIds.size) { Box(Modifier.weight(1f)) }
@@ -346,17 +346,19 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         Text("  Hide number pad to see all options", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
     if (!imeOpen && !f.keypad) SoftButton("Show number pad", Modifier.fillMaxWidth(), bg = p.surface, height = 40.dp) { f.keypad = true }
-    if (!imeOpen && f.keypad) Column(Modifier.fillMaxWidth().height(208.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (!imeOpen && f.keypad) Column(Modifier.fillMaxWidth().height(224.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'), listOf(',', '0', '<')).forEach { row ->
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { k ->
                     Box(
-                        Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(14.dp)).tap { f.amount = Money.press(f.amount, k) }
+                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(p.surface)
+                            .then(if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(16.dp)) else Modifier)
+                            .tap { f.amount = Money.press(f.amount, k) }
                             .semanticsLabel(if (k == '<') "Delete digit" else k.toString()),
                         contentAlignment = Alignment.Center
                     ) {
                         if (k == '<') LineIcon("backspace", p.text, 24.dp)
-                        else Text(k.toString(), style = num(26.sp, FontWeight.Medium, p.text))
+                        else Text(k.toString(), style = num(24.sp, FontWeight.Medium, p.text))
                     }
                 }
             }

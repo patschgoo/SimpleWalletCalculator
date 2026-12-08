@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,23 +51,23 @@ fun txLook(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
     val acct = l.account(t.accountId)?.name ?: "?"
     val date = dayLabel(t.date, today)
     return when (t.kind) {
-        TxKind.LEND -> TxLook("user", p.cat(0xFF0284C7), "$date · Lent from $acct · not spending", "−" + fmt.small(t.amountCents), p.text)
-        TxKind.REPAY -> TxLook("user", p.cat(0xFF0284C7), "$date · Back to $acct · not income", "+" + fmt.small(t.amountCents), p.pos)
+        TxKind.LEND -> TxLook("user", p.cat(0xFF0284C7), "$date · Lent from $acct · not spending", "−" + fmt.small(t.amountCents), p.moneyOut)
+        TxKind.REPAY -> TxLook("user", p.cat(0xFF0284C7), "$date · Back to $acct · not income", "+" + fmt.small(t.amountCents), p.moneyIn)
         TxKind.SAVE -> TxLook("piggy", p.cat(0xFF16A34A), "$date · Savings in $acct", (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.MOVE -> TxLook("move", p.cat(0xFF64748B), "$date · $acct → ${l.account(t.toAccountId)?.name ?: "?"}", fmt.small(t.amountCents), p.muted)
         TxKind.ADJ -> TxLook("adjust", p.cat(0xFF64748B), "$date · $acct", (if (t.amountCents > 0) "+" else "−") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.BILL -> {
             val rec = l.data.recurring.firstOrNull { it.id == t.sourceId }
             TxLook(if (rec != null) "repeat" else "receipt", if (rec != null) Color(rec.color).let { if (it.luminance() > 0.85f) p.muted else it } else p.cat(0xFF64748B),
-                "$date · ${if (rec != null) "Recurring" else "Planned"} · $acct", "−" + fmt.small(t.amountCents), p.text)
+                "$date · ${if (rec != null) "Recurring" else "Planned"} · $acct", "−" + fmt.small(t.amountCents), p.moneyOut)
         }
         TxKind.IN -> {
             val c = l.category(t.categoryId) ?: l.category("income")
-            TxLook(c?.icon ?: "arrowIn", p.cat(c?.color ?: 0xFF16A34A), "$date · ${c?.name ?: "Income"} · $acct", "+" + fmt.small(t.amountCents), p.pos)
+            TxLook(c?.icon ?: "arrowIn", p.cat(c?.color ?: 0xFF16A34A), "$date · ${c?.name ?: "Income"} · $acct", "+" + fmt.small(t.amountCents), p.moneyIn)
         }
         TxKind.OUT -> {
             val c = l.category(t.categoryId) ?: l.category("other")
-            TxLook(c?.icon ?: "grid", p.cat(c?.color ?: 0xFF64748B), "$date · ${c?.name ?: "Other"} · $acct", "−" + fmt.small(t.amountCents), p.text)
+            TxLook(c?.icon ?: "grid", p.cat(c?.color ?: 0xFF64748B), "$date · ${c?.name ?: "Other"} · $acct", "−" + fmt.small(t.amountCents), p.moneyOut)
         }
     }
 }
@@ -92,4 +93,24 @@ fun TxRow(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, onClick
 fun kindName(k: TxKind): String = when (k) {
     TxKind.OUT -> "Spent"; TxKind.IN -> "Received"; TxKind.MOVE -> "Moved"; TxKind.LEND -> "Lent"
     TxKind.REPAY -> "Paid back"; TxKind.SAVE -> "Savings"; TxKind.ADJ -> "Balance corrected"; TxKind.BILL -> "Payment"
+}
+
+/** One-line entry row for Recent: round icon, title, amount (and the account under it if wanted). */
+@Composable
+fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, showAccount: Boolean, onClick: () -> Unit) {
+    val look = txLook(t, l, fmt, today)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).alpha(if (hidden) 0.55f else 1f).tap(onClick).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color, 34.dp, 17.dp, 17.dp)
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(t.title.ifBlank { kindName(t.kind) }, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (hidden) LineIcon("eyeOff", P.muted, 14.dp)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(look.amount, style = num(15.sp, FontWeight.SemiBold, look.amountColor))
+            if (showAccount) Text(l.account(t.accountId)?.name ?: "", color = P.muted, fontSize = 12.sp, maxLines = 1)
+        }
+    }
 }

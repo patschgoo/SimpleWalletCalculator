@@ -158,6 +158,15 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class HomeShows { BOTH, TOTAL, ACCOUNTS }
 enum class Rounding { EXACT, EURO, TEN, HUNDRED }
 
+/** Look choices in Settings. The first entry of each is the default. */
+enum class ComingStyle { TILES, COMPACT, DATES }
+enum class RecurringTotalStyle { TILES, SPLIT, DAYS30 }
+enum class MoneySummaryStyle { TILES, SPLIT }
+enum class MoneyListStyle { BUTTONS, TICK }
+/** Colour of money coming in and going out. */
+enum class InColor { GREEN, BLUE, PLAIN }
+enum class OutColor { PLAIN, RED, GREY }
+
 /** How the monthly budget is worked out. */
 enum class LimitMode {
     /** A fixed amount you may spend each month. */
@@ -200,7 +209,15 @@ data class Settings(
     val recurringInBudget: Boolean = false,
     val lastKind: TxKind = TxKind.OUT,
     /** Account used by default for new entries. */
-    val defaultAccountId: String = "k1"
+    val defaultAccountId: String = "k1",
+    val comingStyle: ComingStyle = ComingStyle.TILES,
+    val recurringTotalStyle: RecurringTotalStyle = RecurringTotalStyle.TILES,
+    val moneySummaryStyle: MoneySummaryStyle = MoneySummaryStyle.TILES,
+    val moneyListStyle: MoneyListStyle = MoneyListStyle.BUTTONS,
+    /** Recent shows the account under each amount. */
+    val recentAccount: Boolean = false,
+    val inColor: InColor = InColor.GREEN,
+    val outColor: OutColor = OutColor.PLAIN
 )
 
 data class WalletData(

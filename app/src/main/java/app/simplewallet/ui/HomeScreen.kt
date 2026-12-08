@@ -12,6 +12,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.luminance
+import app.simplewallet.core.ComingStyle
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,8 +111,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     accts.forEach { a ->
                         val bal = l.shown(a.id)
                         // Tap: open the account. Hold: sort accounts.
-                        Card(Modifier.widthIn(min = 132.dp).clip(RoundedCornerShape(20.dp)).combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = { ui.page = Page.ACCOUNTS }), padding = 14.dp) {
-                            Chip(a.icon, p.accSoft, p.acc, 32.dp, 18.dp, 10.dp)
+                        Card(Modifier.width(148.dp).clip(RoundedCornerShape(20.dp)).combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = { ui.page = Page.ACCOUNTS }), padding = 14.dp) {
+                            Chip(a.icon, p.surface2, p.text, 32.dp, 18.dp, 10.dp)
                             Gap(10.dp)
                             Text(a.name, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                             Text(fmt.big(bal), style = num(18.sp, FontWeight.SemiBold, if (bal < 0) p.warn else p.text), maxLines = 1)
@@ -117,8 +125,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // ---- Recent ----
         block {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Recent", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(if (d.txs.isEmpty()) "" else "Tap an entry to edit", color = p.muted, fontSize = 13.sp)
+                Text("Recent", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (filtered.size > 5 && !ui.showAllRecent) TextButtonSmall("See all") { ui.showAllRecent = true }
             }
         }
         if (ui.showAllRecent) block {
@@ -137,7 +145,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
         // Each row is its own item so a long "Show all" list stays fast; together they look like one card.
-        val footer = filtered.size > 5 || ui.showAllRecent || hiddenTx > 0
+        val footer = ui.showAllRecent || hiddenTx > 0
         itemsIndexed(shown, key = { _, t -> t.id }) { i, t ->
             val top = if (i == 0) 20.dp else 0.dp
             val bottom = if (i == shown.lastIndex && !(footer && shown.isNotEmpty())) 20.dp else 0.dp
@@ -147,8 +155,11 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     .background(p.surface).padding(horizontal = 16.dp)
             ) {
                 Column {
-                    if (i > 0) Divider()
-                    TxRow(t, l, fmt, today, "t:${t.id}" in d.hidden) { ui.entry = Entry.Edit(t.id) }
+                    val newDay = i == 0 || shown[i - 1].date != t.date
+                    if (newDay) Text(dayLabel(t.date, today), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = if (i == 0) 12.dp else 10.dp, bottom = 2.dp))
+                    else Divider()
+                    TxRowCompact(t, l, fmt, today, "t:${t.id}" in d.hidden, s.recentAccount) { ui.entry = Entry.Edit(t.id) }
                 }
             }
         }
@@ -160,8 +171,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     .background(p.surface).padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.Center
             ) {
-                if (filtered.size > 5 || ui.showAllRecent) {
-                    TextButtonSmall(if (ui.showAllRecent) "Show less" else "Show all ${filtered.size}") {
+                if (ui.showAllRecent) {
+                    TextButtonSmall("Show less") {
                         ui.showAllRecent = !ui.showAllRecent; if (!ui.showAllRecent) ui.query = ""
                     }
                 }
@@ -208,6 +219,7 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
@@ -226,7 +238,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val leftFrac = if (base > 0) (left.toFloat() / base).coerceIn(0f, 1f) else 0f
     val bar by animateFloatAsState(leftFrac, tween(500), label = "hero")
     val big = if (over) fmt.small(-left) else fmt.small(left)
-    val size = when { big.length <= 7 -> 48.sp; big.length <= 9 -> 42.sp; else -> 36.sp }
+    val size = when { big.length <= 8 -> 44.sp; big.length <= 10 -> 38.sp; else -> 32.sp }
     val paceText = when {
         trip && over -> "Over the trip budget · savings still unlocked"
         trip -> "Travel mode · savings unlocked"
@@ -237,38 +249,59 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         pace.ahead -> "Faster than planned · ≈ ${fmt.small(pace.perDayCents)} a day left"
         else -> "On track · ≈ ${fmt.small(pace.perDayCents)} a day left"
     }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(if (over) p.overBg else if (travel) TRAVEL else p.hero)
-            .tap { ui.go(Tab.BUDGET) }.padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    val limitSet = base > 0
+    Card(onClick = { ui.go(Tab.BUDGET) }, padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (trip) (if (over) "Over trip budget" else "Left of trip budget") else if (travel) "Travel mode · savings unlocked" else if (over) "Over budget in ${monthName(month)}" else "Left to spend in ${monthName(month)}", color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            if (travel) Box(Modifier.clip(CircleShape).background(p.heroTrack).tap {
+            Text(if (trip) (if (over) "Over trip budget" else "Left of trip budget") else if (travel) "Travel mode · savings unlocked" else if (over) "Over budget in ${monthName(month)}" else "Left to spend in ${monthName(month)}",
+                color = if (over) p.warn else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            if (travel) Box(Modifier.heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap {
                 val spent = Ledger(vm.data, today).tripSpent
                 val (next, used) = Ops.setTravel(vm.data, false, today)
                 vm.update("Travel mode off · trip spending ${Money.format(spent)}" + (if (used > 0) " · used ${Money.format(used)} of savings" else " · savings locked again")) { next }
-            }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                Text("Turn off", color = p.heroInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            } else Box(Modifier.clip(CircleShape).background(p.heroTrack).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                Text(if (pace.daysLeft == 1) "Last day" else "${pace.daysLeft} days left", color = p.heroInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
+            }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                Text("Turn off", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            } else IconButtonBox("pencil", "Change the limit", bg = p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
         }
-        Text((if (over) "−" else "") + big.removePrefix("−"), style = num(size, FontWeight.Medium, p.heroInk), maxLines = 1)
-        BoxWithConstraints(Modifier.fillMaxWidth().height(14.dp)) {
-            Box(Modifier.align(Alignment.Center).fillMaxWidth().height(6.dp).clip(CircleShape).background(p.heroTrack)) {
-                if (bar > 0f) Box(Modifier.fillMaxWidth(bar).height(6.dp).clip(CircleShape).background(p.heroFill))
+        Gap(4.dp)
+        FlowRow(verticalArrangement = Arrangement.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text((if (over) "−" else "") + big.removePrefix("−"), style = num(size, FontWeight.SemiBold, if (over) p.warn else p.text), maxLines = 1,
+                modifier = Modifier.alignByBaseline())
+            if (limitSet) Text("of ${fmt.plain(base)}", style = num(15.sp, FontWeight.Normal, p.muted), modifier = Modifier.alignByBaseline())
+        }
+        Gap(14.dp)
+        BoxWithConstraints(Modifier.fillMaxWidth().height(16.dp)) {
+            val track = Modifier.align(Alignment.Center).fillMaxWidth().height(10.dp).clip(CircleShape)
+            if (over) Box(track.border(2.dp, p.warn, CircleShape))
+            else Box(track.background(p.track)) {
+                if (bar > 0f) Box(Modifier.fillMaxWidth(bar).height(10.dp).clip(CircleShape).background(if (travel) TRAVEL else p.acc))
             }
             // Pace marker: where the bar "should" be today if spending were even.
             val markerX = maxWidth * (1f - pace.fraction).coerceIn(0f, 1f)
-            if (st.limitCents > 0 && !trip) Box(Modifier.offset(x = markerX - 1.dp).width(2.dp).height(14.dp).clip(RoundedCornerShape(1.dp)).background(p.heroInk.copy(alpha = 0.55f)))
+            if (st.limitCents > 0 && !trip) Box(Modifier.offset(x = markerX - 1.dp).width(2.dp).height(16.dp).clip(RoundedCornerShape(1.dp)).background(p.text.copy(alpha = 0.45f)))
         }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (trip) "${fmt.small(l.tripSpent)} of ${fmt.plain(tripBudget)} spent on this trip"
-                else if (travel) "${fmt.small(st.spentCents)} spent · all your money counts"
-                else if (vm.data.settings.limitMode == LimitMode.KEEP) "${fmt.small(st.spentCents)} spent · only unlocked accounts count" + (if (vm.data.settings.keepCents > 0) " · keeping ${fmt.plain(vm.data.settings.keepCents)}" else "") else "${fmt.small(st.spentCents)} of ${fmt.plain(st.limitCents)} spent", color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(paceText, color = p.heroInk.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Gap(16.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val first = when {
+                trip -> fmt.small(l.tripSpent) to "spent on this trip"
+                over -> fmt.plain(0L) to "a day, nothing left"
+                !limitSet -> "–" to "no limit set"
+                else -> "≈ ${fmt.small(pace.perDayCents)}" to "a day"
+            }
+            val second = if (pace.daysLeft == 1) "Last day" to "of the month" else "${pace.daysLeft} days" to "left in the month"
+            listOf(first, second).forEach { (v, t) ->
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Text(v, style = num(16.sp, FontWeight.SemiBold, p.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(t, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
+        val note = when {
+            trip || travel -> paceText.takeIf { trip && over }
+            vm.data.settings.limitMode == LimitMode.KEEP -> "Only unlocked accounts count" + (if (vm.data.settings.keepCents > 0) " · keeping ${fmt.plain(vm.data.settings.keepCents)}" else "")
+            !over && pace.ahead -> "Faster than planned"
+            else -> null
+        }
+        if (note != null) { Gap(10.dp); Text(note, color = p.muted, fontSize = 13.sp, maxLines = 2) }
     }
 }
 
@@ -278,7 +311,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val d = vm.data
     val l = Ledger(d)
     val today = vm.today
-    data class Row3(val name: String, val sub: String, val icon: String?, val letter: String?, val chipBg: Color, val chipFg: Color, val amount: String, val tone: Color, val date: java.time.LocalDate? = null, val onClick: () -> Unit)
+    data class Row3(val name: String, val sub: String, val icon: String?, val letter: String?, val chipBg: Color, val chipFg: Color, val amount: String, val tone: Color, val date: java.time.LocalDate? = null, val tile: Color? = null, val onClick: () -> Unit)
     val rows = ArrayList<Row3>()
     fun Row3.on(day: java.time.LocalDate?) = copy(date = day)
     fun whenText(day: java.time.LocalDate?, none: String) = when {
@@ -293,41 +326,91 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val cat = l.category(t.categoryId)
         rows.add(Row3(t.title.ifBlank { cat?.name ?: "Entry" }, inDays(l.daysUntil(t.date, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(t.accountId)?.name ?: ""),
             cat?.icon ?: "calendar", null, if (cat != null) p.cat(cat.color).copy(alpha = 0.15f) else p.surface2, if (cat != null) p.cat(cat.color) else p.muted,
-            (if (plus) "+" else "−") + fmt.small(t.amountCents), if (plus) p.pos else p.text) { ui.entry = Entry.Edit(t.id) }.on(t.date))
+            (if (plus) "+" else "−") + fmt.small(t.amountCents), if (plus) p.moneyIn else p.moneyOut) { ui.entry = Entry.Edit(t.id) }.on(t.date))
     }
     d.recurring.sortedBy { it.nextDate }.forEach { r ->
         val c = Color(r.color)
-        rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + fmt.small(r.amountCents), if (r.income) p.pos else p.text) { ui.recurringOpen = r.id }.on(r.nextDate))
+        rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + fmt.small(r.amountCents), if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(r.nextDate).copy(tile = c))
     }
     l.openPlanned.filter { "p:${it.id}" !in d.hidden }.forEach { pl ->
-        rows.add(Row3(pl.name, whenText(pl.date, "No date yet") + " · " + (l.account(pl.accountId)?.name ?: ""), "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.text) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date))
+        rows.add(Row3(pl.name, whenText(pl.date, "No date yet") + " · " + (l.account(pl.accountId)?.name ?: ""), "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.moneyOut) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date))
     }
     if (d.settings.showOwed) l.openOwed.filter { "o:${it.id}" !in d.hidden }.forEach { o ->
-        rows.add(Row3(if (o.lent) "${o.name} owes you" else o.name, if (o.lent) "Lent " + dateText(o.since, today) else whenText(o.expected, "No date yet") + " · " + (l.account(o.accountId)?.name ?: ""), if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(l.owedLeft(o)), p.pos) { ui.itemForm = ItemForm.edit(o) }.on(o.expected))
+        rows.add(Row3(if (o.lent) "${o.name} owes you" else o.name, if (o.lent) "Lent " + dateText(o.since, today) else whenText(o.expected, "No date yet") + " · " + (l.account(o.accountId)?.name ?: ""), if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(l.owedLeft(o)), p.moneyIn) { ui.itemForm = ItemForm.edit(o) }.on(o.expected))
     }
     // Soonest first; things without a date at the end. The full lists are on the Money tab.
     val sorted = rows.sortedBy { it.date ?: today.plusYears(50) }
     val total = sorted.size
     rows.clear(); rows.addAll(sorted.take(6))
-    Card {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Coming up", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+    fun short(day: java.time.LocalDate?) = when {
+        day == null -> "No date"
+        day.isBefore(today) -> "Due"
+        day == today -> "Today"
+        else -> inDays(l.daysUntil(day, today))
+    }
+    val style = d.settings.comingStyle
+    Column {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Coming up", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             TextButtonSmall("See all") { ui.go(Tab.MONEY) }
         }
-        if (rows.isEmpty()) Text("Nothing coming up. Pick a later day or “Later, no date” when you add something with +.", color = p.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 6.dp))
-        rows.forEachIndexed { i, r ->
-            if (i > 0) Divider()
-            Row(Modifier.fillMaxWidth().tap(r.onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (r.letter != null) Box(Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, p.line, RoundedCornerShape(12.dp))) { LetterChip(r.letter, r.chipBg, r.chipFg) }
-                else Chip(r.icon ?: "grid", r.chipBg, r.chipFg)
-                Column(Modifier.weight(1f)) {
-                    Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(r.sub, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Gap(4.dp)
+        if (rows.isEmpty()) Card { Text("Nothing coming up. Pick a later day or “Later, no date” when you add something with +.", color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
+        else when (style) {
+            ComingStyle.TILES -> Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                rows.forEach { r ->
+                    val bg = r.tile ?: if (r.tone == p.moneyIn && r.chipBg == p.posSoft) p.posSoft else p.surface
+                    val ink = if (r.tile != null) inkOn(r.tile) else p.text
+                    Column(
+                        Modifier.width(138.dp).clip(RoundedCornerShape(18.dp)).background(bg)
+                            .then(if (r.tile == null && p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(18.dp)) else if (r.tile != null && r.tile.luminance() > 0.9f) Modifier.border(1.dp, p.line, RoundedCornerShape(18.dp)) else Modifier)
+                            .tap(r.onClick).padding(14.dp)
+                    ) {
+                        Text(short(r.date).replaceFirstChar { it.uppercase() }, color = ink.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Gap(18.dp)
+                        Text(r.name, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(r.amount, style = num(18.sp, FontWeight.Bold, if (r.tile != null) ink else r.tone), maxLines = 1)
+                    }
                 }
-                Text(r.amount, style = num(16.sp, FontWeight.SemiBold, r.tone))
+            }
+            ComingStyle.COMPACT -> Card(padding = 0.dp) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    rows.forEachIndexed { i, r ->
+                        if (i > 0) Divider()
+                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).tap(r.onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (r.letter != null) Box(Modifier.size(34.dp).clip(CircleShape).background(r.chipBg).border(1.dp, p.line, CircleShape), contentAlignment = Alignment.Center) {
+                                Text(r.letter, color = r.chipFg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            } else Chip(r.icon ?: "grid", r.chipBg, r.chipFg, 34.dp, 17.dp, 17.dp)
+                            Text(r.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(r.amount, style = num(15.sp, FontWeight.SemiBold, r.tone))
+                                Text(short(r.date), color = p.muted, fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+            ComingStyle.DATES -> Card(padding = 0.dp) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    rows.forEachIndexed { i, r ->
+                        if (i > 0) Divider()
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).tap(r.onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Column(Modifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(r.date?.dayOfMonth?.toString() ?: "–", style = num(20.sp, FontWeight.Bold, p.text))
+                                Text(r.date?.month?.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)?.removeSuffix(".") ?: "any", color = p.muted, fontSize = 12.sp, maxLines = 1)
+                            }
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(p.line))
+                            Column(Modifier.weight(1f)) {
+                                Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(r.sub, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text(r.amount, style = num(16.sp, FontWeight.SemiBold, r.tone))
+                        }
+                    }
+                }
             }
         }
-        if (total > rows.size) Text("${total - rows.size} more on the Money tab", color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp).tap { ui.go(Tab.MONEY) })
+        if (total > rows.size) Text("${total - rows.size} more on the Money tab", color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, top = 8.dp).tap { ui.go(Tab.MONEY) })
     }
 }
 
@@ -338,7 +421,7 @@ private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val recs = vm.data.recurring
     Card(onClick = { openRecurring(ui, vm.data.settings) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Chip("repeat", p.accSoft, p.acc)
+            Chip("repeat", p.surface2, p.text)
             Column(Modifier.weight(1f)) {
                 Text("Recurring payments", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Text(if (recs.isEmpty()) "Subscriptions, rent, insurance" else recs.count { !it.income }.let { n -> recs.count { it.income }.let { i -> listOfNotNull(if (n > 0) "$n payment${if (n == 1) "" else "s"}" else null, if (i > 0) "$i income" else null).joinToString(" · ") + " · outside your limit" } }, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
