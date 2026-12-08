@@ -333,9 +333,11 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         val autoIncome = tr("Income %1\$s", d.recurring.count { it.income && it.id != f.editId } + 1)
         val nm = f.name.trim().ifBlank { if (f.income) autoIncome else "" }
         // Billed in another currency: needs a rate first.
-        val ok = nm.isNotBlank() && amt != null && amt > 0 && (f.currency == null || f.currency == Money.currency.code || f.income || f.oneTime || d.settings.rates[f.currency] != null)
+        val ok = nm.isNotBlank() && amt != null && amt > 0 && (f.currency == null || f.currency == Money.currency.code || f.income || d.settings.rates[f.currency] != null)
         BigButton(if (f.editId != null) tr("Save") else if (f.oneTime) tr("Add planned payment") else if (f.income) tr("Add recurring income") else tr("Add recurring payment"), ok) {
-            val cents = amt ?: return@BigButton
+            val typedCents = amt ?: return@BigButton
+            // A one-time payment typed in another currency is planned in the main one, at the saved rate.
+            val cents = if (f.oneTime) f.currency?.takeIf { it != Money.currency.code }?.let { c -> d.settings.rates[c]?.let { r -> Money.convert(typedCents, r) } } ?: typedCents else typedCents
             val saveCents = if (f.income) (Money.parse(f.save) ?: 0L).coerceIn(0, cents) else 0L
             val saveTo = if (saveCents > 0) f.saveTo?.takeIf { id -> d.accounts.any { it.id == id } }
                 ?: d.accounts.firstOrNull { it.id != f.acct && it.kind != AccountKind.CARD && (it.savings == SavingsMode.WHOLE || it.locked) }?.id

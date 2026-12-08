@@ -74,13 +74,21 @@ object PaymentReminders {
         Money.currency = Currency.of(d.settings.currency)
         Tr.lang = d.settings.language
         val due = Reminders.due(Ledger(d, today), today)
-        if (due.isEmpty()) return
+        val late = Reminders.overdue(Ledger(d, today), today)
+        if (due.isEmpty() && late.isEmpty()) return
         val prefs = ctx.getSharedPreferences("reminders", Context.MODE_PRIVATE)
         val sent = prefs.getStringSet("sent", emptySet())!!.filter { k -> k.substringBefore('|').let { runCatching { !LocalDate.parse(it).isBefore(today.minusDays(7)) }.getOrDefault(false) } }.toMutableSet()
         for (it in due) {
             val key = "${it.date}|${it.source}|${it.id}"
             if (key in sent) continue
             post(ctx, it, d.settings.remindDays)
+            sent += key
+        }
+        // Not marked paid yet: reminded once, and again a week later while it stays open.
+        for (it in late) {
+            val key = "${today.minusDays(today.dayOfWeek.value - 1L)}|overdue|${it.id}"
+            if (key in sent) continue
+            show(ctx, tr("Not marked paid yet: %1\$s %2\$s", it.title, amountText(d, it.cents)), tr("Planned for %1\$s", it.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))), "overdue:${it.id}", it.id)
             sent += key
         }
         prefs.edit().putStringSet("sent", sent).apply()

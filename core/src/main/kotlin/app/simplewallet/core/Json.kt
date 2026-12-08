@@ -31,6 +31,7 @@ object WalletJson {
                 .put("acct", t.accountId).put("date", t.date.toString())
                 .putOpt("cat", t.categoryId).putOpt("to", t.toAccountId).putOpt("src", t.sourceId)
                 .putOpt("fx", t.fx?.takeIf { it.rate > 0 && it.rate.isFinite() }?.let { JSONObject().put("code", it.code).put("amt", it.cents).put("rate", it.rate).put("fee", it.feeCents) })
+                .putOpt("toFx", t.toFx?.takeIf { it.rate > 0 && it.rate.isFinite() }?.let { JSONObject().put("code", it.code).put("amt", it.cents).put("rate", it.rate) })
         }))
         o.put("recurring", JSONArray(d.recurring.map { r ->
             JSONObject().put("id", r.id).put("name", r.name).put("amt", r.amountCents).put("every", r.every)
@@ -134,6 +135,10 @@ object WalletJson {
                 fx = t.optJSONObject("fx")?.let { f ->
                     val code = f.str("code"); val rate = f.optDouble("rate", 0.0)
                     if (code != null && Currency.known(code) && rate > 0 && rate.isFinite()) Fx(code, f.optLong("amt"), rate, f.optLong("fee").coerceAtLeast(0)) else null
+                },
+                toFx = t.optJSONObject("toFx")?.let { f ->
+                    val code = f.str("code"); val rate = f.optDouble("rate", 0.0)
+                    if (code != null && Currency.known(code) && rate > 0 && rate.isFinite()) Fx(code, f.optLong("amt"), rate) else null
                 }
             )
         }

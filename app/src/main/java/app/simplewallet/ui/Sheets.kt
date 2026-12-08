@@ -214,6 +214,25 @@ private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents:
 
 data class StockForm(val accountId: String, val id: String?, val name: String, val shares: String, val price: String)
 
+/** Share counts the German way, never as 1.0E-4: 0,0001 · 2,5 · 1.500 */
+internal fun sharesText(x: Double): String {
+    val bd = java.math.BigDecimal(x).setScale(6, java.math.RoundingMode.HALF_UP).stripTrailingZeros()
+    val whole = bd.toBigInteger().toString().reversed().chunked(3).joinToString(".").reversed()
+    val frac = bd.remainder(java.math.BigDecimal.ONE).abs().toPlainString().removePrefix("0").removePrefix(".")
+    return if (frac.isEmpty() || frac == "0") whole else "$whole,$frac"
+}
+
+/** Reads a share count: "2,5", "1.500,25", "1.500" (thousands) or "0.5". */
+internal fun parseShares(t: String): Double? {
+    val v = t.trim()
+    val plain = when {
+        ',' in v -> v.replace(".", "").replace(',', '.')
+        Regex("^\\d{1,3}(\\.\\d{3})+$").matches(v) -> v.replace(".", "")
+        else -> v
+    }
+    return plain.toDoubleOrNull()?.takeIf { it.isFinite() }
+}
+
 @Composable
 fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
     val f = ui.stockForm
@@ -223,7 +242,7 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
         InputField(f.name, { ui.stockForm = f.copy(name = it) }, tr("Name, e.g. Microsoft"), icon = "trend")
         InputField(f.shares, { v -> ui.stockForm = f.copy(shares = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Shares, e.g. 3 or 0,5"), icon = "grid", numeric = true)
         InputField(f.price, { v -> ui.stockForm = f.copy(price = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Price per share in %1\$s", Money.currency.symbol), icon = "cash", numeric = true)
-        val shares = f.shares.replace(',', '.').toDoubleOrNull()
+        val shares = parseShares(f.shares)
         val price = Money.parse(f.price)
         val ok = f.name.isNotBlank() && shares != null && shares >= 0 && price != null
         if (ok) Text(tr("Worth %1\$s", Money.format(Math.round(shares!! * price!!))), color = P.muted, fontSize = 14.sp)
@@ -332,10 +351,10 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                     a.stocks.forEach { s ->
                         Divider()
-                        Row(Modifier.fillMaxWidth().tap { ui.stockForm = StockForm(a.id, s.id, s.name, s.shares.toString().removeSuffix(".0").replace('.', ','), Money.toInput(s.priceCents)) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().tap { ui.stockForm = StockForm(a.id, s.id, s.name, sharesText(s.shares), Money.toInput(s.priceCents)) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                Text(tr("%1\$s shares × %2\$s · tap to update price", s.shares.toString().removeSuffix(".0").replace('.', ','), if (fmt.hidden) Money.withSymbol("••••") else Money.format(s.priceCents)), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tr("%1\$s shares × %2\$s · tap to update price", sharesText(s.shares), if (fmt.hidden) Money.withSymbol("••••") else Money.format(s.priceCents)), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(fmt.big(s.valueCents), style = num(16.sp, color = p.text))
                         }

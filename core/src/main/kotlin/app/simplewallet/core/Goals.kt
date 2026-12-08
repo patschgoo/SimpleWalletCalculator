@@ -16,7 +16,7 @@ object Goals {
 
     /** How far a goal is, in [currencyOf]: the pot, or the linked account's savings (0 if that account is gone). */
     fun progress(l: Ledger, g: Goal): Cents {
-        val id = g.accountId ?: return g.potCents
+        val id = g.accountId ?: return potCovered(l, g)
         val a = l.account(id) ?: return 0
         if (l.curOf(a) == null) return l.savingsOf(id)
         val bal = l.nativeBalance(id)
@@ -26,6 +26,23 @@ object Goals {
             SavingsMode.NONE -> 0
         }
     }
+
+    /**
+     * What of a pot is still backed by real savings. Pots are covered in their order; when savings were spent
+     * below what the pots hold, the later ones show less (the stored pot stays, so it comes back with new savings).
+     */
+    fun potCovered(l: Ledger, g: Goal): Cents {
+        var left = max(0, l.savingsTotal)
+        for (p in l.data.goals.filter { it.accountId == null }) {
+            val v = min(p.potCents, left)
+            if (p.id == g.id) return v
+            left -= v
+        }
+        return min(g.potCents, left)
+    }
+
+    /** How much of a pot is no longer there because the savings were spent (0 when fully covered). */
+    fun potShort(l: Ledger, g: Goal): Cents = if (g.accountId != null) 0 else max(0, g.potCents - potCovered(l, g))
 
     /** Savings not given to any pot yet: what Put in can still use for pots. */
     fun potRoom(l: Ledger): Cents = max(0, l.savingsTotal - l.data.goals.filter { it.accountId == null }.sumOf { it.potCents })

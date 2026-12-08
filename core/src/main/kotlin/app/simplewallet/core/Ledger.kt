@@ -46,6 +46,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** An amount in [code] (null = main) in the main currency, at the saved rate (1:1 if there is none). */
     fun toMain(cents: Cents, code: String?): Cents = if (code == null || code == main) cents else rate(code)?.let { Math.round(cents / it) } ?: cents
 
+    /** Money held in [code]: in the main currency at the saved rate, or left out (0) while there is no rate yet. */
+    fun heldInMain(cents: Cents, code: String?): Cents = if (code == null || code == main) cents else rate(code)?.let { Math.round(cents / it) } ?: 0L
+
     /** An amount in the main currency in [code], at the saved rate. */
     fun fromMain(cents: Cents, code: String?): Cents = if (code == null || code == main) cents else rate(code)?.let { Math.round(cents * it) } ?: cents
 
@@ -53,6 +56,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     fun amountIn(t: Tx, code: String?): Cents = when {
         code == null || code == main -> t.amountCents
         t.fx?.code == code -> t.fx.cents
+        t.toFx?.code == code -> t.toFx.cents
         else -> fromMain(t.amountCents, code)
     }
 
@@ -93,14 +97,14 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     }
 
     /** Cash part of an account (for a depot: the uninvested cash), in the main currency. */
-    fun cashBalance(accountId: String): Cents = toMain(nativeCash(accountId), curOf(account(accountId)))
+    fun cashBalance(accountId: String): Cents = heldInMain(nativeCash(accountId), curOf(account(accountId)))
 
-    fun stocksValue(a: Account): Cents = toMain(a.stocks.sumOf { it.valueCents }, curOf(a))
+    fun stocksValue(a: Account): Cents = heldInMain(a.stocks.sumOf { it.valueCents }, curOf(a))
 
     /** Balance in the main currency (converted at the saved rate for an account kept in another currency). */
     fun balance(accountId: String): Cents {
         val a = account(accountId) ?: return 0
-        return toMain(nativeBalance(accountId), curOf(a))
+        return heldInMain(nativeBalance(accountId), curOf(a))
     }
 
     /**
@@ -108,7 +112,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
      * the saved part (spent or moved away), the saved part shrinks with it and does not come back with
      * the next income.
      */
-    fun savedPart(accountId: String): Cents = toMain(nativeSavedPart(accountId), curOf(account(accountId)))
+    fun savedPart(accountId: String): Cents = heldInMain(nativeSavedPart(accountId), curOf(account(accountId)))
 
     /** The saved part in the account's own currency. */
     fun nativeSavedPart(accountId: String): Cents = savedParts[accountId] ?: 0
@@ -205,7 +209,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** One account's balance at the end of [date] (cash part only for a depot). */
     fun balanceOn(accountId: String, date: LocalDate): Cents {
         val a = account(accountId) ?: return 0
-        return toMain(a.openingCents + data.txs.filter { !it.date.isAfter(date) }.sumOf { nativeEffect(it, accountId) }, curOf(a))
+        return heldInMain(a.openingCents + data.txs.filter { !it.date.isAfter(date) }.sumOf { nativeEffect(it, accountId) }, curOf(a))
     }
 
     /** Roughly what was spendable at the end of [date]; saved parts are taken as they are now. */

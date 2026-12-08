@@ -73,13 +73,13 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var curDialog by remember { mutableStateOf<String?>(null) }
     var look by remember { mutableStateOf<String?>(null) }
     var accentPick by remember { mutableStateOf(false) }
-    // Switching the main currency needs a rate for it, so saved rates can be worked out again.
+    // Switching the main currency needs a rate for it: amounts are converted with it and saved rates worked out again.
     var switchAsk by remember { mutableStateOf<String?>(null) }
     fun doSwitch(code: String) { vm.update(tr("Main currency: %1\$s", curLabel(code))) { Ops.switchMainCurrency(it, code) }; vm.refreshRates(force = true) }
     fun switchMain(code: String) {
         val st = vm.data.settings
         if (code == st.currency) return
-        if (st.rates.isEmpty() || st.rates[code] != null) { doSwitch(code); return }
+        if (st.rates[code] != null) { doSwitch(code); return }
         vm.updateRatesNow(code) { if (vm.data.settings.rates[code] != null) doSwitch(code) else switchAsk = code }
     }
     switchAsk?.let { code -> RateDialog(vm, code) { r -> switchAsk = null; if (r != null) doSwitch(code) } }

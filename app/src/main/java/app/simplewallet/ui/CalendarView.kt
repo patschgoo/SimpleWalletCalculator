@@ -139,7 +139,7 @@ private fun MonthView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, toda
     ui.calPicked?.takeIf { YearMonth.from(it) == m }?.let { d ->
         DayList(cal.items(d, d), d, today, fmt, col, header = true)
     }
-    Totals(days.values.fold(CalSum()) { a, b -> a + b }, fmt, col, if (m == YearMonth.from(today)) tr("Spent so far") else tr("Spent"))
+    Totals(days.values.fold(CalSum()) { a, b -> a + b }, fmt, col, if (m == YearMonth.from(today)) tr("Paid so far, bills too") else tr("Paid, bills too"))
 }
 
 @Composable
@@ -247,7 +247,7 @@ private fun YearView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today
         }
     }
     Legend(col)
-    Totals(total, fmt, col, tr("Spent"))
+    Totals(total, fmt, col, tr("Paid, bills too"))
 }
 
 @Composable

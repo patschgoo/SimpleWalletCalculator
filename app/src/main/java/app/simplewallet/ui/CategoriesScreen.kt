@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +60,14 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Chip(c.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 48.dp, 24.dp, 14.dp)
                     Box(Modifier.weight(1f)) {
-                        InputField(c.name, { v -> vm.update { Ops.updateCategory(it, c.copy(name = v)) } }, tr("Name"), bg = p.surface2)
+                        // Saved a moment after typing stops (not on every letter); an empty name is never saved.
+                        var name by remember(c.id) { mutableStateOf(c.name) }
+                        LaunchedEffect(c.id, name) {
+                            kotlinx.coroutines.delay(700)
+                            val t = name.trim()
+                            if (t.isNotEmpty() && t != c.name) vm.update { d -> d.categories.firstOrNull { it.id == c.id }?.let { Ops.updateCategory(d, it.copy(name = t)) } ?: d }
+                        }
+                        InputField(name, { name = it }, tr("Name"), bg = p.surface2)
                     }
                 }
                 Gap(14.dp)

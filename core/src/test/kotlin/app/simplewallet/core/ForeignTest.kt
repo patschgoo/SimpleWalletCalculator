@@ -226,3 +226,39 @@ class ShowInTest {
         assertNull(Ops.switchMainCurrency(d, "JPY").settings.showIn)
     }
 }
+
+class SwitchConvertTest {
+    private val day = LocalDate.of(2026, 12, 8)
+
+    @Test fun switchingKeepsEveryBalance() {
+        var d = WalletData.fresh(day)
+        d = d.copy(settings = d.settings.copy(rates = mapOf("USD" to 1.10, "GBP" to 0.85)))
+        val euro = d.accounts[0].id
+        d = Ops.addAccount(d, "Dollars", AccountKind.BANK, SavingsMode.PART, "USD")
+        val usd = d.accounts.last().id
+        d = Ops.addAccount(d, "Pounds", AccountKind.BANK, SavingsMode.PART, "GBP")
+        val gbp = d.accounts.last().id
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 100_000, "Pay", euro, day)).first
+        d = Ops.addTx(d, Tx(0, TxKind.MOVE, 10_000, "Change", euro, day, toAccountId = usd)).first
+        d = Ops.addTx(d, Tx(0, TxKind.MOVE, 5_000, "Swap", usd, day, toAccountId = gbp)).first
+        val before = Ledger(d).let { l -> d.accounts.associate { it.id to l.nativeBalance(it.id) } }
+        // Rates change later: the pound side of the swap must not drift.
+        val moved = d.copy(settings = d.settings.copy(rates = mapOf("USD" to 1.30, "GBP" to 0.70)))
+        assertEquals(before[gbp], Ledger(moved).nativeBalance(gbp))
+        d = Ops.switchMainCurrency(d, "USD")
+        assertEquals("USD", d.settings.currency)
+        assertEquals("EUR", d.accounts.first { it.id == euro }.currency)
+        assertNull(d.accounts.first { it.id == usd }.currency)
+        val l = Ledger(d)
+        d.accounts.forEach { assertEquals(it.name, before[it.id], l.nativeBalance(it.id)) }
+        assertEquals(110_000L, d.settings.monthlyLimitCents)
+    }
+
+    @Test fun foreignAccountWithoutRateIsLeftOutOfTotals() {
+        var d = WalletData.fresh(day)
+        d = Ops.addAccount(d, "Yen cash", AccountKind.CASH, SavingsMode.PART, "JPY")
+        val id = d.accounts.last().id
+        d = d.copy(accounts = d.accounts.map { if (it.id == id) it.copy(openingCents = 1_000_000) else it })
+        assertEquals(0L, Ledger(d).balance(id))
+    }
+}

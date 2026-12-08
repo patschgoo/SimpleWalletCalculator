@@ -123,7 +123,9 @@ data class Tx(
      * [amountCents] is always the value in the main currency. For a move, it is the amount on the side whose
      * account is in [Fx.code].
      */
-    val fx: Fx? = null
+    val fx: Fx? = null,
+    /** A move touching two other currencies: the amount in the one [fx] doesn't cover. */
+    val toFx: Fx? = null
 )
 
 enum class RepeatUnit { WEEK, MONTH, YEAR }
