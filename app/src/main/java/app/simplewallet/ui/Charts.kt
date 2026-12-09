@@ -95,7 +95,7 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(col))
+                    LineIcon(cat.icon, col, 18.dp)
                     Text(cat.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text(fmt.small(now), style = num(15.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
                     if (before > 0 || now > 0) {
