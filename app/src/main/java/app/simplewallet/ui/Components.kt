@@ -131,9 +131,11 @@ fun LetterChip(letter: String, bg: Color, fg: Color, size: Dp = 40.dp) {
 }
 
 /**
- * Segmented control with equal pills. With fitLabels, and only when a label doesn't fit its equal pill,
- * each pill gets room for its own label instead (so "Everyday" never breaks mid-word); text shrinks a little
- * only if the whole row still doesn't fit.
+ * Segmented control with equal pills. With fitLabels, and only when a label doesn't fit its equal pill on one line,
+ * each pill gets room for its own label instead (so "Everyday" never breaks mid-word); text shrinks only as much as
+ * needed if the whole row still doesn't fit (small phones, big system font). Without fitLabels a label may still wrap
+ * onto two lines at a space, but if one of its words is too wide for the pill the same fitting kicks in, so no
+ * selector ever splits a word.
  */
 @Composable
 fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, height: Dp = 44.dp, fontSize: TextUnit = 13.sp, onSheet: Boolean = false, fitLabels: Boolean = false) {
@@ -142,22 +144,24 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
     val selBg = p.accSoft
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    // Measure with the exact style the label is drawn with (the app's Inter font, not the system default),
+    // otherwise a label can measure as fitting and still break when drawn.
+    val style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = fontSize, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp))
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val n = options.size.coerceAtLeast(1)
-        val style = TextStyle(fontSize = fontSize, fontWeight = FontWeight.SemiBold)
-        val widths = options.map { (_, label) ->
-            // Longest single word decides the minimum; measure the whole label on one line.
-            measurer.measure(label, style, softWrap = false, maxLines = 1).size.width.toFloat() + 1f
-        }
+        fun w(t: String) = measurer.measure(t, style, softWrap = false, maxLines = 1).size.width.toFloat() + 2f
+        // Whole label on one line, and its longest single word.
+        val widths = options.map { (_, label) -> w(label) }
+        val wordWidths = options.map { (_, label) -> label.split(' ').filter { it.isNotEmpty() }.maxOfOrNull { w(it) } ?: 0f }
         val gapsPx = with(density) { (8.dp + 4.dp * (n - 1)).toPx() }
-        // When every label already fits on one line in equal pills, keep the equal look as it always was.
+        // When every label already fits in equal pills, keep the equal look as it always was.
         val equalArea = (constraints.maxWidth - gapsPx) / n - with(density) { 4.dp.toPx() }
-        val equal = !fitLabels || widths.max() <= equalArea
+        val equal = if (fitLabels) widths.max() <= equalArea else wordWidths.max() <= equalArea
         val fixed = gapsPx + with(density) { (12.dp * n).toPx() }
         val avail = (constraints.maxWidth - fixed).coerceAtLeast(1f)
         val total = widths.sum().coerceAtLeast(1f)
-        val scale = if (equal || total <= avail) 1f else (avail * 0.97f / total).coerceAtLeast(0.72f)
-        val fits = equal || total * scale <= avail + 0.5f
+        // Shrink just enough that every label fits on one line; no floor, so a word is never cut.
+        val scale = if (equal || total <= avail) 1f else (avail * 0.97f / total).coerceIn(0.3f, 1f)
         val slack = ((avail - total * scale) / n).coerceAtLeast(0f)
         val fs = fontSize * scale
         val padPx = with(density) { 12.dp.toPx() }
@@ -168,15 +172,17 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
             options.forEachIndexed { i, (value, label) ->
                 val on = value == selected
                 Box(
-                    Modifier.weight(if (equal || !fits) 1f else widths[i] * scale + slack + padPx).heightIn(min = height)
+                    Modifier.weight(if (equal) 1f else widths[i] * scale + slack + padPx).heightIn(min = height)
                         .clip(RoundedCornerShape(9.dp))
                         .background(if (on) selBg else Color.Transparent)
                         .semantics { this.selected = on; role = Role.Tab }
                         .tap { onSelect(value) },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(label, color = if (on) p.acc else p.muted, fontSize = fs, fontWeight = FontWeight.SemiBold,
-                        maxLines = if (fits) (if (equal) 2 else 1) else 2, softWrap = equal || !fits, overflow = TextOverflow.Ellipsis,
+                    // Fitted pills are one line by construction; equal pills without fitLabels may wrap at a space only.
+                    val oneLine = !equal || fitLabels
+                    Text(label, color = if (on) p.acc else p.muted, style = style, fontSize = fs,
+                        maxLines = if (oneLine) 1 else 2, softWrap = !oneLine, overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center, lineHeight = fs * 1.15f,
                         modifier = Modifier.padding(horizontal = if (equal) 2.dp else 6.dp, vertical = 4.dp))
                 }
