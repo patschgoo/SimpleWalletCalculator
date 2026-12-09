@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import app.simplewallet.WalletViewModel
 import app.simplewallet.core.CalItem
 import app.simplewallet.core.CalSum
+import app.simplewallet.core.Category
 import app.simplewallet.core.Cents
 import app.simplewallet.core.Ledger
 import app.simplewallet.core.MoneyCalendar
@@ -56,9 +57,9 @@ fun MoneyCalendarView(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val col = CalColors(p.moneyOut, p.moneyIn)
     Segmented(listOf(0 to tr("Day"), 1 to tr("Month"), 2 to tr("Year")), ui.calMode, { ui.calMode = it })
     when (ui.calMode) {
-        0 -> DayView(cal, ui, fmt, col, today)
+        0 -> DayView(cal, ui, fmt, col, today, vm.data.categories)
         2 -> YearView(cal, ui, fmt, col, today)
-        else -> MonthView(cal, ui, fmt, col, today)
+        else -> MonthView(cal, ui, fmt, col, today, vm.data.categories)
     }
 }
 
@@ -106,7 +107,7 @@ private fun Legend(col: CalColors) {
 // ---------- month ----------
 
 @Composable
-private fun MonthView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today: LocalDate) {
+private fun MonthView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today: LocalDate, cats: List<Category>) {
     val p = P
     val m = ui.calMonth ?: YearMonth.from(today)
     val days = cal.days(m)
@@ -137,7 +138,7 @@ private fun MonthView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, toda
     }
     Legend(col)
     ui.calPicked?.takeIf { YearMonth.from(it) == m }?.let { d ->
-        DayList(cal.items(d, d), d, today, fmt, col, header = true) { ui.showEntries(EntryFilter(dayTitle(d), from = d, to = d)) }
+        DayList(cal.items(d, d), d, today, fmt, col, cats, header = true) { ui.showEntries(EntryFilter(dayTitle(d), from = d, to = d)) }
     }
     Totals(days.values.fold(CalSum()) { a, b -> a + b }, fmt, col, if (m == YearMonth.from(today)) tr("Paid so far, bills too") else tr("Paid, bills too"))
 }
@@ -171,7 +172,7 @@ private fun DayCell(date: LocalDate, s: CalSum?, isToday: Boolean, picked: Boole
 // ---------- day ----------
 
 @Composable
-private fun DayView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today: LocalDate) {
+private fun DayView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today: LocalDate, cats: List<Category>) {
     val d = ui.calDay ?: today
     val diff = java.time.temporal.ChronoUnit.DAYS.between(today, d)
     val sub = when {
@@ -183,7 +184,7 @@ private fun DayView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today:
     }
     StepHeader(dayTitle(d), sub, { ui.calDay = d.minusDays(1) }, { ui.calDay = d.plusDays(1) })
     val items = cal.items(d, d)
-    DayList(items, d, today, fmt, col, header = false)
+    DayList(items, d, today, fmt, col, cats, header = false)
     if (items.any { !it.coming }) TextButtonSmall(tr("See entries")) { ui.showEntries(EntryFilter(dayTitle(d), from = d, to = d)) }
     Legend(col)
 }
@@ -192,7 +193,7 @@ private fun dayTitle(d: LocalDate): String =
     d.dayOfWeek.getDisplayName(TextStyle.SHORT, appLocale()) + " " + shortDate(d)
 
 @Composable
-private fun DayList(items: List<CalItem>, d: LocalDate, today: LocalDate, fmt: Fmt, col: CalColors, header: Boolean, onOpen: (() -> Unit)? = null) {
+private fun DayList(items: List<CalItem>, d: LocalDate, today: LocalDate, fmt: Fmt, col: CalColors, cats: List<Category>, header: Boolean, onOpen: (() -> Unit)? = null) {
     val p = P
     Card(padding = 0.dp) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -204,16 +205,28 @@ private fun DayList(items: List<CalItem>, d: LocalDate, today: LocalDate, fmt: F
             if (items.isEmpty()) EvenText(if (d.isAfter(today)) tr("Nothing due on this day.") else tr("Nothing spent or received on this day."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 10.dp))
             items.forEachIndexed { i, it ->
                 if (i > 0 || header) Divider()
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Same icon tile as the List view; the category name goes under the entry's name.
+                val cat = cats.firstOrNull { c -> c.id == it.categoryId }
+                    ?: if (it.income && it.source == "tx") cats.firstOrNull { c -> c.isIncome } else null
+                val (icon, tint) = when {
+                    cat != null -> cat.icon to p.cat(cat.color)
+                    it.source == "recurring" -> "repeat" to p.cat(0xFF0D9488)
+                    it.income -> "arrowIn" to p.cat(0xFF16A34A)
+                    else -> "grid" to p.cat(0xFF64748B)
+                }
+                val title = it.title.ifBlank { tr("Entry") }
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Chip(icon, tint.copy(alpha = if (p.dark) 0.18f else 0.12f), tint)
                     Column(Modifier.weight(1f)) {
-                        Text(it.title.ifBlank { tr("Entry") }, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(title, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val what = when (it.source) {
                             "recurring" -> tr("Recurring")
                             "planned" -> if (it.date == today && d == today) tr("Planned · due") else tr("Planned")
                             "owed" -> tr("Expected")
                             else -> if (it.coming) tr("Dated later") else null
                         }
-                        if (what != null) Text(what, color = p.muted, fontSize = 12.sp)
+                        val sub = listOfNotNull(cat?.name?.takeIf { n -> n != title }, what).joinToString(" · ")
+                        if (sub.isNotEmpty()) Text(sub, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     val c = when { it.coming && it.income -> col.comingIn; it.coming -> col.comingOut; it.income -> col.inn; else -> col.out }
                     Text((if (it.income) "+" else "−") + fmt.small(it.cents), style = num(15.sp, FontWeight.SemiBold, c), maxLines = 1, softWrap = false)
