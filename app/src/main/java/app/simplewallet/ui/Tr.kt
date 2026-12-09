@@ -1317,5 +1317,14 @@ private val DE: Map<String, String> = hashMapOf(
     "Pull current price" to "Aktuellen Kurs laden",
     "Type the stock's name first" to "Gib zuerst den Namen der Aktie ein",
     "Stock search and current prices: Settings › Live data" to "Aktiensuche und aktuelle Kurse: Optionen › Live-Daten",
-    "Prices update every morning · last %1\$s" to "Kurse werden jeden Morgen aktualisiert · zuletzt %1\$s"
+    "Prices update every morning · last %1\$s" to "Kurse werden jeden Morgen aktualisiert · zuletzt %1\$s",
+    "Your %1\$s rate is from %2\$s" to "Dein %1\$s-Kurs ist vom %2\$s",
+    "That's a month ago. Get today's rate or keep yours?" to "Das ist einen Monat her. Heutigen Kurs laden oder deinen behalten?",
+    "That's %1\$s months ago. Get today's rate or keep yours?" to "Das ist %1\$s Monate her. Heutigen Kurs laden oder deinen behalten?",
+    "Get today's" to "Heutigen laden",
+    "Keep mine" to "Meinen behalten",
+    "Ask when my rate is older than" to "Fragen, wenn mein Kurs älter ist als",
+    "3 months" to "3 Monate",
+    "Never" to "Nie",
+    "When you pick a currency on + whose rate is that old, + asks: get today's rate or keep yours." to "Wählst du bei + eine Währung mit so altem Kurs, fragt +: heutigen Kurs laden oder deinen behalten."
 )

@@ -328,6 +328,8 @@ data class Settings(
     /** Rates typed by hand: code -> when ("2026-12-08T12:58"). Live rates replace them unless [pinnedRates] keeps them. */
     val ratesTyped: Map<String, String> = emptyMap(),
     val pinnedRates: Set<String> = emptySet(),
+    /** + asks about a rate older than this many months (typed, or fetched while live data is off); 0 = never. */
+    val rateOldMonths: Int = 1,
     /** Quick buttons next to the main currency in Settings (a list of its own, apart from [currencies] on +). */
     val quickCurrencies: Set<String> = emptySet(),
     val overColor: WarnColor = WarnColor.RED,

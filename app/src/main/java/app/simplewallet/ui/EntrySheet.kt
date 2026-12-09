@@ -449,6 +449,27 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         if (typedShown) EvenText(tr("Same as the shown currency · no rate needed"), color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         if (foreignCur != null && !typedShown) {
             val code = foreignCur.code
+            // An old rate (Settings › Currency › "Ask when my rate is older than"): + asks once what to do.
+            val oldSince = if (e is Entry.New) Ops.oldRateSince(d, code, vm.today) else null
+            var oldAsked by remember { mutableStateOf(setOf<String>()) }
+            if (oldSince != null && code !in oldAsked && f.bank.isBlank()) {
+                val months = java.time.temporal.ChronoUnit.MONTHS.between(oldSince, vm.today).coerceAtLeast(1)
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { oldAsked = oldAsked + code },
+                    title = { EvenText(tr("Your %1\$s rate is from %2\$s", foreignCur.symbol, dateText(oldSince, vm.today))) },
+                    text = { EvenText(if (months == 1L) tr("That's a month ago. Get today's rate or keep yours?") else tr("That's %1\$s months ago. Get today's rate or keep yours?", months)) },
+                    confirmButton = { TextButtonSmall(tr("Get today's"), P.acc) {
+                        oldAsked = oldAsked + code
+                        vm.updateRatesNow(code) { got -> got?.get(code)?.let { r -> if (f.foreign == code) { f.rate = rateText(if (f.flip) 1.0 / r else r); f.bank = "" } } }
+                    } },
+                    dismissButton = { TextButtonSmall(tr("Keep mine"), P.muted) {
+                        oldAsked = oldAsked + code
+                        // Keeping it counts as typing it again today, so + doesn't ask again for a while.
+                        d.settings.rates[code]?.let { r -> vm.remember { Ops.setRate(it, code, r, vm.nowText()) } }
+                    } },
+                    containerColor = P.surface
+                )
+            }
             val (_, fxNow) = f.convert(e, d)
             val typed = Money.parse(f.amount)
             val hasRate = f.effRate() != null || f.bankCents() != null

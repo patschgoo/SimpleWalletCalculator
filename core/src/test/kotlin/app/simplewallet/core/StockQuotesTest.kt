@@ -79,3 +79,32 @@ class StockQuotesTest {
         assertEquals("ALV.DE", s[1].symbol); assertEquals("2026-12-10T08:00", s[1].priceAt); assertNull(s[2].symbol)
     }
 }
+
+/** + asks about an exchange rate that has grown old (Settings › Currency). */
+class OldRateTest {
+    private val today = LocalDate.of(2026, 12, 10)
+    private fun d(typedAt: String?, months: Int = 1, live: Boolean = false) = WalletData.fresh(today).let {
+        it.copy(settings = it.settings.copy(currency = "EUR", rates = mapOf("JPY" to 162.0), ratesTyped = typedAt?.let { t -> mapOf("JPY" to t) } ?: emptyMap(),
+            ratesFetched = "2026-09-10T10:00", liveRates = live, rateOldMonths = months))
+    }
+
+    @Test fun typedThreeMonthsAgoIsOld() {
+        assertEquals(LocalDate.of(2026, 9, 10), Ops.oldRateSince(d("2026-09-10T12:00"), "JPY", today))
+        assertNull(Ops.oldRateSince(d("2026-09-10T12:00", months = 0), "JPY", today))
+        assertNull(Ops.oldRateSince(d("2026-11-20T12:00"), "JPY", today))
+        assertEquals(LocalDate.of(2026, 9, 10), Ops.oldRateSince(d("2026-09-10T12:00", months = 3), "JPY", today))
+        assertNull(Ops.oldRateSince(d("2026-09-11T12:00", months = 3), "JPY", today))
+    }
+
+    @Test fun fetchedRatesOnlyCountWhileLiveDataIsOff() {
+        assertEquals(LocalDate.of(2026, 9, 10), Ops.oldRateSince(d(null), "JPY", today))
+        assertNull(Ops.oldRateSince(d(null, live = true), "JPY", today))
+        assertNull(Ops.oldRateSince(d(null), "USD", today))
+    }
+
+    @Test fun keepingTheRateMakesItFreshAgain() {
+        val kept = Ops.setRate(d("2026-09-10T12:00"), "JPY", 162.0, "2026-12-10T00:45")
+        assertNull(Ops.oldRateSince(kept, "JPY", today))
+        assertEquals(3, WalletJson.read(WalletJson.write(d("x", months = 3)), today).settings.rateOldMonths)
+    }
+}

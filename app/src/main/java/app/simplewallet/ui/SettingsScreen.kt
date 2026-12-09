@@ -306,6 +306,12 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 NavRow(tr("Exchange rates"), if (missing.isNotEmpty()) "⚠ ${missing.size}" else "",
                     sub = (if (missing.isNotEmpty()) tr("No rate yet: %1\$s", missing.joinToString(", ")) + "\n" else "") + tr("See, type and keep rates · last fetched %1\$s", fetchedText(s.ratesFetched)),
                     valueColor = p.warn) { ui.page = Page.RATES }
+                Gap(8.dp)
+                EvenText(tr("Ask when my rate is older than"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Gap(6.dp)
+                Segmented(listOf(1 to tr("1 month"), 3 to tr("3 months"), 0 to tr("Never")), s.rateOldMonths, { v -> set { it.copy(rateOldMonths = v) } })
+                Gap(4.dp)
+                EvenText(tr("When you pick a currency on + whose rate is that old, + asks: get today's rate or keep yours."), color = p.muted, fontSize = 12.sp)
             }
             NavRow(tr("Currency calculator"), sub = tr("Check a price in your own money")) { ui.page = Page.CALC }
             QuickSwitch(tr("Button on Travel card"), s.calcTravel, { look = "calcTravel" }) { set { it.copy(calcTravel = !it.calcTravel) } }
