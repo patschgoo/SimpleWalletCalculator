@@ -344,8 +344,10 @@ data class Settings(
     val remindOn: Boolean = true,
     val remindDays: Int = 1,
     val remindIncome: Boolean = false,
-    /** Money tab › "Pay & cards": a Pay button that opens Google Wallet and your loyalty cards (off by default). */
-    val payCards: Boolean = false
+    /** Money tab › "Pay & cards": Pay buttons that open your tap-to-pay apps, and your loyalty cards (off by default). */
+    val payCards: Boolean = false,
+    /** The pay apps added on the Money tab (package names), in the order their Pay buttons show. */
+    val payApps: List<String> = emptyList()
 )
 
 /**

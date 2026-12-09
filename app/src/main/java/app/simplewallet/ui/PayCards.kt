@@ -72,40 +72,31 @@ data class CardForm(
     }
 }
 
-private const val WALLET = "com.google.android.apps.walletnfcrel"
-
 /** Square codes; everything else is a line barcode. */
 private val SQUARE = setOf(Cards.QR, "AZTEC", "DATA_MATRIX")
-
-/** Opens Google Wallet, or its Play Store page when it isn't installed. */
-fun openWallet(ctx: Context, vm: WalletViewModel) {
-    val launch = ctx.packageManager.getLaunchIntentForPackage(WALLET)
-    val tries = listOfNotNull(
-        launch,
-        Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$WALLET")),
-        Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$WALLET"))
-    )
-    for (i in tries) {
-        try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (_: Exception) { }
-    }
-    vm.showToast(tr("Couldn't open Google Wallet"))
-}
 
 /** Money tab › Pay & cards (only with the Settings switch on). */
 @Composable
 fun PayCardsSection(vm: WalletViewModel, ui: Ui) {
     val p = P
-    val ctx = LocalContext.current
     val cards = vm.data.cards
-    SectionLabel(tr("Pay & cards")) { TextButtonSmall(tr("+ Add card")) { ui.cardForm = CardForm() } }
+    val hasApps = vm.data.settings.payApps.isNotEmpty()
+    SectionLabel(tr("Pay & cards")) {
+        if (hasApps) TextButtonSmall(if (ui.payEdit) tr("Done") else tr("Edit")) { ui.payEdit = !ui.payEdit }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CardTile(tr("Pay"), tr("Opens Google Wallet"), p.acc, p.accInk, icon = "card") { openWallet(ctx, vm) }
+        PayButtons(vm, ui)
+        Gap(4.dp)
         cards.forEach { c ->
             CardTile(c.name, if (c.format in SQUARE) tr("QR code") else tr("Tap to show"), Color(c.color), Color.White) { ui.cardShow = c.id }
         }
         if (cards.isEmpty()) Card(onClick = { ui.cardForm = CardForm() }) {
             EvenText(tr("Add Lidl Plus, Payback or your gym card. At the till it shows full screen as a barcode or QR code."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp)
-        }
+        } else Row(
+            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).dashedBorder(p.dash, 14.dp)
+                .semantics(mergeDescendants = true) { role = Role.Button }.tap { ui.cardForm = CardForm() },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+        ) { Text(tr("+ Add card"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
     }
 }
 
