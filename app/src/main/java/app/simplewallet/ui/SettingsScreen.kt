@@ -375,7 +375,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             EvenText(tr("Hide single accounts from Home in each account. They still count in the total."), color = p.muted, fontSize = 12.sp)
             ToggleRow(tr("Show money owed to you"), tr("Off: hidden on Home and Money. Still one tap away, and counted when it arrives."), s.showOwed, { set { it.copy(showOwed = !it.showOwed) }; ui.owedPeek = false })
             Divider()
-            ToggleRow(tr("Pay & cards"), tr("On the Money tab: a Pay button that opens Google Wallet, and your loyalty cards shown as a barcode at the till."), s.payCards, { set { it.copy(payCards = !it.payCards) } })
+            ToggleRow(tr("Pay & cards"), tr("On the Money tab: buttons that open your pay apps (Google Wallet, PayPal…), and your loyalty cards shown as a barcode at the till."), s.payCards, { set { it.copy(payCards = !it.payCards) } })
             Divider()
             Gap(12.dp)
             TitleInfo(tr("Coming up on Home")) { look = "coming" }
