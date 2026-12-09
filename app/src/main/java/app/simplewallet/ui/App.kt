@@ -103,6 +103,9 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     var recurringForm by mutableStateOf<RecurringForm?>(null)
     var itemForm by mutableStateOf<ItemForm?>(null)
     var stockForm by mutableStateOf<StockForm?>(null)
+    /** Money › Pay & cards: the card form, and the card shown full screen. */
+    var cardForm by mutableStateOf<CardForm?>(null)
+    var cardShow by mutableStateOf<String?>(null)
     /** One month for the whole Budget tab: the list, the donut and the calendar all follow it. */
     var budgetMonth by mutableStateOf<YearMonth?>(null)
     // Budget tab: List, Chart or Calendar, and where the calendar stands.
@@ -292,8 +295,10 @@ fun WalletApp(vm: WalletViewModel) {
                 ItemFormSheet(vm, ui)
                 StockFormSheet(vm, ui)
                 EntrySheet(vm, ui, fmt)
+                CardFormSheet(vm, ui)
+                CardShowScreen(vm, ui)
                 // While a sheet is open, messages show at the top so they don't cover its buttons or the number pad.
-                val sheetOpen = ui.entry != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null
+                val sheetOpen = ui.entry != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null || ui.cardForm != null
                 ToastBar(vm, top = sheetOpen)
                 vm.confirm?.let { q ->
                     androidx.compose.material3.AlertDialog(

@@ -149,6 +149,9 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
+        // ---- Pay button and loyalty cards (Settings switch, off by default) ----
+        if (d.settings.payCards) PayCardsSection(vm, ui)
+
         // ---- savings goals: pots and goals that follow an account ----
         GoalsSection(vm, fmt)
 

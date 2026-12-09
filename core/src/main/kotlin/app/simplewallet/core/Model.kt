@@ -343,7 +343,9 @@ data class Settings(
     /** A notification before each payment (on by default), how many days early (0, 1 or 3), and for money you expect too. */
     val remindOn: Boolean = true,
     val remindDays: Int = 1,
-    val remindIncome: Boolean = false
+    val remindIncome: Boolean = false,
+    /** Money tab › "Pay & cards": a Pay button that opens Google Wallet and your loyalty cards (off by default). */
+    val payCards: Boolean = false
 )
 
 /**
@@ -386,7 +388,9 @@ data class WalletData(
     val lastSeenMonth: String? = null,
     val nextId: Long = 1,
     /** Named savings goals (Money › Goals). */
-    val goals: List<Goal> = emptyList()
+    val goals: List<Goal> = emptyList(),
+    /** Loyalty and member cards (Money › Pay & cards), shown as a barcode or QR code at the till. */
+    val cards: List<LoyaltyCard> = emptyList()
 ) {
     companion object {
         fun fresh(today: LocalDate): WalletData = WalletData(
