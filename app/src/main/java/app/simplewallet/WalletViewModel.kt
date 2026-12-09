@@ -233,7 +233,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 "none" -> showToast(tr("No stock found for “%1\$s”", name.trim()))
                 is Pair<*, *> -> {
                     @Suppress("UNCHECKED_CAST") val hit = r.first as app.simplewallet.core.StockHit
-                    @Suppress("UNCHECKED_CAST") val (q, got) = r.second as Pair<app.simplewallet.core.Quote, Pair<String, Map<String, Double>>?>
+                    @Suppress("UNCHECKED_CAST") val pair = r.second as Pair<app.simplewallet.core.Quote, Pair<String, Map<String, Double>>?>
+                    val q = pair.first; val got = pair.second
                     got?.let { g -> remember { d -> app.simplewallet.core.Ops.applyFetched(d, g.second, g.first, nowText()) } }
                     val cents = app.simplewallet.core.StockQuotes.cents(data, q, depotCur)
                     if (cents == null) showToast(tr("Price is in %1\$s, but there's no rate for it yet", q.currency)) else done(hit, cents)
