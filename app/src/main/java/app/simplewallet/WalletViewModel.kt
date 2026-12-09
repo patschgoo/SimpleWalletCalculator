@@ -1,5 +1,6 @@
 package app.simplewallet
 
+import app.simplewallet.ui.tr
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,7 +74,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         refreshDay()
-        if (skippedOnLoad > 0) showToast(app.simplewallet.ui.tr("%1\$s entries couldn't be read · the original file is kept", skippedOnLoad))
+        if (skippedOnLoad > 0) showToast(tr("%1\$s entries couldn't be read · the original file is kept", skippedOnLoad))
     }
 
     private fun load(): WalletData {
