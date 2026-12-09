@@ -67,7 +67,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card(padding = 18.dp) {
             EvenText(tr("Net worth today"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             val big = fmt.big(l.total)
-            Text(big, style = num(fitSize(big, 40.sp, 11), FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
+            FitLine(big, num(fitSize(big, 40.sp, 11), FontWeight.SemiBold, p.text))
             if (fmt.showing) Text("= " + fmt.main(l.total) + " · " + tr("1 %1\$s = %2\$s %3\$s", Money.currency.code, d.settings.rates[fmt.view?.code]?.let { rateText(it) } ?: "?", fmt.view?.code ?: ""), color = p.muted, fontSize = 13.sp)
             EvenText(tr("Accounts, cash and stocks. Money owed to you counts when it arrives."), color = p.muted, fontSize = 13.sp)
             Gap(14.dp)
@@ -305,8 +305,8 @@ private fun HiddenToggle(n: Int, ui: Ui) {
 @Composable
 private fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(P.surface2).padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(label, color = P.muted, fontSize = 12.sp)
-        Text(value, style = num(16.sp, FontWeight.SemiBold, color), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        WholeWordText(label, color = P.muted, fontSize = 12.sp)
+        FitLine(value, num(16.sp, FontWeight.SemiBold, color))
     }
 }
 

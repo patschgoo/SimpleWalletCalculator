@@ -115,7 +115,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
             ) {
                 EvenText(if (isSaved) tr("Saved") else tr("To spend"), color = p.muted, fontSize = 13.sp)
                 val total = if (fmt.hidden) Money.withSymbol("••••", cc) else cf(Cash.total(m))
-                Text(total, style = num(fitSize(total, 22.sp, 9), FontWeight.SemiBold, if (isSaved) p.pos else p.text), maxLines = 1, softWrap = false)
+                FitLine(total, num(fitSize(total, 22.sp, 9), FontWeight.SemiBold, if (isSaved) p.pos else p.text))
                 Text(piecesText(m, cc), color = p.muted, fontSize = 12.sp)
             }
         }

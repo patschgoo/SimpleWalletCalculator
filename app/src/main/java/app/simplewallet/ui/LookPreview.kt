@@ -73,7 +73,7 @@ fun <T> LookPreviewDialog(title: String, options: List<Pair<T, String>>, selecte
                         ) {
                             Column(Modifier.fillMaxWidth().height(118.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { draw(v) }
                             Gap(6.dp)
-                            Text((if (on) "✓ " else "") + name, color = if (on) p.acc else p.text, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 2)
+                            WholeWordText((if (on) "✓ " else "") + name, color = if (on) p.acc else p.text, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 2)
                         }
                     }
                 }

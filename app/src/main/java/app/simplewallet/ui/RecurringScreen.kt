@@ -95,7 +95,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Gap(12.dp)
                 EvenText(if (yearly) tr("Per year") else tr("Per month"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 val total = fmt.small(if (yearly) perMonth * 12 else perMonth)
-                Text(total, style = num(fitSize(total, 32.sp, 14), FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
+                FitLine(total, num(fitSize(total, 32.sp, 14), FontWeight.SemiBold, p.text))
                 Gap(6.dp)
                 incomeLine()
                 Gap(4.dp)
@@ -107,7 +107,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Box(Modifier.width(150.dp)) { Segmented(listOf(false to tr("Month"), true to tr("Year")), yearly, { totalView = if (it) 1 else 0 }) }
                 }
                 val total = fmt.small(if (yearly) perMonth * 12 else perMonth)
-                Text(total, style = num(fitSize(total, 40.sp, 11), FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
+                FitLine(total, num(fitSize(total, 40.sp, 11), FontWeight.SemiBold, p.text))
                 if (payments.isNotEmpty()) {
                     Gap(12.dp)
                     val shares = payments.sortedByDescending { l.perMonth(it) }
@@ -136,7 +136,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 EvenText(tr("Next 30 days"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 val dueText = fmt.small(due)
-                Text(dueText, style = num(fitSize(dueText, 40.sp, 11), FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
+                FitLine(dueText, num(fitSize(dueText, 40.sp, 11), FontWeight.SemiBold, p.text))
                 Gap(12.dp)
                 Row(Modifier.fillMaxWidth().height(26.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
                     (0 until 30).forEach { i ->

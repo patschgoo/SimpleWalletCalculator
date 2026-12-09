@@ -308,7 +308,7 @@ fun InputField(
             if (value.isEmpty()) Text(placeholder, color = p.muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicTextField(
                 value = value, onValueChange = onChange, singleLine = true,
-                textStyle = TextStyle(color = p.text, fontSize = 16.sp),
+                textStyle = TextStyle(color = p.text, fontSize = 16.sp, fontFamily = Inter, letterSpacing = 0.sp),
                 cursorBrush = SolidColor(p.acc),
                 keyboardOptions = if (numeric) KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 else KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -409,15 +409,88 @@ fun EvenText(
     var scale by remember(text) { mutableFloatStateOf(1f) }
     val lh = if (lineHeight != androidx.compose.ui.unit.TextUnit.Unspecified) lineHeight * scale else lineHeight
     Text(text, modifier, color = color, fontSize = base * scale, fontWeight = fontWeight, textAlign = textAlign, lineHeight = lh, onTextLayout = { r ->
-        if (scale == 1f && loneLastWord(r)) {
+        val split = splitsWord(r)
+        if (scale == 1f && (split || loneLastWord(r))) {
             val w = r.layoutInput.constraints.maxWidth
             var f = 0.97f
-            while (f >= 0.86f) {
+            // A split word may shrink as far as needed; a lone last word only a little.
+            val floor = if (split) 0.5f else 0.86f
+            var fallback = 0f
+            while (f >= floor) {
                 val style = r.layoutInput.style.copy(fontSize = base * f, lineHeight = if (lineHeight != androidx.compose.ui.unit.TextUnit.Unspecified) lineHeight * f else lineHeight)
                 val m = measurer.measure(r.layoutInput.text, style, constraints = androidx.compose.ui.unit.Constraints(maxWidth = w))
-                if (!loneLastWord(m)) { scale = f; break }
+                if (!splitsWord(m)) {
+                    if (!loneLastWord(m)) { scale = f; break }
+                    if (split) { fallback = f; break }
+                }
                 f -= 0.03f
             }
+            if (scale == 1f && split) scale = if (fallback > 0f) fallback else 0.5f
+        }
+    })
+}
+
+/** True when a line ends inside a word (the word didn't fit the width, so it was cut onto the next line). */
+fun splitsWord(r: androidx.compose.ui.text.TextLayoutResult): Boolean {
+    val t = r.layoutInput.text.text
+    for (i in 0 until r.lineCount - 1) {
+        val end = r.getLineEnd(i)
+        if (end <= 0 || end >= t.length) continue
+        val a = t[end - 1]; val b = t[end]
+        if (!a.isWhitespace() && !b.isWhitespace() && a != '-' && a != '/' && a != '\u00B7' && a != '\u00AD') return true
+    }
+    return false
+}
+
+/**
+ * Text that never cuts a word in two: if a word doesn't fit (narrow tile, big system font, long German word),
+ * the text gets smaller until every word stays whole within [maxLines]. Measured with the drawn style (Inter).
+ */
+@Composable
+fun WholeWordText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    textAlign: TextAlign? = null,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    minLines: Int = 1
+) {
+    val measurer = rememberTextMeasurer()
+    val base = if (fontSize != TextUnit.Unspecified) fontSize else androidx.compose.material3.LocalTextStyle.current.fontSize
+    var scale by remember(text) { mutableFloatStateOf(1f) }
+    val lh = if (lineHeight != TextUnit.Unspecified) lineHeight * scale else lineHeight
+    Text(text, modifier, color = color, fontSize = base * scale, fontWeight = fontWeight, textAlign = textAlign, lineHeight = lh,
+        maxLines = maxLines, minLines = minLines, overflow = TextOverflow.Ellipsis, onTextLayout = { r ->
+        if (scale == 1f && (splitsWord(r) || r.hasVisualOverflow)) {
+            val w = r.layoutInput.constraints.maxWidth
+            var f = 0.95f
+            var pick = 0.5f
+            while (f >= 0.5f) {
+                val style = r.layoutInput.style.copy(fontSize = base * f, lineHeight = if (lineHeight != TextUnit.Unspecified) lineHeight * f else lineHeight)
+                val m = measurer.measure(r.layoutInput.text, style, overflow = TextOverflow.Ellipsis, maxLines = maxLines,
+                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = w))
+                if (!splitsWord(m) && !m.hasVisualOverflow) { pick = f; break }
+                f -= 0.05f
+            }
+            scale = pick
+        }
+    })
+}
+
+/** One-line text (amounts) that gets smaller when it is wider than its space, instead of being cut off at the edge. */
+@Composable
+fun FitLine(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    var scale by remember(text, style.fontSize) { mutableFloatStateOf(1f) }
+    val st = style.copy(fontSize = style.fontSize * scale)
+    Text(text, modifier, style = st, maxLines = 1, softWrap = false, onTextLayout = { r ->
+        if (scale == 1f && r.hasVisualOverflow) {
+            val w = r.layoutInput.constraints.maxWidth
+            val full = measurer.measure(text, r.layoutInput.style, softWrap = false, maxLines = 1).size.width.toFloat()
+            if (full > 0f && w > 0) scale = (w / full * 0.98f).coerceIn(0.4f, 1f)
         }
     })
 }
