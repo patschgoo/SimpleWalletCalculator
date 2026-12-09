@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -324,7 +326,16 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     }
 
     // Everything between the header and the keypad scrolls, so Save never gets pushed off small screens.
-    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // A new spend or income gives free space under the options to the number pad: taller keys, no empty gap.
+    var viewH by remember { mutableStateOf(0) }
+    var contentH by remember { mutableStateOf(0) }
+    var padExtra by remember { mutableStateOf(0) }
+    val growPad = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN)
+    val maxExtra = with(androidx.compose.ui.platform.LocalDensity.current) { 130.dp.roundToPx() }
+    LaunchedEffect(viewH, contentH, growPad) {
+        if (viewH > 0 && contentH > 0) padExtra = if (growPad) (padExtra + viewH - contentH).coerceIn(0, maxExtra) else 0
+    }
+    Column(Modifier.fillMaxWidth().weight(1f).onSizeChanged { viewH = it.height }.verticalScroll(rememberScrollState()).wrapContentHeight(Alignment.Top).onSizeChanged { contentH = it.height }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     // ---- amount ----
     val hint: String? = when (e) {
         is Entry.SetBalance -> if (l.account(e.accountId)?.kind == AccountKind.DEPOT) tr("Cash in the depot now: %1\$s. Stocks keep their own prices.", fm(l.nativeCash(e.accountId)))
@@ -561,20 +572,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     if (catShown) {
         val c = validCats.firstOrNull { it.id == f.cat } ?: validCats.firstOrNull { it.id == otherId }
         var pickOpen by remember { mutableStateOf(false) }
-        if (c != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (c != null) {
             val col = p.cat(c.color)
-            Row(
-                Modifier.clip(RoundedCornerShape(14.dp)).background(p.surface).tap { pickOpen = true }
-                    .semanticsLabel(tr("Category: %1\$s, tap to change", c.name))
-                    .padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(col.copy(alpha = if (p.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) {
-                    LineIcon(c.icon, col, 18.dp)
-                }
-                Text(c.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 170.dp))
-                Text(tr("Change"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            }
             val g = f.guess
             val hint = when {
                 f.catTouched -> null
@@ -582,9 +581,23 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 f.note.isNotBlank() -> tr("No match · saved as %1\$s", c.name)
                 else -> null
             }
-            if (hint != null) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (g != null && g.categoryId == f.cat) LineIcon("sparkle", col, 12.dp)
-                EvenText(hint, color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap { pickOpen = true }
+                    .semanticsLabel(tr("Category: %1\$s, tap to change", c.name))
+                    .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(col.copy(alpha = if (p.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) {
+                    LineIcon(c.icon, col, 18.dp)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(c.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (hint != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (g != null && g.categoryId == f.cat) LineIcon("sparkle", col, 11.dp)
+                        Text(hint, color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Text(tr("Change"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         if (pickOpen) CategoryPicker(validCats, f.cat, onPick = { id -> f.cat = id; f.catTouched = true; f.guess = null; pickOpen = false }, onClose = { pickOpen = false })
@@ -723,7 +736,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     if (!imeOpen && (!f.keypad && !light)) SoftButton(tr("Show number pad"), Modifier.fillMaxWidth(), bg = p.surface) { f.keypad = true }
     // Shorter keys on short phones, so the first row of categories stays in view.
     val padHeight = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 720) 180.dp else 224.dp
-    if (!imeOpen && (f.keypad || light)) Column(Modifier.fillMaxWidth().height(padHeight), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val padGrow = with(androidx.compose.ui.platform.LocalDensity.current) { padExtra.toDp() }
+    if (!imeOpen && (f.keypad || light)) Column(Modifier.fillMaxWidth().height(padHeight + (if (light) padGrow else 0.dp)), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'), listOf(if (Money.currency.cents) ',' else ' ', '0', '<')).forEach { row ->
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { k ->
