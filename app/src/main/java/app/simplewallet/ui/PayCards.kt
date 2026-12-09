@@ -22,12 +22,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -37,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -75,7 +79,11 @@ data class CardForm(
 /** Square codes; everything else is a line barcode. */
 private val SQUARE = setOf(Cards.QR, "AZTEC", "DATA_MATRIX")
 
-/** Money tab › Pay & cards (only with the Settings switch on). */
+/**
+ * Money tab › Pay & cards (only with the Settings switch on). Nothing added yet: one welcome card with
+ * "+ Pay app" and "+ Loyalty card". Otherwise the pay app icons, then the loyalty cards as an overlapping
+ * stack (each shows its top strip, the last one in full), and slim dashed bars to add more.
+ */
 @Composable
 fun PayCardsSection(vm: WalletViewModel, ui: Ui) {
     val p = P
@@ -84,39 +92,71 @@ fun PayCardsSection(vm: WalletViewModel, ui: Ui) {
     SectionLabel(tr("Pay & cards")) {
         if (hasApps) TextButtonSmall(if (ui.payEdit) tr("Done") else tr("Edit")) { ui.payEdit = !ui.payEdit }
     }
+    if (!hasApps && cards.isEmpty()) {
+        Card {
+            Text(tr("Pay and show cards from here"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Gap(4.dp)
+            EvenText(tr("Open your pay app in one tap, and show loyalty cards as a barcode at the till."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp)
+            Gap(4.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton(tr("+ Pay app"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { ui.payAdd = 1 }
+                SoftButton(tr("+ Loyalty card"), Modifier.weight(1f)) { ui.cardForm = CardForm() }
+            }
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PayButtons(vm, ui)
         Gap(4.dp)
-        cards.forEach { c ->
-            CardTile(c.name, if (c.format in SQUARE) tr("QR code") else tr("Tap to show"), Color(c.color), Color.White) { ui.cardShow = c.id }
-        }
-        if (cards.isEmpty()) Card(onClick = { ui.cardForm = CardForm() }) {
-            EvenText(tr("Add Lidl Plus, Payback or your gym card. At the till it shows full screen as a barcode or QR code."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp)
-        } else Row(
-            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).dashedBorder(p.dash, 14.dp)
-                .semantics(mergeDescendants = true) { role = Role.Button }.tap { ui.cardForm = CardForm() },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
-        ) { Text(tr("+ Add card"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        if (cards.isNotEmpty()) CardStack(cards) { ui.cardShow = it }
+        SlimAdd(if (cards.isEmpty()) tr("+ Add loyalty card") else tr("+ Add card")) { ui.cardForm = CardForm() }
     }
 }
 
+/** A dashed bar with one line of accent text, for adding something. */
 @Composable
-private fun CardTile(name: String, sub: String, bg: Color, fg: Color, icon: String? = null, onClick: () -> Unit) {
+fun SlimAdd(text: String, onClick: () -> Unit) {
+    val p = P
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(18.dp)).background(bg)
-            .semantics(mergeDescendants = true) { role = Role.Button }.tap(onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        if (icon != null) LineIcon(icon, fg, 20.dp)
-        Text(name, color = fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(sub, color = fg.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).dashedBorder(p.dash, 14.dp)
+            .semantics(mergeDescendants = true) { role = Role.Button }.tap(onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+    ) { Text(text, color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+}
+
+/** Loyalty cards overlapping like in a wallet: a 46dp strip of each, the last one shown whole. Tap one to show it. */
+@Composable
+private fun CardStack(cards: List<LoyaltyCard>, onShow: (String) -> Unit) {
+    val strip = 46.dp
+    val full = 112.dp
+    Box(Modifier.fillMaxWidth().height(strip * (cards.size - 1) + full)) {
+        cards.forEachIndexed { i, c ->
+            val last = i == cards.lastIndex
+            Column(
+                Modifier.fillMaxWidth().offset(y = strip * i).height(full)
+                    .shadow(if (i == 0) 0.dp else 6.dp, RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(16.dp)).background(Color(c.color))
+                    .semantics(mergeDescendants = true) { role = Role.Button }.tap { onShow(c.id) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(c.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(if (c.format in SQUARE) tr("QR code") else tr("Tap to show"), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+                if (last) {
+                    Spacer(Modifier.weight(1f))
+                    Text("•••• " + c.number.takeLast(4), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, letterSpacing = 1.sp)
+                }
+            }
+        }
     }
 }
 
 /** A card shown full screen at the till: white, the screen at full brightness and kept on. */
 @Composable
 fun CardShowScreen(vm: WalletViewModel, ui: Ui) {
-    val card = ui.cardShow?.let { id -> vm.data.cards.firstOrNull { it.id == id } } ?: return
+    val cards = vm.data.cards
+    val start = ui.cardShow?.let { id -> cards.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: return
     val act = LocalContext.current as? Activity
     DisposableEffect(act) {
         val w = act?.window
@@ -130,31 +170,52 @@ fun CardShowScreen(vm: WalletViewModel, ui: Ui) {
     }
     BackHandler { ui.cardShow = null }
     val ink = Color(0xFF15171A)
+    val grey = Color(0xFF61656D)
+    // Swipe left or right to the other cards; the dots show where you are.
+    val pager = rememberPagerState(initialPage = start) { cards.size }
     Column(
         Modifier.fillMaxSize().background(Color.White)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
             .windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)
+            .padding(vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(card.color)).padding(16.dp),
-            contentAlignment = Alignment.Center
-        ) { Text(card.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        Spacer(Modifier.weight(1f))
-        val square = card.format in SQUARE
-        val matrix = remember(card.number, card.format) { encode(card.number, card.format) }
-        if (matrix != null) {
-            val m = if (square) Modifier.fillMaxWidth(0.8f).widthIn(max = 320.dp).aspectRatio(1f) else Modifier.fillMaxWidth().height(150.dp)
-            Box(Modifier.background(Color.White).padding(if (square) 8.dp else 12.dp)) { Bars(matrix, m) }
-        } else EvenText(tr("This number can't be drawn as a code. Show the number instead."), color = Color(0xFF61656D), fontSize = 14.sp, textAlign = TextAlign.Center)
-        Text(Cards.spaced(card.number), color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp, textAlign = TextAlign.Center)
-        Text(tr("Screen at full brightness"), color = Color(0xFF61656D), fontSize = 13.sp)
-        Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { cards.getOrNull(it)?.id ?: it }) { i ->
+            val card = cards.getOrNull(i) ?: return@HorizontalPager
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(card.color)).padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text(card.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Spacer(Modifier.weight(1f))
+                val square = card.format in SQUARE
+                val matrix = remember(card.number, card.format) { encode(card.number, card.format) }
+                if (matrix != null) {
+                    val m = if (square) Modifier.fillMaxWidth(0.8f).widthIn(max = 320.dp).aspectRatio(1f) else Modifier.fillMaxWidth().height(150.dp)
+                    Box(Modifier.background(Color.White).padding(if (square) 8.dp else 12.dp)) { Bars(matrix, m) }
+                } else EvenText(tr("This number can't be drawn as a code. Show the number instead."), color = grey, fontSize = 14.sp, textAlign = TextAlign.Center)
+                Text(Cards.spaced(card.number), color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp, textAlign = TextAlign.Center)
+                Text(tr("Screen at full brightness"), color = grey, fontSize = 13.sp)
+                Spacer(Modifier.weight(1f))
+            }
+        }
+        if (cards.size > 1) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                cards.indices.forEach { i ->
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (i == pager.currentPage) ink else Color(0xFFC9C8C2)))
+                }
+            }
+            val others = cards.filterIndexed { i, _ -> i != pager.currentPage }.map { it.name }
+            val list = if (others.size > 2) others.take(2).joinToString(", ") + " …" else others.joinToString(", ")
+            Text(tr("Swipe for %1\$s", list), color = grey, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 20.dp))
+        }
+        Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
                 Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, Color(0xFFE6E5E0), RoundedCornerShape(16.dp))
-                    .tap { ui.cardShow = null; ui.cardForm = CardForm.of(card) },
+                    .tap { cards.getOrNull(pager.currentPage)?.let { c -> ui.cardShow = null; ui.cardForm = CardForm.of(c) } },
                 contentAlignment = Alignment.Center
             ) { Text(tr("Edit"), color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
             Box(
