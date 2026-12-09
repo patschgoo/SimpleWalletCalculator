@@ -715,6 +715,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
 
     // ---- keypad ----
     val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    val light = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN)
     if (!imeOpen && f.keypad && !light) Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).tap { f.keypad = false }, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.line))
         EvenText(tr("Hide number pad to see all options"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
