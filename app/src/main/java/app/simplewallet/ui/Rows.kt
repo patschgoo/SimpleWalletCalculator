@@ -131,6 +131,8 @@ fun sysTitle(title: String): String {
         "Taken from savings" -> tr("Taken from savings")
         "Cash put aside" -> tr("Cash put aside")
         "Cash taken from savings" -> tr("Cash taken from savings")
+        "Cash spent" -> tr("Cash spent")
+        "Cash received" -> tr("Cash received")
         else -> after("Lent to ")?.let { tr("Lent to %1\$s", it) }
             ?: after("Saved from ")?.let { tr("Saved from %1\$s", if (it == "income") tr("income") else it) }
             ?: before(" paid back part")?.let { tr("%1\$s paid back part", it) }

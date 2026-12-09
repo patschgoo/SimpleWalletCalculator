@@ -75,7 +75,9 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     var picked by remember(a.id) { mutableStateOf(mapOf<Int, Int>()) }
     val changed = spend != a.cashSpend || saved != a.cashSaved
     val bal = l.nativeBalance(a.id)
-    val countedNow = Cash.total(a.cashSpend) + Cash.total(a.cashSaved)
+    val countedNow = Cash.counted(a)
+    val wasCounted = a.cashCountedOn != null
+    var askDiff by remember(a.id) { mutableStateOf<Long?>(null) }
 
     // What this cash is for: one pocket (spending or savings) or both.
     EvenText(tr("This cash is for"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -92,18 +94,43 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap { counting = true; spend = a.cashSpend; saved = a.cashSaved }.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                EvenText(tr("Count my cash"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                EvenText(a.cashCountedOn?.let { maskAmounts(tr("Last counted %1\$s · %2\$s", dateText(it, vm.today), cf(countedNow)), hide) } ?: tr("Tap the bills and coins you have; Save sets your cash to it."),
-                    color = p.muted, fontSize = 13.sp)
+                // Once counted, the counts are kept: the row says how far your cash moved since, and Adjust starts from them.
+                EvenText(if (wasCounted) tr("Bills and coins") else tr("Count my cash"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                EvenText(if (!wasCounted) tr("Tap the bills and coins you have; Save sets your cash to it.") else maskAmounts(when {
+                    countedNow > bal -> tr("Counted %1\$s · %2\$s spent since", cf(countedNow), cf(countedNow - bal))
+                    countedNow < bal -> tr("Counted %1\$s · %2\$s more since", cf(countedNow), cf(bal - countedNow))
+                    else -> tr("Counted %1\$s · matches your cash", cf(countedNow))
+                }, hide), color = p.muted, fontSize = 13.sp)
             }
-            LineIcon("chevron", p.muted, 16.dp)
+            if (wasCounted) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(p.accSoft).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                Text(tr("Adjust"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            } else LineIcon("chevron", p.muted, 16.dp)
         }
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        EvenText(tr("Count my cash"), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        EvenText(if (wasCounted) tr("Adjust bills and coins") else tr("Count my cash"), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         TextButtonSmall(tr("Done"), p.acc) { counting = false; moving = false; picked = emptyMap(); spend = a.cashSpend; saved = a.cashSaved }
     }
+    // The count next to your cash, live: tap only what changed until it matches.
+    val countNow = Cash.total(spend) + Cash.total(saved)
+    val hideAll = vm.data.settings.hideAmounts
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column {
+            Text(tr("Count"), color = p.muted, fontSize = 12.sp)
+            Text(maskAmounts(cf(countNow), hideAll), style = num(16.sp, FontWeight.SemiBold, p.text), maxLines = 1)
+        }
+        Column {
+            Text(tr("Your cash"), color = p.muted, fontSize = 12.sp)
+            Text(maskAmounts(cf(bal), hideAll), style = num(16.sp, FontWeight.SemiBold, p.text), maxLines = 1)
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            val d = countNow - bal
+            EvenText(when { d == 0L -> tr("✓ Matches"); d < 0 -> maskAmounts(tr("%1\$s less", cf(-d)), hideAll); else -> maskAmounts(tr("%1\$s more", cf(d)), hideAll) },
+                color = if (d == 0L) p.pos else p.warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+    if (wasCounted) EvenText(tr("Starts at your last count. Tap only what changed."), color = p.muted, fontSize = 13.sp)
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(false to spend, true to saved).filter { (isSaved, _) -> both || isSaved == (a.savings == SavingsMode.WHOLE) }.forEach { (isSaved, m) ->
@@ -123,6 +150,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
 
     if (!moving) {
         val m = if (pocketSaved) saved else spend
+        val last = if (pocketSaved) a.cashSaved else a.cashSpend
         fun set(v: Int, n: Int) {
             val next = (m + (v to maxOf(0, n))).filterValues { it > 0 }
             if (pocketSaved) saved = next else spend = next
@@ -136,17 +164,53 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
                 list.forEach { v ->
                     val n = m[v] ?: 0
-                    PieceRow(v, if (n > 0) maskAmounts("= ${cf(v.toLong() * n)}", vm.data.settings.hideAmounts) else "–", n, { set(v, n - 1) }, { set(v, n + 1) }, cc)
+                    PieceRow(v, if (n > 0) maskAmounts("= ${cf(v.toLong() * n)}", vm.data.settings.hideAmounts) else "–", n, { set(v, n - 1) }, { set(v, n + 1) }, cc,
+                        chg = if (wasCounted) deltaText(n - (last[v] ?: 0)) else null)
                 }
             }
+        }
+        // Changes on the other tab stay visible, so nothing is forgotten.
+        val other = if (coins) cc.bills else cc.coins
+        val otherChg = other.mapNotNull { v -> deltaText((m[v] ?: 0) - (last[v] ?: 0))?.let { "${pieceLabel(v, cc)} $it" } }
+        if (wasCounted && otherChg.isNotEmpty()) Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            EvenText(if (coins) tr("Bills changed") else tr("Coins changed"), color = p.muted, fontSize = 13.sp)
+            EvenText(otherChg.joinToString(" · "), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         }
         Row(Modifier.padding(horizontal = 4.dp)) {
             EvenText(if (coins) tr("Coins in this pocket") else tr("Bills in this pocket"), color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
             Text(maskAmounts(cf(list.sumOf { v -> v.toLong() * (m[v] ?: 0) }), vm.data.settings.hideAmounts), style = num(13.sp, FontWeight.SemiBold, p.text))
         }
         if (changed) BigButton(maskAmounts(tr("Save count · cash is %1\$s", cf(Cash.total(spend) + Cash.total(saved))), vm.data.settings.hideAmounts)) {
-            vm.update(tr("Cash counted · %1\$s", cf(Cash.total(spend) + Cash.total(saved)))) { Cash.setCounts(it, a.id, spend, saved, vm.today) }
-            counting = false
+            // An adjusted count that doesn't match your cash asks what the difference was (a first count just sets it).
+            val d = Cash.total(spend) + Cash.total(saved) - bal
+            if (wasCounted && d != 0L) askDiff = d else {
+                vm.update(tr("Cash counted · %1\$s", cf(Cash.total(spend) + Cash.total(saved)))) { Cash.setCounts(it, a.id, spend, saved, vm.today) }
+                counting = false
+            }
+        }
+        askDiff?.let { d ->
+            fun save(asEntry: Boolean) {
+                val msg = when { !asEntry -> tr("Cash counted · %1\$s", cf(Cash.total(spend) + Cash.total(saved))); d < 0 -> tr("%1\$s cash spent · count saved", cf(-d)); else -> tr("%1\$s cash received · count saved", cf(d)) }
+                vm.update(msg) { Cash.saveCount(it, a.id, spend, saved, asEntry, vm.today) }
+                askDiff = null; counting = false
+            }
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { askDiff = null },
+                title = { EvenText(maskAmounts(if (d < 0) tr("%1\$s less than your cash. What was it?", cf(-d)) else tr("%1\$s more than your cash. Where from?", cf(d)), hideAll)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DialogChoice(if (d < 0) tr("Spent it") else tr("Received it"), Modifier.weight(1f), p.acc, p.accInk) { save(true) }
+                            DialogChoice(tr("Counted wrong"), Modifier.weight(1f), p.accSoft, p.acc) { save(false) }
+                            DialogChoice(tr("Go back"), Modifier.weight(1f), p.surface2, p.text) { askDiff = null }
+                        }
+                        EvenText(if (d < 0) tr("Spent it adds it as spending in Other, so your budget sees it. Counted wrong only corrects your cash.")
+                            else tr("Received it adds it as money in. Counted wrong only corrects your cash."), color = p.muted, fontSize = 12.sp)
+                    }
+                },
+                confirmButton = {},
+                containerColor = p.surface
+            )
         }
         val canMove = both && !changed && (a.cashSpend.isNotEmpty() || a.cashSaved.isNotEmpty())
         if (canMove) SoftButton(tr("Move between pockets"), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc) {
@@ -181,15 +245,22 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     }
 }
 
+/** "+1" / "−1" for a change since the last count, null when unchanged. */
+private fun deltaText(d: Int): String? = when { d > 0 -> "+$d"; d < 0 -> "−${-d}"; else -> null }
+
 @Composable
-private fun PieceRow(v: Int, sub: String, n: Int, dec: () -> Unit, inc: () -> Unit, c: app.simplewallet.core.CurrencyInfo = Money.currency) {
+private fun PieceRow(v: Int, sub: String, n: Int, dec: () -> Unit, inc: () -> Unit, c: app.simplewallet.core.CurrencyInfo = Money.currency, chg: String? = null) {
     val p = P
     val col = p.cat(PIECE_COLORS[v] ?: 0xFF64748BL)
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.width(58.dp).height(32.dp).clip(if (v >= 500) RoundedCornerShape(8.dp) else CircleShape).background(col.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
             Text(pieceLabel(v, c), color = col, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
-        Text(sub, color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(sub, color = p.muted, fontSize = 13.sp, maxLines = 1)
+            // What changed since the last count, e.g. "−1".
+            if (chg != null) Text(chg, color = p.acc, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
         IconButtonBox("minus", tr("One less"), bg = p.surface2, size = 40.dp, onClick = dec)
         Text("${n}", style = num(16.sp, color = p.text), modifier = Modifier.widthIn(min = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, softWrap = false)
         IconButtonBox("plus", tr("One more"), bg = p.surface2, size = 40.dp, onClick = inc)
