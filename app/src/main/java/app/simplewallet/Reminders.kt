@@ -81,12 +81,14 @@ object PaymentReminders {
         for (it in due) {
             val key = "${it.date}|${it.source}|${it.id}"
             if (key in sent) continue
-            post(ctx, d, it, d.settings.remindDays)
+            post(ctx, d, it, java.time.temporal.ChronoUnit.DAYS.between(today, it.date).toInt())
             sent += key
         }
         // Not marked paid yet: reminded once, and again a week later while it stays open.
         for (it in late) {
-            val key = "${today.minusDays(today.dayOfWeek.value - 1L)}|overdue|${it.id}"
+            // Once, then every 7 days after its day while it stays open (not again just because a new week began).
+            val week = (today.toEpochDay() - it.date!!.toEpochDay()) / 7
+            val key = "${it.date.plusWeeks(week)}|overdue|${it.id}"
             if (key in sent) continue
             show(ctx, tr("Not marked paid yet: %1\$s %2\$s", it.title, amountText(d, it.cents)).trim(), tr("Planned for %1\$s", app.simplewallet.ui.shortDate(it.date, style = app.simplewallet.ui.Dates.of(d.settings))), "overdue:${it.id}", it.id,
                 if (lockOn(ctx)) tr("Not marked paid yet: %1\$s %2\$s", it.title, "").trim() else null)
@@ -165,6 +167,11 @@ object PaymentReminders {
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
+        // Android may have closed the app since: notes and their buttons follow the app language, not the default (English).
+        try {
+            val f = File(ctx.filesDir, "wallet.json")
+            if (f.exists()) org.json.JSONObject(f.readText()).optJSONObject("settings")?.optString("language")?.let { l -> app.simplewallet.core.Lang.values().firstOrNull { it.name == l } }?.let { Tr.lang = it }
+        } catch (e: Exception) { }
         when (i.action) {
             PaymentReminders.ACTION_CHECK -> {
                 val r = goAsync()

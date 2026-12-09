@@ -283,6 +283,31 @@ object Ops {
     }
 
     /** Books money received plus its savings part (into the same account's saved part, or moved to [saveTo]). */
+    /** Where part of money received in [acct] can be put aside: its own saved part, or a savings / locked account. */
+    fun saveTargets(d: WalletData, acct: String): List<Account> = d.accounts.filter { a ->
+        !a.archived && a.kind != AccountKind.CARD &&
+            ((a.id == acct && a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT) || (a.id != acct && (a.savings == SavingsMode.WHOLE || a.locked)))
+    }
+
+    /** The savings target actually used: [wanted] when it is allowed here, else another account first, else the own saved part. */
+    fun saveTargetFor(d: WalletData, acct: String, wanted: String?): String? {
+        val t = saveTargets(d, acct)
+        return wanted?.takeIf { id -> t.any { it.id == id } } ?: t.firstOrNull { it.id != acct }?.id ?: t.firstOrNull()?.id
+    }
+
+    /**
+     * After money received ([inId]) was edited, its savings part follows: at most the new amount, same date and
+     * account; removed when it's no longer income or would now move money into its own account.
+     */
+    fun followReceivedPart(d: WalletData, inId: Long, stillIncome: Boolean, amount: Cents, acct: String, date: LocalDate): WalletData {
+        val link = "in:$inId"
+        val part = d.txs.firstOrNull { it.sourceId == link } ?: return d
+        val drop = !stillIncome || (part.kind == TxKind.MOVE && part.toAccountId == acct) ||
+            (part.kind == TxKind.SAVE && d.accounts.firstOrNull { it.id == acct }?.let { it.savings != SavingsMode.PART || it.kind == AccountKind.DEPOT } != false)
+        if (drop) return d.copy(txs = d.txs.filter { it.id != part.id })
+        return updateTx(d, part.copy(amountCents = minOf(part.amountCents, amount), accountId = acct, date = date, fx = null, toFx = null))
+    }
+
     private fun bookReceived(d: WalletData, t: Tx, saveCents: Cents, saveTo: String?): WalletData {
         val (booked, inTx) = addTx(d, t.copy(kind = TxKind.IN))
         var out = booked

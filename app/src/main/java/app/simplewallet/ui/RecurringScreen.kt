@@ -351,13 +351,26 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             Pill(dateText(f.first, vm.today), true) { picking = true }
         }
         AccountPills(if (f.income) tr("Into") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT && (!it.archived || it.id == f.acct) }.map { it.id to it.name }, f.acct, { id -> d.accounts.firstOrNull { it.id == id }?.icon }, acctColors(d)) { ui.recurringForm = f.copy(acct = it) }
-        if (f.income) {
+        val saveTargets = if (f.income) app.simplewallet.core.Ops.saveTargets(d, f.acct) else emptyList()
+        if (f.income && saveTargets.isEmpty()) {
+            // Nothing to save into from this account: no box that would silently save 0; say why and what to do.
+            val a = d.accounts.firstOrNull { it.id == f.acct }
+            val other = d.accounts.firstOrNull { it.id != f.acct && !it.archived && it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT && it.savings == SavingsMode.PART }
+            EvenText(
+                when {
+                    a?.savings == SavingsMode.WHOLE -> tr("%1\$s is all savings, so this money is saved anyway.", a.name)
+                    other != null -> tr("Nothing can be saved from %1\$s. Pick “Into: %2\$s”, or set %1\$s to “Both” under Money.", a?.name ?: "", other.name)
+                    else -> tr("Nothing can be saved from %1\$s. Add a savings account under Money › Accounts, or set it to “Both”.", a?.name ?: "")
+                },
+                color = p.muted, fontSize = 13.sp, lineHeight = 18.sp,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(12.dp)
+            )
+        }
+        if (f.income && saveTargets.isNotEmpty()) {
             InputField(f.save, { v -> ui.recurringForm = f.copy(save = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("To savings each time (optional)"), icon = "piggy", numeric = true)
-            val targets = d.accounts.filter { a ->
-                a.kind != AccountKind.CARD && ((a.id == f.acct && a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT) || (a.id != f.acct && (a.savings == SavingsMode.WHOLE || a.locked)))
-            }
+            val targets = saveTargets
             if ((Money.parse(f.save) ?: 0L) > 0 && targets.isNotEmpty()) {
-                val sel = f.saveTo?.takeIf { id -> targets.any { it.id == id } } ?: targets.firstOrNull { it.id != f.acct }?.id ?: targets.first().id
+                val sel = app.simplewallet.core.Ops.saveTargetFor(d, f.acct, f.saveTo) ?: targets.first().id
                 AccountPills(trAs("label.saveto", "Savings"), targets.map { it.id to (if (it.id == f.acct) tr("Savings in %1\$s", it.name) else it.name) }, sel) { ui.recurringForm = f.copy(saveTo = it) }
             }
         }
@@ -386,10 +399,9 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             val typedCents = amt ?: return@BigButton
             // A one-time payment typed in another currency is planned in the main one, at the saved rate.
             val cents = if (f.oneTime) f.currency?.takeIf { it != Money.currency.code }?.let { c -> d.settings.rates[c]?.let { r -> Money.convert(typedCents, r) } } ?: typedCents else typedCents
-            val saveCents = if (f.income) (Money.parse(f.save) ?: 0L).coerceIn(0, cents) else 0L
-            val saveTo = if (saveCents > 0) f.saveTo?.takeIf { id -> d.accounts.any { it.id == id } }
-                ?: d.accounts.firstOrNull { it.id != f.acct && it.kind != AccountKind.CARD && (it.savings == SavingsMode.WHOLE || it.locked) }?.id
-                ?: f.acct else null
+            val saveTo0 = if (f.income) app.simplewallet.core.Ops.saveTargetFor(d, f.acct, f.saveTo) else null
+            val saveCents = if (f.income && saveTo0 != null) (Money.parse(f.save) ?: 0L).coerceIn(0, cents) else 0L
+            val saveTo = if (saveCents > 0) saveTo0 else null
             when {
                 f.oneTime -> vm.update(tr("Added %1\$s to planned payments", nm)) { Ops.addPlanned(it, nm, cents, f.acct, f.first, plannedCategory(it, nm, f.cat)) }
                 f.editId == null -> vm.update(tr("Added %1\$s", nm)) { data ->
@@ -406,7 +418,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                     val updated = old.copy(
                         name = nm, amountCents = cents, every = f.every, unit = f.unit, nextDate = f.first,
                         accountId = f.acct, color = f.color, note = f.note.trim(), startDate = if (scheduleChanged) f.first else old.startDate,
-                        income = f.income, saveCents = saveCents, saveTo = saveTo, currency = f.currency?.takeIf { !f.income && it != Money.currency.code }
+                        income = f.income, saveCents = saveCents, saveTo = saveTo, currency = if (f.income) old.currency else f.currency?.takeIf { it != Money.currency.code }
                     )
                     val safe = if (updated.nextDate.isBefore(vm.today)) updated.copy(nextDate = Recur.after(updated, vm.today.minusDays(1))) else updated
                     Ops.processRecurring(Ops.updateRecurring(data, safe), vm.today)

@@ -785,7 +785,7 @@ private val DE: Map<String, String> = hashMapOf(
     "Delete all data?" to "Alle Daten löschen?",
     "Removes every account, entry and setting from the app. Your backup files and safety copies are not deleted, so you can restore them." to "Entfernt alle Konten, Einträge und Einstellungen aus der App. Deine Sicherungsdateien und Sicherheitskopien werden nicht gelöscht, du kannst sie also wiederherstellen.",
     "Type %1\$s" to "%1\$s eingeben",
-    "No backup yet · Settings › Backup › Back up now" to "Noch keine Sicherung · Einstellungen › Sicherung",
+    "No backup yet · Settings › Backup › Back up" to "Noch keine Sicherung · Einstellungen › Sicherung",
     "Last backup %1\$s days ago · Settings › Backup" to "Letzte Sicherung vor %1\$s Tagen · Einstellungen › Sicherung",
     "rec.skip" to "Nächste auslassen",
     "rec.pause" to "Pausieren",

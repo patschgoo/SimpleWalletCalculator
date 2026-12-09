@@ -84,7 +84,14 @@ private fun SetupRow.cents(): Long? {
 fun SetupScreen(vm: WalletViewModel) {
     val p = P
     var step by rememberSaveable { mutableStateOf(0) }
-    val rows = remember { mutableStateListOf(SetupRow(SetupType.EVERYDAY)) }
+    // Kept through Android closing the app (e.g. while you look up balances in your banking app).
+    val rows = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<SetupRow>, String>(
+        save = { list -> list.map { r -> listOf(r.type.name, if (r.edited) "1" else "0", r.name, r.balance).joinToString("\u0000") } },
+        restore = { saved -> mutableStateListOf<SetupRow>().apply {
+            saved.forEach { line -> val x = line.split("\u0000"); if (x.size == 4) add(SetupRow(SetupType.valueOf(x[0])).apply { edited = x[1] == "1"; name = x[2]; balance = x[3] }) }
+            if (isEmpty()) add(SetupRow(SetupType.EVERYDAY))
+        } }
+    )) { mutableStateListOf(SetupRow(SetupType.EVERYDAY)) }
     var mode by rememberSaveable { mutableStateOf(LimitMode.SPEND) }
     var amount by rememberSaveable { mutableStateOf("") }
 

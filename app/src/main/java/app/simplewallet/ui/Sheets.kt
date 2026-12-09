@@ -229,11 +229,10 @@ private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents:
                         val old = data.owed.firstOrNull { it.id == f.editId }
                         var nd = data.copy(owed = data.owed.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, note = f.note.trim(), expected = f.date) else it })
                         // Lent money: the lend entry follows the new amount (paybacks keep what really came back).
-                        if (old != null && old.lent) nd = nd.copy(txs = nd.txs.map { t ->
-                            if (t.sourceId == old.id && t.kind == app.simplewallet.core.TxKind.LEND)
-                                t.copy(amountCents = cents, accountId = f.accountId, title = "Lent to ${f.name.trim()}")
-                            else t
-                        })
+                        // Through the normal entry update, so an account kept in another currency gets its amount recalculated.
+                        if (old != null && old.lent) nd.txs.firstOrNull { t -> t.sourceId == old.id && t.kind == app.simplewallet.core.TxKind.LEND }?.let { t ->
+                            nd = Ops.updateTx(nd, t.copy(amountCents = cents, accountId = f.accountId, title = "Lent to ${f.name.trim()}", fx = null, toFx = null))
+                        }
                         nd
                     }
                     else -> data.copy(planned = data.planned.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, date = f.date, categoryId = plannedCategory(data, f.name, f.cat)) else it })
@@ -268,13 +267,15 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
     Sheet(f != null, onClose = { ui.stockForm = null }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (f == null) return@Sheet
         SheetHeader(if (f.id == null) tr("Add a stock") else f.name, sub = tr("Update the price whenever you like"), onClose = { ui.stockForm = null })
+        // Prices are in the depot's own currency (it can differ from the main one, e.g. after switching it).
+        val dc = vm.data.accounts.firstOrNull { it.id == f.accountId }?.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency
         InputField(f.name, { ui.stockForm = f.copy(name = it) }, tr("Name, e.g. Microsoft"), icon = "trend")
         InputField(f.shares, { v -> ui.stockForm = f.copy(shares = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Shares, e.g. 3 or 0,5"), icon = "grid", numeric = true)
-        InputField(f.price, { v -> ui.stockForm = f.copy(price = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Price per share in %1\$s", Money.currency.symbol), icon = "cash", numeric = true)
+        InputField(f.price, { v -> ui.stockForm = f.copy(price = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Price per share in %1\$s", dc.symbol), icon = "cash", numeric = true)
         val shares = parseShares(f.shares)
         val price = Money.parse(f.price)
         val ok = f.name.isNotBlank() && shares != null && shares >= 0 && price != null
-        if (ok) EvenText(tr("Worth %1\$s", Money.format(Math.round(shares!! * price!!))), color = P.muted, fontSize = 14.sp)
+        if (ok) EvenText(tr("Worth %1\$s", Money.format(Math.round(shares!! * price!!), c = dc)), color = P.muted, fontSize = 14.sp)
         BigButton(tr("Save"), ok) {
             vm.update(tr("Saved %1\$s", f.name.trim())) { d ->
                 val (id, d1) = if (f.id != null) f.id to d else Ops.newStockId(d)
@@ -387,7 +388,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         Row(Modifier.fillMaxWidth().tap { ui.stockForm = StockForm(a.id, s.id, s.name, sharesText(s.shares), Money.toInput(s.priceCents)) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                Text(tr("%1\$s shares × %2\$s · tap to update price", sharesText(s.shares), if (fmt.hidden) Money.withSymbol("••••") else Money.format(s.priceCents)), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tr("%1\$s shares × %2\$s · tap to update price", sharesText(s.shares), if (fmt.hidden) Money.withSymbol("••••", a.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency) else Money.format(s.priceCents, c = a.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency)), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(fmt.big(s.valueCents), style = num(16.sp, color = p.text))
                         }

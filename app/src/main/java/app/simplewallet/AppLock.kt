@@ -95,6 +95,9 @@ class AppLock(ctx: Context) {
     /** The app opens one of Android's own screens (file picker, share, installer…): don't lock on the way back. */
     fun openingOwnScreen() { ownScreen = true }
 
+    /** That screen closed without the app leaving (e.g. a permission box): the next real leave locks as usual. */
+    fun ownScreenClosed() { ownScreen = false }
+
     /** The app went to the background. */
     fun left() {
         if (locked) return

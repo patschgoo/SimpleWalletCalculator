@@ -514,7 +514,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
                     val send = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     vm.lock.openingOwnScreen()
-                    ctx.startActivity(Intent.createChooser(send, tr("Back up SimpleWallet")))
+                    // Counts as backed up only when an app is picked (cancelling the sheet doesn't).
+                    val picked = android.app.PendingIntent.getBroadcast(ctx, 71, Intent(ctx, app.simplewallet.BackupSharedReceiver::class.java),
+                        android.app.PendingIntent.FLAG_UPDATE_CURRENT or (if (android.os.Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0))
+                    ctx.startActivity(Intent.createChooser(send, tr("Back up SimpleWallet"), picked.intentSender))
                 }
                 Divider()
                 NavRow(tr("Restore a backup"), sub = tr("Replaces what's in the app now")) { importer() }

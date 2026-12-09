@@ -149,12 +149,20 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
 /** With "Hide amounts" on, every amount in [text] becomes •••• € (or $••••, in the chosen currency). */
 fun maskAmounts(text: String, hide: Boolean): String {
     if (!hide) return text
-    val c = Money.currency
-    val sym = Regex.escape(c.symbol)
-    val g = Regex.escape(if (c.group == ' ') "\u00A0" else c.group.toString())
-    val num = "\\d{1,3}($g\\d{3})*(${Regex.escape(c.decimal.toString())}\\d{2})?"
-    val re = if (c.before) Regex("(≈\u00A0)?[−+-]?${sym}${num}") else Regex("(≈\u00A0)?[−+-]?${num}\u00A0${sym}")
-    return re.replace(text, Money.withSymbol("••••"))
+    // Every currency, not just the main one: toasts for accounts kept in ¥ or $ are hidden too.
+    val main = Money.currency
+    var out = text
+    for (c in (listOf(main) + app.simplewallet.core.Currency.ALL).distinctBy { it.code }) {
+        val sym = Regex.escape(c.symbol)
+        val styles = listOf(main, c).distinctBy { it.group to it.decimal }
+        for (st in styles) {
+            val g = Regex.escape(if (st.group == ' ') "\u00A0" else st.group.toString())
+            val num = "\\d{1,3}($g\\d{3})*(${Regex.escape(st.decimal.toString())}\\d{1,2})?"
+            val re = if (c.before) Regex("(≈\u00A0)?[−+-]?${sym}${num}") else Regex("(≈\u00A0)?[−+-]?${num}\u00A0${sym}")
+            out = re.replace(out, Money.withSymbol("••••", c))
+        }
+    }
+    return out
 }
 
 /** Formats money with the user's rounding and the hide-amounts switch. */
@@ -365,6 +373,11 @@ private fun ToastBar(vm: WalletViewModel, top: Boolean) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(maskAmounts(shown.text, vm.data.settings.hideAmounts), color = p.bg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 12.dp), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                shown.action?.let { (label, go) ->
+                    Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).tap { vm.dismissToast(); go() }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                        EvenText(label, color = p.bg.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 if (shown.undo != null) {
                     Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).tap { vm.undoToast() }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                         EvenText(tr("Undo"), color = p.bg.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Bold)

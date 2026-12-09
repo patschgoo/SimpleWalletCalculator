@@ -21,7 +21,7 @@ import app.simplewallet.ui.tr
 
 class MainActivity : FragmentActivity() {
     private val vm: WalletViewModel by viewModels()
-    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm.lock.ownScreenClosed() }
     /** “Forgot PIN?”: your phone's own screen lock proves it's you; then the app lock is turned off. */
     private val confirmDevice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == RESULT_OK) {
@@ -106,6 +106,8 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         vm.refreshDay()
+        // A backup was shared to an app (the share sheet tells us only when one was picked).
+        getSharedPreferences("backup", MODE_PRIVATE).let { pr -> if (pr.getBoolean("shared", false)) { pr.edit().putBoolean("shared", false).apply(); vm.markBackedUp() } }
         reminders()
     }
 

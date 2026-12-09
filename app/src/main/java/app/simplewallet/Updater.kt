@@ -39,6 +39,8 @@ class Updater(private val app: Context, private val scope: CoroutineScope) {
     var state: UpdateState by mutableStateOf(UpdateState.Idle)
         private set
     private var job: Job? = null
+    /** Set by Cancel; the running download checks it and stops (its file is deleted). */
+    @Volatile private var stop = false
 
     val installed: String get() = try { app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
 
@@ -57,20 +59,26 @@ class Updater(private val app: Context, private val scope: CoroutineScope) {
 
     fun download(onReady: () -> Unit) {
         val a = state as? UpdateState.Available ?: return
+        lastUrl = a.url
         state = UpdateState.Downloading(a.version, 0, a.size)
+        stop = false
         job = scope.launch {
             val f = withContext(Dispatchers.IO) { fetch(a) }
-            if (!isActive) return@launch
+            if (!isActive || stop) return@launch
             if (f == null) state = UpdateState.Failed(download = true)
             else { state = UpdateState.Ready(a.version, f); onReady() }
         }
     }
 
+    /** Stops a download for real and goes back to "Update available" (the version is already known). */
     fun cancel() {
+        val d = state as? UpdateState.Downloading
+        stop = true
         job?.cancel()
-        state = UpdateState.Idle
-        check()
+        val url = lastUrl
+        state = if (d != null && url != null) UpdateState.Available(d.version, url, d.total) else UpdateState.Idle
     }
+    private var lastUrl: String? = null
 
     /** Opens Android's "Install?" box, or first its "Install unknown apps" switch for SimpleWallet. */
     fun install(ctx: Context) {
@@ -141,10 +149,10 @@ class Updater(private val app: Context, private val scope: CoroutineScope) {
                         var done = 0L
                         var shown = 0L
                         while (true) {
-                            if (job?.isActive == false) return null
+                            if (stop) { out.delete(); return null }
                             val n = input.read(buf); if (n < 0) break
                             o.write(buf, 0, n); done += n
-                            if (done - shown > 128 * 1024 && job?.isActive != false) { shown = done; state = UpdateState.Downloading(a.version, done, total) }
+                            if (done - shown > 128 * 1024 && !stop) { shown = done; state = UpdateState.Downloading(a.version, done, total) }
                         }
                     }
                 }

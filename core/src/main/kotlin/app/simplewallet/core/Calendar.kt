@@ -100,8 +100,10 @@ object Reminders {
         // A recurring payment the app already booked this morning still gets its "today" note.
         val recIds = l.data.recurring.map { it.id }.toSet()
         val fromRecurring = l.data.txs.filter { it.sourceId in recIds }.map { it.id.toString() }.toSet()
-        return MoneyCalendar(Ledger(l.data, today.minusDays(1))).items(day, day)
-            .filter { it.coming && (!it.income || s.remindIncome) && it.date == day && !(day == today && it.source == "tx" && it.id !in fromRecurring) }
+        // From today up to the reminder day, so a note missed (phone off, reminders just turned on) still comes;
+        // the app keeps track of what it already announced.
+        return MoneyCalendar(Ledger(l.data, today.minusDays(1))).items(today, day)
+            .filter { it.coming && (!it.income || s.remindIncome) && !it.date.isBefore(today) && !it.date.isAfter(day) && !(it.date == today && it.source == "tx" && it.id !in fromRecurring) }
     }
 
     /** Planned payments whose day has passed but that aren't marked paid yet. */
