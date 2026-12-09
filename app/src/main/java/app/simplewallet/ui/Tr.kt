@@ -1326,5 +1326,8 @@ private val DE: Map<String, String> = hashMapOf(
     "Ask when my rate is older than" to "Fragen, wenn mein Kurs älter ist als",
     "3 months" to "3 Monate",
     "Never" to "Nie",
-    "When you pick a currency on + whose rate is that old, + asks: get today's rate or keep yours." to "Wählst du bei + eine Währung mit so altem Kurs, fragt +: heutigen Kurs laden oder deinen behalten."
+    "When you pick a currency on + whose rate is that old, + asks: get today's rate or keep yours." to "Wählst du bei + eine Währung mit so altem Kurs, fragt +: heutigen Kurs laden oder deinen behalten.",
+    "typed %1\$s" to "eingetragen %1\$s",
+    "tap %1\$s to change" to "zum Ändern auf %1\$s tippen",
+    "Today's rate" to "Heutiger Kurs"
 )
