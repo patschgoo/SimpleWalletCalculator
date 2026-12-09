@@ -35,7 +35,8 @@ import java.time.LocalDate
 data class EntryFilter(val title: String, val accountId: String? = null, val categoryId: String? = null, val from: LocalDate? = null, val to: LocalDate? = null) {
     fun matches(t: Tx): Boolean =
         (accountId == null || t.accountId == accountId || (t.kind == TxKind.MOVE && t.toAccountId == accountId)) &&
-            (categoryId == null || (t.kind == TxKind.OUT && t.categoryId == categoryId)) &&
+            // A category lists its spending and its refunds (money back into it), like the Budget number.
+            (categoryId == null || ((t.kind == TxKind.OUT || t.kind == TxKind.IN) && (t.categoryId ?: if (t.kind == TxKind.OUT) "other" else null) == categoryId)) &&
             (from == null || !t.date.isBefore(from)) && (to == null || !t.date.isAfter(to))
 }
 
@@ -53,7 +54,7 @@ fun EntriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     ) {
         item { PageHeader(f.title) { ui.page = null; ui.entriesFilter = null } }
         item {
-            val spent = list.sumOf { if (it.kind == TxKind.OUT || it.kind == TxKind.BILL) it.amountCents else 0L }
+            val spent = list.sumOf { if (it.kind == TxKind.OUT || it.kind == TxKind.BILL) it.amountCents else if (f.categoryId != null && it.kind == TxKind.IN) -it.amountCents else 0L }
             EvenText(
                 (if (list.size == 1) tr("1 entry") else tr("%1\$s entries", list.size)) + if (f.categoryId != null && spent > 0) " · " + fmt.small(spent) else "",
                 color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp)

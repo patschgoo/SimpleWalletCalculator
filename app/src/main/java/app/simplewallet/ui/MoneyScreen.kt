@@ -97,7 +97,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         val col = p.accountColor(d, a.id)
                         Chip(a.icon, col.copy(alpha = if (p.dark) 0.2f else 0.14f), col, 26.dp, 15.dp, 8.dp)
                         Text(a.name, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text("${pcts[i]} %", style = num(13.sp, FontWeight.SemiBold, p.text))
+                        Text(pct(pcts[i]), style = num(13.sp, FontWeight.SemiBold, p.text))
                     }
                 }
                 Gap(10.dp)
@@ -185,8 +185,9 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Text(androidx.compose.ui.text.buildAnnotatedString {
                         pushStyle(androidx.compose.ui.text.SpanStyle(color = p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
                         append(fmt.small(l.recurringPerMonth)); pop()
-                        append(tr(" a month · subscriptions, rent"))
+                        append(tr(" a month"))
                     }, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    EvenText(tr("Subscriptions, rent, paychecks"), color = p.muted, fontSize = 13.sp)
                 }
                 LineIcon("chevron", p.muted, 16.dp)
             }
@@ -282,7 +283,7 @@ fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
     l.curOf(a)?.let { return tr("≈ %1\$s · in %2\$s", fmt.big(l.balance(id)), it) + lock }
     if (debt < 0) return tr("%1\$s on it · %2\$s on the card%3\$s", fmt.big(l.balance(id)), fmt.big(-debt), lock)
     return when {
-        a.kind == AccountKind.CARD -> tr("Credit card · paid from %1\$s", l.account(a.payFromId)?.name ?: "–") + if (a.payDay > 0) tr(" on the %1\$s.", a.payDay) else ""
+        a.kind == AccountKind.CARD -> tr("Credit card · paid from %1\$s", l.account(a.payFromId)?.name ?: "–") + if (a.payDay > 0) tr(" on the %1\$s", dayOrd(a.payDay)) else ""
         a.kind == AccountKind.DEPOT -> tr("%1\$s cash · %2\$s in stocks%3\$s", fmt.big(l.cashBalance(id)), fmt.big(l.stocksValue(a)), lock)
         a.kind == AccountKind.CASH -> tr("In your wallet")
         a.savings == SavingsMode.WHOLE -> tr("Savings account%1\$s", lock)
@@ -294,7 +295,7 @@ fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
 @Composable
 private fun HiddenToggle(n: Int, ui: Ui) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        TextButtonSmall(if (ui.showHidden) tr("Hide %1\$s hidden again", n) else tr("%1\$s hidden · Show", n), color = P.muted) { ui.showHidden = !ui.showHidden }
+        TextButtonSmall(if (ui.showHidden) tr("Hide the %1\$s again", n) else tr("%1\$s hidden · Show", n), color = P.muted) { ui.showHidden = !ui.showHidden }
     }
 }
 
@@ -379,11 +380,7 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
     }
     // Only the top row switches travel mode, so a tap near the trip budget field can't turn it off.
     Card {
-        Row(Modifier.clip(RoundedCornerShape(14.dp)).tap {
-            val spent = l.tripSpent
-            val (next, used) = Ops.setTravel(vm.data, !on, vm.today)
-            vm.update(if (!on) tr("Travel mode on · your savings count as spendable") else tr("Travel mode off · trip spending %1\$s", Money.format(spent)) + (if (used > 0) tr(" · used %1\$s of savings", Money.format(used)) else tr(" · savings locked again"))) { next }
-        }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.clip(RoundedCornerShape(14.dp)).tap { askEndTrip(vm, Fmt(vm.data.settings)) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip("plane", if (on) TRAVEL.copy(alpha = 0.18f) else p.surface2, if (on) TRAVEL else p.muted)
             Column(Modifier.weight(1f)) {
                 EvenText(tr("Travel mode"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -417,7 +414,9 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
             val trip = s.tripCurrency?.takeIf { it != s.currency }
             var pick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             var rateFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-            fun setTrip(code: String?) {
+            var noRate by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            var typeRate by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            fun applyTrip(code: String?) {
                 vm.update(code?.let { tr("Trip currency %1\$s · + opens in it", curLabel(it)) } ?: tr("No trip currency")) {
                     // A trip budget moves to the new trip currency at the saved rates.
                     val lt = Ledger(it, vm.today)
@@ -425,8 +424,11 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
                     val nb = if (b > 0) lt.fromMain(lt.toMain(b, lt.tripCur), code?.takeIf { c -> c != it.settings.currency }) else b
                     it.copy(settings = it.settings.copy(tripCurrency = code, travelBudgetCents = nb))
                 }
-                // Today's rate once; without a connection (and no saved rate) it is asked for.
-                if (code != null) vm.updateRatesNow(code) { got -> if (got == null && vm.data.settings.rates[code] == null) rateFor = code }
+            }
+            // A currency without a saved rate isn't switched to yet: the budget would lose its value. Ask how to get a rate first.
+            fun setTrip(code: String?) {
+                if (code != null && code != s.currency && vm.data.settings.rates[code] == null) noRate = code
+                else { applyTrip(code); if (code != null && code != s.currency) vm.updateRatesNow(code) }
             }
             EvenText(tr("Trip currency"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -442,7 +444,27 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
             if (pick) CurrencyListDialog(tr("Trip currency"), setOfNotNull(trip), multi = false, exclude = s.currency, first = s.currencies.sorted(),
                 extra = tr("None"), onExtra = { setTrip(null) }, onPick = { setTrip(it) }, onClose = { pick = false })
             rateFor?.let { rc -> RateDialog(vm, rc) { rateFor = null } }
-            if (s.calcTravel) SoftButton("🧮 " + tr("Currency calculator"), Modifier.fillMaxWidth().padding(top = 12.dp), bg = TRAVEL.copy(alpha = 0.14f), fg = TRAVEL) { ui.page = Page.CALC }
+            noRate?.let { rc ->
+                NoRateDialog(curLabel(rc), if (s.travelBudgetCents > 0 && budgetOn) tf(s.travelBudgetCents) else null, onClose = { noRate = null },
+                    onLater = {
+                        noRate = null
+                        vm.showToast(tr("Set a rate for %1\$s in Settings › Currency › Exchange rates", rc), action = tr("Open") to { ui.page = Page.RATES })
+                    },
+                    onType = { noRate = null; typeRate = rc },
+                    onFetch = {
+                        noRate = null
+                        vm.updateRatesNow(rc) { got ->
+                            if (got?.get(rc) != null) applyTrip(rc)
+                            else vm.showToast(tr("No internet · set the rate in Settings › Currency › Exchange rates"), action = tr("Open") to { ui.page = Page.RATES })
+                        }
+                    })
+            }
+            typeRate?.let { rc -> RateDialog(vm, rc) { r -> typeRate = null; if (r != null) applyTrip(rc) } }
+            if (s.calcTravel) Row(Modifier.fillMaxWidth().padding(top = 12.dp).height(48.dp).clip(RoundedCornerShape(12.dp)).background(TRAVEL.copy(alpha = 0.14f)).tap { ui.page = Page.CALC },
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                LineIcon("calc", TRAVEL, 18.dp)
+                Text(tr("Currency calculator"), color = TRAVEL, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
         }
     }
 }
@@ -456,4 +478,47 @@ fun percentsTo100(values: List<Long>): List<Int> {
     var left = 100 - out.sum()
     exact.indices.sortedByDescending { exact[it] - out[it] }.forEach { i -> if (left > 0) { out[i]++; left-- } }
     return out
+}
+
+/** No rate yet for a picked trip currency: fetch it, type it, or later (one row of three equal buttons). */
+@Composable
+private fun NoRateDialog(cur: String, budget: String?, onClose: () -> Unit, onLater: () -> Unit, onType: () -> Unit, onFetch: () -> Unit) {
+    val p = P
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { EvenText(tr("No rate for %1\$s yet", cur)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                EvenText(tr("Load today's rate online?") + (budget?.let { " " + tr("Your trip budget stays %1\$s until then.", it) } ?: ""), color = p.muted, fontSize = 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DialogChoice(tr("Later"), Modifier.weight(1f), p.surface2, p.text, onLater)
+                    DialogChoice(trAs("rate.type", "Type it in"), Modifier.weight(1f), p.accSoft, p.acc, onType)
+                    DialogChoice(trAs("rate.fetch", "Load online"), Modifier.weight(1f), p.acc, p.accInk, onFetch)
+                }
+                EvenText(tr("Also later in Settings › Currency › Exchange rates."), color = p.muted, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {},
+        containerColor = p.surface
+    )
+}
+
+/** An equal-width dialog button whose label may wrap to two lines (never cut). */
+@Composable
+internal fun DialogChoice(label: String, modifier: Modifier, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(bg).tap(onClick).padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 15.sp)
+    }
+}
+
+/** Ending a trip asks first (like starting one), with what the trip used. */
+internal fun askEndTrip(vm: WalletViewModel, fmt: Fmt) {
+    val spent = Ledger(vm.data, vm.today).tripSpent
+    val used = Ops.setTravel(vm.data, false, vm.today).second
+    vm.ask(tr("End trip?"),
+        tr("Trip so far %1\$s", fmt.plain(spent)) + (if (used > 0) tr(" · %1\$s of it from savings", fmt.plain(used)) else "") + ". " + tr("Savings are locked again afterwards."),
+        tr("End trip")) {
+        val (next, u) = Ops.setTravel(vm.data, false, vm.today)
+        vm.update(tr("Travel mode off · trip spending %1\$s", fmt.plain(spent)) + (if (u > 0) tr(" · used %1\$s of savings", fmt.plain(u)) else tr(" · savings locked again"))) { next }
+    }
 }

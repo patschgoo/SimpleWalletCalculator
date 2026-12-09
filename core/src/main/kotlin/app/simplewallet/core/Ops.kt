@@ -95,9 +95,9 @@ object Ops {
         return d2.copy(owed = d2.owed + Owed(owedId, name, amount, accountId, lent = true, since = date))
     }
 
-    fun addOwed(d: WalletData, name: String, amount: Cents, accountId: String, note: String, date: LocalDate, expected: LocalDate? = null): WalletData {
+    fun addOwed(d: WalletData, name: String, amount: Cents, accountId: String, note: String, date: LocalDate, expected: LocalDate? = null, refundCat: String? = null): WalletData {
         val (id, d1) = d.takeId()
-        return d1.copy(owed = d1.owed + Owed("o$id", name.trim(), amount, accountId, lent = false, note = note, since = date, expected = expected))
+        return d1.copy(owed = d1.owed + Owed("o$id", name.trim(), amount, accountId, lent = false, note = note, since = date, expected = expected, refundCat = refundCat))
     }
 
     /**
@@ -112,16 +112,21 @@ object Ops {
         if (pay <= 0 && left > 0) return d
         val part = pay < left
         val tx = if (o.lent) Tx(0, TxKind.REPAY, pay, if (part) "${o.name} paid back part" else "${o.name} paid back", o.accountId, date, sourceId = o.id)
-        else Tx(0, TxKind.IN, pay, if (part) "${o.name} (part)" else o.name, o.accountId, date, categoryId = "income", sourceId = o.id)
+        else Tx(0, TxKind.IN, pay, if (part) "${o.name} (part)" else o.name, o.accountId, date,
+            // A refund goes back to its spending category (lowers what was spent), like one booked on +.
+            categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } } ?: "income", sourceId = o.id)
         val d2 = if (pay > 0) addTx(d, tx).first else d
         return if (part) d2 else d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
     }
 
-    fun unsettleOwed(d: WalletData, owedId: String): WalletData =
-        d.copy(
-            txs = d.txs.filter { !(it.sourceId == owedId && (it.kind == TxKind.REPAY || it.kind == TxKind.IN)) },
+    /** Undoes the last payment of an item (earlier part payments stay) and opens it again. */
+    fun unsettleOwed(d: WalletData, owedId: String): WalletData {
+        val last = d.txs.filter { it.sourceId == owedId && (it.kind == TxKind.REPAY || it.kind == TxKind.IN) }.maxWithOrNull(compareBy({ it.date }, { it.id }))
+        return d.copy(
+            txs = d.txs.filter { it.id != last?.id },
             owed = d.owed.map { if (it.id == owedId) it.copy(done = false) else it }
         )
+    }
 
     fun deleteOwed(d: WalletData, owedId: String): WalletData =
         d.copy(owed = d.owed.filter { it.id != owedId }, hidden = d.hidden - "o:$owedId")
@@ -188,8 +193,13 @@ object Ops {
             var next = r.nextDate
             var guard = 0
             while (!next.isAfter(today) && guard < 1000) {
-                out = if (r.income) bookReceived(out, Tx(0, TxKind.IN, r.amountCents, r.name, r.accountId, next, categoryId = "income", sourceId = r.id), r.saveCents, r.saveTo)
-                else {
+                out = if (r.income) {
+                    // Income kept in another currency (e.g. after a main-currency switch) is converted like bills.
+                    val l = Ledger(out, today)
+                    val code = r.currency?.takeIf { it != out.settings.currency }
+                    val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it) } }
+                    bookReceived(out, Tx(0, TxKind.IN, l.mainAmount(r), r.name, r.accountId, next, categoryId = "income", sourceId = r.id, fx = fx), r.saveCents, r.saveTo)
+                } else {
                     // Billed in another currency: converted at the rate saved when it is booked.
                     val l = Ledger(out, today)
                     val code = r.currency?.takeIf { it != out.settings.currency }
@@ -273,6 +283,31 @@ object Ops {
     }
 
     /** Books money received plus its savings part (into the same account's saved part, or moved to [saveTo]). */
+    /** Where part of money received in [acct] can be put aside: its own saved part, or a savings / locked account. */
+    fun saveTargets(d: WalletData, acct: String): List<Account> = d.accounts.filter { a ->
+        !a.archived && a.kind != AccountKind.CARD &&
+            ((a.id == acct && a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT) || (a.id != acct && (a.savings == SavingsMode.WHOLE || a.locked)))
+    }
+
+    /** The savings target actually used: [wanted] when it is allowed here, else another account first, else the own saved part. */
+    fun saveTargetFor(d: WalletData, acct: String, wanted: String?): String? {
+        val t = saveTargets(d, acct)
+        return wanted?.takeIf { id -> t.any { it.id == id } } ?: t.firstOrNull { it.id != acct }?.id ?: t.firstOrNull()?.id
+    }
+
+    /**
+     * After money received ([inId]) was edited, its savings part follows: at most the new amount, same date and
+     * account; removed when it's no longer income or would now move money into its own account.
+     */
+    fun followReceivedPart(d: WalletData, inId: Long, stillIncome: Boolean, amount: Cents, acct: String, date: LocalDate): WalletData {
+        val link = "in:$inId"
+        val part = d.txs.firstOrNull { it.sourceId == link } ?: return d
+        val drop = !stillIncome || (part.kind == TxKind.MOVE && part.toAccountId == acct) ||
+            (part.kind == TxKind.SAVE && d.accounts.firstOrNull { it.id == acct }?.let { it.savings != SavingsMode.PART || it.kind == AccountKind.DEPOT } != false)
+        if (drop) return d.copy(txs = d.txs.filter { it.id != part.id })
+        return updateTx(d, part.copy(amountCents = minOf(part.amountCents, amount), accountId = acct, date = date, fx = null, toFx = null))
+    }
+
     private fun bookReceived(d: WalletData, t: Tx, saveCents: Cents, saveTo: String?): WalletData {
         val (booked, inTx) = addTx(d, t.copy(kind = TxKind.IN))
         var out = booked
@@ -309,8 +344,13 @@ object Ops {
                 else -> continue
             }
             val paidKey = MonthKey.of(due)
+            // A card kept in a currency without a rate can't be valued yet: try again later instead of skipping the month.
+            val l0 = Ledger(out, today)
+            val cc = l0.curOf(card)
+            if (cc != null && l0.rate(cc) == null) continue
             val owed = -Ledger(out, today).balanceOn(card.id, due)
-            if (owed > 0) out = payCard(out, card.id, owed, due)
+            // Marked paid only when nothing was owed or the payment was booked; otherwise it is tried again.
+            if (owed > 0) { val paid = payCard(out, card.id, owed, due); if (paid === out) continue; out = paid }
             out = out.copy(accounts = out.accounts.map { if (it.id == card.id) it.copy(paidMonth = paidKey) else it })
         }
         return out
@@ -480,7 +520,7 @@ object Ops {
     fun canDeleteAccount(d: WalletData, id: String): Boolean =
         d.accounts.size > 1 && d.txs.none { it.accountId == id || it.toAccountId == id } &&
             d.recurring.none { it.accountId == id || it.saveTo == id } && d.owed.none { it.accountId == id && !it.done } &&
-            d.planned.none { it.accountId == id && !it.done }
+            d.planned.none { it.accountId == id && !it.done } && d.goals.none { it.accountId == id }
 
     fun deleteAccount(d: WalletData, id: String): WalletData {
         if (!canDeleteAccount(d, id)) return d
@@ -508,6 +548,7 @@ object Ops {
         return d.copy(
             categories = d.categories.filter { it.id != id },
             txs = d.txs.map { if (it.categoryId == id) it.copy(categoryId = "other") else it },
+            planned = d.planned.map { if (it.categoryId == id) it.copy(categoryId = "other") else it },
             learned = d.learned.filterValues { it != id }
         )
     }

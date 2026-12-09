@@ -189,7 +189,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
 fun Switch(on: Boolean) {
     val p = P
     val x by animateDpAsState(if (on) 23.dp else 3.dp, tween(200), label = "switch")
-    Box(Modifier.width(48.dp).height(28.dp).clip(CircleShape).background(if (on) p.acc else if (p.dark) p.dash else Color(0xFF9AA1AD))) {
+    Box(Modifier.width(48.dp).height(28.dp).clip(CircleShape).background(if (on) p.acc else if (p.dark) p.dash else Color(0xFF7B808A))) {
         Box(Modifier.offset(x = x, y = 3.dp).size(22.dp).clip(CircleShape).background(Color.White))
     }
 }

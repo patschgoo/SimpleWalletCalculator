@@ -45,12 +45,12 @@ object WalletJson {
         }))
         o.put("goals", JSONArray(d.goals.map { g ->
             JSONObject().put("id", g.id).put("name", g.name).put("target", g.targetCents).putOpt("by", g.by?.toString())
-                .putOpt("acct", g.accountId).put("pot", g.potCents).put("color", g.color).put("monthly", g.monthly).put("protect", g.protect)
+                .putOpt("acct", g.accountId).put("pot", g.potCents).put("color", g.color).put("monthly", g.monthly).put("protect", g.protect).putOpt("protectedMonth", g.protectedMonth)
         }))
         o.put("owed", JSONArray(d.owed.map { w ->
             JSONObject().put("id", w.id).put("name", w.name).put("amt", w.amountCents).put("acct", w.accountId)
                 .put("lent", w.lent).put("note", w.note).put("since", w.since.toString()).put("done", w.done)
-                .putOpt("expected", w.expected?.toString())
+                .putOpt("expected", w.expected?.toString()).putOpt("refundCat", w.refundCat)
         }))
         val s = d.settings
         o.put("settings", JSONObject().put("theme", s.theme.name).put("accent", s.accent).put("accentHue", s.accentHue.toDouble()).put("accentBright", s.accentBright.toDouble()).put("hide", s.hideAmounts)
@@ -159,11 +159,11 @@ object WalletJson {
         }
         val goals = o.optJSONArray("goals").list(c) { g ->
             Goal(g.getString("id"), g.getString("name"), g.getLong("target").coerceAtLeast(0), g.str("by")?.let { day(it) }, g.str("acct"),
-                g.optLong("pot").coerceAtLeast(0), g.optLong("color", 0xFFF472B6), g.optBoolean("monthly"), g.optBoolean("protect"))
+                g.optLong("pot").coerceAtLeast(0), g.optLong("color", 0xFFF472B6), g.optBoolean("monthly"), g.optBoolean("protect"), g.str("protectedMonth"))
         }
         val owed = o.optJSONArray("owed").list(c) { w ->
             Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),
-                w.str("since")?.let { day(it) } ?: today, w.optBoolean("done"), w.str("expected")?.let { day(it) })
+                w.str("since")?.let { day(it) } ?: today, w.optBoolean("done"), w.str("expected")?.let { day(it) }, w.str("refundCat"))
         }
         val so = o.optJSONObject("settings") ?: JSONObject()
         val def = Settings()

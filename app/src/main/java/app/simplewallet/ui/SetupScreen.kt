@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import app.simplewallet.core.Lang
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -84,7 +85,14 @@ private fun SetupRow.cents(): Long? {
 fun SetupScreen(vm: WalletViewModel) {
     val p = P
     var step by rememberSaveable { mutableStateOf(0) }
-    val rows = remember { mutableStateListOf(SetupRow(SetupType.EVERYDAY)) }
+    // Kept through Android closing the app (e.g. while you look up balances in your banking app).
+    val rows = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<SetupRow>, String>(
+        save = { list -> list.map { r -> listOf(r.type.name, if (r.edited) "1" else "0", r.name, r.balance).joinToString("\u0000") } },
+        restore = { saved -> mutableStateListOf<SetupRow>().apply {
+            saved.forEach { line -> val x = line.split("\u0000"); if (x.size == 4) add(SetupRow(SetupType.valueOf(x[0])).apply { edited = x[1] == "1"; name = x[2]; balance = x[3] }) }
+            if (isEmpty()) add(SetupRow(SetupType.EVERYDAY))
+        } }
+    )) { mutableStateListOf(SetupRow(SetupType.EVERYDAY)) }
     var mode by rememberSaveable { mutableStateOf(LimitMode.SPEND) }
     var amount by rememberSaveable { mutableStateOf("") }
 
@@ -108,6 +116,19 @@ fun SetupScreen(vm: WalletViewModel) {
         ) {
             EvenText(tr("Step %1\$s of 2", step + 1), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             if (step == 0) {
+                // Language and main currency first, so everything below is already in the right words and money.
+                val st = vm.data.settings
+                var curPick by remember { mutableStateOf(false) }
+                Segmented(listOf(Lang.EN to "English", Lang.DE to "Deutsch"), st.language, { l ->
+                    if (l != st.language) vm.update(undoable = false) { withCategoryLanguage(it.copy(settings = it.settings.copy(language = l)), l) }
+                })
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    EvenText(tr("Main currency"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Pill(curLabel(st.currency), true) { curPick = true }
+                }
+                if (curPick) CurrencyListDialog(tr("Main currency"), setOf(st.currency), multi = false, first = listOf("EUR", "USD", "GBP", "CHF"),
+                    onPick = { code -> vm.update(undoable = false) { it.copy(settings = it.settings.copy(currency = code, currencies = it.settings.currencies - code)) }; curPick = false },
+                    onClose = { curPick = false })
                 EvenText(tr("Which accounts do you have?"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
                 EvenText(tr("Add each bank account, your cash, your depot and credit cards if you have them. Type what is on them right now. You can change all of this later."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
 
@@ -186,7 +207,7 @@ fun SetupScreen(vm: WalletViewModel) {
                 val ok = amt != null && (amt > 0 || (mode == LimitMode.KEEP && amt == 0L))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SoftButton(tr("Back"), Modifier.weight(1f), height = 56.dp) { step = 0 }
-                    BigButton(tr("Start"), ok, Modifier.weight(2f)) {
+                    BigButton(tr("Start"), ok, Modifier.weight(1f)) {
                         val list = rows.mapIndexed { i, r -> Ops.SetupAccount(names[i], r.type.kind, r.type.savings, balances[i] ?: 0L) }
                         vm.update(undoable = false) { Ops.finishSetup(it, list, mode, amt ?: 0L) }
                     }

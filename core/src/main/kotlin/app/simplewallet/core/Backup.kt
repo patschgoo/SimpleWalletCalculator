@@ -24,7 +24,8 @@ object Backup {
         val txs = d.txs.filter { it.date.isAfter(cut) }
         val keptIds = txs.map { it.id }.toSet()
         val owed = if (!keepUpcoming) emptyList() else d.owed.filter { !it.done }.mapNotNull { o ->
-            val left = o.amountCents - l.owedPaid(o)
+            // Paybacks after the cut stay as entries, so only earlier ones are taken off here (else they count twice).
+            val left = o.amountCents - d.txs.filter { it.sourceId == o.id && (it.kind == TxKind.REPAY || it.kind == TxKind.IN) && !it.date.isAfter(cut) }.sumOf { it.amountCents }
             if (left > 0) o.copy(amountCents = left) else null
         }
         val planned = if (!keepUpcoming) emptyList() else d.planned.filter { !it.done }

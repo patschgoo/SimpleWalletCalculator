@@ -21,7 +21,7 @@ import app.simplewallet.ui.tr
 
 class MainActivity : FragmentActivity() {
     private val vm: WalletViewModel by viewModels()
-    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm.lock.ownScreenClosed() }
     /** “Forgot PIN?”: your phone's own screen lock proves it's you; then the app lock is turned off. */
     private val confirmDevice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == RESULT_OK) {
@@ -78,12 +78,14 @@ class MainActivity : FragmentActivity() {
         try { prompt.authenticate(info) } catch (e: Exception) { }
     }
 
-    fun forgotPin() {
+    /** Returns false when the phone has no screen lock (the lock screen then explains it). */
+    fun forgotPin(): Boolean {
         val km = getSystemService(KeyguardManager::class.java)
         @Suppress("DEPRECATION")
         val i = km?.createConfirmDeviceCredentialIntent(tr("Forgot your PIN?"), tr("Use your phone's screen lock. The app lock is then turned off; nothing is deleted."))
-        if (i == null) vm.showToast(tr("Your phone has no screen lock, so the PIN can't be reset this way."))
-        else confirmDevice.launch(i)
+        if (i == null) return false
+        confirmDevice.launch(i)
+        return true
     }
 
     /** “Mark paid” on a reminder for a planned payment. */
@@ -106,6 +108,8 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         vm.refreshDay()
+        // A backup was shared to an app (the share sheet tells us only when one was picked).
+        getSharedPreferences("backup", MODE_PRIVATE).let { pr -> if (pr.getBoolean("shared", false)) { pr.edit().putBoolean("shared", false).apply(); vm.markBackedUp() } }
         reminders()
     }
 

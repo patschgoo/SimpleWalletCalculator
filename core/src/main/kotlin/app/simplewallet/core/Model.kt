@@ -180,7 +180,9 @@ data class Owed(
     val since: LocalDate,
     val done: Boolean = false,
     /** When you expect to get it; null = no set date. */
-    val expected: LocalDate? = null
+    val expected: LocalDate? = null,
+    /** A refund expected later: the spending category it goes back to when it arrives. */
+    val refundCat: String? = null
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -363,7 +365,9 @@ data class Goal(
      */
     val monthly: Boolean = false,
     /** Monthly goal on an everyday + savings account: once reached, the target is set aside there so it can't be spent. */
-    val protect: Boolean = false
+    val protect: Boolean = false,
+    /** Month ("2026-12") this goal's target was set aside by protect; it isn't set aside again that month. */
+    val protectedMonth: String? = null
 )
 
 data class WalletData(

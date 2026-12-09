@@ -197,7 +197,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val def = d.settings.defaultAccountId
         f.amount = ""; f.note = ""; f.refund = false; f.catTouched = false; f.guess = null; f.moreCats = false; f.date = vm.today
         f.cat = d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
-        f.acct = def; f.to = d.accounts.firstOrNull { it.id != def }?.id ?: def
+        f.acct = def; f.to = d.accounts.firstOrNull { it.id != def && !it.archived }?.id ?: def
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
             is Entry.New -> {
@@ -633,11 +633,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     // ---- received money: how much goes to savings ----
     if (e is Entry.New && f.kind == TxKind.IN && !f.refund && !folded && !f.noDate && !f.date.isAfter(vm.today)) {
         val got = amt ?: 0L
-        val targets = d.accounts.filter { a ->
-            (a.id == f.acct && a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT && a.kind != AccountKind.CARD) ||
-                (a.id != f.acct && (a.savings == SavingsMode.WHOLE || a.locked) && a.kind != AccountKind.CARD)
-        }
-        val saveTo = f.saveTo?.takeIf { id -> targets.any { it.id == id } } ?: targets.firstOrNull { it.id != f.acct }?.id ?: targets.firstOrNull()?.id
+        val targets = Ops.saveTargets(d, f.acct)
+        val saveTo = Ops.saveTargetFor(d, f.acct, f.saveTo)
         val saveAmt = (Money.parse(f.save) ?: 0L).coerceIn(0, got)
         if (targets.isNotEmpty()) Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).padding(14.dp),
@@ -665,7 +662,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 Pill(tr("None"), saveAmt == 0L) { f.save = "" }
                 listOf(10, 25, 50).forEach { pct ->
                     val v = got * pct / 100
-                    Pill("${pct} %", got > 0 && saveAmt == v && v > 0) { f.save = if (v > 0) Money.toInput(v) else "" }
+                    Pill(app.simplewallet.ui.pct(pct), got > 0 && saveAmt == v && v > 0) { f.save = if (v > 0) Money.toInput(v) else "" }
                 }
                 val last = d.settings.lastSaveCents
                 if (last > 0) Pill(tr("Last: %1\$s", Money.format(last)), saveAmt == last) { f.save = Money.toInput(last); d.settings.lastSaveTo?.let { f.saveTo = it } }
@@ -832,6 +829,8 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null
                     )
                     d1 = Ops.updateTx(d1, changed)
+                    // Received money's savings part follows the edit (amount, account, date), or goes when it's no longer income.
+                    if (editTx.kind == TxKind.IN) d1 = Ops.followReceivedPart(d1, editTx.id, f.kind == TxKind.IN && !f.refund, amt, f.acct, f.date)
                     // Keep a lend and its "owes you" entry in step.
                     if (editTx.kind == TxKind.LEND && editTx.sourceId != null) {
                         d1 = d1.copy(owed = d1.owed.map { o -> if (o.id == editTx.sourceId && !o.done) o.copy(amountCents = amt, accountId = f.acct, name = lentName(title).ifBlank { o.name }) else o })
@@ -843,7 +842,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     val day = if (f.noDate) null else f.date
                     val name = title.ifBlank { if (f.kind == TxKind.IN) tr("Money coming in") else vm.data.categories.firstOrNull { it.id == f.cat }?.name ?: tr("Payment") }
                     vm.update(tr("Added to Coming up · %1\$s", name) + (day?.let { " · ${dateText(it, today)}" } ?: "")) { d0 ->
-                        if (f.kind == TxKind.IN) Ops.addOwed(d0, name, amt, f.acct, "", today, day)
+                        if (f.kind == TxKind.IN) Ops.addOwed(d0, name, amt, f.acct, "", today, day, refundCat = if (f.refund) f.cat else null)
                         else Ops.addPlanned(d0, name, amt, f.acct, day, f.cat)
                     }
                 }
@@ -862,9 +861,8 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     val saveTargetOk = f.kind == TxKind.IN && !f.refund && e is Entry.New
                     val saveAmt = if (saveTargetOk) (Money.parse(f.save) ?: 0L).coerceIn(0, amt) else 0L
                     val d00 = vm.data
-                    val saveTo = if (saveAmt > 0) f.saveTo?.takeIf { id -> d00.accounts.any { it.id == id } }
-                        ?: d00.accounts.firstOrNull { it.id != f.acct && (it.savings == SavingsMode.WHOLE || it.locked) && it.kind != AccountKind.CARD }?.id
-                        ?: f.acct.takeIf { d00.accounts.firstOrNull { a -> a.id == it }?.savings == SavingsMode.PART } else null
+                    // Exactly the target the sheet highlights.
+                    val saveTo = if (saveAmt > 0) Ops.saveTargetFor(d00, f.acct, f.saveTo) else null
                     if (saveAmt > 0 && saveTo != null) {
                         vm.update(tr("Added +%1\$s · %2\$s to savings", Money.format(amt), Money.format(saveAmt)) + if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else "") { Ops.receive(it, tx, saveAmt, saveTo) }
                         ui.entry = null
