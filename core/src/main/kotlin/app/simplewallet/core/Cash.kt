@@ -43,6 +43,25 @@ object Cash {
         return out
     }
 
+    /** The last count of both pockets together. */
+    fun counted(a: Account): Cents = total(a.cashSpend) + total(a.cashSaved)
+
+    /**
+     * Saves an adjusted count. If it differs from the cash balance and [asEntry] is true, the difference becomes
+     * a real entry first (less cash = "Cash spent" in Other, more = "Cash received"), so it shows in the budget;
+     * otherwise it is a plain correction like [setCounts].
+     */
+    fun saveCount(d: WalletData, accountId: String, spend: Map<Int, Int>, saved: Map<Int, Int>, asEntry: Boolean, date: LocalDate): WalletData {
+        val a = d.accounts.firstOrNull { it.id == accountId && it.kind == AccountKind.CASH } ?: return d
+        var out = d
+        val diff = total(clean(spend)) + total(clean(saved)) - Ledger(d, date).nativeBalance(a.id)
+        if (asEntry && diff != 0L) {
+            val t = Ops.nativeTx(out, if (diff < 0) TxKind.OUT else TxKind.IN, kotlin.math.abs(diff), if (diff < 0) "Cash spent" else "Cash received", a.id, date)
+            out = Ops.addTx(out, t.copy(categoryId = if (diff < 0) "other" else "income")).first
+        }
+        return setCounts(out, accountId, spend, saved, date)
+    }
+
     /**
      * What this cash is for: spending only (NONE), savings only (WHOLE, locked) or both (PART, two pockets).
      * Counts move into the one pocket that is left; the balance stays the same.
