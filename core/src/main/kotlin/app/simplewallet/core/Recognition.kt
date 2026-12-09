@@ -5,14 +5,14 @@ package app.simplewallet.core
  * German and English shop names and words. Learned corrections win over the built-in list.
  */
 object Recognition {
-    data class Guess(val categoryId: String, val word: String, val learned: Boolean)
+    data class Guess(val categoryId: String, val word: String, val learned: Boolean, /** A person's name decided it ("Hans"). */ val person: Boolean = false)
 
     private val WORDS: Map<String, String> = mapOf(
-        "groc" to "lidl aldi rewe edeka netto penny kaufland norma globus tegut marktkauf famila combi nahkauf denns alnatura bioladen biomarkt billa hofer migros coop flink gorillas getir picnic knuspr supermarkt einkauf einkaufen lebensmittel wocheneinkauf markt wochenmarkt obst gemuese milch brot getraenke getraenkemarkt trinkgut grocery groceries supermarket food tesco sainsbury asda waitrose walmart costco",
-        "eat" to "doener doner kebab doenerbude restaurant pizza pizzeria pasta burger mcdonalds mcd mces bk burgerking kfc subway dominos vapiano nordsee sushi asia thai inder italiener grieche imbiss pommes currywurst essen mittag mittagessen abendessen fruehstueck brunch mensa kantine cafe kaffee coffee starbucks tchibo cafeteria baecker baeckerei backshop kamps bakery eis eisdiele bubble lieferando wolt ubereats deliveroo takeaway lunch dinner breakfast kneipe bier cocktail drinks",
+        "groc" to "jerrys reis nudeln lidl aldi rewe edeka netto penny kaufland norma globus tegut marktkauf famila combi nahkauf denns alnatura bioladen biomarkt billa hofer migros coop flink gorillas getir picnic knuspr supermarkt einkauf einkaufen lebensmittel wocheneinkauf markt wochenmarkt obst gemuese milch brot getraenke getraenkemarkt trinkgut grocery groceries supermarket food tesco sainsbury asda waitrose walmart costco",
+        "eat" to "hansimglueck peterpane doener doner kebab doenerbude restaurant pizza pizzeria pasta burger mcdonalds mcd mces bk burgerking kfc subway dominos vapiano nordsee sushi asia thai inder italiener grieche imbiss pommes currywurst essen mittag mittagessen abendessen fruehstueck brunch mensa kantine cafe kaffee coffee starbucks tchibo cafeteria baecker baeckerei backshop kamps bakery eis eisdiele bubble lieferando wolt ubereats deliveroo takeaway lunch dinner breakfast kneipe bier cocktail drinks",
         "fuel" to "tanken tanke tankstelle getankt aral shell esso jet totalenergies omv avia agip eni westfalen benzin diesel sprit e10 e5 adblue fuel petrol ladesaeule ionity enbw tesla supercharger charging carwash waschanlage autowaesche",
-        "shop" to "amazon amzn ebay temu shein aliexpress kleinanzeigen vinted mediamarkt saturn cyberport alternate notebooksbilliger galaxus applestore conrad tedi thalia hugendubel douglas flaconi tkmaxx kik woolworth butlers paypal klarna bestellt bestellung paket order shopping kauf gekauft",
-        "clothes" to "zalando aboutyou zara h&m c&a uniqlo nike adidas puma snipes footlocker deichmann asos bershka pullandbear esprit jackjones tommy hollister kleidung hose jeans shirt tshirt pulli pullover hoodie jacke mantel schuhe sneaker kleid socken unterwaesche clothes shoes jacket",
+        "shop" to "otto amazon amzn ebay temu shein aliexpress kleinanzeigen vinted mediamarkt saturn cyberport alternate notebooksbilliger galaxus applestore conrad tedi thalia hugendubel douglas flaconi tkmaxx kik woolworth butlers paypal klarna bestellt bestellung paket order shopping kauf gekauft",
+        "clothes" to "tomtailor marcopolo jackwolfskin ernstingsfamily ernstings zalando aboutyou zara h&m c&a uniqlo nike adidas puma snipes footlocker deichmann asos bershka pullandbear esprit jackjones tommy hollister kleidung hose jeans shirt tshirt pulli pullover hoodie jacke mantel schuhe sneaker kleid socken unterwaesche clothes shoes jacket",
         "games" to "steam playstation psn ps5 ps4 xbox gamepass nintendo switch eshop epicgames eneba instantgaming mmoga g2a riot valorant fortnite vbucks robux roblox minecraft ingame lootbox battlepass spiel spiele game games gaming gamestop",
         "subs" to "netflix spotify disney disneyplus abo abos abonnement subscription prime primevideo dazn wow skyticket sky youtube ytpremium applemusic icloud googleone chatgpt openai claude patreon twitch crunchyroll paramount joyn rtl audible kindle",
         "family" to "mama papa mutter vater eltern oma opa bruder schwester tante onkel cousin familie family mum mom dad parents grandma grandpa geschenk geschenke geburtstag weihnachten gift present birthday",
@@ -37,12 +37,26 @@ object Recognition {
     /** The key a correction is stored under. */
     fun learnKey(text: String): String = normalise(text)
 
-    fun guess(text: String, learned: Map<String, String>, validIds: Set<String>): Guess? {
+    /** The category people's names go to. */
+    const val PEOPLE = "family"
+
+    /**
+     * Names you already use for people: whoever you lent money to (their first word), so rare names
+     * that are not in the built-in list are known too.
+     */
+    fun peopleOf(d: WalletData): Set<String> = d.owed.filter { it.lent }
+        .mapNotNull { o -> normalise(o.name).split(Regex("[^a-z0-9]+")).firstOrNull { it.isNotEmpty() } }
+        .filter { it.length >= 3 && LIST.none { (k, _) -> k == it } }
+        .toSet()
+
+    fun guess(text: String, learned: Map<String, String>, validIds: Set<String>, people: Set<String> = emptySet()): Guess? {
         val n = normalise(text)
         if (n.isEmpty()) return null
         val parts = n.split(Regex("[^a-z0-9&]+")).filter { it.isNotEmpty() }
         // "apple music" -> also try "applemusic"
-        val words = parts.zipWithNext { a, b -> a + b } + parts
+        // "Hans im Glück" -> also try "hansimglueck"
+        val joined = parts.joinToString("")
+        val words = (if (parts.size > 2) listOf(joined) else emptyList()) + parts.zipWithNext { a, b -> a + b } + parts
         learned[n]?.let { if (it in validIds) return Guess(it, text.trim(), true) }
         for (w in words) learned[w]?.let { if (it in validIds) return Guess(it, w, true) }
         // Payment services (PayPal, Klarna) only decide when nothing else in the text does.
@@ -55,12 +69,18 @@ object Recognition {
             }
         }
         // Bank names and transfers say nothing about what the money was for.
-        if (parts.any { p -> BANKS.any { b -> if (b.length < 5) p == b else p.startsWith(b) } }) return null
+        val bank = parts.any { p -> BANKS.any { b -> if (b.length < 5) p == b else p.startsWith(b) } }
         // Word starts ("getankt", "tankstelle") only for longer words, so short words don't swallow others.
-        for (w in words) for ((k, cat) in LIST) {
+        if (!bank) for (w in words) for ((k, cat) in LIST) {
             if (cat !in validIds) continue
             if (k.length >= 5 && k !in PROVIDERS && w.startsWith(k)) return Guess(cat, w, false)
         }
+        // A person's name only decides when no shop or word did ("Pizza mit Hans" stays Eating out),
+        // but it beats a payment service or a bank ("PayPal an Hans", "Überweisung Mama").
+        if (PEOPLE in validIds) for (p in parts) {
+            if (p.length >= 3 && (p in Names.ALL || p in people)) return Guess(PEOPLE, p, false, person = true)
+        }
+        if (bank) return null
         return provider
     }
 

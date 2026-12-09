@@ -559,7 +559,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             { v ->
                 f.note = v
                 if (catShown && !f.catTouched) {
-                    val g = if (d.settings.recognise) Recognition.guess(v, d.learned, validCats.map { it.id }.toSet()) else null
+                    val g = if (d.settings.recognise) Recognition.guess(v, d.learned, validCats.map { it.id }.toSet(), Recognition.peopleOf(d)) else null
                     f.guess = g
                     f.cat = g?.categoryId ?: otherId
                 }
@@ -577,7 +577,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             val g = f.guess
             val hint = when {
                 f.catTouched -> null
-                g != null && g.categoryId == f.cat -> if (g.learned) tr("Remembered from last time") else tr("Guessed from the name")
+                g != null && g.categoryId == f.cat -> if (g.learned) tr("Remembered from last time") else if (g.person) tr("Looks like a person") else tr("Guessed from the name")
                 f.note.isNotBlank() -> tr("No match · saved as %1\$s", c.name)
                 else -> null
             }

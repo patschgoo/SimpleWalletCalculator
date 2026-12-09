@@ -211,7 +211,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
 fun plannedCategory(d: app.simplewallet.core.WalletData, name: String, picked: String?): String? {
     val spend = d.categories.filter { !it.isIncome }
     if (picked != null) return picked.takeIf { id -> spend.any { it.id == id } }
-    return app.simplewallet.core.Recognition.guess(name, d.learned, spend.map { it.id }.toSet())?.categoryId
+    return app.simplewallet.core.Recognition.guess(name, d.learned, spend.map { it.id }.toSet(), app.simplewallet.core.Recognition.peopleOf(d))?.categoryId
 }
 
 /** Category row for planned payments: guessed from the name until one is picked; "None" makes it a bill. */
