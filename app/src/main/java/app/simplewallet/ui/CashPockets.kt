@@ -64,8 +64,12 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     val cc = Cash.currencyOf(a)
     fun cf(x: Long) = Money.format(x, c = cc)
     val p = P
-    var spend by remember(a.id, a.cashSpend) { mutableStateOf(a.cashSpend) }
-    var saved by remember(a.id, a.cashSaved) { mutableStateOf(a.cashSaved) }
+    // "Keep my last count" off: every count starts at 0 (the last one is still kept for moving between pockets).
+    val keep = a.cashKeepCount
+    val baseSpend = if (keep) a.cashSpend else emptyMap()
+    val baseSaved = if (keep) a.cashSaved else emptyMap()
+    var spend by remember(a.id, baseSpend) { mutableStateOf(baseSpend) }
+    var saved by remember(a.id, baseSaved) { mutableStateOf(baseSaved) }
     val both = a.savings == SavingsMode.PART
     var pocketSaved by remember(a.id, a.savings) { mutableStateOf(a.savings == SavingsMode.WHOLE) }
     var coinsView by rememberView(vm, app.simplewallet.core.Views.CASH, a.id)
@@ -73,10 +77,10 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     var moving by remember(a.id) { mutableStateOf(false) }
     var toSaved by remember(a.id) { mutableStateOf(true) }
     var picked by remember(a.id) { mutableStateOf(mapOf<Int, Int>()) }
-    val changed = spend != a.cashSpend || saved != a.cashSaved
+    val changed = spend != baseSpend || saved != baseSaved
     val bal = l.nativeBalance(a.id)
     val countedNow = Cash.counted(a)
-    val wasCounted = a.cashCountedOn != null
+    val wasCounted = keep && a.cashCountedOn != null
     var askDiff by remember(a.id) { mutableStateOf<Long?>(null) }
 
     // What this cash is for: one pocket (spending or savings) or both.
@@ -91,7 +95,10 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
         val savedNow = when (a.savings) { SavingsMode.WHOLE -> bal; SavingsMode.PART -> l.nativeSavedPart(a.id); SavingsMode.NONE -> 0L }
         val hide = vm.data.settings.hideAmounts
         if (a.savings == SavingsMode.PART) EvenText(maskAmounts(tr("To spend %1\$s · Saved %2\$s", cf(bal - savedNow), cf(savedNow)), hide), color = p.muted, fontSize = 13.sp)
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap { counting = true; spend = a.cashSpend; saved = a.cashSaved }.padding(horizontal = 14.dp, vertical = 12.dp),
+        ToggleRow(tr("Keep my last count"), if (keep) tr("Adjust starts from it") else tr("Counting starts at 0 each time"), keep, {
+            vm.update(if (keep) tr("Counting starts at 0") else tr("Last count kept")) { Cash.setKeepCount(it, a.id, !keep) }
+        })
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap { counting = true; spend = baseSpend; saved = baseSaved }.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 // Once counted, the counts are kept: the row says how far your cash moved since, and Adjust starts from them.
@@ -110,7 +117,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         EvenText(if (wasCounted) tr("Adjust bills and coins") else tr("Count my cash"), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        TextButtonSmall(tr("Done"), p.acc) { counting = false; moving = false; picked = emptyMap(); spend = a.cashSpend; saved = a.cashSaved }
+        TextButtonSmall(tr("Done"), p.acc) { counting = false; moving = false; picked = emptyMap(); spend = baseSpend; saved = baseSaved }
     }
     // The count next to your cash, live: tap only what changed until it matches.
     val countNow = Cash.total(spend) + Cash.total(saved)

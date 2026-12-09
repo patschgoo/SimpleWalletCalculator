@@ -75,6 +75,8 @@ data class Account(
     val cashSaved: Map<Int, Int> = emptyMap(),
     /** When the cash was last counted (counting is optional; spending on + doesn't change the counts). */
     val cashCountedOn: LocalDate? = null,
+    /** For cash: Count my cash starts from the last count (true) or from 0 every time (false). */
+    val cashKeepCount: Boolean = true,
     /**
      * The currency this account is kept in, null = the main currency. Its opening amounts, saved part, cash
      * counts and stock prices are in this currency; totals convert it with the saved rate.

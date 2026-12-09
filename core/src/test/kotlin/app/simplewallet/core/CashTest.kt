@@ -55,4 +55,21 @@ class CashTest {
         assertEquals(12_750L, Ledger(more, day).balance(cash))
         assertEquals("income", more.txs.last { it.kind == TxKind.IN }.categoryId)
     }
+
+    @Test fun keepLastCountSwitch() {
+        var d = Ops.finishSetup(WalletData.fresh(day), listOf(
+            Ops.SetupAccount("Konto", AccountKind.BANK, SavingsMode.PART, 100_000),
+            Ops.SetupAccount("Cash", AccountKind.CASH, SavingsMode.NONE, 0)
+        ), LimitMode.SPEND, 50_000)
+        val cash = d.accounts[1].id
+        assertEquals(true, d.accounts[1].cashKeepCount)
+        d = Cash.setCounts(d, cash, mapOf(2000 to 1), emptyMap(), day)
+        d = Cash.setKeepCount(d, cash, false)
+        assertEquals(false, d.accounts[1].cashKeepCount)
+        // The counts stay; only where counting starts changes. Survives a save and load.
+        assertEquals(mapOf(2000 to 1), d.accounts[1].cashSpend)
+        assertEquals(false, WalletJson.read(WalletJson.write(d), day).accounts[1].cashKeepCount)
+        // Only cash accounts have it.
+        assertEquals(d, Cash.setKeepCount(d, d.accounts[0].id, false))
+    }
 }
