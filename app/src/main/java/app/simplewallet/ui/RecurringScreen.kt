@@ -244,7 +244,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        // Skip next · Pause · End…: three equal buttons; Edit and Delete underneath.
+        // Skip next · Pause; End and Edit underneath (End was the same as Delete, so there is one button).
         var pausing by remember(r.id) { mutableStateOf(false) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RecButton(trAs("rec.skip", "Skip next"), Modifier.weight(1f)) {
@@ -252,12 +252,6 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
             if (paused) RecButton(tr("Resume"), Modifier.weight(1f)) { vm.update(tr("%1\$s resumed", r.name)) { Ops.resumeRecurring(it, r.id, vm.today) } }
             else RecButton(trAs("rec.pause", "Pause"), Modifier.weight(1f)) { pausing = true }
-            RecButton(trAs("rec.end", "End…"), Modifier.weight(1f)) {
-                vm.ask(tr("End %1\$s?", r.name), tr("No more payments from today. Past payments stay in your history."), trAs("rec.endYes", "End")) {
-                    vm.update(tr("%1\$s ended · past payments stay", r.name)) { Ops.deleteRecurring(it, r.id) }
-                    ui.recurringOpen = null
-                }
-            }
         }
         if (pausing) androidx.compose.material3.AlertDialog(
             onDismissRequest = { pausing = false },
@@ -274,12 +268,12 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             },
             confirmButton = {},
             dismissButton = { TextButtonSmall(tr("Cancel"), p.muted) { pausing = false } },
-            containerColor = p.bg
+            containerColor = p.surface
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftButton(tr("Delete"), Modifier.weight(1f), fg = p.warn) {
-                vm.ask(tr("Delete %1\$s?", r.name), tr("Past payments stay in your history."), tr("Delete")) {
-                    vm.update(tr("Deleted %1\$s · past payments stay", r.name)) { Ops.deleteRecurring(it, r.id) }
+            SoftButton(trAs("rec.endYes", "End"), Modifier.weight(1f), fg = p.warn) {
+                vm.ask(tr("End %1\$s?", r.name), tr("No more payments from today. Past payments stay in your history."), trAs("rec.endYes", "End")) {
+                    vm.update(tr("%1\$s ended · past payments stay", r.name)) { Ops.deleteRecurring(it, r.id) }
                     ui.recurringOpen = null
                 }
             }

@@ -93,8 +93,9 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             onDismissRequest = { confirmSwitch = null },
             title = { EvenText(tr("Switch main currency to %1\$s?", app.simplewallet.core.Currency.of(code).symbol)) },
             text = { EvenText(tr("Your accounts keep what they really hold. Totals, budget and limits switch to %1\$s at %2\$s = %3\$s.", code, Money.withSymbol("1"), r?.let { Money.withSymbol(rateText(it), app.simplewallet.core.Currency.of(code)) } ?: "?")) },
-            confirmButton = { TextButton(onClick = { confirmSwitch = null; reallySwitch(code) }) { EvenText(tr("Switch to %1\$s", app.simplewallet.core.Currency.of(code).symbol)) } },
-            dismissButton = { TextButton(onClick = { confirmSwitch = null }) { EvenText(tr("Cancel")) } }
+            confirmButton = { TextButtonSmall(tr("Switch to %1\$s", app.simplewallet.core.Currency.of(code).symbol), P.acc) { confirmSwitch = null; reallySwitch(code) } },
+            dismissButton = { TextButtonSmall(tr("Cancel"), P.muted) { confirmSwitch = null } },
+            containerColor = P.surface
         )
     }
     fun switchMain(code: String) {
@@ -309,7 +310,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 ACCENTS.forEach { a ->
                     val c = if (p.dark) a.dark else a.light
                     val on = s.accent == a.id
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).tap { set { it.copy(accent = a.id) } }.semanticsLabel(a.label).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).tap { set { it.copy(accent = a.id) } }.semanticsLabel(tr(a.label)).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(48.dp).then(if (on) Modifier.border(2.dp, p.text, CircleShape) else Modifier).padding(4.dp).clip(CircleShape).background(c))
                         Text(tr(a.label), color = if (on) p.text else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
                     }
@@ -328,7 +329,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 InColor.entries.forEach { v ->
                     val col = p.withMoney(v, s.outColor).moneyIn
-                    ColourChoice("+" + Money.format(1200), col, s.inColor == v, Modifier.weight(1f), v.name.lowercase()) { set { it.copy(inColor = v) } }
+                    ColourChoice("+" + Money.format(1200), col, s.inColor == v, Modifier.weight(1f), tr(v.name.lowercase().replaceFirstChar { it.uppercase() })) { set { it.copy(inColor = v) } }
                 }
             }
             Gap(16.dp)
@@ -337,7 +338,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutColor.entries.forEach { v ->
                     val col = p.withMoney(s.inColor, v).moneyOut
-                    ColourChoice(Money.format(-1200), col, s.outColor == v, Modifier.weight(1f), v.name.lowercase()) { set { it.copy(outColor = v) } }
+                    ColourChoice(Money.format(-1200), col, s.outColor == v, Modifier.weight(1f), tr(v.name.lowercase().replaceFirstChar { it.uppercase() })) { set { it.copy(outColor = v) } }
                 }
             }
             Gap(16.dp)
@@ -353,7 +354,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WarnColor.entries.forEach { v ->
-                    ColourChoice(Money.format(-32000), p.warnColor(v), s.minusColor == v, Modifier.weight(1f), v.name.lowercase()) { set { it.copy(minusColor = v) } }
+                    ColourChoice(Money.format(-32000), p.warnColor(v), s.minusColor == v, Modifier.weight(1f), tr(v.name.lowercase().replaceFirstChar { it.uppercase() })) { set { it.copy(minusColor = v) } }
                 }
             }
             Gap(8.dp)
@@ -401,7 +402,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(6.dp)
             EvenText(tr("Used in lists, Coming up, the calendar and reminders."), color = p.muted, fontSize = 13.sp)
             Gap(4.dp)
-            ToggleRow(tr("Show account in Recent"), tr("Under each amount, e.g. “Konto 1”"), s.recentAccount, { set { it.copy(recentAccount = !it.recentAccount) } })
+            ToggleRow(tr("Show account in Recent"), tr("Under each amount, e.g. “Account 1”"), s.recentAccount, { set { it.copy(recentAccount = !it.recentAccount) } })
             Divider()
             Gap(12.dp)
             EvenText(tr("Everyday amounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -523,12 +524,12 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 NavRow(tr("Restore a backup"), sub = tr("Replaces what's in the app now")) { importer() }
                 Gap(4.dp)
                 val lastDay = s.lastBackupAt?.let { runCatching { java.time.LocalDateTime.parse(it).toLocalDate() }.getOrNull() }
-                EvenText(lastDay?.let { ld -> java.time.temporal.ChronoUnit.DAYS.between(ld, vm.today).let { n -> if (n <= 0) tr("Last backup: today") else tr("Last backup: %1\$s days ago", n) } } ?: tr("Last backup: none yet"),
+                EvenText(lastDay?.let { ld -> java.time.temporal.ChronoUnit.DAYS.between(ld, vm.today).let { n -> if (n <= 0) tr("Last backup: today") else if (n == 1L) tr("Last backup: yesterday") else tr("Last backup: %1\$s days ago", n) } } ?: tr("Last backup: none yet"),
                     color = p.muted, fontSize = 13.sp)
                 Gap(16.dp)
                 EvenText(tr("Remind me to back up"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
-                Segmented(listOf(0 to tr("Off"), 30 to tr("Monthly"), 7 to tr("Weekly")), s.backupRemind, { v -> set { it.copy(backupRemind = v) } })
+                Segmented(listOf(0 to tr("Off"), 7 to tr("Weekly"), 30 to tr("Monthly")), s.backupRemind, { v -> set { it.copy(backupRemind = v) } })
                 Gap(12.dp)
                 Divider()
                 // Safety copies: made by themselves inside the app.
@@ -577,7 +578,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             },
             confirmButton = {},
             dismissButton = { TextButtonSmall(tr("Close"), p.muted) { safetyList = false } },
-            containerColor = p.bg
+            containerColor = p.surface
         )
         if (deleteAsk) {
             var typed by remember { mutableStateOf("") }
@@ -595,7 +596,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     if (typed.trim().equals(word, ignoreCase = true)) { deleteAsk = false; vm.deleteAll() }
                 } },
                 dismissButton = { TextButtonSmall(tr("Cancel"), p.muted) { deleteAsk = false } },
-                containerColor = p.bg
+                containerColor = p.surface
             )
         }
 
@@ -604,12 +605,21 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         FoldSection("abt" in openSecs, { flip("abt") }, "book", tr("About"),
             if (upd is app.simplewallet.UpdateState.Available) tr("Version %1\$s · %2\$s is ready", version, upd.version) else tr("Version %1\$s · updates · privacy", version)) {
             EvenText(tr("Kept only in this app on your phone. Android's backup to your Google account copies it too (encrypted with your screen lock), so a new phone can get it back. Your PIN is never in it."), color = p.muted, fontSize = 13.sp)
-            Gap(8.dp)
-            EvenText(tr("SimpleWallet %1\$s", version), color = p.muted, fontSize = 13.sp)
             Gap(10.dp)
             Divider()
             Gap(4.dp)
             UpdateRow(vm, version)
+            Gap(4.dp)
+            Divider()
+            Gap(14.dp)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("SimpleWallet", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Gap(2.dp)
+                Text(tr("Version %1\$s", version), color = p.muted, fontSize = 12.sp)
+                Gap(6.dp)
+                Text(tr("Made by patschgo"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+            Gap(6.dp)
         }
     }
     }
@@ -619,8 +629,9 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         onDismissRequest = { pendingImport = null },
         title = { EvenText(tr("Restore this backup?")) },
         text = { EvenText(tr("Everything in the app now is replaced by the backup. You can undo right after.")) },
-        confirmButton = { TextButton(onClick = { if (!vm.importText(text)) vm.showToast(tr("That file isn't a SimpleWallet backup")); pendingImport = null }) { EvenText(tr("Restore")) } },
-        dismissButton = { TextButton(onClick = { pendingImport = null }) { EvenText(tr("Cancel")) } }
+        confirmButton = { TextButtonSmall(tr("Restore"), P.acc) { if (!vm.importText(text)) vm.showToast(tr("That file isn't a SimpleWallet backup")); pendingImport = null } },
+        dismissButton = { TextButtonSmall(tr("Cancel"), P.muted) { pendingImport = null } },
+        containerColor = P.surface
     )
 }
 

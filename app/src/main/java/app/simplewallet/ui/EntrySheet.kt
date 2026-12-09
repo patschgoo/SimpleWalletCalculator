@@ -662,7 +662,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 Pill(tr("None"), saveAmt == 0L) { f.save = "" }
                 listOf(10, 25, 50).forEach { pct ->
                     val v = got * pct / 100
-                    Pill("${pct} %", got > 0 && saveAmt == v && v > 0) { f.save = if (v > 0) Money.toInput(v) else "" }
+                    Pill(app.simplewallet.ui.pct(pct), got > 0 && saveAmt == v && v > 0) { f.save = if (v > 0) Money.toInput(v) else "" }
                 }
                 val last = d.settings.lastSaveCents
                 if (last > 0) Pill(tr("Last: %1\$s", Money.format(last)), saveAmt == last) { f.save = Money.toInput(last); d.settings.lastSaveTo?.let { f.saveTo = it } }

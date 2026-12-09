@@ -93,22 +93,22 @@ fun TourScreen(onDone: () -> Unit) {
 /** Questions and answers (English; tr() gives the German). Each opens with a tap. */
 private val FAQ = listOf(
     "What is the big number on Home?" to "What you can still spend this month. With “Spend up to” it's your limit minus what you spent. With “Keep at least” it's your money minus what you keep and payments still due. Savings are never in it.",
-    "How do I add money I received?" to "Tap +, pick “Received”, type the amount and pick the account. For a refund, switch to “Refund” and pick the category: it lowers what you spent there.",
+    "How do I add money I received?" to "Tap +, pick “Received”, type the amount and pick the account. For a refund, switch to “Refund” and pick the category: it lowers what you spent there. A refund that comes later can get a later day: it waits in Money and lowers your spending when it arrives.",
     "How do I change or delete an entry?" to "Tap the entry, change it and save, or tap “Delete”. Right after, “Undo” brings it back.",
     "How do I change my budget?" to "On Budget, tap the pencil on the top card. There you also switch between “Spend up to” and “Keep at least”.",
     "Where do I see what I spent per category?" to "On Budget, pick “Chart” at the top: a ring of this month’s spending and each category next to the month before. “List” shows your limits, “Calendar” past and coming money by day. Use ‹ › for other months.",
-    "I lent someone money. How do I add that?" to "Tap +, pick “Lent” and type the name. It isn't spending: you see it in Money until you get it back.",
+    "I lent someone money. How do I add that?" to "Tap +, pick “Lent” and type the name. It isn't spending: you see it in Money until you get it back. If they pay back part, tap the row and add what came back.",
     "Where is my data? Who can see it?" to "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”.",
     "What's the difference between planned and recurring?" to "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring & income”.",
     "How does saving inside an account work?" to "An everyday account can hold a saved part. It counts in your money but not in what you can spend. A savings account is saved as a whole.",
     "How do I use another currency?" to "On +, tap the € sign next to the amount and pick a currency (“More…” shows all). The line under the amount shows what it comes to in your main currency: tap it to change the rate. Settings › “Currency” › “New entries start in” sets where + starts (main, shown, last used or one you choose); holding the sign on + makes a currency the default. Cash accounts always use their own currency, and a move is typed in the currency of the From account.",
     "How do I back up my data?" to "Settings › “Backup” › “Back up” saves a file, usually to Downloads. The app also makes safety copies on the phone by itself.",
     "How do I count my cash?" to "In Money, tap your cash and then “Count my cash”. Saving the count sets your cash to what you counted.",
-    "How do I pause a subscription?" to "Open it in Money › “Recurring & income” and tap “Pause”. “Skip next” leaves out just one payment.",
+    "How do I pause a subscription?" to "Open it in Money › “Recurring & income” and tap “Pause”. “Skip next” leaves out just one payment. “End” stops it for good; past payments stay in your history.",
     "How do I move to a new phone?" to "Settings › “Backup” › “Back up”, and put the file on the new phone. There, tap “Restore from a backup” on the first screen.",
     "How do I save a fixed amount each month in one account?" to "Money › “+ New goal”, pick “Every month” and the account. Turn on “Protect it in my budget”: once the account has grown by the target this month, that amount is set aside there, so it no longer counts as money you can spend.",
     "How do I see or change what the app learned?" to "Settings › “Adding entries” › “Learned words” lists each word under its category. Tap a word to give it another category or forget it. “Forget all learned words” asks first.",
-    "What is travel mode?" to "A switch in Money. While it's on, your savings count as spendable, with an optional trip budget. When you end it, the app says how much savings you used."
+    "What is travel mode?" to "A switch in Money. While it's on, your savings count as spendable, with an optional trip budget in the trip's currency. If there is no rate for that currency yet, the app asks: “Later”, “Type it in” or “Load online”. Turning it off asks first and says how much savings you used."
 )
 
 @Composable

@@ -78,12 +78,14 @@ class MainActivity : FragmentActivity() {
         try { prompt.authenticate(info) } catch (e: Exception) { }
     }
 
-    fun forgotPin() {
+    /** Returns false when the phone has no screen lock (the lock screen then explains it). */
+    fun forgotPin(): Boolean {
         val km = getSystemService(KeyguardManager::class.java)
         @Suppress("DEPRECATION")
         val i = km?.createConfirmDeviceCredentialIntent(tr("Forgot your PIN?"), tr("Use your phone's screen lock. The app lock is then turned off; nothing is deleted."))
-        if (i == null) vm.showToast(tr("Your phone has no screen lock, so the PIN can't be reset this way."))
-        else confirmDevice.launch(i)
+        if (i == null) return false
+        confirmDevice.launch(i)
+        return true
     }
 
     /** “Mark paid” on a reminder for a planned payment. */

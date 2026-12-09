@@ -77,10 +77,11 @@ private fun LockLogo() {
  * Calls [onPin] with all four digits and clears itself after a wrong one.
  */
 @Composable
-fun PinPad(title: String, sub: String?, error: String?, fingerprint: (() -> Unit)?, onPin: (String) -> Boolean) {
+fun PinPad(title: String, sub: String?, error: String?, fingerprint: (() -> Unit)?, errorTick: Int = 0, onPin: (String) -> Boolean) {
     val p = P
     var pin by remember { mutableStateOf("") }
-    var shownError by remember(error) { mutableStateOf(error) }
+    // Keyed on a counter too: the same "Wrong PIN" again must show again.
+    var shownError by remember(error, errorTick) { mutableStateOf(error) }
     Column(Modifier.fillMaxWidth().widthIn(max = 380.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         if (sub != null) { Gap(4.dp); Text(sub, color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center) }
@@ -123,6 +124,8 @@ fun LockScreen(vm: WalletViewModel) {
     val act = LocalContext.current as? MainActivity
     val bio = lock.useBio && act?.canUseBiometric() == true
     var error by remember { mutableStateOf<String?>(null) }
+    var tries by remember { mutableStateOf(0) }
+    var noScreenLock by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(android.os.SystemClock.elapsedRealtime()) }
     LaunchedEffect(Unit) { if (bio) act?.promptBiometric() }
     LaunchedEffect(lock.waitUntil) { while (android.os.SystemClock.elapsedRealtime() < lock.waitUntil) { now = android.os.SystemClock.elapsedRealtime(); delay(500) }; now = android.os.SystemClock.elapsedRealtime() }
@@ -133,13 +136,17 @@ fun LockScreen(vm: WalletViewModel) {
         Gap(16.dp)
         PinPad(tr("Enter your PIN"), if (bio) tr("Or use your fingerprint") else null,
             if (waitSec > 0) tr("Too many tries. Wait %1\$s s.", waitSec) else error,
-            if (bio) ({ act?.promptBiometric() }) else null) { pin ->
+            if (bio) ({ act?.promptBiometric() }) else null, tries) { pin ->
             val ok = lock.tryPin(pin)
+            if (!ok) tries++
             if (!ok) error = if (lock.waitUntil > android.os.SystemClock.elapsedRealtime()) tr("Too many tries. Wait %1\$s s.", lock.waitSeconds) else tr("Wrong PIN")
             ok
         }
         Spacer(Modifier.weight(1f))
-        TextButtonSmall(tr("Forgot PIN?"), p.muted) { act?.forgotPin() }
+        if (noScreenLock) EvenText(tr("Your phone has no screen lock, so the PIN can't be reset. Set up a screen lock in Android's settings, then tap here again."),
+            color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp).clip(RoundedCornerShape(14.dp)).background(p.surface).padding(12.dp))
+        TextButtonSmall(tr("Forgot PIN?"), p.muted) { if (act?.forgotPin() == false) noScreenLock = true }
     }
 }
 
@@ -149,13 +156,14 @@ fun PinSetupDialog(onDone: (String?) -> Unit) {
     val p = P
     var first by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var tries by remember { mutableStateOf(0) }
     Dialog(onDismissRequest = { onDone(null) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(p.bg).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth()) { TextButtonSmall(tr("Cancel"), p.muted) { onDone(null) } }
             Spacer(Modifier.weight(0.5f))
-            if (first == null) PinPad(tr("Choose a 4-digit PIN"), tr("You'll use it when your fingerprint doesn't work."), error, null) { pin -> first = pin; error = null; true }
-            else PinPad(tr("Type it once more"), null, error, null) { pin ->
-                if (pin == first) { onDone(pin); true } else { first = null; error = tr("The PINs didn't match. Start again."); false }
+            if (first == null) PinPad(tr("Choose a 4-digit PIN"), tr("You'll use it when your fingerprint doesn't work."), error, null, tries) { pin -> first = pin; error = null; true }
+            else PinPad(tr("Type it once more"), null, error, null, tries) { pin ->
+                if (pin == first) { onDone(pin); true } else { first = null; tries++; error = tr("The PINs didn't match. Start again."); false }
             }
             Spacer(Modifier.weight(1f))
         }
@@ -168,12 +176,14 @@ fun PinCheckDialog(vm: WalletViewModel, onDone: (Boolean) -> Unit) {
     val p = P
     val lock = vm.lock
     var error by remember { mutableStateOf<String?>(null) }
+    var tries by remember { mutableStateOf(0) }
     Dialog(onDismissRequest = { onDone(false) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(p.bg).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth()) { TextButtonSmall(tr("Cancel"), p.muted) { onDone(false) } }
             Spacer(Modifier.weight(0.5f))
-            PinPad(tr("Enter your PIN"), tr("To change the app lock"), error, null) { pin ->
+            PinPad(tr("Enter your PIN"), tr("To change the app lock"), error, null, tries) { pin ->
                 val ok = lock.checkPin(pin)
+                if (!ok) tries++
                 if (ok) onDone(true)
                 else error = if (lock.waitUntil > android.os.SystemClock.elapsedRealtime()) tr("Too many tries. Wait %1\$s s.", lock.waitSeconds) else tr("Wrong PIN")
                 ok

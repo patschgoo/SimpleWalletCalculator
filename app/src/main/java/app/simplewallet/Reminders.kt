@@ -109,7 +109,7 @@ object PaymentReminders {
         return when {
             it.income && days == 0 -> tr("Coming in today: %1\$s %2\$s", it.title, amt)
             it.income && days == 1 -> tr("Coming in tomorrow: %1\$s %2\$s", it.title, amt)
-            it.income -> tr("Coming in in %1\$s days: %2\$s %3\$s", days, it.title, amt)
+            it.income -> tr("Income in %1\$s days: %2\$s %3\$s", days, it.title, amt)
             days == 0 -> tr("Today: %1\$s %2\$s", it.title, amt)
             days == 1 -> tr("Tomorrow: %1\$s %2\$s", it.title, amt)
             else -> tr("In %1\$s days: %2\$s %3\$s", days, it.title, amt)

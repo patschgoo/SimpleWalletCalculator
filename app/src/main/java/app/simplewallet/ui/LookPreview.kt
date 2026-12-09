@@ -79,7 +79,8 @@ fun <T> LookPreviewDialog(title: String, options: List<Pair<T, String>>, selecte
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text(tr("Close")) } }
+        confirmButton = { TextButtonSmall(tr("Close"), P.acc, onClose) },
+        containerColor = P.surface
     )
 }
 
@@ -212,7 +213,7 @@ fun ColumnScope.DrawCalcTravel(on: Boolean) {
         }
         Ln(0.8f, 4.dp); Ln(0.6f, 4.dp)
         Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(5.dp)).background(p.surface2))
-        if (on) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(TRAVEL.copy(alpha = 0.14f)).padding(2.dp), contentAlignment = Alignment.Center) { Tiny("🧮", TRAVEL, size = 9) }
+        if (on) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(TRAVEL.copy(alpha = 0.14f)).padding(2.dp), contentAlignment = Alignment.Center) { LineIcon("calc", TRAVEL, 9.dp) }
     }
     Tile(Modifier.fillMaxWidth()) { Ln(0.7f); Ln(0.4f, 4.dp) }
 }
@@ -222,7 +223,7 @@ fun ColumnScope.DrawCalcHome(on: Boolean) {
     val p = P
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Ln(0.6f, 4.dp); Ln(0.9f, 8.dp, p.text) }
-        if (on) Box(Modifier.clip(RoundedCornerShape(99.dp)).background(p.surface2).padding(horizontal = 3.dp, vertical = 1.dp)) { Tiny("🧮", size = 9) }
+        if (on) Box(Modifier.clip(RoundedCornerShape(99.dp)).background(p.surface2).padding(horizontal = 3.dp, vertical = 1.dp)) { LineIcon("calc", P.text, 9.dp) }
     }
     Tile(Modifier.fillMaxWidth()) { Ln(0.5f, 4.dp); Ln(0.8f, 8.dp, p.text) }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { Tile(Modifier.weight(1f)); Tile(Modifier.weight(1f)) }
@@ -255,8 +256,9 @@ fun AccentPicker(hue0: Float, bright0: Float, onUse: (Float, Float) -> Unit, onC
                 EvenText(tr("Light and dark mode each get a matching shade."), color = p.muted, fontSize = 12.sp)
             }
         },
-        confirmButton = { TextButton(onClick = { onUse(hue, bright); onClose() }) { Text(tr("Use this colour")) } },
-        dismissButton = { TextButton(onClick = onClose) { Text(tr("Cancel")) } }
+        confirmButton = { TextButtonSmall(tr("Use this colour"), P.acc) { onUse(hue, bright); onClose() } },
+        dismissButton = { TextButtonSmall(tr("Cancel"), P.muted, onClose) },
+        containerColor = P.surface
     )
 }
 

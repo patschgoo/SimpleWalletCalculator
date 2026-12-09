@@ -129,7 +129,8 @@ fun CurrencyListDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { EvenText(if (multi) tr("Done") else tr("Cancel")) } }
+        confirmButton = { TextButtonSmall(if (multi) tr("Done") else tr("Cancel"), if (multi) P.acc else P.muted, onClose) },
+        containerColor = P.surface
     )
 }
 
@@ -163,8 +164,9 @@ fun RateDialog(vm: WalletViewModel, code: String, onDone: (Double?) -> Unit) {
                 ToggleRow(tr("Keep my rate"), tr("Live rates won't replace it"), pin, { pin = !pin })
             }
         },
-        confirmButton = { TextButton(onClick = { rate?.let { r -> vm.remember { app.simplewallet.core.Ops.setRate(it, code, r, vm.nowText(), pin) }; onDone(r) } }, enabled = rate != null) { EvenText(tr("Save")) } },
-        dismissButton = { TextButton(onClick = { onDone(null) }) { EvenText(tr("Cancel")) } }
+        confirmButton = { TextButtonSmall(tr("Save"), if (rate != null) P.acc else P.muted) { rate?.let { r -> vm.remember { app.simplewallet.core.Ops.setRate(it, code, r, vm.nowText(), pin) }; onDone(r) } } },
+        dismissButton = { TextButtonSmall(tr("Cancel"), P.muted) { onDone(null) } },
+        containerColor = P.surface
     )
 }
 
@@ -277,6 +279,7 @@ fun PickedListDialog(title: String, codes: List<String>, checked: Set<String>, o
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { EvenText(tr("Close")) } }
+        confirmButton = { TextButtonSmall(tr("Close"), P.acc, onClose) },
+        containerColor = P.surface
     )
 }

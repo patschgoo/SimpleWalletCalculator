@@ -97,7 +97,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         val col = p.accountColor(d, a.id)
                         Chip(a.icon, col.copy(alpha = if (p.dark) 0.2f else 0.14f), col, 26.dp, 15.dp, 8.dp)
                         Text(a.name, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text("${pcts[i]} %", style = num(13.sp, FontWeight.SemiBold, p.text))
+                        Text(pct(pcts[i]), style = num(13.sp, FontWeight.SemiBold, p.text))
                     }
                 }
                 Gap(10.dp)
@@ -185,8 +185,9 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Text(androidx.compose.ui.text.buildAnnotatedString {
                         pushStyle(androidx.compose.ui.text.SpanStyle(color = p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
                         append(fmt.small(l.recurringPerMonth)); pop()
-                        append(tr(" a month · subscriptions, rent"))
+                        append(tr(" a month"))
                     }, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    EvenText(tr("Subscriptions, rent, paychecks"), color = p.muted, fontSize = 13.sp)
                 }
                 LineIcon("chevron", p.muted, 16.dp)
             }
@@ -282,7 +283,7 @@ fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
     l.curOf(a)?.let { return tr("≈ %1\$s · in %2\$s", fmt.big(l.balance(id)), it) + lock }
     if (debt < 0) return tr("%1\$s on it · %2\$s on the card%3\$s", fmt.big(l.balance(id)), fmt.big(-debt), lock)
     return when {
-        a.kind == AccountKind.CARD -> tr("Credit card · paid from %1\$s", l.account(a.payFromId)?.name ?: "–") + if (a.payDay > 0) tr(" on the %1\$s.", a.payDay) else ""
+        a.kind == AccountKind.CARD -> tr("Credit card · paid from %1\$s", l.account(a.payFromId)?.name ?: "–") + if (a.payDay > 0) tr(" on the %1\$s", dayOrd(a.payDay)) else ""
         a.kind == AccountKind.DEPOT -> tr("%1\$s cash · %2\$s in stocks%3\$s", fmt.big(l.cashBalance(id)), fmt.big(l.stocksValue(a)), lock)
         a.kind == AccountKind.CASH -> tr("In your wallet")
         a.savings == SavingsMode.WHOLE -> tr("Savings account%1\$s", lock)
@@ -294,7 +295,7 @@ fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
 @Composable
 private fun HiddenToggle(n: Int, ui: Ui) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        TextButtonSmall(if (ui.showHidden) tr("Hide %1\$s hidden again", n) else tr("%1\$s hidden · Show", n), color = P.muted) { ui.showHidden = !ui.showHidden }
+        TextButtonSmall(if (ui.showHidden) tr("Hide the %1\$s again", n) else tr("%1\$s hidden · Show", n), color = P.muted) { ui.showHidden = !ui.showHidden }
     }
 }
 
@@ -379,11 +380,7 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
     }
     // Only the top row switches travel mode, so a tap near the trip budget field can't turn it off.
     Card {
-        Row(Modifier.clip(RoundedCornerShape(14.dp)).tap {
-            val spent = l.tripSpent
-            val (next, used) = Ops.setTravel(vm.data, !on, vm.today)
-            vm.update(if (!on) tr("Travel mode on · your savings count as spendable") else tr("Travel mode off · trip spending %1\$s", Money.format(spent)) + (if (used > 0) tr(" · used %1\$s of savings", Money.format(used)) else tr(" · savings locked again"))) { next }
-        }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.clip(RoundedCornerShape(14.dp)).tap { askEndTrip(vm, Fmt(vm.data.settings)) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip("plane", if (on) TRAVEL.copy(alpha = 0.18f) else p.surface2, if (on) TRAVEL else p.muted)
             Column(Modifier.weight(1f)) {
                 EvenText(tr("Travel mode"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -463,7 +460,11 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
                     })
             }
             typeRate?.let { rc -> RateDialog(vm, rc) { r -> typeRate = null; if (r != null) applyTrip(rc) } }
-            if (s.calcTravel) SoftButton("🧮 " + tr("Currency calculator"), Modifier.fillMaxWidth().padding(top = 12.dp), bg = TRAVEL.copy(alpha = 0.14f), fg = TRAVEL) { ui.page = Page.CALC }
+            if (s.calcTravel) Row(Modifier.fillMaxWidth().padding(top = 12.dp).height(48.dp).clip(RoundedCornerShape(12.dp)).background(TRAVEL.copy(alpha = 0.14f)).tap { ui.page = Page.CALC },
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                LineIcon("calc", TRAVEL, 18.dp)
+                Text(tr("Currency calculator"), color = TRAVEL, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
         }
     }
 }
@@ -507,5 +508,17 @@ private fun NoRateDialog(cur: String, budget: String?, onClose: () -> Unit, onLa
 internal fun DialogChoice(label: String, modifier: Modifier, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(bg).tap(onClick).padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
         Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 15.sp)
+    }
+}
+
+/** Ending a trip asks first (like starting one), with what the trip used. */
+internal fun askEndTrip(vm: WalletViewModel, fmt: Fmt) {
+    val spent = Ledger(vm.data, vm.today).tripSpent
+    val used = Ops.setTravel(vm.data, false, vm.today).second
+    vm.ask(tr("End trip?"),
+        tr("Trip so far %1\$s", fmt.plain(spent)) + (if (used > 0) tr(" · %1\$s of it from savings", fmt.plain(used)) else "") + ". " + tr("Savings are locked again afterwards."),
+        tr("End trip")) {
+        val (next, u) = Ops.setTravel(vm.data, false, vm.today)
+        vm.update(tr("Travel mode off · trip spending %1\$s", fmt.plain(spent)) + (if (u > 0) tr(" · used %1\$s of savings", fmt.plain(u)) else tr(" · savings locked again"))) { next }
     }
 }

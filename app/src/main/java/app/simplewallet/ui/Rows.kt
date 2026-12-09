@@ -136,6 +136,7 @@ fun sysTitle(title: String): String {
             ?: before(" paid back part")?.let { tr("%1\$s paid back part", it) }
             ?: before(" paid back")?.let { tr("%1\$s paid back", it) }
             ?: before(" paid off")?.let { tr("%1\$s paid off", it) }
+            ?: before(" (part)")?.let { tr("%1\$s (part)", it) }
             ?: title
     }
 }

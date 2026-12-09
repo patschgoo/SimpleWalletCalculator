@@ -106,7 +106,10 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val cf = Currency.of(calcFromOf(s)).symbol
                     val ct = Currency.of(calcToOf(s)).symbol
                     Box(Modifier.touch48().clip(RoundedCornerShape(99.dp)).background(p.surface2).tap { ui.page = Page.CALC }.semanticsLabel(tr("Currency calculator")).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        Text("🧮 $cf → $ct", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            LineIcon("calc", p.text, 16.dp)
+                            Text("$cf → $ct", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
                     }
                 }
                 IconButtonBox(if (s.hideAmounts) "eyeOff" else "eye", tr("Hide or show amounts"), tint = p.muted) {
@@ -199,7 +202,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                 }
                 if (hiddenTx > 0) {
-                    TextButtonSmall(if (ui.showHidden) tr("Hide %1\$s hidden again", hiddenTx) else tr("%1\$s hidden · Show", hiddenTx), color = p.muted) { ui.showHidden = !ui.showHidden }
+                    TextButtonSmall(if (ui.showHidden) tr("Hide the %1\$s again", hiddenTx) else tr("%1\$s hidden · Show", hiddenTx), color = p.muted) { ui.showHidden = !ui.showHidden }
                 }
             }
         }
@@ -230,8 +233,12 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         Gap(12.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (w.canPutAside > 0 && acct != null) {
-                SoftButton(tr("Put %1\$s aside", fmt.plain(w.canPutAside)), Modifier.weight(2f), bg = p.posSoft, fg = p.pos) {
+                // Equal buttons; the amount sits small under "Put aside".
+                Column(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(p.posSoft).tap {
                     vm.update(tr("%1\$s put aside in %2\$s", fmt.plain(w.canPutAside), acct.name)) { d -> Ops.applyWrapUp(d, w, vm.today) }
+                }.padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text(tr("Put aside"), color = p.pos, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(fmt.plain(w.canPutAside), color = p.pos, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
             SoftButton(if (w.canPutAside > 0) tr("Not now") else tr("Got it"), Modifier.weight(1f)) {
@@ -280,7 +287,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     if (hasTrip) {
         val tc = app.simplewallet.core.Currency.of(l.tripCur ?: vm.data.settings.currency)
         Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("✈ " + tr("Trip") + " " + tc.symbol, !showMonth) { showMonth = false }
+            Pill(tr("Trip") + " " + tc.symbol, !showMonth, icon = "plane") { showMonth = false }
             Pill(tr("Month") + " " + Money.currency.symbol, showMonth) { showMonth = true }
         }
     }
@@ -288,11 +295,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EvenText(if (trip) (if (over) tr("Over trip budget") else tr("Left of trip budget")) else if (travel) tr("Travel mode") else if (over) tr("Over budget in %1\$s", monthName(month)) else tr("Left to spend in %1\$s", monthName(month)),
                 color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            if (travel) Box(Modifier.touch48().heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap {
-                val spent = Ledger(vm.data, today).tripSpent
-                val (next, used) = Ops.setTravel(vm.data, false, today)
-                vm.update(tr("Travel mode off · trip spending %1\$s", fmt.plain(spent)) + (if (used > 0) tr(" · used %1\$s of savings", fmt.plain(used)) else tr(" · savings locked again"))) { next }
-            }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+            if (travel) Box(Modifier.touch48().heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap { askEndTrip(vm, fmt) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                 EvenText(tr("Turn off"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             } else IconButtonBox("pencil", tr("Change the limit"), bg = p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
         }
@@ -467,16 +470,18 @@ private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Recurring payments"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // The monthly total sits in the line under the title, so the title never has to wrap.
-                val counts = recs.count { !it.income }.let { n -> recs.count { it.income }.let { i -> listOfNotNull(if (n > 0) (if (n == 1) tr("1 payment") else tr("%1\$s payments", n)) else null, if (i > 0) tr("%1\$s income", i) else null).joinToString(" · ") } }
+                val counts = recs.count { !it.income }.let { n -> recs.count { it.income }.let { i -> listOfNotNull(if (n > 0) (if (n == 1) tr("1 payment") else tr("%1\$s payments", n)) else null, if (i > 0) (if (i == 1) tr("1 income") else tr("%1\$s income", i)) else null).joinToString(" · ") } }
+                // Monthly total on one line, the counts on the next, so neither gets cut.
                 Text(
                     if (recs.isEmpty()) androidx.compose.ui.text.AnnotatedString(tr("Subscriptions, rent, insurance"))
                     else androidx.compose.ui.text.buildAnnotatedString {
                         pushStyle(androidx.compose.ui.text.SpanStyle(color = p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
                         append(fmt.small(l.recurringPerMonth)); pop()
-                        append(tr(" a month · %1\$s", counts))
+                        append(tr(" a month"))
                     },
                     color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
+                if (recs.isNotEmpty() && counts.isNotEmpty()) Text(counts, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             LineIcon("chevron", p.muted, 16.dp)
         }

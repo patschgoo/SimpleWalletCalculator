@@ -298,10 +298,12 @@ fun WalletApp(vm: WalletViewModel) {
                 vm.confirm?.let { q ->
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { vm.confirm = null },
-                        title = { androidx.compose.material3.Text(q.title) },
-                        text = q.body?.let { b -> { androidx.compose.material3.Text(b) } },
-                        confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.confirm = null; q.action() }) { androidx.compose.material3.Text(q.yes, color = pal.warn) } },
-                        dismissButton = { androidx.compose.material3.TextButton(onClick = { vm.confirm = null }) { androidx.compose.material3.Text(tr("Cancel")) } }
+                        title = { EvenText(q.title) },
+                        text = q.body?.let { b -> { EvenText(b, color = pal.muted, fontSize = 14.sp) } },
+                        // One dialog style everywhere: grey Cancel; orange only for deleting or removing, else the accent.
+                        confirmButton = { TextButtonSmall(q.yes, if (isDanger(q.yes)) pal.warn else pal.acc) { vm.confirm = null; q.action() } },
+                        dismissButton = { TextButtonSmall(tr("Cancel"), pal.muted) { vm.confirm = null } },
+                        containerColor = pal.surface
                     )
                 }
             }
@@ -387,3 +389,9 @@ private fun ToastBar(vm: WalletViewModel, top: Boolean) {
         }
     }
 }
+
+/** Words of a destructive "yes" (shown in the warning colour). */
+internal fun isDanger(yes: String): Boolean = yes.lowercase().split(' ', '?', '.', '…').any { it in DANGER_WORDS }
+
+/** Confirm words that remove or end something, in both languages: these get the warning colour. */
+private val DANGER_WORDS = setOf("delete", "remove", "forget", "end", "archive", "discard", "löschen", "entfernen", "vergessen", "beenden", "archivieren", "verwerfen")
