@@ -322,7 +322,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // Amounts of an account kept in another currency are shown in it.
         fun own(x: Long): String = code?.let { fmt.inCur(x, it) } ?: fmt.big(x)
         val balText = fmt.acctShown(l, a)
-        Text(balText, style = num(fitSize(balText, 40.sp, 11), androidx.compose.ui.text.font.FontWeight.Medium, if (bal < 0) p.minus else p.text), maxLines = 1, softWrap = false)
+        FitLine(balText, num(fitSize(balText, 40.sp, 11), androidx.compose.ui.text.font.FontWeight.Medium, if (bal < 0) p.minus else p.text))
         fmt.acctReal(l, a)?.let { EvenText(tr("Holds %1\$s", it), color = p.muted, fontSize = 14.sp) }
         // Everything booked in or out of this account, on its own page.
         if (d.txs.any { it.accountId == a.id || it.toAccountId == a.id }) TextButtonSmall(tr("See entries")) { ui.showEntries(EntryFilter(a.name, accountId = a.id)) }

@@ -130,7 +130,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 IconButtonBox("pencil", tr("Change the limit"), bg = if (over) Color.Transparent else p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
             }
             val big = fmt.small(if (over) -st.leftCents else st.leftCents)
-            Text(big, style = num(fitSize(big, 40.sp, 10), FontWeight.SemiBold, if (over) p.over else p.text), maxLines = 1, softWrap = false)
+            FitLine(big, num(fitSize(big, 40.sp, 10), FontWeight.SemiBold, if (over) p.over else p.text))
             Gap(14.dp)
             if (over) Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).border(2.dp, p.over, CircleShape))
             else ProgressBar(drain, p.acc, p.track, height = 12.dp)
@@ -162,8 +162,8 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 @Composable
 internal fun Stat(label: String, value: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.TextUnit = 18.sp) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, color = P.muted, fontSize = 12.sp)
-        Text(value, style = num(size, FontWeight.SemiBold, color), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        WholeWordText(label, color = P.muted, fontSize = 12.sp)
+        FitLine(value, num(size, FontWeight.SemiBold, color))
     }
 }
 

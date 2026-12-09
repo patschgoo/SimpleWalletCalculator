@@ -384,7 +384,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         val symColor = if (canPick && (foreignCur != null || f.pickCurrency)) p.acc else p.muted
         val symText = cur.symbol + if (canPick) (if (f.pickCurrency) " ▴" else " ▾") else ""
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(shownAmount, style = num(bigSize, FontWeight.SemiBold, if (f.kind == TxKind.IN) p.moneyIn else p.text), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+            FitLine(shownAmount, num(bigSize, FontWeight.SemiBold, if (f.kind == TxKind.IN) p.moneyIn else p.text), Modifier.alignByBaseline())
             // Always after the amount (also for $ or ¥), so the tappable sign stays in one place.
             Text(symText, style = num((bigSize.value / 2).sp, FontWeight.Medium, symColor), modifier = Modifier.alignByBaseline().then(symMod))
         }
@@ -487,7 +487,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                         else -> tr("Bank charged")
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(bankLabel, color = p.muted, fontSize = 13.sp, maxLines = 2, modifier = Modifier.widthIn(max = 120.dp))
+                        WholeWordText(bankLabel, color = p.muted, fontSize = 13.sp, maxLines = 2, modifier = Modifier.widthIn(max = 120.dp))
                         InputField(f.bank, { v -> f.bank = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("optional"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface)
                         Text(main.symbol, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     }
@@ -524,7 +524,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Arrived in %1\$s", toName), color = p.muted, fontSize = 13.sp, maxLines = 2, modifier = Modifier.widthIn(max = 120.dp))
+                WholeWordText(tr("Arrived in %1\$s", toName), color = p.muted, fontSize = 13.sp, maxLines = 2, modifier = Modifier.widthIn(max = 120.dp))
                 InputField(f.arrived, { v -> f.arrived = v.filter { it.isDigit() || it == ',' || it == '.' } }, est?.let { Money.toInput(it) } ?: tr("optional"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface)
                 Text(arrCur.symbol, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
@@ -974,7 +974,7 @@ private fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: 
                                     .clip(RoundedCornerShape(14.dp)).background(col.copy(alpha = if (p.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) {
                                     LineIcon(c.icon, col, 22.dp)
                                 }
-                                Text(c.name, color = if (on) p.text else p.muted, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                WholeWordText(c.name, color = if (on) p.text else p.muted, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, textAlign = TextAlign.Center)
                             }
                         }
                         repeat(4 - rowCats.size) { Box(Modifier.weight(1f)) }

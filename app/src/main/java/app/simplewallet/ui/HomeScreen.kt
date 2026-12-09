@@ -95,7 +95,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (s.homeShows != HomeShows.ACCOUNTS) {
                         EvenText(tr("Total balance"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        fmt.big(l.total).let { t -> Text(t, style = num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text), maxLines = 1, softWrap = false) }
+                        fmt.big(l.total).let { t -> FitLine(t, num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text)) }
                         if (fmt.showing) Text("= " + fmt.main(l.total), color = p.muted, fontSize = 13.sp, maxLines = 1)
                     } else {
                         Text(monthName(YearMonth.from(today)), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
@@ -139,7 +139,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Gap(10.dp)
                             Text(a.name, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val amt = fmt.acctShown(l, a)
-                            Text(amt, style = num(fitSize(amt, 18.sp, 10), FontWeight.SemiBold, if (bal < 0) p.minus else p.text), maxLines = 1, softWrap = false)
+                            FitLine(amt, num(fitSize(amt, 18.sp, 10), FontWeight.SemiBold, if (bal < 0) p.minus else p.text))
                             fmt.acctReal(l, a)?.let { Text(it, color = p.muted, fontSize = 12.sp, maxLines = 1, softWrap = false) }
                         }
                     }
@@ -331,7 +331,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val second = if (pace.daysLeft == 1) tr("Last day") to tr("of the month") else tr("%1\$s days", pace.daysLeft) to tr("left in the month")
             listOf(first, second).forEach { (v, t) ->
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text(v, style = num(16.sp, FontWeight.SemiBold, p.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    FitLine(v, num(16.sp, FontWeight.SemiBold, p.text))
                     Text(t, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -412,7 +412,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         Text(short(r.date).replaceFirstChar { it.uppercase() }, color = ink.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Gap(18.dp)
                         Text(r.name, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(r.amount, style = num(fitSize(r.amount, 18.sp, 10), FontWeight.Bold, if (tile != null) ink else r.tone), maxLines = 1, softWrap = false)
+                        FitLine(r.amount, num(fitSize(r.amount, 18.sp, 10), FontWeight.Bold, if (tile != null) ink else r.tone))
                     }
                 }
             }
