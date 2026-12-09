@@ -91,7 +91,6 @@ internal class Form {
     var acct by mutableStateOf("k1")
     var to by mutableStateOf("k2")
     var date by mutableStateOf(LocalDate.now())
-    var moreCats by mutableStateOf(false)
     var limitMode by mutableStateOf(LimitMode.SPEND)
     /** Part of received money that goes to savings, typed like an amount. */
     var save by mutableStateOf("")
@@ -195,8 +194,8 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (e == null) return@LaunchedEffect
         vm.refreshDay()
         val def = d.settings.defaultAccountId
-        f.amount = ""; f.note = ""; f.refund = false; f.catTouched = false; f.guess = null; f.moreCats = false; f.date = vm.today
-        f.cat = d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
+        f.amount = ""; f.note = ""; f.refund = false; f.catTouched = false; f.guess = null; f.date = vm.today
+        f.cat = d.categories.firstOrNull { it.id == "other" && !it.isIncome }?.id ?: d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def && !it.archived }?.id ?: def
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
@@ -222,7 +221,6 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (t.kind == TxKind.IN && t.categoryId != null && d.categories.any { it.id == t.categoryId && !it.isIncome }) f.refund = true
                 if (t.kind == TxKind.OUT || f.refund) {
                     f.cat = t.categoryId ?: "other"; f.catTouched = true
-                    f.moreCats = d.categories.filter { !it.isIncome }.indexOfFirst { it.id == f.cat } >= 7
                 }
             }
             is Entry.SetBalance -> { f.acct = e.accountId; f.kind = TxKind.ADJ }
@@ -534,34 +532,56 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         if (f.refund) EvenText(tr("A refund goes back to its category and lowers what you spent."), color = p.muted, fontSize = 12.sp)
     }
 
-    // ---- category grid (spending and refunds) ----
-    if (isNewOrEdit && (f.kind == TxKind.OUT || (f.kind == TxKind.IN && f.refund))) {
-        val shown = if (f.moreCats) validCats else validCats.take(7)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            (shown.map { it.id } + if (!f.moreCats) listOf("__more") else emptyList()).chunked(4).forEach { rowIds ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    rowIds.forEach { id ->
-                        val c = validCats.firstOrNull { it.id == id }
-                        val on = c != null && f.cat == c.id
-                        val col = if (c != null) p.cat(c.color) else p.muted
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                                .tap { if (c == null) f.moreCats = true else { f.cat = c.id; f.catTouched = true; f.guess = null } }
-                                .padding(vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Box(Modifier.size(46.dp).then(if (on) Modifier.border(2.dp, col, RoundedCornerShape(16.dp)) else Modifier).padding(3.dp)
-                                .clip(RoundedCornerShape(13.dp)).background(if (c != null) col.copy(alpha = if (p.dark) 0.2f else 0.13f) else p.surface2), contentAlignment = Alignment.Center) {
-                                LineIcon(c?.icon ?: "grid", col, 21.dp)
-                            }
-                            // Up to two lines, and every tile keeps room for two, so all tiles are the same height.
-                            Text(c?.name ?: tr("More"), color = if (on) p.text else p.muted, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                        }
-                    }
-                    repeat(4 - rowIds.size) { Box(Modifier.weight(1f)) }
+    // ---- what for: the name comes first, with the number pad still open ----
+    val catShown = isNewOrEdit && (f.kind == TxKind.OUT || (f.kind == TxKind.IN && f.refund))
+    // Nothing matched (or nothing typed yet): the entry goes to Other until a category is picked.
+    val otherId = validCats.firstOrNull { it.id == "other" }?.id ?: validCats.firstOrNull()?.id ?: "other"
+    if (isNewOrEdit) {
+        InputField(
+            f.note,
+            { v ->
+                f.note = v
+                if (catShown && !f.catTouched) {
+                    val g = if (d.settings.recognise) Recognition.guess(v, d.learned, validCats.map { it.id }.toSet()) else null
+                    f.guess = g
+                    f.cat = g?.categoryId ?: otherId
                 }
+            },
+            if (f.kind == TxKind.LEND) tr("Who? e.g. Hans") else if (f.kind == TxKind.MOVE) tr("Note (optional)") else tr("What for? e.g. Lidl, Amazon"),
+            icon = "pencil"
+        )
+    }
+    // ---- one category, guessed from the name; tap it to pick another ----
+    if (catShown) {
+        val c = validCats.firstOrNull { it.id == f.cat } ?: validCats.firstOrNull { it.id == otherId }
+        var pickOpen by remember { mutableStateOf(false) }
+        if (c != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val col = p.cat(c.color)
+            Row(
+                Modifier.clip(RoundedCornerShape(14.dp)).background(p.surface).tap { pickOpen = true }
+                    .semanticsLabel(tr("Category: %1\$s, tap to change", c.name))
+                    .padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(col.copy(alpha = if (p.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) {
+                    LineIcon(c.icon, col, 18.dp)
+                }
+                Text(c.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 170.dp))
+                Text(tr("Change"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+            val g = f.guess
+            val hint = when {
+                f.catTouched -> null
+                g != null && g.categoryId == f.cat -> if (g.learned) tr("Remembered from last time") else tr("Guessed from the name")
+                f.note.isNotBlank() -> tr("No match · saved as %1\$s", c.name)
+                else -> null
+            }
+            if (hint != null) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (g != null && g.categoryId == f.cat) LineIcon("sparkle", col, 12.dp)
+                EvenText(hint, color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
         }
+        if (pickOpen) CategoryPicker(validCats, f.cat, onPick = { id -> f.cat = id; f.catTouched = true; f.guess = null; pickOpen = false }, onClose = { pickOpen = false })
     }
 
     // ---- "More" row: what sits behind it, and it remembers being open ----
@@ -573,39 +593,16 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             vm.update { it.copy(settings = it.settings.copy(plusMoreOpen = !it.settings.plusMoreOpen)) }
         }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                if (!open) Text(listOfNotNull((if (f.kind == TxKind.IN) tr("To") else tr("From")) + " " + acctName, whenText, foreignCur?.code, f.note.trim().takeIf { it.isNotEmpty() }).joinToString(" · "),
+                if (!open) Text(listOfNotNull((if (f.kind == TxKind.IN) tr("To") else tr("From")) + " " + acctName, whenText, foreignCur?.code).joinToString(" · "),
                     color = p.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                EvenText(if (open) tr("Fewer options") else tr("note, date, account, split…"), color = p.muted, fontSize = 12.sp)
+                EvenText(if (open) tr("Fewer options") else tr("date, account, split…"), color = p.muted, fontSize = 12.sp)
             }
             EvenText(if (open) tr("Less ▴") else tr("More ▾"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 
-    // ---- note ----
+    // ---- date ----
     if (isNewOrEdit && !folded) {
-        InputField(
-            f.note,
-            { v ->
-                f.note = v
-                if (d.settings.recognise && f.kind == TxKind.OUT && !f.catTouched) {
-                    val g = Recognition.guess(v, d.learned, validCats.map { it.id }.toSet())
-                    if (g != null) {
-                        f.cat = g.categoryId; f.guess = g
-                        if (validCats.indexOfFirst { it.id == g.categoryId } >= 7) f.moreCats = true
-                    } else f.guess = null
-                }
-            },
-            if (f.kind == TxKind.LEND) tr("Who? e.g. Hans") else if (f.kind == TxKind.MOVE) tr("Note (optional)") else tr("What for? e.g. Lidl, Amazon"),
-            icon = "pencil"
-        )
-        val g = f.guess
-        if (g != null && f.kind == TxKind.OUT) {
-            val c = validCats.firstOrNull { it.id == g.categoryId }
-            if (c != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
-                LineIcon("sparkle", p.cat(c.color), 14.dp)
-                EvenText((if (g.learned) tr("Remembered from last time: ") else tr("Recognised: ")) + c.name + tr(" · tap another to change"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            }
-        }
         val canLater = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN)
         DateRow(f.date, vm.today, noDate = canLater && f.noDate, onNoDate = if (canLater) ({ f.noDate = true }) else null) { f.date = it; f.noDate = false }
     }
@@ -894,3 +891,43 @@ fun inputDisplay(raw: String): String {
 /** Quick currencies first in the full list: main, the accounts' own, last used, favourites. */
 private fun order0(main: String, acct: List<String>, last: String?, favs: Set<String>): List<String> =
     (listOf(main) + acct + listOfNotNull(last) + favs.sorted()).distinct()
+
+/** Every spending category in one sheet; tap one and it closes. */
+@Composable
+private fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: String, onPick: (String) -> Unit, onClose: () -> Unit) {
+    val p = P
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().tap(onClose), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(p.bg)
+                    .tap { }
+                    .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
+                Text(tr("Category"), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
+                cats.chunked(4).forEach { rowCats ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        rowCats.forEach { c ->
+                            val on = c.id == current
+                            val col = p.cat(c.color)
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).tap { onPick(c.id) }.padding(vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(Modifier.size(50.dp).then(if (on) Modifier.border(2.dp, col, RoundedCornerShape(17.dp)) else Modifier).padding(3.dp)
+                                    .clip(RoundedCornerShape(14.dp)).background(col.copy(alpha = if (p.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) {
+                                    LineIcon(c.icon, col, 22.dp)
+                                }
+                                Text(c.name, color = if (on) p.text else p.muted, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            }
+                        }
+                        repeat(4 - rowCats.size) { Box(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
