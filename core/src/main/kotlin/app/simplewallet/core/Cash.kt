@@ -43,6 +43,12 @@ object Cash {
         return out
     }
 
+    /** Whether Count my cash starts from the last count (on) or from 0 (off). The saved counts stay either way. */
+    fun setKeepCount(d: WalletData, accountId: String, keep: Boolean): WalletData {
+        val a = d.accounts.firstOrNull { it.id == accountId && it.kind == AccountKind.CASH } ?: return d
+        return if (a.cashKeepCount == keep) d else Ops.updateAccount(d, a.copy(cashKeepCount = keep))
+    }
+
     /** The last count of both pockets together. */
     fun counted(a: Account): Cents = total(a.cashSpend) + total(a.cashSaved)
 
