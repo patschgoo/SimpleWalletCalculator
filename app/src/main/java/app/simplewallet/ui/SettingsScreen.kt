@@ -205,6 +205,22 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         var openSecs by remember { mutableStateOf(startOpenSections(vm, ALL_SECTIONS)) }
         fun flip(id: String) { openSecs = if (id in openSecs) openSecs - id else openSecs + id; vm.views.setSet(OPEN_SECTIONS, openSecs) }
 
+        // One switch for everything that goes online for prices: exchange rates and stocks.
+        FoldSection("live" in openSecs, { flip("live") }, "repeat", tr("Live data"), if (s.liveRates) tr("On") else tr("Off")) {
+            val linked = app.simplewallet.core.StockQuotes.linked(d).isNotEmpty()
+            val stockAt = d.accounts.mapNotNull { app.simplewallet.core.StockQuotes.lastUpdate(it) }.maxOrNull()
+            ToggleRow(tr("Go online for rates and prices"),
+                if (s.liveRates) tr("Exchange rates (European Central Bank, via frankfurter.app) and stock search and prices (Yahoo Finance). Only currency codes and stock names or tickers are sent.")
+                else tr("Off: you type rates and stock prices yourself; they're remembered."),
+                s.liveRates, {
+                    set { it.copy(liveRates = !it.liveRates) }
+                    vm.refreshRates(force = true); vm.refreshStocks()
+                    app.simplewallet.StockPrices.schedule(ctx, vm.data.settings.liveRates && app.simplewallet.core.StockQuotes.linked(vm.data).isNotEmpty())
+                })
+            if (s.liveRates) EvenText(listOfNotNull(
+                tr("Rates fetched %1\$s", fetchedText(s.ratesFetched)),
+                if (linked) tr("stock prices every morning, last %1\$s", fetchedText(stockAt)) else null).joinToString(" · "), color = p.muted, fontSize = 12.sp)
+        }
         val othersOn = s.currencies.count { it != s.currency }
         val missingNow = if (s.multiCurrency || d.accounts.any { it.currency != null } || d.recurring.any { it.currency != null }) Ops.missingRates(d) else emptyList()
         FoldSection("cur" in openSecs, { flip("cur") }, "cash", tr("Currency"), listOfNotNull(
@@ -284,17 +300,18 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Segmented(listOf(FxStyle.BOTH to tr("Both amounts"), FxStyle.BADGE to tr("Small badge")), s.fxStyle, { v -> set { it.copy(fxStyle = v) } })
                 Gap(4.dp)
                 EvenText(if (s.fxStyle == FxStyle.BOTH) tr("The amount you paid, with the converted amount small underneath.") else tr("Your main currency amount, with a small currency badge by the title."), color = p.muted, fontSize = 12.sp)
-                Gap(8.dp)
-                ToggleRow(tr("Live rates"),
-                    if (s.liveRates) (s.ratesDate?.let { tr("On: today's rates when you're online (European Central Bank, via frankfurter.app). Last update: %1\$s.", fetchedText(s.ratesFetched)) } ?: tr("On: today's rates when you're online (European Central Bank, via frankfurter.app)."))
-                    else tr("Off: you type each rate yourself once; it's remembered."),
-                    s.liveRates, { set { it.copy(liveRates = !it.liveRates) }; vm.refreshRates(force = true) })
             }
             if (s.multiCurrency || d.accounts.any { it.currency != null } || d.recurring.any { it.currency != null }) {
                 val missing = Ops.missingRates(d)
                 NavRow(tr("Exchange rates"), if (missing.isNotEmpty()) "⚠ ${missing.size}" else "",
                     sub = (if (missing.isNotEmpty()) tr("No rate yet: %1\$s", missing.joinToString(", ")) + "\n" else "") + tr("See, type and keep rates · last fetched %1\$s", fetchedText(s.ratesFetched)),
                     valueColor = p.warn) { ui.page = Page.RATES }
+                Gap(8.dp)
+                EvenText(tr("Ask when my rate is older than"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Gap(6.dp)
+                Segmented(listOf(1 to tr("1 month"), 3 to tr("3 months"), 0 to tr("Never")), s.rateOldMonths, { v -> set { it.copy(rateOldMonths = v) } })
+                Gap(4.dp)
+                EvenText(tr("When you pick a currency on + whose rate is that old, + asks: get today's rate or keep yours."), color = p.muted, fontSize = 12.sp)
             }
             NavRow(tr("Currency calculator"), sub = tr("Check a price in your own money")) { ui.page = Page.CALC }
             QuickSwitch(tr("Button on Travel card"), s.calcTravel, { look = "calcTravel" }) { set { it.copy(calcTravel = !it.calcTravel) } }
@@ -638,7 +655,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 }
 
 private val SETTINGS_ICONS get() = mapOf(
-    tr("Show money owed to you") to "user", tr("Favourite currencies on +") to "cash", tr("Live rates") to "repeat", tr("Update rates now") to "down", tr("Exchange rates") to "repeat", tr("Also for recurring payments") to "repeat", tr("Show account in Recent") to "eye",
+    tr("Show money owed to you") to "user", tr("Favourite currencies on +") to "cash", tr("Go online for rates and prices") to "repeat", tr("Update rates now") to "down", tr("Exchange rates") to "repeat", tr("Also for recurring payments") to "repeat", tr("Show account in Recent") to "eye",
     tr("Monthly budget") to "nav_budget", tr("Monthly savings goal") to "piggy", tr("Categories") to "grid", tr("Accounts") to "bank",
     tr("Recurring & income") to "repeat", tr("Hide amounts") to "eyeOff", tr("+ fits the page you're on") to "plus",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",
@@ -713,7 +730,7 @@ private fun FoldSection(open: Boolean, onToggle: () -> Unit, icon: String, title
 }
 
 /** Every fold section of Settings, for "All open". */
-private val ALL_SECTIONS = setOf("cur", "col", "home", "scr", "add", "lock", "rem", "bak", "abt")
+private val ALL_SECTIONS = setOf("live", "cur", "col", "home", "scr", "add", "lock", "rem", "bak", "abt")
 
 private fun inName(v: InColor): String = when (v) { InColor.PLAIN -> tr("Plain"); InColor.BLUE -> tr("Blue"); InColor.GREEN -> tr("Green") }
 private fun outName(v: OutColor): String = when (v) { OutColor.PLAIN -> tr("Plain"); OutColor.GREY -> tr("Grey"); OutColor.RED -> tr("Red") }

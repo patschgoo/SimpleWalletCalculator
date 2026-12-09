@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -247,7 +249,17 @@ private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents:
 
 // ---------------- stocks ----------------
 
-data class StockForm(val accountId: String, val id: String?, val name: String, val shares: String, val price: String)
+data class StockForm(
+    val accountId: String, val id: String?, val name: String, val shares: String, val price: String,
+    /** Linked listing for search and live prices, e.g. "MSF.DE" on "XETRA". */
+    val symbol: String? = null, val exchange: String? = null,
+    /** Set when "Pull current price" filled the price; cleared as soon as you type your own. */
+    val pulledAt: String? = null,
+    /** The stock as it was when the sheet opened, to tell a typed price from an untouched one. */
+    val orig: Stock? = null
+)
+
+internal fun stockForm(accountId: String, s: Stock) = StockForm(accountId, s.id, s.name, sharesText(s.shares), Money.toInput(s.priceCents), s.symbol, s.exchange, orig = s)
 
 /** Share counts the German way, never as 1.0E-4: 0,0001 · 2,5 · 1.500 */
 internal fun sharesText(x: Double): String {
@@ -273,21 +285,84 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
     val f = ui.stockForm
     Sheet(f != null, onClose = { ui.stockForm = null }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (f == null) return@Sheet
-        SheetHeader(if (f.id == null) tr("Add a stock") else f.name, sub = tr("Update the price whenever you like"), onClose = { ui.stockForm = null })
+        val p = P
+        val live = vm.data.settings.liveRates
+        SheetHeader(if (f.id == null) tr("Add a stock") else f.name,
+            sub = if (live && f.symbol != null) tr("Price updates every morning") else tr("Update the price whenever you like"), onClose = { ui.stockForm = null })
         // Prices are in the depot's own currency (it can differ from the main one, e.g. after switching it).
         val dc = vm.data.accounts.firstOrNull { it.id == f.accountId }?.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency
-        InputField(f.name, { ui.stockForm = f.copy(name = it) }, tr("Name, e.g. Microsoft"), icon = "trend")
-        InputField(f.shares, { v -> ui.stockForm = f.copy(shares = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Shares, e.g. 3 or 0,5"), icon = "grid", numeric = true)
-        InputField(f.price, { v -> ui.stockForm = f.copy(price = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Price per share in %1\$s", dc.symbol), icon = "cash", numeric = true)
+        InputField(f.name, { v -> ui.stockForm = ui.stockForm?.copy(name = v, symbol = if (v.isBlank()) null else ui.stockForm?.symbol) }, tr("Name, e.g. Microsoft"), icon = "trend")
+        // Suggestions while typing (Settings › Live data). Tapping one links the stock; ignoring them keeps your own name.
+        var found by remember { mutableStateOf<List<WalletViewModel.StockFound>?>(null) }
+        val query = f.name.trim()
+        val searching = live && f.symbol == null && query.length >= 2
+        LaunchedEffect(query, searching) {
+            found = null
+            if (!searching) return@LaunchedEffect
+            kotlinx.coroutines.delay(400)
+            vm.searchStocks(query, dc.code) { r -> if (ui.stockForm?.name?.trim() == query) found = r }
+        }
+        val hits = found
+        if (searching && !hits.isNullOrEmpty()) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(vertical = 4.dp)) {
+                hits.forEach { h ->
+                    Row(Modifier.fillMaxWidth().tap {
+                        ui.stockForm = ui.stockForm?.copy(name = h.hit.name, symbol = h.hit.symbol, exchange = h.hit.exchange)
+                        found = null
+                    }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(h.hit.name, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(h.hit.symbol + if (h.hit.exchange.isNotBlank()) " · " + h.hit.exchange else "", color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            h.cents?.let { Text(Money.format(it, c = dc), style = num(14.sp, color = p.text)) }
+                            h.quote?.takeIf { it.currency != dc.code }?.let { q ->
+                                Text(if (app.simplewallet.core.Currency.known(q.currency)) Money.format(Math.round(q.price * 100), c = app.simplewallet.core.Currency.of(q.currency)) else "${rateText(q.price)} ${q.currency}", color = p.muted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+                EvenText(tr("Not listed? Just keep typing your own name."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            }
+        }
+        if (f.symbol != null) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(f.symbol + (f.exchange?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (live) Text(tr("Change"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).tap { ui.stockForm = ui.stockForm?.copy(symbol = null, exchange = null) }.padding(horizontal = 8.dp, vertical = 6.dp))
+        }
+        InputField(f.shares, { v -> ui.stockForm = ui.stockForm?.copy(shares = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Shares, e.g. 3 or 0,5"), icon = "grid", numeric = true)
+        InputField(f.price, { v -> ui.stockForm = ui.stockForm?.copy(price = v.filter { it.isDigit() || it == ',' || it == '.' }, pulledAt = null) }, tr("Price per share in %1\$s", dc.symbol), icon = "cash", numeric = true)
+        if (live) {
+            var pulling by remember { mutableStateOf(false) }
+            // Always overwrites the price, also one you typed yourself.
+            SoftButton(if (pulling) tr("Getting the price…") else "↻  " + tr("Pull current price"), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc) {
+                if (pulling) return@SoftButton
+                if (f.symbol == null && f.name.isBlank()) { vm.showToast(tr("Type the stock's name first")); return@SoftButton }
+                pulling = true
+                vm.pullPrice(f.symbol, f.exchange, f.name, dc.code, always = { pulling = false }) { hit, cents ->
+                    ui.stockForm = ui.stockForm?.let { cur -> cur.copy(price = Money.toInput(cents), symbol = hit.symbol, exchange = hit.exchange.ifBlank { cur.exchange }, pulledAt = vm.nowText(), name = cur.name.ifBlank { hit.name }) }
+                }
+            }
+            f.pulledAt?.let { at ->
+                EvenText(listOfNotNull(f.exchange?.takeIf { it.isNotBlank() }, tr("fetched %1\$s", fetchedText(at))).joinToString(" · "), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+        } else EvenText(tr("Stock search and current prices: Settings › Live data"), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         val shares = parseShares(f.shares)
         val price = Money.parse(f.price)
         val ok = f.name.isNotBlank() && shares != null && shares >= 0 && price != null
         if (ok) EvenText(tr("Worth %1\$s", Money.format(Math.round(shares!! * price!!), c = dc)), color = P.muted, fontSize = 14.sp)
         BigButton(tr("Save"), ok) {
+            val o = f.orig
+            // Pulled now: an online price. Untouched: as before. Otherwise typed by you (the next morning price replaces it).
+            val (at, typed) = when {
+                f.pulledAt != null -> f.pulledAt to false
+                o != null && o.priceCents == price -> o.priceAt to o.priceTyped
+                else -> vm.nowText() to true
+            }
             vm.update(tr("Saved %1\$s", f.name.trim())) { d ->
                 val (id, d1) = if (f.id != null) f.id to d else Ops.newStockId(d)
-                Ops.upsertStock(d1, f.accountId, Stock(id, f.name.trim(), shares!!, price!!))
+                Ops.upsertStock(d1, f.accountId, Stock(id, f.name.trim(), shares!!, price!!, f.symbol, f.exchange?.takeIf { f.symbol != null }, at, typed))
             }
+            app.simplewallet.StockPrices.schedule(vm.getApplication<android.app.Application>(), vm.data.settings.liveRates && app.simplewallet.core.StockQuotes.linked(vm.data).isNotEmpty())
             ui.stockForm = null
         }
         if (f.id != null) SoftButton(tr("Remove stock"), Modifier.fillMaxWidth(), fg = P.warn) {
@@ -390,9 +465,18 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         }
                         Text(fmt.big(l.cashBalance(a.id)), style = num(16.sp, color = p.text))
                     }
+                    val stocksAt = app.simplewallet.core.StockQuotes.lastUpdate(a)
+                    if (vm.data.settings.liveRates && a.stocks.any { it.symbol != null }) {
+                        Divider()
+                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(if (stocksAt?.take(10) == java.time.LocalDate.now().toString()) p.pos else p.muted))
+                            androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                            EvenText(tr("Prices update every morning · last %1\$s", fetchedText(stocksAt)), color = p.muted, fontSize = 13.sp)
+                        }
+                    }
                     a.stocks.forEach { s ->
                         Divider()
-                        Row(Modifier.fillMaxWidth().tap { ui.stockForm = StockForm(a.id, s.id, s.name, sharesText(s.shares), Money.toInput(s.priceCents)) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().tap { ui.stockForm = stockForm(a.id, s) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                 Text(tr("%1\$s shares × %2\$s · tap to update price", sharesText(s.shares), if (fmt.hidden) Money.withSymbol("••••", a.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency) else Money.format(s.priceCents, c = a.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency)), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

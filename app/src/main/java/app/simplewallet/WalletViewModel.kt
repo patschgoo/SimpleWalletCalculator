@@ -164,9 +164,89 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         return null
     }
 
+    // ---------- live stock prices (Settings › Live data) ----------
+
+    /**
+     * Puts today's prices into linked stocks. Uses the morning file when it already has today's prices,
+     * otherwise goes online. [force] always goes online and says how it went.
+     */
+    fun refreshStocks(force: Boolean = false) {
+        if (!data.settings.liveRates) return
+        val syms = app.simplewallet.core.StockQuotes.linked(data)
+        if (syms.isEmpty()) return
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            val cache = withContext(Dispatchers.IO) {
+                val c = StockPrices.readCache(ctx)
+                if (!force && StockPrices.fresh(c) && syms.all { it in c!!.quotes }) c
+                else {
+                    val got = StockPrices.quotes(syms)
+                    if (got.isEmpty()) null else StockPrices.Cache(StockPrices.now(), (c?.quotes ?: emptyMap()) + got).also { StockPrices.writeCache(ctx, it) }
+                }
+            }
+            if (cache == null) { if (force) showToast(tr("Couldn't get prices. Are you online?")); return@launch }
+            val use = cache.quotes.filterKeys { it in syms }
+            val missing = app.simplewallet.core.StockQuotes.missingRates(data, use.values)
+            if (missing.isNotEmpty()) withContext(Dispatchers.IO) { fetchRates(data.settings.currency, missing) }?.let { got ->
+                remember { d -> app.simplewallet.core.Ops.applyFetched(d, got.second, got.first, nowText()) }
+            }
+            remember { d -> app.simplewallet.core.StockQuotes.apply(d, use, cache.at, onlyNewer = !force) }
+            if (force) showToast(tr("Prices updated · %1\$s", app.simplewallet.ui.fetchedText(cache.at)))
+        }
+    }
+
+    /** A search hit with its price in the depot's currency (null when there is no price or rate). */
+    data class StockFound(val hit: app.simplewallet.core.StockHit, val cents: Long?, val quote: app.simplewallet.core.Quote?)
+
+    /** Suggestions while typing a stock name: the best matches with today's price. Null when offline. */
+    fun searchStocks(q: String, depotCur: String, done: (List<StockFound>?) -> Unit) {
+        viewModelScope.launch {
+            val found = withContext(Dispatchers.IO) {
+                val hits = StockPrices.search(q)?.take(5) ?: return@withContext null
+                val quotes = StockPrices.quotes(hits.map { it.symbol })
+                val missing = app.simplewallet.core.StockQuotes.missingRates(data, quotes.values)
+                val rates = if (missing.isNotEmpty()) fetchRates(data.settings.currency, missing) else null
+                Triple(hits, quotes, rates)
+            }
+            if (found == null) { done(null); return@launch }
+            found.third?.let { got -> remember { d -> app.simplewallet.core.Ops.applyFetched(d, got.second, got.first, nowText()) } }
+            done(found.first.map { h -> val qt = found.second[h.symbol]; StockFound(h, qt?.let { app.simplewallet.core.StockQuotes.cents(data, it, depotCur) }, qt) })
+        }
+    }
+
+    /**
+     * "Pull current price": today's price for [symbol], or for the best match of [name] when the stock isn't linked yet.
+     * [done] gets the hit and the price in cents of [depotCur]; nulls with a toast when it didn't work.
+     */
+    fun pullPrice(symbol: String?, exchange: String?, name: String, depotCur: String, always: () -> Unit = {}, done: (app.simplewallet.core.StockHit, Long) -> Unit) {
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                val hit = symbol?.let { app.simplewallet.core.StockHit(it, name, exchange ?: "", "") }
+                    ?: (StockPrices.search(name) ?: return@withContext "offline").firstOrNull() ?: return@withContext "none"
+                val q = StockPrices.quote(hit.symbol) ?: return@withContext "offline"
+                val missing = app.simplewallet.core.StockQuotes.missingRates(data, listOf(q))
+                hit to (q to (if (missing.isNotEmpty()) fetchRates(data.settings.currency, missing) else null))
+            }
+            always()
+            when (r) {
+                "offline" -> showToast(tr("Couldn't get a price. Are you online?"))
+                "none" -> showToast(tr("No stock found for “%1\$s”", name.trim()))
+                is Pair<*, *> -> {
+                    @Suppress("UNCHECKED_CAST") val hit = r.first as app.simplewallet.core.StockHit
+                    @Suppress("UNCHECKED_CAST") val pair = r.second as Pair<app.simplewallet.core.Quote, Pair<String, Map<String, Double>>?>
+                    val q = pair.first; val got = pair.second
+                    got?.let { g -> remember { d -> app.simplewallet.core.Ops.applyFetched(d, g.second, g.first, nowText()) } }
+                    val cents = app.simplewallet.core.StockQuotes.cents(data, q, depotCur)
+                    if (cents == null) showToast(tr("Price is in %1\$s, but there's no rate for it yet", q.currency)) else done(hit, cents)
+                }
+            }
+        }
+    }
+
     /** Called on start and whenever the app comes back: books due recurring payments. */
     fun refreshDay() {
         refreshRates()
+        refreshStocks()
         today = LocalDate.now()
         // A broken entry must never stop the app from opening.
         val booked = try { Ops.processCards(Ops.processRecurring(data, today), today) } catch (e: Exception) { data }

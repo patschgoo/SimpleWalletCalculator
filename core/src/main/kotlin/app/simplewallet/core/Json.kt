@@ -20,6 +20,7 @@ object WalletJson {
                 .put("cashSpend", Cash.toJson(a.cashSpend)).put("cashSaved", Cash.toJson(a.cashSaved)).putOpt("countedOn", a.cashCountedOn?.toString()).put("keepCount", a.cashKeepCount).putOpt("cur", a.currency).put("fee", if (a.feePercent.isFinite()) a.feePercent else 0.0)
                 .put("stocks", JSONArray(a.stocks.map { s ->
                     JSONObject().put("id", s.id).put("name", s.name).put("shares", if (s.shares.isFinite()) s.shares else 0.0).put("price", s.priceCents)
+                        .putOpt("sym", s.symbol).putOpt("exch", s.exchange).putOpt("priceAt", s.priceAt).put("typed", s.priceTyped)
                 }))
         }))
         o.put("categories", JSONArray(d.categories.map { c ->
@@ -70,7 +71,7 @@ object WalletJson {
             .put("rates", JSONObject().also { o -> s.rates.forEach { (k, v) -> if (v > 0 && v.isFinite()) o.put(k, v) } }).put("lastForeign", s.lastForeign ?: JSONObject.NULL).put("plusStart", s.plusStart.name).putOpt("plusFixed", s.plusFixed).putOpt("lastPicked", s.lastPicked)
             .put("multiCurrency", s.multiCurrency).put("currencies", JSONArray(s.currencies.sorted())).put("liveRates", s.liveRates).put("ratesDate", s.ratesDate ?: JSONObject.NULL).put("ratesFetched", s.ratesFetched ?: JSONObject.NULL).put("backupHistory", s.backupHistory).put("backupMonth", s.backupMonth).put("safetyOn", s.safetyOn).put("safetyEvery", s.safetyEvery).put("safetyKeep", s.safetyKeep).put("safetyScope", s.safetyScope).put("backupRemind", s.backupRemind).putOpt("lastBackupAt", s.lastBackupAt)
             .put("fxRecurring", s.fxRecurring).put("fxLent", s.fxLent).put("fxMove", s.fxMove).putOpt("tripCurrency", s.tripCurrency).put("fxStyle", s.fxStyle.name)
-            .put("ratesTyped", JSONObject(s.ratesTyped as Map<*, *>)).put("pinnedRates", JSONArray(s.pinnedRates.sorted()))
+            .put("ratesTyped", JSONObject(s.ratesTyped as Map<*, *>)).put("pinnedRates", JSONArray(s.pinnedRates.sorted())).put("rateOldMonths", s.rateOldMonths)
             .put("quickCurrencies", JSONArray(s.quickCurrencies.sorted())).put("overColor", s.overColor.name).put("minusColor", s.minusColor.name)
             .putOpt("showIn", s.showIn).put("plusFollowsShown", s.plusFollowsShown).put("plusMoreOpen", s.plusMoreOpen).put("tourSeen", s.tourSeen).putOpt("dateStyle", s.dateStyle).put("calcTravel", s.calcTravel).put("calcHome", s.calcHome).put("calcList", s.calcList).putOpt("calcFrom", s.calcFrom).putOpt("calcTo", s.calcTo)
             .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("payCards", s.payCards)
@@ -123,7 +124,7 @@ object WalletJson {
                 cashKeepCount = a.optBoolean("keepCount", true),
                 currency = a.str("cur")?.takeIf { Currency.known(it) },
                 feePercent = a.optDouble("fee", 0.0).takeIf { it.isFinite() }?.coerceIn(0.0, 20.0) ?: 0.0,
-                stocks = a.optJSONArray("stocks").list(c) { s -> Stock(s.getString("id"), s.getString("name"), s.optDouble("shares", 0.0).takeIf { it.isFinite() } ?: 0.0, s.optLong("price")) }
+                stocks = a.optJSONArray("stocks").list(c) { s -> Stock(s.getString("id"), s.getString("name"), s.optDouble("shares", 0.0).takeIf { it.isFinite() } ?: 0.0, s.optLong("price"), s.str("sym"), s.str("exch"), s.str("priceAt"), s.optBoolean("typed", false)) }
             ).let { acc -> if (a.has("locked")) acc.copy(locked = a.optBoolean("locked")) else acc }
         }.ifEmpty { Defaults.accounts }
         val categories = o.optJSONArray("categories").list(c) { c ->
@@ -205,6 +206,7 @@ object WalletJson {
             multiCurrency = so.optBoolean("multiCurrency", false), liveRates = so.optBoolean("liveRates", false), ratesDate = so.str("ratesDate"), ratesFetched = so.str("ratesFetched"), backupHistory = so.optBoolean("backupHistory", true), backupMonth = so.optBoolean("backupMonth", true), safetyOn = so.optBoolean("safetyOn", true), safetyEvery = so.optInt("safetyEvery", 7).takeIf { it in listOf(1, 7, 30) } ?: 7, safetyKeep = so.optInt("safetyKeep", 7).coerceIn(1, 60), safetyScope = so.optInt("safetyScope", 0).coerceIn(0, 2), backupRemind = so.optInt("backupRemind", 30).takeIf { it in listOf(0, 7, 30) } ?: 30, lastBackupAt = so.str("lastBackupAt"),
             fxRecurring = so.optBoolean("fxRecurring", false), fxLent = so.optBoolean("fxLent", false), fxMove = so.optBoolean("fxMove", false),
             ratesTyped = so.optJSONObject("ratesTyped")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optString(k).takeIf { it.isNotEmpty() }?.let { k to it } }.toMap() } ?: emptyMap(),
+            rateOldMonths = so.optInt("rateOldMonths", 1).takeIf { it in listOf(0, 1, 3) } ?: 1,
             pinnedRates = so.optJSONArray("pinnedRates")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet() } ?: emptySet(),
             quickCurrencies = so.optJSONArray("quickCurrencies")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> Currency.known(s) } }.toSet() } ?: emptySet(),
             overColor = enumOr(so.str("overColor"), def.overColor), minusColor = enumOr(so.str("minusColor"), def.minusColor),

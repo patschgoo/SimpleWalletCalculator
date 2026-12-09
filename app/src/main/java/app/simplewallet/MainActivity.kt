@@ -117,6 +117,7 @@ class MainActivity : FragmentActivity() {
     fun reminders() {
         val on = vm.data.settings.remindOn
         PaymentReminders.schedule(this, on)
+        StockPrices.schedule(this, vm.data.settings.liveRates && app.simplewallet.core.StockQuotes.linked(vm.data).isNotEmpty())
         // Not during first setup: the question comes once the app is set up.
         if (on && vm.data.settings.setupDone && Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) {
             val prefs = getSharedPreferences("reminders", MODE_PRIVATE)

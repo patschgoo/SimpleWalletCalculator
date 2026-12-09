@@ -430,6 +430,18 @@ object Ops {
         )
     }
 
+    /**
+     * The day [code]'s saved rate is from when it is older than Settings.rateOldMonths, else null.
+     * A typed rate counts from when it was typed; a fetched one only while live data is off.
+     */
+    fun oldRateSince(d: WalletData, code: String, today: LocalDate): LocalDate? {
+        val s = d.settings
+        if (s.rateOldMonths <= 0 || code == s.currency || s.rates[code] == null) return null
+        val at = s.ratesTyped[code] ?: (if (s.liveRates) null else s.ratesFetched) ?: return null
+        val day = runCatching { java.time.LocalDateTime.parse(at).toLocalDate() }.getOrNull() ?: runCatching { LocalDate.parse(at.take(10)) }.getOrNull() ?: return null
+        return day.takeIf { !it.plusMonths(s.rateOldMonths.toLong()).isAfter(today) }
+    }
+
     /** A rate typed by hand ("1 main = [rate] of [code]"), noted as typed; [pin] keeps it from live rates. */
     fun setRate(d: WalletData, code: String, rate: Double, now: String, pin: Boolean? = null): WalletData {
         if (!(rate > 0) || !rate.isFinite()) return d

@@ -449,6 +449,27 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         if (typedShown) EvenText(tr("Same as the shown currency · no rate needed"), color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         if (foreignCur != null && !typedShown) {
             val code = foreignCur.code
+            // An old rate (Settings › Currency › "Ask when my rate is older than"): + asks once what to do.
+            val oldSince = if (e is Entry.New) Ops.oldRateSince(d, code, vm.today) else null
+            var oldAsked by remember { mutableStateOf(setOf<String>()) }
+            if (oldSince != null && code !in oldAsked && f.bank.isBlank()) {
+                val months = java.time.temporal.ChronoUnit.MONTHS.between(oldSince, vm.today).coerceAtLeast(1)
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { oldAsked = oldAsked + code },
+                    title = { EvenText(tr("Your %1\$s rate is from %2\$s", foreignCur.symbol, dateText(oldSince, vm.today))) },
+                    text = { EvenText(if (months == 1L) tr("That's a month ago. Get today's rate or keep yours?") else tr("That's %1\$s months ago. Get today's rate or keep yours?", months)) },
+                    confirmButton = { TextButtonSmall(tr("Get today's"), P.acc) {
+                        oldAsked = oldAsked + code
+                        vm.updateRatesNow(code) { got -> got?.get(code)?.let { r -> if (f.foreign == code) { f.rate = rateText(if (f.flip) 1.0 / r else r); f.bank = "" } } }
+                    } },
+                    dismissButton = { TextButtonSmall(tr("Keep mine"), P.muted) {
+                        oldAsked = oldAsked + code
+                        // Keeping it counts as typing it again today, so + doesn't ask again for a while.
+                        d.settings.rates[code]?.let { r -> vm.remember { Ops.setRate(it, code, r, vm.nowText()) } }
+                    } },
+                    containerColor = P.surface
+                )
+            }
             val (_, fxNow) = f.convert(e, d)
             val typed = Money.parse(f.amount)
             val hasRate = f.effRate() != null || f.bankCents() != null
@@ -467,18 +488,25 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 }
             }
             if (rateOpen || !hasRate) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text((if (f.flip) Money.withSymbol("1", foreignCur) else Money.withSymbol("1")) + " =", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    InputField(f.rate, { v -> f.rate = v.filter { it.isDigit() || it == ',' || it == '.' }; f.bank = "" }, tr("Rate, e.g. 1,08"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface)
-                    Text(if (f.flip) main.symbol else foreignCur.symbol, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                // The rate as one sentence, "1 € = 162 ¥": tap the number to type; flip and today's rate beside it.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                    Text((if (f.flip) Money.withSymbol("1", foreignCur) else Money.withSymbol("1")) + " =", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    InlineNumber(f.rate, { v -> f.rate = v.filter { it.isDigit() || it == ',' || it == '.' }; f.bank = "" }, label = tr("Rate, e.g. 1,08"))
+                    Text(if (f.flip) main.symbol else foreignCur.symbol, color = p.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(2.dp))
                     // Type the rate the other way round (1 $ = 0,93 €).
-                    Box(Modifier.semanticsLabel(tr("Flip rate"))) {
-                        Pill("⇄", f.flip) { f.rate = Money.parseRate(f.rate)?.let { rateText(1.0 / it) } ?: f.rate; f.flip = !f.flip }
-                    }
+                    RoundIcon("⇄", tr("Flip rate"), color = if (f.flip) p.acc else p.text) { f.rate = Money.parseRate(f.rate)?.let { rateText(1.0 / it) } ?: f.rate; f.flip = !f.flip }
                     // One-time: today's rate for this currency, also when live rates are off.
-                    Pill(tr("Live"), false) {
+                    RoundIcon("↻", tr("Today's rate"), color = p.acc) {
                         vm.updateRatesNow(code) { got -> got?.get(code)?.let { r -> if (f.foreign == code) { f.rate = rateText(if (f.flip) 1.0 / r else r); f.bank = "" } } }
                     }
+                }
+                run {
+                    val st = d.settings
+                    val sameAsSaved = st.rates[code]?.let { r -> f.effRate()?.let { kotlin.math.abs(it - r) < 1e-6 } } == true
+                    val src = if (!sameAsSaved) null else st.ratesTyped[code]?.let { tr("typed %1\$s", fetchedText(it).substringBefore(' ')) } ?: st.ratesFetched?.let { tr("fetched %1\$s", fetchedText(it)) }
+                    EvenText(listOfNotNull(src, f.rate.takeIf { it.isNotBlank() }?.let { tr("tap %1\$s to change", it) }).joinToString(" · "),
+                        color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
                 if (f.kind != TxKind.ADJ && f.kind != TxKind.SAVE) {
                     val bankLabel = when (f.kind) {

@@ -44,7 +44,15 @@ data class Stock(
     val id: String,
     val name: String,
     val shares: Double,
-    val priceCents: Cents
+    val priceCents: Cents,
+    /** Online quote symbol, e.g. "MSF.DE" (Yahoo Finance). Null for a stock you only price yourself. */
+    val symbol: String? = null,
+    /** Where that listing trades, e.g. "XETRA". */
+    val exchange: String? = null,
+    /** When the price last came from online (local "2026-12-10T08:00"); null once you type your own. */
+    val priceAt: String? = null,
+    /** The price at [priceAt] was typed by you; the next online price (a newer one) replaces it. */
+    val priceTyped: Boolean = false
 ) {
     val valueCents: Cents get() = Math.round(shares * priceCents)
 }
@@ -322,6 +330,8 @@ data class Settings(
     /** Rates typed by hand: code -> when ("2026-12-08T12:58"). Live rates replace them unless [pinnedRates] keeps them. */
     val ratesTyped: Map<String, String> = emptyMap(),
     val pinnedRates: Set<String> = emptySet(),
+    /** + asks about a rate older than this many months (typed, or fetched while live data is off); 0 = never. */
+    val rateOldMonths: Int = 1,
     /** Quick buttons next to the main currency in Settings (a list of its own, apart from [currencies] on +). */
     val quickCurrencies: Set<String> = emptySet(),
     val overColor: WarnColor = WarnColor.RED,

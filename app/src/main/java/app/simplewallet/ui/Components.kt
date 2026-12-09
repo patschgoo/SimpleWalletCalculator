@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -315,6 +316,33 @@ fun InputField(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+}
+
+/** A number typed right inside a sentence ("1 € = 162 ¥"): big, centred, underlined in the accent. */
+@Composable
+fun InlineNumber(value: String, onChange: (String) -> Unit, placeholder: String = "?", size: TextUnit = 22.sp, label: String? = null) {
+    val p = P
+    Column(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Min).widthIn(min = 48.dp, max = 120.dp).then(if (label != null) Modifier.semanticsLabel(label) else Modifier)) {
+        Box(contentAlignment = Alignment.Center) {
+            if (value.isEmpty()) Text(placeholder, color = p.muted, fontSize = size, fontWeight = FontWeight.SemiBold)
+            BasicTextField(
+                value = value, onValueChange = onChange, singleLine = true,
+                textStyle = TextStyle(color = p.text, fontSize = size, fontFamily = Inter, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, letterSpacing = 0.sp),
+                cursorBrush = SolidColor(p.acc),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+            )
+        }
+        Box(Modifier.fillMaxWidth().height(2.dp).background(p.acc))
+    }
+}
+
+/** A small round button with a symbol, for next to a sentence. */
+@Composable
+fun RoundIcon(symbol: String, label: String, color: Color = P.text, onClick: () -> Unit) {
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(P.surface2).semanticsLabel(label).tap(onClick), contentAlignment = Alignment.Center) {
+        Text(symbol, color = color, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
