@@ -177,6 +177,10 @@ class ReminderReceiver : BroadcastReceiver() {
                 val r = goAsync()
                 Thread { try { PaymentReminders.check(ctx) } finally { r.finish() } }.start()
             }
+            StockPrices.ACTION_FETCH -> {
+                val r = goAsync()
+                Thread { try { StockPrices.fetchInBackground(ctx) } finally { r.finish() } }.start()
+            }
             PaymentReminders.ACTION_SNOOZE -> PaymentReminders.snooze(ctx, i)
             PaymentReminders.ACTION_SHOW -> PaymentReminders.show(ctx, i.getStringExtra("title") ?: return, i.getStringExtra("body") ?: "", i.getStringExtra("tag") ?: return, i.getStringExtra("planned"), i.getStringExtra("ptitle"))
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
@@ -186,6 +190,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     !f.exists() || org.json.JSONObject(f.readText()).optJSONObject("settings")?.optBoolean("remindOn", true) != false
                 } catch (e: Exception) { true }
                 PaymentReminders.schedule(ctx, on)
+                StockPrices.schedule(ctx, StockPrices.wantedFromFile(ctx))
             }
         }
     }
