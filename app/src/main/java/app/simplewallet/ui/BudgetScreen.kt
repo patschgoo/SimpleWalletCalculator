@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.simplewallet.WalletViewModel
+import app.simplewallet.core.Goals
 import app.simplewallet.core.Ledger
 import app.simplewallet.core.LimitMode
 import java.time.YearMonth
@@ -142,11 +143,20 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (over) Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).border(2.dp, p.over, CircleShape))
             else ProgressBar(drain, p.acc, p.track, height = 12.dp)
             Gap(10.dp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val spentText = fmt.small(st.spentCents) + if (st.countsRecurring && st.recurringCents + st.recurringDueCents > 0) " + " + fmt.small(st.recurringCents + st.recurringDueCents) + " ↻" else ""
+            // Every month goals (main currency), added into one "saved this month" number between Spent and Keeping.
+            val monthlyGoals = d.goals.filter { it.monthly && Goals.currencyOf(l, it) == null }
+            if (monthlyGoals.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                 EvenText(tr("Spent "), color = p.muted, fontSize = 14.sp)
-                Text(fmt.small(st.spentCents) + if (st.countsRecurring && st.recurringCents + st.recurringDueCents > 0) " + " + fmt.small(st.recurringCents + st.recurringDueCents) + " ↻" else "", style = num(14.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+                Text(spentText, style = num(14.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
                 Text("${limitLabel} ", color = p.muted, fontSize = 14.sp)
                 Text(limitValue, style = num(14.sp, FontWeight.SemiBold, p.text))
+            } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val saved = monthlyGoals.sumOf { Goals.progress(l, it) }
+                val target = monthlyGoals.sumOf { it.targetCents }
+                Stat(tr("Spent"), spentText, p.text, Modifier.weight(1f), 14.sp)
+                Stat(tr("Saved this month"), tr("%1\$s of %2\$s", fmt.small(saved), fmt.small(target)), if (target > 0 && saved >= target) p.pos else p.text, Modifier.weight(1.5f), 14.sp, Alignment.CenterHorizontally)
+                Stat(limitLabel, limitValue, p.text, Modifier.weight(1f), 14.sp, Alignment.End)
             }
             // Whether recurring payments come off what is left ("Spend up to" only; switch in Settings).
             val recAll = st.recurringCents + st.recurringDueCents
@@ -180,9 +190,9 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 }
 
 @Composable
-internal fun Stat(label: String, value: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.TextUnit = 18.sp) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        WholeWordText(label, color = P.muted, fontSize = 12.sp)
+internal fun Stat(label: String, value: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.TextUnit = 18.sp, align: Alignment.Horizontal = Alignment.Start) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = align) {
+        WholeWordText(label, color = P.muted, fontSize = 12.sp, textAlign = when (align) { Alignment.CenterHorizontally -> TextAlign.Center; Alignment.End -> TextAlign.End; else -> null })
         FitLine(value, num(size, FontWeight.SemiBold, color))
     }
 }

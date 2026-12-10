@@ -106,6 +106,7 @@ private val DE: Map<String, String> = hashMapOf(
     "Spent" to "Ausgegeben",
     "Limit" to "Limit",
     "Saved" to "Gespart",
+    "Saved this month" to "Diesen Monat gespart",
     "Stayed %1\$s under the limit" to "%1\$s unter dem Limit geblieben",
     "Went %1\$s over the limit" to "%1\$s übers Limit gegangen",
     "Uses today's limit. Recurring payments: %1\$s · Income: %2\$s" to "Nutzt das heutige Limit. Wiederkehrende Zahlungen: %1\$s · Einkommen: %2\$s",
