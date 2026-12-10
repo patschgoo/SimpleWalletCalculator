@@ -38,40 +38,85 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger
     val st = l.monthStats(m)
     val pm = m.minusMonths(1)
     val prevSt = l.monthStats(pm)
+    val recCol = p.muted
+    val openRec = { openRecurring(ui, vm.data.settings) }
+
+    // ---- money out: everyday categories plus one grey Recurring slice ----
     val cats = st.byCategory.filter { it.spentCents > 0 }.sortedByDescending { it.spentCents }
-    val total = cats.sumOf { it.spentCents }
     val prevById = prevSt.byCategory.filter { it.spentCents > 0 }.associateBy { it.category.id }
-    val prevTotal = prevById.values.sumOf { it.spentCents }
-    if (cats.isEmpty() && prevTotal == 0L) {
+    val outSlices = cats.map { it.spentCents to p.cat(it.category.color) } + (if (st.recurringCents > 0) listOf(st.recurringCents to recCol) else emptyList())
+    val outTotal = cats.sumOf { it.spentCents } + st.recurringCents
+    val prevOut = prevById.values.sumOf { it.spentCents } + prevSt.recurringCents
+    SectionLabel(tr("Money out"))
+    if (outTotal == 0L && prevOut == 0L) {
         Card { EvenText(tr("No spending logged in %1\$s.", monthName(m)), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp)) }
-        return
+    } else {
+        DonutCard(outSlices, fmt.small(outTotal), p.text,
+            if (st.recurringCents > 0) tr("out in %1\$s", monthName(m)) else tr("spent in %1\$s", monthName(m)),
+            if (st.recurringCents > 0) tr("%1\$s everyday · %2\$s recurring", fmt.small(cats.sumOf { it.spentCents }), fmt.small(st.recurringCents)) else null,
+            outTotal - prevOut, prevOut > 0, pm, fmt, moreIsGood = false,
+            label = tr("Spending by category: %1\$s", cats.joinToString(", ") { "${it.category.name} ${fmt.small(it.spentCents)}" }))
+        val rows = ArrayList<BarRow>()
+        if (st.recurringCents > 0 || prevSt.recurringCents > 0) rows.add(BarRow(tr("Recurring"), "repeat", recCol, st.recurringCents, prevSt.recurringCents, true, openRec))
+        // Categories this month first (biggest first), then ones only spent on the month before.
+        cats.forEach { c -> rows.add(BarRow(c.category.name, c.category.icon, p.cat(c.category.color), c.spentCents, prevById[c.category.id]?.spentCents ?: 0L, false) { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(m), categoryId = c.category.id, from = m.atDay(1), to = m.atEndOfMonth())) }) }
+        prevById.values.filter { pc -> cats.none { it.category.id == pc.category.id } }.sortedByDescending { it.spentCents }.forEach { c ->
+            rows.add(BarRow(c.category.name, c.category.icon, p.cat(c.category.color), 0L, c.spentCents, false) { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(m), categoryId = c.category.id, from = m.atDay(1), to = m.atEndOfMonth())) })
+        }
+        BarsCard(rows, m, pm, fmt, moreIsGood = false)
     }
 
+    // ---- money in: received money by money-in category ----
+    val ins = st.inByCategory
+    val prevIn = prevSt.inByCategory.associateBy { it.category.id }
+    val inTotal = ins.sumOf { it.spentCents }
+    val prevInTotal = prevIn.values.sumOf { it.spentCents }
+    val expected = if (m == YearMonth.from(vm.today)) l.moneyInItems(m).filter { !it.done }.sumOf { it.amountCents } else 0L
+    SectionLabel(tr("Money in"))
+    if (inTotal == 0L && prevInTotal == 0L && expected == 0L) {
+        Card { EvenText(tr("No money received in %1\$s.", monthName(m)), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp)) }
+        return
+    }
+    DonutCard(ins.map { it.spentCents to p.cat(it.category.color) }, "+" + fmt.small(inTotal), p.moneyIn,
+        tr("received in %1\$s", monthName(m)),
+        if (expected > 0) tr("+%1\$s still expected", fmt.small(expected)) else null,
+        inTotal - prevInTotal, prevInTotal > 0, pm, fmt, moreIsGood = true,
+        label = tr("Money in by category: %1\$s", ins.joinToString(", ") { "${it.category.name} ${fmt.small(it.spentCents)}" }))
+    val inRows = ins.map { c -> BarRow(c.category.name, c.category.icon, p.cat(c.category.color), c.spentCents, prevIn[c.category.id]?.spentCents ?: 0L, false, null) } +
+        prevIn.values.filter { pc -> ins.none { it.category.id == pc.category.id } }.sortedByDescending { it.spentCents }.map { c -> BarRow(c.category.name, c.category.icon, p.cat(c.category.color), 0L, c.spentCents, false, null) }
+    if (inRows.isNotEmpty()) BarsCard(inRows, m, pm, fmt, moreIsGood = true)
+}
+
+private class BarRow(val name: String, val icon: String, val color: Color, val now: Long, val before: Long, val recurring: Boolean, val onTap: (() -> Unit)?)
+
+@Composable
+private fun DonutCard(slices: List<Pair<Long, Color>>, big: String, bigColor: Color, sub: String, sub2: String?, diff: Long, compare: Boolean, pm: YearMonth, fmt: Fmt, moreIsGood: Boolean, label: String) {
+    val p = P
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             val track = p.surface2
-            val colors = cats.map { p.cat(it.category.color) }
-            Canvas(Modifier.size(112.dp).semanticsLabel(tr("Spending by category: %1\$s", cats.joinToString(", ") { "${it.category.name} ${fmt.small(it.spentCents)}" }))) {
+            val total = slices.sumOf { it.first }.coerceAtLeast(1L)
+            Canvas(Modifier.size(112.dp).semanticsLabel(label)) {
                 val w = 18.dp.toPx()
                 val inset = w / 2
                 val arc = Size(size.width - w, size.height - w)
                 drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(w))
                 var start = -90f
-                val gap = if (cats.size > 1) 2f else 0f
-                cats.forEachIndexed { i, c ->
-                    val sweep = 360f * c.spentCents / total
-                    drawArc(colors[i], start + gap / 2, (sweep - gap).coerceAtLeast(0.5f), false, Offset(inset, inset), arc, style = Stroke(w))
+                val gap = if (slices.size > 1) 2f else 0f
+                slices.forEach { (v, c) ->
+                    val sweep = 360f * v / total
+                    drawArc(c, start + gap / 2, (sweep - gap).coerceAtLeast(0.5f), false, Offset(inset, inset), arc, style = Stroke(w))
                     start += sweep
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(fmt.small(total), style = num(22.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
-                EvenText(tr("spent in %1\$s", monthName(m)), color = p.muted, fontSize = 13.sp)
-                if (prevTotal > 0) {
-                    val diff = total - prevTotal
+                Text(big, style = num(22.sp, FontWeight.SemiBold, bigColor), maxLines = 1, softWrap = false)
+                EvenText(sub, color = p.muted, fontSize = 13.sp)
+                if (sub2 != null) EvenText(sub2, color = p.muted, fontSize = 12.sp)
+                if (compare) {
                     val (txt, col) = when {
-                        diff < 0 -> tr("%1\$s less than %2\$s", fmt.small(-diff), monthName(pm)) to p.pos
-                        diff > 0 -> tr("%1\$s more than %2\$s", fmt.small(diff), monthName(pm)) to p.over
+                        diff < 0 -> tr("%1\$s less than %2\$s", fmt.small(-diff), monthName(pm)) to (if (moreIsGood) p.over else p.pos)
+                        diff > 0 -> tr("%1\$s more than %2\$s", fmt.small(diff), monthName(pm)) to (if (moreIsGood) p.pos else p.over)
                         else -> tr("Same as %1\$s", monthName(pm)) to p.muted
                     }
                     Text(txt, color = col, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -79,36 +124,33 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger
             }
         }
     }
+}
 
-    // Categories this month first (biggest first), then ones only spent on the month before.
-    val rows = cats.map { it.category to it.spentCents } +
-        prevById.values.filter { pc -> cats.none { it.category.id == pc.category.id } }.sortedByDescending { it.spentCents }.map { it.category to 0L }
-    val maxV = (rows.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(prevById.values.maxOfOrNull { it.spentCents } ?: 0L).coerceAtLeast(1L)
+/** Each row as two bars: this month in colour, the month before in grey. */
+@Composable
+private fun BarsCard(rows: List<BarRow>, m: YearMonth, pm: YearMonth, fmt: Fmt, moreIsGood: Boolean) {
+    val p = P
+    val maxV = rows.maxOfOrNull { maxOf(it.now, it.before) }?.coerceAtLeast(1L) ?: 1L
     SectionLabel(tr("%1\$s vs. %2\$s", monthName(m), monthName(pm)))
     Card {
-        rows.forEachIndexed { i, (cat, now) ->
+        rows.forEachIndexed { i, r ->
             if (i > 0) Gap(14.dp)
-            val before = prevById[cat.id]?.spentCents ?: 0L
-            val col = p.cat(cat.color)
-            Column(
-                Modifier.fillMaxWidth().tap { ui.showEntries(EntryFilter(cat.name + " · " + monthName(m), categoryId = cat.id, from = m.atDay(1), to = m.atEndOfMonth())) },
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+            Column(Modifier.fillMaxWidth().then(if (r.onTap != null) Modifier.tap(r.onTap) else Modifier), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LineIcon(cat.icon, col, 18.dp)
-                    Text(cat.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text(fmt.small(now), style = num(15.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
-                    if (before > 0 || now > 0) {
-                        val d = now - before
-                        Text(if (d > 0) "+" + fmt.small(d) else if (d < 0) "−" + fmt.small(-d) else "±0", style = num(13.sp, FontWeight.SemiBold, if (d > 0) p.over else if (d < 0) p.pos else p.muted), maxLines = 1, softWrap = false)
+                    LineIcon(r.icon, r.color, 18.dp)
+                    Text(r.name + if (r.recurring) " ↻" else "", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(fmt.small(r.now), style = num(15.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
+                    if (r.before > 0 || r.now > 0) {
+                        val d = r.now - r.before
+                        val good = if (moreIsGood) d > 0 else d < 0
+                        Text(if (d > 0) "+" + fmt.small(d) else if (d < 0) "−" + fmt.small(-d) else "±0", style = num(13.sp, FontWeight.SemiBold, if (d == 0L) p.muted else if (good) p.pos else p.over), maxLines = 1, softWrap = false)
                     }
                 }
-                ProgressBar(now.toFloat() / maxV, col, Color.Transparent, height = 7.dp)
-                ProgressBar(before.toFloat() / maxV, p.track, Color.Transparent, height = 7.dp)
+                ProgressBar(r.now.toFloat() / maxV, r.color, Color.Transparent, height = 7.dp)
+                ProgressBar(r.before.toFloat() / maxV, p.track, Color.Transparent, height = 7.dp)
             }
         }
         Gap(12.dp)
         EvenText(tr("Coloured = %1\$s, grey = %2\$s.", monthName(m), monthName(pm)), color = p.muted, fontSize = 12.sp)
     }
-    if (st.billsCents > 0) EvenText(tr("Recurring payments are not in the chart: %1\$s this month.", fmt.small(st.billsCents)), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Start, modifier = Modifier.padding(horizontal = 4.dp))
 }
