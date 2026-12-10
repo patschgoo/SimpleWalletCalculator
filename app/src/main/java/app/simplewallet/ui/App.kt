@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -297,10 +299,15 @@ fun WalletApp(vm: WalletViewModel) {
             androidx.compose.runtime.LaunchedEffect(quick) { if (quick != null) { app.simplewallet.QuickAdd.pending = null; app.simplewallet.QuickAdd.open(quick, ui, vm) } }
             Box(Modifier.fillMaxSize().background(pal.bg)) {
                 val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
-                Column(Modifier.fillMaxSize().then(if (ui.entry == null) Modifier.imePadding() else Modifier)) {
+                // From about 840 dp (tablets, phones turned sideways) the menu is a rail on the left and pages are capped at 840 dp.
+                val wide = isWideLayout()
+                Row(Modifier.fillMaxSize()) {
+                if (wide) SideRail(ui)
+                Column(Modifier.weight(1f).fillMaxHeight().then(if (ui.entry == null) Modifier.imePadding() else Modifier)) {
                     // The last change couldn't be saved: a banner on top (it takes the status bar space from the page).
                     if (vm.saveFailed) SaveFailedBanner(vm)
                     Box(Modifier.weight(1f).then(if (vm.saveFailed) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
+                        CappedWidth(wide) {
                         when (ui.page) {
                             Page.RECURRING -> RecurringScreen(vm, ui, fmt)
                             Page.CATEGORIES -> CategoriesScreen(vm, ui, fmt)
@@ -325,9 +332,11 @@ fun WalletApp(vm: WalletViewModel) {
                                 Tab.SETTINGS -> SettingsScreen(vm, ui, fmt)
                             }
                         }
+                        }
                     }
-                    // While typing, the keyboard takes the nav's place.
-                    if (!imeOpen) BottomNav(ui, vm)
+                    // While typing, the keyboard takes the nav's place. Wide screens have the side rail instead.
+                    if (!imeOpen && !wide) BottomNav(ui, vm)
+                }
                 }
                 if (ui.page != null) BackHandler { ui.page = null }
                 else if (ui.tab != Tab.HOME) BackHandler { ui.tab = Tab.HOME }
@@ -388,6 +397,57 @@ private fun BottomNav(ui: Ui, vm: WalletViewModel) {
             NavItem(trAs("tab.settings", "Settings"), "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.go(Tab.SETTINGS) }
         }
     }
+}
+
+/** Tablets and phones turned sideways (840 dp and wider): side rail, capped pages, two columns on Home. */
+@Composable
+internal fun isWideLayout(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840
+
+/** On wide screens the page sits centred at most 840 dp wide; on phones [content] is drawn as it is. */
+@Composable
+private fun CappedWidth(wide: Boolean, content: @Composable () -> Unit) {
+    if (!wide) { content(); return }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = 840.dp).fillMaxSize()) { content() }
+    }
+}
+
+/** The bottom menu as a rail on the left for wide screens: the round + on top, then the same four tabs. */
+@Composable
+private fun SideRail(ui: Ui) {
+    val p = P
+    Row(Modifier.fillMaxHeight()) {
+        androidx.compose.material3.NavigationRail(
+            containerColor = p.bg,
+            header = {
+                Box(
+                    Modifier.padding(top = 8.dp, bottom = 8.dp).size(56.dp).shadow(6.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = p.acc, spotColor = p.acc)
+                        .clip(androidx.compose.foundation.shape.CircleShape).background(p.acc).tap { plus(ui) }
+                        .semanticsLabel(tr("Log spending")),
+                    contentAlignment = Alignment.Center
+                ) { LineIcon("plus", p.accInk, 26.dp) }
+            }
+        ) {
+            RailItem(tr("Home"), "nav_home", ui.tab == Tab.HOME && ui.page == null) { ui.go(Tab.HOME) }
+            RailItem(tr("Budget"), "nav_budget", ui.tab == Tab.BUDGET && ui.page == null) { ui.go(Tab.BUDGET) }
+            RailItem(tr("Money"), "nav_money", ui.tab == Tab.MONEY && ui.page == null) { ui.go(Tab.MONEY) }
+            RailItem(trAs("tab.settings", "Settings"), "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.go(Tab.SETTINGS) }
+        }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(p.line))
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.RailItem(label: String, icon: String, on: Boolean, onClick: () -> Unit) {
+    val p = P
+    androidx.compose.material3.NavigationRailItem(
+        selected = on,
+        onClick = onClick,
+        icon = { LineIcon(icon, if (on) p.acc else p.muted, 22.dp) },
+        label = { Text(label, color = if (on) p.acc else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+        alwaysShowLabel = true,
+        colors = androidx.compose.material3.NavigationRailItemDefaults.colors(indicatorColor = p.accSoft)
+    )
 }
 
 @Composable

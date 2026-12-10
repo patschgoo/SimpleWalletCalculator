@@ -90,10 +90,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val shown = if (ui.showAllRecent) filtered else filtered.take(5)
     val hiddenTx = d.txs.count { "t:${it.id}" in d.hidden }
 
-    LazyColumn(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp)
-    ) {
+    // What you have: balance, notices, limit, accounts, Recent.
+    val havePane: LazyListScope.() -> Unit = {
         block {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -230,11 +228,30 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-
+    }
+    // What's next: Coming up, recurring.
+    val nextPane: LazyListScope.() -> Unit = {
         // ---- Coming up ----
         block { ComingUp(vm, ui, fmt) }
         // ---- Recurring ----
         block { RecurringSummary(vm, ui, fmt) }
+    }
+    val pad = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp)
+    if (isWideLayout()) {
+        // Tablets and landscape: two columns side by side, each scrolling on its own.
+        Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = pad, content = havePane)
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = pad, content = nextPane)
+        }
+    } else {
+        // Phones: one list, the same order as always.
+        LazyColumn(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
+            contentPadding = pad
+        ) {
+            havePane(this)
+            nextPane(this)
+        }
     }
 }
 
