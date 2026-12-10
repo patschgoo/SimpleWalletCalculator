@@ -1,0 +1,157 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>04 Settings diet</title>
+<style>
+.page { width: max-content; }
+.scroll > * { flex-shrink: 0; }
+.nr { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.nr:last-child { border-bottom: 0; }
+.nr .l { font-size: 16px; font-weight: 500; }
+.nr .s { font-size: 12.5px; color: var(--muted); line-height: 1.3; }
+.nr .v { font-size: 15px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.fold { background: var(--surface); border-radius: 20px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+.chipic { width: 40px; height: 40px; border-radius: 12px; background: var(--accSoft); color: var(--acc); display: flex; align-items: center; justify-content: center; font-size: 17px; flex: none; }
+.fold .t1 { font-size: 16px; font-weight: 600; }
+.fold .t2 { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fold .ch { color: var(--muted); font-size: 14px; }
+.lbl { font-size: 16px; font-weight: 500; margin-bottom: 8px; }
+.qhelp { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--acc); color: var(--acc); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.sw { width: 48px; height: 28px; } .sw::after { top: 3px; left: 3px; } .sw.on::after { left: 23px; }
+/* preset previews */
+.presets { display: flex; gap: 8px; }
+.pre { flex: 1; min-width: 0; background: var(--surface); border-radius: 16px; padding: 6px; border: 2px solid transparent; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.pre.on { border-color: var(--acc); background: var(--accSoft); }
+.pre .nm { font-size: 13px; font-weight: 600; }
+.mini { width: 80px; height: 132px; border-radius: 12px; background: var(--bg); border: 1.5px solid #4A4F59; padding: 6px 5px; display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+.mini .c { background: var(--surface); outline: 1px solid var(--edge); border-radius: 5px; padding: 4px; }
+.mini .ln { height: 4px; border-radius: 2px; background: var(--track); }
+.mini .amt { height: 7px; border-radius: 2px; background: var(--text); width: 70%; }
+.mini .bar { height: 4px; }
+.mini .tl { display: flex; gap: 3px; }
+.mini .tl i { flex: 1; height: 20px; border-radius: 4px; background: var(--surface); outline: 1px solid var(--edge); display: block; }
+.mini .rw { display: flex; align-items: center; gap: 3px; }
+.mini .rw b { width: 8px; height: 8px; border-radius: 50%; background: var(--surface2); display: block; flex: none; }
+.mini .rw .ln { flex: 1; }
+.mini .rw em { width: 14px; height: 4px; border-radius: 2px; background: var(--muted); display: block; }
+.dots { display: flex; gap: 10px; }
+.dots i { width: 30px; height: 30px; border-radius: 50%; display: block; }
+.dots i.on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
+.srch { height: 48px; border-radius: 14px; background: var(--surface); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 15px; color: var(--muted); }
+</style></head><body><div class="page">
+<h1>4 · Fewer settings, easier to find</h1>
+<p class="lead">Settings has about 86 switches and choices in 12 parts, and about 37 of them only change how things look or which screen opens. Proposal: a short main list of 6 rows, and the look choices replaced by 3 ready-made styles, with the details still there for those who want them.</p>
+<div class="refs">For <b>PROD-4</b>, <b>UX-11</b>, helps <b>ARCH-5</b> · Files: ui/SettingsScreen.kt:113-603, ui/ViewsUi.kt:72-110, ui/LookPreview.kt, core Model.kt:255-400</div>
+<div class="row">
+
+ <!-- TODAY -->
+ <div class="col"><span class="tag today">Today · Settings</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="flex between" style="padding:4px 0 0 4px"><h2 class="t" style="margin:0">Settings</h2><div class="qhelp">?</div></div>
+    <div class="card flat">
+     <div class="nr"><div class="grow"><div class="l">Monthly budget</div><div class="s">Spend up to this · recurring not counted</div></div><span class="v acc">1.000,00 €</span><span class="chev">›</span></div>
+     <div class="nr"><div class="grow"><div class="l">Count recurring payments in my limit</div><div class="s">Off: Left this month is only everyday spending.</div></div><span class="sw"></span></div>
+     <div class="nr"><div class="grow"><div class="l">Categories</div><div class="s">Pictures, colours and limits</div></div><span class="v">18</span><span class="chev">›</span></div>
+     <div class="nr"><div class="grow"><div class="l">Accounts</div><div class="s">Rename, add, choose the default</div></div><span class="v">4</span><span class="chev">›</span></div>
+    </div>
+    <div class="card">
+     <div class="lbl">Language</div><div class="seg"><span class="on">English</span><span>Deutsch</span></div>
+     <div class="lbl" style="margin-top:16px">Theme</div><div class="seg"><span class="on">System</span><span>Light</span><span>Dark</span></div>
+     <div class="muted small" style="margin-top:6px">System follows your phone's light or dark mode.</div>
+     <div class="nr" style="padding-bottom:0"><div class="grow"><div class="l">Hide amounts</div><div class="s">Shows •••• for your money. The eye on Home does the same.</div></div><span class="sw"></span></div>
+    </div>
+    <div class="fold"><div class="chipic">↻</div><div class="grow"><div class="t1">Live data</div><div class="t2">On</div></div><span class="ch">⌄</span></div>
+    <div class="fold"><div class="chipic">€</div><div class="grow"><div class="t1">Currency</div><div class="t2">EUR</div></div><span class="ch">⌄</span></div>
+    <div class="fold"><div class="chipic">✦</div><div class="grow"><div class="t1">Colours</div><div class="t2">Cobalt · Green / Red</div></div><span class="ch">⌄</span></div>
+    <div class="fold"><div class="chipic">⌂</div><div class="grow"><div class="t1">Home and lists</div><div class="t2">Both · Tiles · exact</div></div><span class="ch">⌄</span></div>
+    <div class="fold"><div class="chipic">▦</div><div class="grow"><div class="t1">Screens</div><div class="t2">Start fresh</div></div><span class="ch">⌄</span></div>
+    <div class="fold"><div class="chipic">+</div><div class="grow"><div class="t1">Adding entries</div><div class="t2">Fits the page · recognition on</div></div><span class="ch">⌄</span></div>
+    <div class="fold"><div class="chipic">🔒</div><div class="grow"><div class="t1">Privacy</div><div class="t2">App lock off</div></div><span class="ch">⌄</span></div>
+    <div class="fold"><div class="chipic">📅</div><div class="grow"><div class="t1">Reminders</div><div class="t2">On · 1 day before</div></div><span class="ch">⌄</span></div>
+    <div class="fold"><div class="chipic">↓</div><div class="grow"><div class="t1">Backup</div><div class="t2">History included</div></div><span class="ch">⌄</span></div>
+   </div>
+   <div class="cut" style="height:80px"></div>
+   <div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it on"><i></i>Settings</div></div>
+  </div>
+  <div class="caption"><b>Problem:</b> 2 cards plus 10 fold-out parts (About is below). Folded, it looks tidy, but inside there are <b>about 86 controls</b>; <b>about 37</b> are about looks or which view opens (e.g. "Home and lists" alone has 14, "Screens" 15). Most look choices can be set twice: inline and in a preview pop-up.</div></div>
+
+ <!-- A1 -->
+ <div class="col"><span class="tag opt rec">A · Six rows</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="flex between" style="padding:4px 0 0 4px"><h2 class="t" style="margin:0">Settings</h2><div class="qhelp">?</div></div>
+    <div class="card flat hl">
+     <div class="nr"><div class="chipic">◎</div><div class="grow"><div class="l">Budget</div><div class="s">1.000,00 € a month · recurring not counted</div></div><span class="chev">›</span></div>
+     <div class="nr"><div class="chipic">🏦</div><div class="grow"><div class="l">Accounts &amp; currency</div><div class="s">4 accounts · EUR · live rates on</div></div><span class="chev">›</span></div>
+     <div class="nr"><div class="chipic">▦</div><div class="grow"><div class="l">Categories</div><div class="s">18 · pictures, colours, limits, words</div></div><span class="chev">›</span></div>
+     <div class="nr"><div class="chipic">🔔</div><div class="grow"><div class="l">Reminders &amp; lock</div><div class="s">1 day before · app lock off</div></div><span class="chev">›</span></div>
+     <div class="nr"><div class="chipic">✦</div><div class="grow"><div class="l">Look</div><div class="s">Calm · System theme · English</div></div><span class="chev">›</span></div>
+     <div class="nr"><div class="chipic">↓</div><div class="grow"><div class="l">Backup &amp; about</div><div class="s">Last backup 3 days ago · version 2.4</div></div><span class="chev">›</span></div>
+    </div>
+    <div class="card"><div class="nr" style="padding:0"><div class="grow"><div class="l">Hide amounts</div><div class="s">Shows •••• for your money.</div></div><span class="sw"></span></div></div>
+   </div>
+   <div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it on"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">The whole Settings tab fits on one screen. Each row opens its own page with a one-line summary of what's set. Hide amounts stays on top because it is used often. "Screens" becomes a single "Remember where I was" switch inside Look.</div></div>
+
+ <!-- A2 -->
+ <div class="col"><span class="tag opt rec">A · Look page</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll nonav">
+    <div class="flex"><div class="ic" style="background:var(--surface);box-shadow:inset 0 0 0 1px var(--edge);width:40px;height:40px">‹</div><span style="font-size:22px;font-weight:600">Look</span></div>
+    <div class="card">
+     <div class="lbl">Theme</div><div class="seg"><span class="on">System</span><span>Light</span><span>Dark</span></div>
+     <div class="lbl" style="margin-top:14px">Language</div><div class="seg"><span class="on">English</span><span>Deutsch</span></div>
+    </div>
+    <div class="sec">Style</div>
+    <div class="presets hl">
+     <div class="pre on"><div class="mini">
+       <div class="c"><div class="ln" style="width:60%"></div><div class="amt" style="margin:4px 0"></div><div class="bar" style="background:var(--accSoft)"><span style="display:block;width:60%;height:4px;background:var(--acc);border-radius:2px"></span></div></div>
+       <div class="tl"><i></i><i></i></div>
+       <div class="c"><div class="rw"><b></b><div class="ln"></div><em></em></div><div class="rw" style="margin-top:4px"><b></b><div class="ln"></div><em></em></div><div class="rw" style="margin-top:4px"><b></b><div class="ln"></div><em></em></div></div>
+      </div><div class="nm">Calm</div></div>
+     <div class="pre"><div class="mini" style="gap:3px">
+       <div class="c" style="padding:3px"><div class="amt" style="width:55%;height:6px"></div><div class="bar" style="background:var(--accSoft);margin-top:3px"><span style="display:block;width:60%;height:4px;background:var(--acc)"></span></div></div>
+       <div class="c" style="padding:3px"><div class="rw"><b style="width:6px;height:6px"></b><div class="ln"></div><em></em></div><div class="rw" style="margin-top:3px"><b style="width:6px;height:6px"></b><div class="ln"></div><em></em></div><div class="rw" style="margin-top:3px"><b style="width:6px;height:6px"></b><div class="ln"></div><em></em></div><div class="rw" style="margin-top:3px"><b style="width:6px;height:6px"></b><div class="ln"></div><em></em></div><div class="rw" style="margin-top:3px"><b style="width:6px;height:6px"></b><div class="ln"></div><em></em></div><div class="rw" style="margin-top:3px"><b style="width:6px;height:6px"></b><div class="ln"></div><em></em></div></div>
+       <div class="c" style="padding:3px"><div class="rw"><div class="ln"></div><em></em></div><div class="rw" style="margin-top:3px"><div class="ln"></div><em></em></div><div class="rw" style="margin-top:3px"><div class="ln"></div><em></em></div></div>
+      </div><div class="nm">Compact</div></div>
+     <div class="pre"><div class="mini">
+       <div class="c"><div class="ln" style="width:60%"></div><div class="amt" style="margin:4px 0;background:var(--acc)"></div><div class="bar" style="background:var(--accSoft)"><span style="display:block;width:60%;height:4px;background:var(--acc);border-radius:2px"></span></div></div>
+       <div class="tl"><i style="background:#E91E63"></i><i style="background:#16A34A"></i></div>
+       <div class="c"><div class="rw"><b style="background:#F59E0B"></b><div class="ln"></div><em style="background:var(--red)"></em></div><div class="rw" style="margin-top:4px"><b style="background:#3B82F6"></b><div class="ln"></div><em style="background:var(--red)"></em></div><div class="rw" style="margin-top:4px"><b style="background:#10B981"></b><div class="ln"></div><em style="background:var(--pos)"></em></div></div>
+      </div><div class="nm">Colourful</div></div>
+    </div>
+    <div class="card">
+     <div class="lbl">Accent colour</div>
+     <div class="dots"><i class="on" style="background:#9AA7FF"></i><i style="background:#2DD4BF"></i><i style="background:#F472B6"></i><i style="background:#FBBF24"></i><i style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"></i></div>
+    </div>
+    <div class="card flat">
+     <div class="nr"><div class="grow"><div class="l">Remember where I was</div><div class="s">Off: the app opens fresh on Home.</div></div><span class="sw"></span></div>
+     <div class="nr hl" style="border-radius:10px"><div class="grow"><div class="l">Customise…</div><div class="s">Coming up, lists, colours, rounding, dates and more</div></div><span class="chev">›</span></div>
+    </div>
+   </div>
+  </div>
+  <div class="caption">Pick one of <b>3 ready-made styles</b>, drawn as small previews: <b>Calm</b> (today's default look), <b>Compact</b> (more on screen), <b>Colourful</b> (coloured icons and tiles). Everything else sits behind <b>Customise…</b>, one level down, so it's still there but not in the way.</div></div>
+
+ <!-- B -->
+ <div class="col"><span class="tag opt">B · One list, search, More options</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="flex between" style="padding:4px 0 0 4px"><h2 class="t" style="margin:0">Settings</h2><div class="qhelp">?</div></div>
+    <div class="srch hl">⌕ <span>Search settings, e.g. rounding</span></div>
+    <div class="card flat">
+     <div class="nr"><div class="grow"><div class="l">Monthly budget</div><div class="s">Spend up to this · recurring not counted</div></div><span class="v acc">1.000,00 €</span><span class="chev">›</span></div>
+     <div class="nr"><div class="grow"><div class="l">Categories</div><div class="s">Pictures, colours and limits</div></div><span class="v">18</span><span class="chev">›</span></div>
+     <div class="nr"><div class="grow"><div class="l">Accounts</div><div class="s">Rename, add, choose the default</div></div><span class="v">4</span><span class="chev">›</span></div>
+     <div class="nr"><div class="grow"><div class="l">Hide amounts</div></div><span class="sw"></span></div>
+    </div>
+    <div class="fold"><div class="chipic">€</div><div class="grow"><div class="t1">Currency</div><div class="t2">EUR</div></div><span class="ch">⌄</span></div>
+    <div class="fold"><div class="chipic">🔒</div><div class="grow"><div class="t1">Privacy</div><div class="t2">App lock off</div></div><span class="ch">⌄</span></div>
+    <div class="fold"><div class="chipic">📅</div><div class="grow"><div class="t1">Reminders</div><div class="t2">On · 1 day before</div></div><span class="ch">⌄</span></div>
+    <div class="fold"><div class="chipic">↓</div><div class="grow"><div class="t1">Backup</div><div class="t2">History included</div></div><span class="ch">⌄</span></div>
+    <div class="fold hl"><div class="chipic" style="background:var(--surface2);color:var(--muted)">⋯</div><div class="grow"><div class="t1">More options</div><div class="t2">Language, theme, colours, Home and lists, screens…</div></div><span class="ch">⌄</span></div>
+    <div class="fold"><div class="chipic">ⓘ</div><div class="grow"><div class="t1">About</div><div class="t2">Version 2.4 · updates · privacy</div></div><span class="ch">⌄</span></div>
+   </div>
+   <div class="cut"></div>
+   <div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it on"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">Smaller change: nothing is removed. A <b>search field</b> finds any setting by name, and all the advanced parts fold into one <b>More options</b>. Quicker to build, but the 86 choices (and the code behind them) stay.</div></div>
+</div></div></body></html>

@@ -1,0 +1,121 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>10 Contrast and touch</title>
+<style>
+.page { width: max-content; }
+.tag { white-space: nowrap; }
+.col { flex: none; }
+.goalrow { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.goalrow:last-child { border-bottom: 0; }
+.ring { width: 56px; height: 56px; position: relative; flex: none; }
+.ring span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+.badge { font-size: 11px; font-weight: 600; color: var(--acc); background: var(--accSoft); border-radius: 99px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }
+.gbs { display: flex; gap: 6px; margin-top: 5px; }
+.gb { height: 32px; border-radius: 10px; padding: 0 11px; background: var(--surface2); font-size: 12.5px; font-weight: 600; display: flex; align-items: center; }
+.gb.f { background: var(--acc); color: var(--accInk); }
+.gb.big { height: 48px; border-radius: 12px; padding: 0 16px; font-size: 14px; }
+.gbs:has(.big) { gap: 8px; margin-top: 8px; }
+.mpick { display: flex; align-items: center; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 99px; height: 40px; font-size: 13px; font-weight: 600; }
+.mpick span { width: 36px; text-align: center; color: var(--muted); font-size: 16px; }
+.catic { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
+.sl { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; }
+table.cr { border-collapse: collapse; background: var(--surface); border-radius: 16px; overflow: hidden; font-size: 13px; width: 470px; outline: 1px solid var(--edge); }
+.ct { flex: none; width: 138px; border-radius: 18px; padding: 12px; color: #fff; }
+.ct .w { font-size: 13px; font-weight: 600; margin-bottom: 14px; opacity: .85; }
+.ct .n { font-size: 15px; font-weight: 600; }
+.ct .a { font-size: 18px; font-weight: 700; }
+.tiles { display: flex; gap: 10px; align-items: flex-start; background: var(--bg); padding: 12px; border-radius: 16px; outline: 1px solid var(--edge); }
+.tiles .lb { font-size: 12px; font-weight: 600; color: var(--muted); width: 44px; padding-top: 4px; }
+.radio { display: inline-block; width: 20px; height: 20px; border-radius: 50%; border: 2px solid; vertical-align: middle; }
+table.cr th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 9px 10px; background: var(--surface2); }
+table.cr td { padding: 7px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+.sq { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; }
+.bad { color: var(--red); font-weight: 600; } .ok { color: var(--pos); font-weight: 600; }
+</style></head><body><div class="page">
+<h1>10 · Readable tiles, goals you can tap, one colour for money out (dark mode)</h1>
+<p class="lead">In dark mode the pastel goal colours are <b>not</b> the problem: on the dark card they reach 6,5 to 10,5 : 1. What still fails in dark mode: white text on the pink and green "Coming up" tiles (4,35 and 3,30 : 1), the empty radio / tick ring (2,14 : 1), goal buttons that are only 32 dp, and money out that is red on Home but plain on Budget. Proposal: deeper tile shades, a lighter empty ring, normal 48 dp buttons, money out in the same red everywhere. (The light-theme numbers, pale goal colours on white, are kept in the audit text.)</p>
+<div class="refs">Fixes <b>UX-6</b> (small buttons), <b>UX-9</b> (low contrast tiles and rings), <b>UX-8</b> (light theme only, see audit), <b>CONS-6</b> (red vs black) · Files: ui/GoalsUi.kt:55 (GOAL_COLORS), :169-175 (SmallButton), ui/Theme.kt:53-65, ui/BudgetScreen.kt:114, ui/BudgetMoney.kt:51 and 131-136, ui/Charts.kt:52 and 143, ui/HomeScreen.kt:521-524</div>
+<div class="row">
+ <div class="col"><span class="tag today">Today · Goals</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll"><h2 class="t">Money</h2>
+    <div class="sec">Goals <a>+ New goal</a></div>
+    <div class="card" style="padding:4px 16px"><div class="goalrow"><div class="ring"><svg width="56" height="56"><circle cx="28" cy="28" r="25" fill="none" stroke="#30343C" stroke-width="6"/><circle cx="28" cy="28" r="25" fill="none" stroke="#F472B6" stroke-width="6" stroke-linecap="round" stroke-dasharray="70.7 157.1" transform="rotate(-90 28 28)"/></svg><span>45%</span></div><div class="grow"><div class="s16" style="font-weight:500">New laptop</div><div class="s14" style="font-weight:500">450,00 € of 1.000,00 €</div><div class="small muted">Girokonto · ≈ 90,00 € a month</div><div class="gbs"><span class="gb f">+ Put in</span><span class="gb">Spent</span></div></div></div>
+<div class="goalrow"><div class="ring"><svg width="56" height="56"><circle cx="28" cy="28" r="25" fill="none" stroke="#30343C" stroke-width="6"/><circle cx="28" cy="28" r="25" fill="none" stroke="#4ADE80" stroke-width="6" stroke-linecap="round" stroke-dasharray="113.1 157.1" transform="rotate(-90 28 28)"/></svg><span>72%</span></div><div class="grow"><div class="s16" style="font-weight:500">Urlaub</div><div class="s14" style="font-weight:500">1.080,00 € of 1.500,00 €</div><div class="small muted">Tagesgeld · + 50,00 € on payday</div><div class="gbs"><span class="gb f">+ Put in</span><span class="gb">Spent</span></div></div></div>
+<div class="goalrow"><div class="ring"><svg width="56" height="56"><circle cx="28" cy="28" r="25" fill="none" stroke="#30343C" stroke-width="6"/><circle cx="28" cy="28" r="25" fill="none" stroke="#FBBF24" stroke-width="6" stroke-linecap="round" stroke-dasharray="47.1 157.1" transform="rotate(-90 28 28)"/></svg><span>30%</span></div><div class="grow"><div class="s16" style="font-weight:500">Notgroschen<span class="badge">Auto</span></div><div class="s14" style="font-weight:500">60,00 € of 200,00 €</div><div class="small muted">Tagesgeld · ≈ 200,00 € a month</div><div class="gbs"><span class="gb f">+ Put in</span><span class="gb">Keep</span></div></div></div>
+<div class="goalrow"><div class="ring"><svg width="56" height="56"><circle cx="28" cy="28" r="25" fill="none" stroke="#30343C" stroke-width="6"/><circle cx="28" cy="28" r="25" fill="none" stroke="#2DD4BF" stroke-width="6" stroke-linecap="round" stroke-dasharray="133.5 157.1" transform="rotate(-90 28 28)"/></svg><span>85%</span></div><div class="grow"><div class="s16" style="font-weight:500">Geschenke</div><div class="s14" style="font-weight:500">170,00 € of 200,00 €</div><div class="small muted">Girokonto · ≈ 30,00 € a month</div><div class="gbs"><span class="gb f">+ Put in</span><span class="gb">Spent</span></div></div></div>
+</div>
+   </div><div class="cut"></div><div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it on"><i></i>Money</div><div class="it"><i></i>Settings</div></div></div>
+  <div class="caption"><b>Problem:</b> the goal rings are fine in dark mode (pink 6,65, yellow 10,54 : 1 on the card). But "+ Put in" and "Spent" are 32 dp tall and 6 dp apart, so it is easy to hit the wrong one, and both move money.</div></div>
+ <div class="col"><span class="tag opt rec">After · Goals</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll"><h2 class="t">Money</h2>
+    <div class="sec">Goals <a>+ New goal</a></div>
+    <div class="card" style="padding:4px 16px"><div class="goalrow"><div><div class="ring"><svg width="56" height="56"><circle cx="28" cy="28" r="25" fill="none" stroke="#30343C" stroke-width="6"/><circle cx="28" cy="28" r="25" fill="none" stroke="#F472B6" stroke-width="6" stroke-linecap="round" stroke-dasharray="70.7 157.1" transform="rotate(-90 28 28)"/></svg><span>45%</span></div></div><div class="grow"><div class="s16" style="font-weight:500">New laptop</div><div class="s14" style="font-weight:500">450,00 € of 1.000,00 €</div><div class="small muted">Girokonto · ≈ 90,00 € a month</div><div class="gbs hl"><span class="gb f big">+ Put in</span><span class="gb big">Spent</span></div></div></div>
+<div class="goalrow"><div><div class="ring"><svg width="56" height="56"><circle cx="28" cy="28" r="25" fill="none" stroke="#30343C" stroke-width="6"/><circle cx="28" cy="28" r="25" fill="none" stroke="#4ADE80" stroke-width="6" stroke-linecap="round" stroke-dasharray="113.1 157.1" transform="rotate(-90 28 28)"/></svg><span>72%</span></div></div><div class="grow"><div class="s16" style="font-weight:500">Urlaub</div><div class="s14" style="font-weight:500">1.080,00 € of 1.500,00 €</div><div class="small muted">Tagesgeld · + 50,00 € on payday</div><div class="gbs hl"><span class="gb f big">+ Put in</span><span class="gb big">Spent</span></div></div></div>
+<div class="goalrow"><div><div class="ring"><svg width="56" height="56"><circle cx="28" cy="28" r="25" fill="none" stroke="#30343C" stroke-width="6"/><circle cx="28" cy="28" r="25" fill="none" stroke="#FBBF24" stroke-width="6" stroke-linecap="round" stroke-dasharray="47.1 157.1" transform="rotate(-90 28 28)"/></svg><span>30%</span></div></div><div class="grow"><div class="s16" style="font-weight:500">Notgroschen<span class="badge">Auto</span></div><div class="s14" style="font-weight:500">60,00 € of 200,00 €</div><div class="small muted">Tagesgeld · ≈ 200,00 € a month</div><div class="gbs hl"><span class="gb f big">+ Put in</span><span class="gb big">Keep</span></div></div></div>
+<div class="goalrow"><div><div class="ring"><svg width="56" height="56"><circle cx="28" cy="28" r="25" fill="none" stroke="#30343C" stroke-width="6"/><circle cx="28" cy="28" r="25" fill="none" stroke="#2DD4BF" stroke-width="6" stroke-linecap="round" stroke-dasharray="133.5 157.1" transform="rotate(-90 28 28)"/></svg><span>85%</span></div></div><div class="grow"><div class="s16" style="font-weight:500">Geschenke</div><div class="s14" style="font-weight:500">170,00 € of 200,00 €</div><div class="small muted">Girokonto · ≈ 30,00 € a month</div><div class="gbs hl"><span class="gb f big">+ Put in</span><span class="gb big">Spent</span></div></div></div>
+</div>
+   </div><div class="cut"></div><div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it on"><i></i>Money</div><div class="it"><i></i>Settings</div></div></div>
+  <div class="caption">Goal colours <b>stay as they are</b> in dark mode. Buttons are <b>48 dp</b> tall with 8 dp between them, like every other button in the app.</div></div>
+ <div class="col"><span class="tag today">Today · Budget</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="flex between"><h2 class="t" style="margin:0">Budget</h2><div class="mpick"><span>‹</span>December<span>›</span></div></div>
+    <div class="seg"><span class="on">List</span><span>Chart</span><span>Calendar</span></div>
+    <div class="sec">Spending by category <a>Edit limits</a></div>
+    <div class="card flat">
+     <div class="r"><div class="catic" style="background:rgba(74,222,128,.18)">🛒</div><div class="grow"><div class="s16" style="font-weight:500">Groceries</div><div class="bar" style="height:8px;margin:6px 0 4px"><span style="width:30%;background:#4ADE80"></span></div><div class="s13 muted">120,00 € left · 280,00 € of 400,00 €</div></div></div>
+     <div class="r"><div class="catic" style="background:rgba(251,146,60,.18)">☕</div><div class="grow"><div class="s16" style="font-weight:500">Eating out</div><div class="small muted">No limit</div></div><div class="b s16 ">214,50 €</div></div>
+     <div class="r"><div class="catic" style="background:rgba(96,165,250,.18)">🚌</div><div class="grow"><div class="s16" style="font-weight:500">Transport</div><div class="small muted">No limit</div></div><div class="b s16 ">93,50 €</div></div>
+    </div>
+    <div class="card" style="padding:16px">
+     <div class="b s16" style="margin-bottom:6px">December so far</div>
+     <div class="sl"><span>Money in</span><span class="b pos">+1.800,00 €</span></div>
+     <div class="sl"><span>Everyday spending</span><span class="b ">−588,00 €</span></div>
+     <div class="sl"><span>Recurring paid</span><span class="b ">−862,99 €</span></div>
+     <div style="height:1px;background:var(--line);margin:6px 0"></div>
+     <div class="sl"><span class="b">Difference</span><span class="b pos">+349,01 €</span></div>
+     <div class="small muted" style="margin-top:4px">With what's still expected and due: +236,61 €</div>
+    </div>
+   </div><div class="cut"></div><div class="nav"><div class="it"><i></i>Home</div><div class="it on"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div></div>
+  <div class="caption"><b>Problem:</b> on Home the 214,50 € lunch money is red; here it is plain white text. In "December so far" money in is green but spending is plain, so the two halves don't match.</div></div>
+ <div class="col"><span class="tag opt rec">After · Budget</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="flex between"><h2 class="t" style="margin:0">Budget</h2><div class="mpick"><span>‹</span>December<span>›</span></div></div>
+    <div class="seg"><span class="on">List</span><span>Chart</span><span>Calendar</span></div>
+    <div class="sec">Spending by category <a>Edit limits</a></div>
+    <div class="card flat">
+     <div class="r"><div class="catic" style="background:rgba(74,222,128,.18)">🛒</div><div class="grow"><div class="s16" style="font-weight:500">Groceries</div><div class="bar" style="height:8px;margin:6px 0 4px"><span style="width:30%;background:#4ADE80"></span></div><div class="s13 muted">120,00 € left · 280,00 € of 400,00 €</div></div></div>
+     <div class="r"><div class="catic" style="background:rgba(251,146,60,.18)">☕</div><div class="grow"><div class="s16" style="font-weight:500">Eating out</div><div class="small muted">No limit</div></div><div class="b s16 neg hl">−214,50 €</div></div>
+     <div class="r"><div class="catic" style="background:rgba(96,165,250,.18)">🚌</div><div class="grow"><div class="s16" style="font-weight:500">Transport</div><div class="small muted">No limit</div></div><div class="b s16 neg">−93,50 €</div></div>
+    </div>
+    <div class="card" style="padding:16px">
+     <div class="b s16" style="margin-bottom:6px">December so far</div>
+     <div class="sl"><span>Money in</span><span class="b pos">+1.800,00 €</span></div>
+     <div class="sl"><span>Everyday spending</span><span class="b neg hl">−588,00 €</span></div>
+     <div class="sl"><span>Recurring paid</span><span class="b neg">−862,99 €</span></div>
+     <div style="height:1px;background:var(--line);margin:6px 0"></div>
+     <div class="sl"><span class="b">Difference</span><span class="b pos">+349,01 €</span></div>
+     <div class="small muted" style="margin-top:4px">With what's still expected and due: +236,61 €</div>
+    </div>
+   </div><div class="cut"></div><div class="nav"><div class="it"><i></i>Home</div><div class="it on"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div></div>
+  <div class="caption">Every amount of <b>money out</b> uses the Money-out colour from Settings (red by default), with a "−". Money in keeps its colour. Plain totals like "Limit" stay in the normal text colour.</div></div>
+ <div class="col" style="align-items:flex-start"><span class="tag">Contrast in dark mode (WCAG), card #17191D</span>
+  <table class="cr">
+   <tr><th>Used for</th><th>Today</th><th></th><th>After</th><th></th></tr>
+   <tr><td>Goal pink ring</td><td><span class="sq" style="background:#F472B6"></span>#F472B6</td><td class="ok">6,65</td><td class="muted">no change</td><td class="ok">6,65</td></tr>
+   <tr><td>Goal blue ring</td><td><span class="sq" style="background:#60A5FA"></span>#60A5FA</td><td class="ok">6,92</td><td class="muted">no change</td><td class="ok">6,92</td></tr>
+   <tr><td>Goal green ring</td><td><span class="sq" style="background:#4ADE80"></span>#4ADE80</td><td class="ok">10,10</td><td class="muted">no change</td><td class="ok">10,10</td></tr>
+   <tr><td>Goal yellow ring</td><td><span class="sq" style="background:#FBBF24"></span>#FBBF24</td><td class="ok">10,54</td><td class="muted">no change</td><td class="ok">10,54</td></tr>
+   <tr><td>Goal violet ring</td><td><span class="sq" style="background:#A78BFA"></span>#A78BFA</td><td class="ok">6,47</td><td class="muted">no change</td><td class="ok">6,47</td></tr>
+   <tr><td>Goal teal ring</td><td><span class="sq" style="background:#2DD4BF"></span>#2DD4BF</td><td class="ok">9,45</td><td class="muted">no change</td><td class="ok">9,45</td></tr>
+   <tr><td>White text on pay tile</td><td><span class="sq" style="background:#E91E63"></span>#E91E63</td><td class="bad">4,35</td><td><span class="sq" style="background:#C2185B"></span>#C2185B</td><td class="ok">5,87</td></tr>
+   <tr><td>White text on income tile</td><td><span class="sq" style="background:#16A34A"></span>#16A34A</td><td class="bad">3,30</td><td><span class="sq" style="background:#15803D"></span>#15803D</td><td class="ok">5,02</td></tr>
+   <tr><td>Empty radio / tick ring</td><td><span class="sq" style="background:#4A4F59"></span>#4A4F59</td><td class="bad">2,14</td><td><span class="sq" style="background:#737983"></span>#737983</td><td class="ok">4,02</td></tr>
+   <tr><td>Money out (red)</td><td colspan="2" class="muted">Home only</td><td><span class="sq" style="background:#F87171"></span>#F87171</td><td class="ok">6,36</td></tr>
+  </table>
+  <div class="tiles"><span class="lb">Today</span><div class="ct" style="background:#E91E63"><div class="w">Tomorrow</div><div class="n">Netflix</div><div class="a">−12,99 €</div></div><div class="ct" style="background:#16A34A"><div class="w">30.12.</div><div class="n">Lohn</div><div class="a">+1.800,00 €</div></div></div>
+  <div class="tiles"><span class="lb">After</span><div class="ct hl" style="background:#C2185B"><div class="w">Tomorrow</div><div class="n">Netflix</div><div class="a">−12,99 €</div></div><div class="ct hl" style="background:#15803D"><div class="w">30.12.</div><div class="n">Lohn</div><div class="a">+1.800,00 €</div></div><span class="lb" style="width:auto;padding-left:8px">Ring<br><br><span class="radio" style="border-color:#4A4F59"></span> → <span class="radio hl" style="border-color:#737983;outline-offset:2px"></span></span></div>
+  <div class="caption" style="width:470px">Rings and icons need at least <b>3 : 1</b>, text needs <b>4,5 : 1</b>. In dark mode all six pastel goal colours pass both easily (the app even lightens them 25 % via <b>Palette.cat()</b>, giving 8,5 to 11,9 : 1), so nothing changes there. The tile colours are <b>not</b> changed in dark mode (only near-white ones are toned down), so white text on #E91E63 and #16A34A fails exactly as in light mode; the deeper shades pass for text and still stand out from the card (3,0 and 3,5 : 1). The empty ring uses the dark <b>dash</b> colour #4A4F59; the dark money-grey #737983 passes 3 : 1.</div>
+ </div>
+</div></div></body></html>

@@ -5,7 +5,8 @@ package app.simplewallet.core
  * German and English shop names and words. Learned corrections win over the built-in list.
  */
 object Recognition {
-    data class Guess(val categoryId: String, val word: String, val learned: Boolean, /** A person's name decided it ("Hans"). */ val person: Boolean = false)
+    data class Guess(val categoryId: String, val word: String, val learned: Boolean, /** A person's name decided it ("Hans"). */ val person: Boolean = false,
+        /** Refund words decided it ("Rückerstattung Zalando"): money back into [categoryId], a spending category. */ val refund: Boolean = false)
 
     private val WORDS: Map<String, String> = mapOf(
         // Narrower categories first: they win while switched on; when off, the broader one below catches the word.
@@ -60,7 +61,7 @@ object Recognition {
         IN_WORDS.flatMap { (cat, words) -> words.split(' ').filter { it.isNotBlank() }.map { it to cat } }
 
     /** Words that make received money a refund of spending. */
-    private val REFUND_WORDS = listOf("erstattung", "rueckerstattung", "refund", "refunded", "retoure", "ruecksendung", "zurueck", "storno", "return", "returned", "erstattet")
+    private val REFUND_WORDS = listOf("erstattung", "rueckerstattung", "refund", "refunded", "retoure", "ruecksendung", "zurueck", "storno", "return", "returned", "erstattet", "gutschrift", "stornierung", "rueckzahlung", "returns")
 
     /**
      * The money-in category for received money ("Kirchensteuer" -> Tax back, "Lohn" -> Salary). Learned
@@ -81,9 +82,15 @@ object Recognition {
     }
 
     /** True when received money's name says it is money back for something bought ("Amazon Rückerstattung"). */
-    fun isRefund(text: String): Boolean {
+    fun isRefund(text: String): Boolean = refundWords(text).isNotEmpty()
+
+    /** "Gutschrift" is also what banks call any money coming in: it only makes a refund when nothing else says what it is. */
+    const val WEAK_REFUND = "gutschrift"
+
+    /** The refund words in received money's name ("Amazon Rückerstattung" -> rueckerstattung). */
+    fun refundWords(text: String): List<String> {
         val parts = normalise(text).split(Regex("[^a-z0-9&]+")).filter { it.isNotEmpty() }
-        return parts.any { p -> REFUND_WORDS.any { w -> p == w || (w.length >= 6 && (p.startsWith(w) || p.endsWith(w))) } }
+        return REFUND_WORDS.filter { w -> parts.any { p -> p == w || (w.length >= 6 && (p.startsWith(w) || p.endsWith(w))) } }
     }
 
     private val PROVIDERS = setOf("paypal", "klarna")

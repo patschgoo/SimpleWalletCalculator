@@ -31,7 +31,7 @@ import java.time.ZoneId
  * and posts a note for each payment due in the chosen number of days.
  */
 object PaymentReminders {
-    private const val CHANNEL = "payments"
+    const val CHANNEL = "payments"
     const val ACTION_CHECK = "app.simplewallet.REMIND_CHECK"
     const val ACTION_SNOOZE = "app.simplewallet.REMIND_SNOOZE"
     const val ACTION_SHOW = "app.simplewallet.REMIND_SHOW"
@@ -55,7 +55,7 @@ object PaymentReminders {
     fun canNotify(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    private fun channel(ctx: Context) {
+    fun channel(ctx: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
             nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Payment reminders"), NotificationManager.IMPORTANCE_DEFAULT))
@@ -101,7 +101,7 @@ object PaymentReminders {
     private fun amountText(d: app.simplewallet.core.WalletData, cents: Long): String = if (d.settings.hideAmounts) "" else Money.format(cents)
 
     /** App lock on and amounts not allowed on the lock screen (Settings › Privacy). */
-    private fun lockOn(ctx: Context): Boolean = ctx.getSharedPreferences("lock", Context.MODE_PRIVATE).let { it.getBoolean("on", false) && it.getString("hash", null) != null && !it.getBoolean("notifyAmounts", false) }
+    fun lockOn(ctx: Context): Boolean = ctx.getSharedPreferences("lock", Context.MODE_PRIVATE).let { it.getBoolean("on", false) && it.getString("hash", null) != null && !it.getBoolean("notifyAmounts", false) }
 
     private fun title(it: CalItem, days: Int, amt: String): String = titleWith(it, days, amt).trim()
 
@@ -175,7 +175,8 @@ class ReminderReceiver : BroadcastReceiver() {
         when (i.action) {
             PaymentReminders.ACTION_CHECK -> {
                 val r = goAsync()
-                Thread { try { PaymentReminders.check(ctx) } finally { r.finish() } }.start()
+                // The home-screen widget's days left move on once a day too.
+                Thread { try { try { Widget.updateFromFile(ctx) } catch (e: Exception) { }; PaymentReminders.check(ctx) } finally { r.finish() } }.start()
             }
             StockPrices.ACTION_FETCH -> {
                 val r = goAsync()

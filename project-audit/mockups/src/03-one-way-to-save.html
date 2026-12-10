@@ -1,0 +1,91 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>03 One way to save</title>
+<style>
+.page { width: max-content; }
+.mr { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: flex-start; }
+.mr:last-child { border-bottom: 0; }
+.mr .n { width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; margin-top: 1px; }
+.mr .w { font-size: 14px; font-weight: 600; }
+.mr .where { font-size: 12px; color: var(--muted); }
+.yn { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 99px; white-space: nowrap; display: inline-block; vertical-align: 1px; margin-left: 2px; }
+.yn.y { background: var(--posSoft); color: var(--pos); } .yn.no { background: var(--warnSoft); color: var(--warn); } .yn.m { background: var(--surface2); color: var(--muted); }
+.ring { width: 40px; height: 40px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; background: radial-gradient(closest-side, var(--surface) 74%, transparent 76%), conic-gradient(var(--c) var(--p), var(--track) 0); }
+.two { height: 12px; border-radius: 99px; display: flex; overflow: hidden; background: var(--track); }
+.two span { display: block; height: 100%; }
+.chipi { display: flex; gap: 8px; align-items: flex-start; background: var(--accSoft); color: var(--acc); border-radius: 12px; padding: 8px 10px; font-size: 12.5px; font-weight: 500; line-height: 1.35; }
+.ar { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.ar:last-child { border-bottom: 0; }
+.ar .nm { font-size: 16px; font-weight: 500; } .ar .sb { font-size: 13px; color: var(--muted); } .ar .am { font-size: 16px; font-weight: 600; white-space: nowrap; }
+.sbtn { white-space: nowrap; height: 32px; border-radius: 10px; padding: 0 10px; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; background: var(--surface2); }
+.sbtn.f { background: var(--acc); color: var(--accInk); }
+</style></head><body><div class="page">
+<h1>3 · One simple way to set money aside</h1>
+<p class="lead">This one is a product suggestion, not a bug: today there are about 8 different ways and words for "saving", and it's hard to say where your saved money is and whether you can spend it. Proposal: one idea for everything, "money set aside" inside an account, with goals as named parts of it.</p>
+<div class="refs">Suggestion for <b>PROD-3</b>, <b>UX-3</b> (subjective) · Files: core Model.kt:32-40, 76, 86-87, 431-479; ui/Sheets.kt:432-455, 512-516; ui/CashPockets.kt; ui/GoalsUi.kt; ui/EntrySheet.kt:690-736; core Ops.kt:608-631</div>
+<div class="row">
+
+ <!-- TODAY map -->
+ <div class="col"><span class="tag today">Today · map of all the ways</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll nonav" style="gap:10px">
+    <div class="b" style="font-size:19px;padding:4px 4px 0">Where "saved" money can be</div>
+    <div class="muted s13" style="padding:0 4px">Each one has its own word and its own place.</div>
+    <div class="card flat">
+     <div class="mr"><span class="n">1</span><div class="grow"><div class="w">"Saved in this account" <span class="yn y">in total</span></div><div class="where">Put aside / Take out · account sheet</div></div></div>
+     <div class="mr"><span class="n">2</span><div class="grow"><div class="w">"Partly savings | All savings" <span class="yn y">in total</span></div><div class="where">Savings account · account sheet</div></div></div>
+     <div class="mr"><span class="n">3</span><div class="grow"><div class="w">"Counts for spending" off = Locked 🔒 <span class="yn y">in total</span></div><div class="where">Same sheet, can contradict no. 2</div></div></div>
+     <div class="mr"><span class="n">4</span><div class="grow"><div class="w">Cash "Saved" pocket <span class="yn y">in total</span></div><div class="where">Spending | Savings | Both · cash sheet</div></div></div>
+     <div class="mr"><span class="n">5</span><div class="grow"><div class="w">Goals × 3 kinds <span class="yn no">not in total</span></div><div class="where">Something to buy · Savings account · Every month ("Keep", "Kept", "went into keeping") · Money tab</div></div></div>
+     <div class="mr"><span class="n">6</span><div class="grow"><div class="w">"How much goes to savings?" <span class="yn m">moves to 1</span></div><div class="where">On + when you add income, and "To savings each time" on recurring income</div></div></div>
+     <div class="mr"><span class="n">7</span><div class="grow"><div class="w">"Put aside" the leftover <span class="yn m">moves to 1</span></div><div class="where">Month wrap-up card on Home</div></div></div>
+     <div class="mr"><span class="n">8</span><div class="grow"><div class="w">"Keep at least" / "Keeping" <span class="yn m">budget only</span></div><div class="where">Budget limit mode · Settings › Monthly budget</div></div></div>
+    </div>
+    <div class="note">Plus: Home shows a pink "+ 1.234,00 € in goals" line, because goal money is not in the total while the saved part is. Travel mode unlocks 2 and 3 again.</div>
+   </div>
+  </div>
+  <div class="caption"><b>Problem:</b> 8 ways, 7 words (saved, savings, put aside, put in, keep, keeping, locked). Each works on its own, but together you can't easily answer "where is my saved money, and can I spend it?" (This phone is a map for this audit, not a screen in the app.)</div></div>
+
+ <!-- A -->
+ <div class="col"><span class="tag opt rec">A · Free vs. set aside</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll nonav"><h2 class="t">Money</h2></div><div class="scrim"></div>
+   <div class="sheet"><div class="handle"></div>
+    <div class="flex"><div class="ic" style="width:48px;height:48px;background:var(--accSoft);font-size:20px">🏦</div><div class="grow"><div class="b" style="font-size:18px">Girokonto</div><div class="muted s13">Everyday account</div></div><div class="ic" style="width:48px;height:48px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--edge);border-radius:14px">✕</div></div>
+    <div style="font-size:40px;font-weight:500">3.000,00 €</div>
+    <div class="seg hl"><span class="on">Everyday</span><span>Savings</span></div>
+    <div class="card hl" style="padding:16px">
+     <div class="two"><span style="width:17%;background:var(--acc)"></span><span style="width:83%;background:var(--pos)"></span></div>
+     <div class="flex between" style="margin-top:10px"><div><div class="muted s13">Free to spend</div><div class="b" style="font-size:20px">500,00 €</div></div><div style="text-align:right"><div class="muted s13">Set aside</div><div class="b pos" style="font-size:20px">2.500,00 €</div></div></div>
+     <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:4px">
+      <div class="ar"><div class="ring" style="--c:#F472B6;--p:80%">80%</div><div class="grow"><div class="nm">Laptop</div><div class="sb">of 1.000,00 €</div></div><div class="am">800,00 €</div></div>
+      <div class="ar"><div class="ring" style="--c:#60A5FA;--p:34%">34%</div><div class="grow"><div class="nm">Emergency</div><div class="sb">of 5.000,00 €</div></div><div class="am">1.700,00 €</div></div>
+      <div class="ar acc b s14">+ Name a part (new goal)</div>
+     </div>
+    </div>
+    <div class="flex hl"><div class="btn green grow">Set aside</div><div class="btn soft grow">Release</div></div>
+    <div class="flex fade"><div class="btn soft grow">Correct balance</div><div class="btn soft grow">Move money</div></div>
+   </div>
+  </div>
+  <div class="caption">Every account (bank, cash, depot) has two parts: <b>free</b> and <b>set aside</b>. A goal is just a named slice of "set aside", so it always stays in your total. One switch <b>Everyday | Savings</b> replaces "Partly/All savings" and "Counts for spending". One word pair everywhere: <b>Set aside</b> / <b>Release</b>. Big change (code and data).</div></div>
+
+ <!-- B -->
+ <div class="col"><span class="tag opt">B · Same features, one set of words</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <h2 class="t">Money</h2>
+    <div class="sec">Accounts <a>Manage</a></div>
+    <div class="card flat">
+     <div class="ar"><div class="ic" style="width:40px;height:40px">🏦</div><div class="grow"><div class="nm">Girokonto</div><div class="sb hl" style="display:inline-block;border-radius:6px;outline-offset:1px;margin-top:3px">2.500,00 € set aside · 500,00 € free</div></div><div class="am">3.000,00 €</div></div>
+     <div class="ar"><div class="ic" style="width:40px;height:40px">🐷</div><div class="grow"><div class="nm">Tagesgeld</div><div class="sb">Savings account</div></div><div class="am">8.200,00 €</div></div>
+     <div class="ar"><div class="ic" style="width:40px;height:40px">👛</div><div class="grow"><div class="nm">Bargeld</div><div class="sb hl" style="display:inline-block;border-radius:6px;outline-offset:1px;margin-top:3px">50,00 € set aside · 70,00 € free</div></div><div class="am">120,00 €</div></div>
+    </div>
+    <div class="chipi hl"><span>ⓘ</span><span><b>Set aside</b> = still yours and in your total, just not counted as money to spend.</span></div>
+    <div class="sec">Goals <a>+ New goal</a></div>
+    <div class="card flat">
+     <div class="ar" style="align-items:flex-start"><div class="ring" style="--c:#F472B6;--p:80%;width:48px;height:48px">80%</div><div class="grow"><div class="nm">Laptop</div><div class="s14" style="font-weight:500">800,00 € of 1.000,00 €</div><div class="flex" style="gap:6px;margin-top:6px"><span class="sbtn f hl" style="border-radius:10px">+ Set aside</span><span class="sbtn hl" style="border-radius:10px">Release</span><span class="sbtn">Spent</span></div></div></div>
+    </div>
+    <div class="chipi hl"><span>ⓘ</span><span>A <b>goal</b> is money set aside for one thing.</span></div>
+   </div>
+   <div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it on"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">Keeps every feature, only renames them to one set of words, with a one-line <b>ⓘ explainer</b> under each (tap to hide). <b>Put aside / Put in / Keep → Set aside</b> · <b>Take out → Release</b> · <b>Saved pocket → Set aside</b> · <b>Partly/All savings + Counts for spending → Everyday | Savings</b> · budget <b>Keeping → Keep at least</b>. Small change, but the 8 ways stay.</div></div>
+</div></div></body></html>

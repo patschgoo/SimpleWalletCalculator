@@ -23,23 +23,27 @@ class GoalsTest {
         d = Goals.add(d, "Phone", 90_000, LocalDate.of(2027, 4, 1), null, 0)
         val g = d.goals[0].id
         val before = Ledger(d, day).total
-        // Put in leaves the account and the total; never more than the goal.
+        // Set aside stays in the account and the total, only no longer free; never more than the goal.
         d = Goals.putIn(d, g, 64_000, giro, day)
         d = Goals.putIn(d, g, 50_000, giro, day)
         var l = Ledger(d, day)
         assertEquals(90_000L, Goals.held(l, d.goals[0]))
         assertEquals(0L, Goals.room(l, d.goals[0]))
-        assertEquals(210_000L, l.balance(giro))
-        assertEquals(before - 90_000, l.total)
-        // Take out gives it back.
+        assertEquals(300_000L, l.balance(giro))
+        assertEquals(210_000L, l.free(giro))
+        assertEquals(90_000L, l.savingsOf(giro))
+        assertEquals(before, l.total)
+        // Release makes it free again.
         d = Goals.takeOut(d, g, 10_000, null, day)
         l = Ledger(d, day)
         assertEquals(80_000L, Goals.held(l, d.goals[0]))
-        assertEquals(220_000L, l.balance(giro))
-        // Spent: logged once as spending from the goal, balance unchanged, goal gone.
+        assertEquals(300_000L, l.balance(giro))
+        assertEquals(220_000L, l.free(giro))
+        // Spent: logged once as spending from the goal; balance and the goal's slice go down together.
         d = Goals.spend(d, g, "shop", day)
         l = Ledger(d, day)
         assertEquals(220_000L, l.balance(giro))
+        assertEquals(220_000L, l.free(giro))
         assertEquals(true, d.goals[0].done)
         assertEquals(0L, Goals.held(l, d.goals[0]))
         val buy = d.txs.last()
@@ -58,8 +62,9 @@ class GoalsTest {
         d = Goals.putIn(d, g, 60_000, giro, day)
         var l = Ledger(d, day)
         assertEquals(60_000L, Goals.shown(l, d.goals[0]))
-        assertEquals(240_000L, l.balance(giro))
-        // Move to keeping early: back in Giro, put aside, and the goal asks for the missing 40.000.
+        assertEquals(300_000L, l.balance(giro))
+        assertEquals(240_000L, l.free(giro))
+        // Keep early: still set aside in Giro (now outside the goal), and the goal asks for the missing 40.000.
         d = Goals.keep(d, g, day)
         l = Ledger(d, day)
         assertEquals(300_000L, l.balance(giro))

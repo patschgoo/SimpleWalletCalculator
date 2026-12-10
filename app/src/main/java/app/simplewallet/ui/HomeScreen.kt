@@ -90,10 +90,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val shown = if (ui.showAllRecent) filtered else filtered.take(5)
     val hiddenTx = d.txs.count { "t:${it.id}" in d.hidden }
 
-    LazyColumn(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp)
-    ) {
+    // What you have: balance, notices, limit, accounts, Recent.
+    val havePane: LazyListScope.() -> Unit = {
         block {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -101,12 +99,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         EvenText(tr("Total balance"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         fmt.big(l.total).let { t -> FitLine(t, num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text)) }
                         if (fmt.showing) Text("= " + fmt.main(l.total), color = p.muted, fontSize = 13.sp, maxLines = 1)
-                        // Money put into goals isn't in the total: a small line says how much.
-                        val inGoals = d.goals.filter { !it.done }.sumOf { app.simplewallet.core.Goals.held(l, it) - if (app.simplewallet.core.Goals.isBuy(it)) it.potCents else 0L }
-                        if (inGoals > 0 && s.homeGoals) Row(Modifier.semanticsLabel(tr("+ %1\$s in goals", fmt.small(inGoals))), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            LineIcon("target", p.cat(0xFFDB2777), 11.dp)
-                            Text(fmt.small(inGoals), color = p.cat(0xFFDB2777), fontSize = 11.sp, maxLines = 1)
-                        }
+                        // Goal money is set aside inside its accounts, so it is already in the total (no extra line).
                     } else {
                         Text(monthName(YearMonth.from(today)), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -127,6 +120,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
+        // "Did Lohn arrive?": recurring payments with Ask me first that are due wait here until you say yes.
+        if (app.simplewallet.core.AskFirst.toAsk(d, today).isNotEmpty()) block { AskFirstCards(vm, fmt) }
         if (wrap != null) block { WrapUpCard(vm, wrap, fmt) }
         // Once, after the update that brought money-in categories: older received money was sorted by name.
         if (d.inSorted.isNotEmpty()) block { InSortedCard(vm, ui) }
@@ -210,7 +205,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        // "Show all" sits inside the card, small and centred, like "N more on the Money tab".
+        // "Show all" sits inside the card, small and centred, like "See all N" under Coming up.
         if (footer) item(key = "recent-footer") {
             Row(
                 Modifier.fillMaxWidth().padding(top = if (shown.isEmpty()) 8.dp else 0.dp)
@@ -228,11 +223,30 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-
+    }
+    // What's next: Coming up, recurring.
+    val nextPane: LazyListScope.() -> Unit = {
         // ---- Coming up ----
         block { ComingUp(vm, ui, fmt) }
         // ---- Recurring ----
         block { RecurringSummary(vm, ui, fmt) }
+    }
+    val pad = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp)
+    if (isWideLayout()) {
+        // Tablets and landscape: two columns side by side, each scrolling on its own.
+        Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = pad, content = havePane)
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = pad, content = nextPane)
+        }
+    } else {
+        // Phones: one list, the same order as always.
+        LazyColumn(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
+            contentPadding = pad
+        ) {
+            havePane(this)
+            nextPane(this)
+        }
     }
 }
 
@@ -276,11 +290,11 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         Gap(12.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (w.canPutAside > 0 && acct != null) {
-                // Equal buttons; the amount sits small under "Put aside".
+                // Equal buttons; the amount sits small under "Set aside".
                 Column(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(p.posSoft).tap {
-                    vm.update(tr("%1\$s put aside in %2\$s", fmt.plain(w.canPutAside), acct.name)) { d -> Ops.applyWrapUp(d, w, vm.today) }
+                    vm.update(tr("%1\$s set aside in %2\$s", fmt.plain(w.canPutAside), acct.name)) { d -> Ops.applyWrapUp(d, w, vm.today) }
                 }.padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(tr("Put aside"), color = p.pos, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(tr("Set aside"), color = p.pos, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Text(fmt.plain(w.canPutAside), color = p.pos, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
@@ -381,7 +395,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         val note = when {
             trip || travel -> paceText.takeIf { trip && over }
-            vm.data.settings.limitMode == LimitMode.KEEP -> tr("Only unlocked accounts count") + (if (vm.data.settings.keepCents > 0) tr(" · keeping %1\$s", fmt.plain(vm.data.settings.keepCents)) else "")
+            vm.data.settings.limitMode == LimitMode.KEEP -> tr("Only free money counts") + (if (vm.data.settings.keepCents > 0) tr(" · keep at least %1\$s", fmt.plain(vm.data.settings.keepCents)) else "")
             !over && pace.ahead -> tr("Faster than planned")
             else -> null
         }
@@ -423,7 +437,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     if (d.settings.showOwed) l.openOwed.filter { "o:${it.id}" !in d.hidden }.forEach { o ->
         rows.add(Row3(if (o.lent) tr("%1\$s owes you", o.name) else o.name, if (o.lent) tr("Lent ") + dateText(o.since, today) else whenText(o.expected, tr("No date yet")) + " · " + (l.account(o.accountId)?.name ?: ""), if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(l.owedLeft(o)), p.moneyIn) { ui.itemForm = ItemForm.edit(o) }.on(o.expected, if (o.lent) tr("Lent") else l.account(o.accountId)?.name))
     }
-    // Soonest first; things without a date at the end. The full lists are on the Money tab.
+    // Soonest first; things without a date at the end. The full list is on the Coming up page.
     val sorted = rows.sortedBy { it.date ?: today.plusYears(50) }
     val total = sorted.size
     rows.clear(); rows.addAll(sorted.take(6))
@@ -437,7 +451,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             EvenText(tr("Coming up"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            TextButtonSmall(tr("See all")) { ui.go(Tab.MONEY) }
+            TextButtonSmall(tr("See all")) { ui.page = Page.COMING }
         }
         Gap(4.dp)
         if (rows.isEmpty()) Card { EvenText(tr("Nothing coming up. Pick a later day or “Later, no date” when you add something with +."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
@@ -498,7 +512,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        if (total > rows.size) Text(tr("%1\$s more on the Money tab", total - rows.size), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.heightIn(min = 48.dp).tap { ui.go(Tab.MONEY) }.padding(start = 4.dp, top = 14.dp, end = 8.dp))
+        if (total > rows.size) Text(tr("See all %1\$s", total), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.heightIn(min = 48.dp).tap { ui.page = Page.COMING }.padding(start = 4.dp, top = 14.dp, end = 8.dp))
     }
 }
 

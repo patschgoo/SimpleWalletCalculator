@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: each opens the + sheet already set up (see QuickAdd.kt). Labels in values(-de)/strings.xml. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="spend"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_spend"
+        android:shortcutShortLabel="@string/shortcut_spend"
+        android:shortcutLongLabel="@string/shortcut_spend">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.simplewallet"
+            android:targetClass="app.simplewallet.MainActivity">
+            <extra android:name="quickAdd" android:value="spend" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="cash"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_cash"
+        android:shortcutShortLabel="@string/shortcut_cash"
+        android:shortcutLongLabel="@string/shortcut_cash">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.simplewallet"
+            android:targetClass="app.simplewallet.MainActivity">
+            <extra android:name="quickAdd" android:value="cash" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="received"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_received"
+        android:shortcutShortLabel="@string/shortcut_received"
+        android:shortcutLongLabel="@string/shortcut_received">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.simplewallet"
+            android:targetClass="app.simplewallet.MainActivity">
+            <extra android:name="quickAdd" android:value="received" />
+        </intent>
+    </shortcut>
+</shortcuts>

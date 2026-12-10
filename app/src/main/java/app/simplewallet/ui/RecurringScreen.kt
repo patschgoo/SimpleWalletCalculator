@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.simplewallet.WalletViewModel
 import app.simplewallet.core.AccountKind
+import app.simplewallet.core.AskFirst
 import app.simplewallet.core.Ledger
 import app.simplewallet.core.Money
 import app.simplewallet.core.Ops
@@ -61,7 +62,8 @@ fun RecurringScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PageHeader(tr("Recurring")) { ui.page = null }
+        // Its own "+ Add" (the big + always logs spending).
+        PageHeader(tr("Recurring"), trailing = { Pill(tr("+ Add"), true) { ui.recurringForm = RecurringForm.new(vm.data.settings.defaultAccountId, vm.today) } }) { ui.page = null }
         RecurringBody(vm, ui, fmt)
     }
 }
@@ -229,7 +231,10 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 listOfNotNull(
-                    (if (r.income) tr("Next income") else tr("Next payment")) to inDays(l.daysUntil(r.nextDate, vm.today)).replaceFirstChar { it.uppercase() } + " (" + dateText(r.nextDate, vm.today) + ")",
+                    (if (r.income) tr("Next income") else tr("Next payment")) to (
+                        // Due with Ask me first: not booked yet, waiting for your yes on Home.
+                        if (AskFirst.isWaiting(r, vm.today)) tr("Waiting · %1\$s", if (r.nextDate == vm.today) tr("today") else dateText(r.nextDate, vm.today))
+                        else inDays(l.daysUntil(r.nextDate, vm.today)).replaceFirstChar { it.uppercase() } + " (" + dateText(r.nextDate, vm.today) + ")"),
                     (if (r.income) tr("Paid into") else tr("Paid from")) to (l.account(r.accountId)?.name ?: ""),
                     if (r.shares.isNotEmpty()) tr("Shared with") to r.shares.joinToString(", ") { it.name + " " + fmt.small(it.amountCents) } + tr(" · you pay %1\$s", fmt.small(l.yourPart(r))) else null,
                     if (r.income && r.saveCents > 0) tr("To savings each time") to fmt.small(r.saveCents) + " → " + (l.account(r.saveTo)?.name ?: "") else null,
@@ -246,6 +251,14 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         Text(v, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
                     }
                 }
+            }
+        }
+        // Ask me first: books it only after you say it arrived (Home asks).
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                ToggleRow(tr("Ask me first"), tr("Books it only after you say it arrived. On for money in, off for subscriptions."), r.ask, {
+                    vm.update(if (r.ask) tr("%1\$s books by itself again", r.name) else tr("%1\$s asks first from now on", r.name)) { AskFirst.setAsk(it, r.id, !r.ask, vm.today) }
+                })
             }
         }
         // Skip next · Pause; End and Edit underneath (End was the same as Delete, so there is one button).
@@ -314,13 +327,15 @@ data class RecurringForm(
     /** Money in: goal id -> amount put into it each time this arrives (typed; null = not touched). */
     val goalPay: Map<String, String>? = null,
     /** A payment shared with others: (name, their part as typed). */
-    val shares: List<Pair<String, String>> = emptyList()
+    val shares: List<Pair<String, String>> = emptyList(),
+    /** Ask me first (null = not touched: on for money in, off for payments). */
+    val ask: Boolean? = null
 ) {
     companion object {
         fun new(acct: String, today: LocalDate) = RecurringForm(null, "", "", 1, RepeatUnit.MONTH, today, REC_COLORS[2], acct, "", false)
         fun edit(r: Recurring) = RecurringForm(r.id, r.name, Money.toInput(r.amountCents), r.every, r.unit, r.nextDate, r.color, r.accountId, r.note, false,
             r.income, if (r.saveCents > 0) Money.toInput(r.saveCents) else "", r.saveTo, r.currency, category = r.categoryId,
-            shares = r.shares.map { it.name to Money.toInput(it.amountCents) })
+            shares = r.shares.map { it.name to Money.toInput(it.amountCents) }, ask = r.ask)
     }
 }
 
@@ -445,6 +460,9 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             }
             InputField(f.note, { ui.recurringForm = f.copy(note = it) }, tr("Note, e.g. Cancel 1 month before"), icon = "pencil")
         }
+        if (!f.oneTime) ToggleRow(tr("Ask me first"), tr("Books it only after you say it arrived. On for money in, off for subscriptions."), f.ask ?: f.income, {
+            ui.recurringForm = f.copy(ask = !(f.ask ?: f.income))
+        })
         val amt = Money.parse(f.amount)
         // Income can stay unnamed: it becomes Income 1, Income 2…
         val autoIncome = tr("Income %1\$s", d.recurring.count { it.income && it.id != f.editId } + 1)
@@ -464,7 +482,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                     val data = if (f.income) applyGoalPay(data0, "r${data0.nextId}", f.goalPay) else data0
                     // Payments before today are already in your balance, so only future ones get booked.
                     val r0 = Recurring("", nm, cents, f.every, f.unit, f.first, f.acct, f.color, f.note.trim(), f.first, f.income, saveCents, saveTo,
-                        currency = f.currency?.takeIf { !f.income && it != Money.currency.code }, categoryId = recCat, shares = shareList(f))
+                        currency = f.currency?.takeIf { !f.income && it != Money.currency.code }, categoryId = recCat, shares = shareList(f), ask = f.ask ?: f.income)
                     val next = if (f.first.isBefore(vm.today)) Recur.after(r0, vm.today.minusDays(1)) else f.first
                     Ops.processRecurring(Ops.addRecurring(data, r0.copy(nextDate = next)), vm.today)
                 }
@@ -477,15 +495,20 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                         name = nm, amountCents = cents, every = f.every, unit = f.unit, nextDate = f.first,
                         accountId = f.acct, color = f.color, note = f.note.trim(), startDate = if (scheduleChanged) f.first else old.startDate,
                         income = f.income, saveCents = saveCents, saveTo = saveTo, currency = if (f.income) old.currency else f.currency?.takeIf { it != Money.currency.code },
-                        categoryId = recCat, shares = shareList(f)
+                        categoryId = recCat, shares = shareList(f), ask = f.ask ?: old.ask, askAgain = if ((f.ask ?: old.ask) && !scheduleChanged) old.askAgain else null
                     )
-                    val safe = if (updated.nextDate.isBefore(vm.today)) updated.copy(nextDate = Recur.after(updated, vm.today.minusDays(1))) else updated
+                    // One waiting for your yes (Ask me first) keeps its date, so it isn't dropped by saving
+                    // (switched off here, it is booked now like on its day).
+                    val keepWaiting = !scheduleChanged && AskFirst.isWaiting(old, vm.today)
+                    val safe = if (updated.nextDate.isBefore(vm.today) && !keepWaiting) updated.copy(nextDate = Recur.after(updated, vm.today.minusDays(1))) else updated
                     Ops.processRecurring(Ops.updateRecurring(data, safe), vm.today)
                 }
             }
             ui.recurringForm = null
         }
-        if (!f.oneTime && f.first.isBefore(vm.today)) {
+        // Not for one still waiting for your yes (Ask me first): that one is booked when you confirm it.
+        val waitingHere = f.editId != null && d.recurring.firstOrNull { it.id == f.editId }?.let { AskFirst.isWaiting(it, vm.today) && it.nextDate == f.first } == true
+        if (!f.oneTime && f.first.isBefore(vm.today) && !waitingHere) {
             EvenText(tr("Payments before today aren't booked again: your balance already includes them."), color = p.muted, fontSize = 12.sp)
         }
     }

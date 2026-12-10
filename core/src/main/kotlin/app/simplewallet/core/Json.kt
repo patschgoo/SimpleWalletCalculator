@@ -41,6 +41,7 @@ object WalletJson {
                 .put("color", r.color).put("note", r.note).put("start", r.startDate.toString())
                 .put("income", r.income).put("save", r.saveCents).putOpt("saveTo", r.saveTo).putOpt("cur", r.currency).putOpt("pausedNext", r.pausedNext?.toString()).putOpt("cat", r.categoryId)
                 .put("shares", JSONArray(r.shares.map { JSONObject().put("name", it.name).put("amt", it.amountCents) }))
+                .put("ask", r.ask).putOpt("askAgain", r.askAgain?.toString())
         }))
         o.put("planned", JSONArray(d.planned.map { p ->
             JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
@@ -77,7 +78,8 @@ object WalletJson {
             .put("quickCurrencies", JSONArray(s.quickCurrencies.sorted())).put("overColor", s.overColor.name).put("minusColor", s.minusColor.name)
             .putOpt("showIn", s.showIn).put("plusFollowsShown", s.plusFollowsShown).put("plusMoreOpen", s.plusMoreOpen).put("tourSeen", s.tourSeen).putOpt("dateStyle", s.dateStyle).put("calcTravel", s.calcTravel).put("calcHome", s.calcHome).put("calcList", s.calcList).putOpt("calcFrom", s.calcFrom).putOpt("calcTo", s.calcTo)
             .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("payCards", s.payCards).put("moneyIn", true).put("moneyIn2", true).put("cats3", true)
-            .put("payApps", JSONArray(s.payApps)))
+            .put("payApps", JSONArray(s.payApps)).put("look", s.lookStyle.name)
+            .put("warnOn", s.budgetWarnOn).put("warnAt", s.budgetWarnAt).put("warnCats", s.budgetWarnCats))
         o.put("hidden", JSONArray(d.hidden.toList()))
         o.put("learned", JSONObject(d.learned as Map<*, *>))
         o.put("inSorted", JSONObject(d.inSorted as Map<*, *>))
@@ -116,11 +118,17 @@ object WalletJson {
     fun readReport(text: String, today: LocalDate): Report {
         val o = JSONObject(text)
         val c = Counter()
+        // A missing main section is damage too (read as empty or defaults, which would change your money).
+        if (o.optJSONArray("accounts") == null) c.skipped++
+        if (o.optJSONArray("txs") == null) c.skipped++
+        if (o.optJSONObject("settings") == null) c.skipped++
         val accounts = o.optJSONArray("accounts").list(c) { a ->
             Account(
                 id = a.getString("id"), name = a.getString("name"),
                 kind = enumOr(a.str("kind"), AccountKind.BANK), savings = enumOr(a.str("savings"), SavingsMode.PART),
-                openingCents = a.optLong("opening"), openingSavedCents = a.optLong("openingSaved"),
+                // An opening amount that isn't a number skips the account (counted), instead of reading it as 0.
+                openingCents = if (a.has("opening")) a.getLong("opening") else { c.skipped++; 0L },
+                openingSavedCents = if (a.has("openingSaved") && !a.isNull("openingSaved")) a.getLong("openingSaved") else 0L,
                 showOnHome = a.optBoolean("showOnHome", true), archived = a.optBoolean("archived", false),
                 payFromId = a.str("payFrom"), payDay = a.optInt("payDay", 0).coerceIn(0, 31), paidMonth = a.str("paidMonth"),
                 cashSpend = Cash.fromJson(a.optJSONObject("cashSpend")), cashSaved = Cash.fromJson(a.optJSONObject("cashSaved")), cashCountedOn = a.str("countedOn")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
@@ -163,7 +171,10 @@ object WalletJson {
                 currency = r.str("cur")?.takeIf { Currency.known(it) },
                 pausedNext = r.str("pausedNext")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 categoryId = r.str("cat"),
-                shares = r.optJSONArray("shares")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> Share(o.optString("name"), o.optLong("amt").coerceAtLeast(0)).takeIf { it.name.isNotBlank() && it.amountCents > 0 } } } } ?: emptyList()
+                shares = r.optJSONArray("shares")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> Share(o.optString("name"), o.optLong("amt").coerceAtLeast(0)).takeIf { it.name.isNotBlank() && it.amountCents > 0 } } } } ?: emptyList(),
+                // Saved before "Ask me first": money in starts with it on, payments with it off.
+                ask = r.optBoolean("ask", r.optBoolean("income")),
+                askAgain = r.str("askAgain")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             )
         }
         val planned = o.optJSONArray("planned").list(c) { p ->
@@ -220,13 +231,18 @@ object WalletJson {
             calcFrom = so.str("calcFrom")?.takeIf { Currency.known(it) }, calcTo = so.str("calcTo")?.takeIf { Currency.known(it) },
             remindOn = so.optBoolean("remindOn", true), remindDays = so.optInt("remindDays", 1).takeIf { it in listOf(0, 1, 3) } ?: 1, remindIncome = so.optBoolean("remindIncome", false), payCards = so.optBoolean("payCards", false),
             payApps = so.optJSONArray("payApps")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.distinct() } ?: emptyList(),
+            budgetWarnOn = so.optBoolean("warnOn", true), budgetWarnAt = so.optInt("warnAt", 0).takeIf { it in listOf(0, 80, 100) } ?: 0, budgetWarnCats = so.optBoolean("warnCats", false),
             tripCurrency = so.str("tripCurrency")?.takeIf { Currency.known(it) }, fxStyle = enumOr(so.str("fxStyle"), def.fxStyle),
             currencies = so.optJSONArray("currencies")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet() } ?: emptySet(),
             travelMode = so.optBoolean("travel", false), travelSavingsStart = so.optLong("travelStart"),
             travelBudgetCents = so.optLong("tripBudget").coerceAtLeast(0), tripBudgetOn = so.optBoolean("tripBudgetOn", so.optLong("tripBudget") > 0), travelStartDate = so.str("tripStart")?.let { runCatching { day(it) }.getOrNull() },
             lastSaveCents = so.optLong("lastSave"), lastSaveTo = so.str("lastSaveTo"), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),
             defaultAccountId = so.optString("defaultAcct", def.defaultAccountId).takeIf { id -> accounts.any { it.id == id } } ?: accounts.first().id
-        )
+        ).let { st ->
+            // Settings › Look › Style: the picked style while its settings are all in place; older files get the style they match.
+            val look = so.str("look")?.let { n -> LookStyle.entries.firstOrNull { it.name == n } }
+            st.copy(lookStyle = if (look != null) LookStyles.current(st.copy(lookStyle = look)) else LookStyles.matching(st))
+        }
         val hidden = HashSet<String>()
         o.optJSONArray("hidden")?.let { for (i in 0 until it.length()) it.opt(i)?.let { v -> hidden.add(v.toString()) } }
         val learned = HashMap<String, String>()
@@ -254,6 +270,6 @@ object WalletJson {
             !so.optBoolean("moneyIn2", false) -> MoneyIn.simplify(data)
             else -> data
         }.let { if (so.optBoolean("cats3", false)) it else Cats.migrate(it) }
-        return Report(Goals.migrateMonthly(sorted), c.skipped)
+        return Report(Saving.migrate(Goals.migrateMonthly(sorted)), c.skipped)
     }
 }

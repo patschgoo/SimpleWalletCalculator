@@ -49,8 +49,6 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val d = vm.data
     val l = vm.ledger
     val today = vm.today
-    val month = YearMonth.from(today)
-    val showOwed = d.settings.showOwed || ui.owedPeek
 
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
@@ -59,13 +57,22 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     ) {
         EvenText(tr("Money"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
 
-        // A trip on: the full Travel card on top. Off: a slim row under net worth.
+        // Three parts, one at a time: Accounts, Goals, Coming up (remembered as Settings › Screens says).
+        var part by rememberView(vm, app.simplewallet.core.Views.MONEY)
+        Segmented(listOf(0 to tr("Accounts"), 1 to tr("Goals"), 2 to tr("Coming up")), part, { part = it }, fitLabels = true)
+        if (part == 1) { GoalsSection(vm, fmt); return@Column }
+        if (part == 2) { MoneyComingUp(vm, ui, fmt); return@Column }
+
+        // A trip on: the full Travel card on top. Off: a small Trip chip on the net worth card.
         if (d.settings.travelMode) TravelCard(vm, ui)
 
         val after = l.afterAll(d.settings.showOwed)
         val afterLabel = if (d.settings.showOwed) tr("After planned & owed") else tr("After planned payments")
         Card(padding = 18.dp) {
-            EvenText(tr("Net worth today"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                EvenText(tr("Net worth today"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                if (!d.settings.travelMode) Pill(tr("Trip"), false, icon = "plane") { askStartTrip(vm) }
+            }
             val big = fmt.big(l.total)
             FitLine(big, num(fitSize(big, 40.sp, 11), FontWeight.SemiBold, p.text))
             if (fmt.showing) Text("= " + fmt.main(l.total) + " · " + tr("1 %1\$s = %2\$s %3\$s", Money.currency.code, d.settings.rates[fmt.view?.code]?.let { rateText(it) } ?: "?", fmt.view?.code ?: ""), color = p.muted, fontSize = 13.sp)
@@ -109,8 +116,6 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
-        if (!d.settings.travelMode) TravelCard(vm, ui)
-
         var cashPick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         var cashRate by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         if (cashPick) CurrencyListDialog(tr("Cash in"), emptySet(), multi = false, exclude = d.settings.currency,
@@ -151,9 +156,6 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         // ---- Pay button and loyalty cards (Settings switch, off by default) ----
         if (d.settings.payCards) PayCardsSection(vm, ui)
-
-        // ---- savings goals: pots and goals that follow an account ----
-        GoalsSection(vm, fmt)
 
         // ---- money in: each job or source on its own (salary, Kindergeld, rent you get…) ----
         val incomes = d.recurring.filter { it.income }.sortedBy { it.nextDate }
@@ -196,12 +198,29 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 LineIcon("chevron", p.muted, 16.dp)
             }
         }
+    }
+}
+
+/**
+ * Money › Coming up: everything ahead in one date list (as on the Coming up page), then planned payments and
+ * money owed to you with their Paid / Got it buttons. Each has its own "+ Add" (the big + always logs spending).
+ */
+@Composable
+private fun MoneyComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val p = P
+    val d = vm.data
+    val l = vm.ledger
+    val today = vm.today
+    val month = YearMonth.from(today)
+    val showOwed = d.settings.showOwed || ui.owedPeek
+    SectionLabel(tr("Coming up")) { ComingUpAdd(vm, ui) }
+    ComingUpBody(vm, ui, fmt, showOwed)
 
         // ---- planned ----
         val planned = d.planned.filter { !it.done || (it.done && d.txs.any { t -> t.sourceId == it.id && YearMonth.from(t.date) == month }) }
         val plannedShown = planned.filter { ui.showHidden || "p:${it.id}" !in d.hidden }
         val plannedHidden = planned.count { "p:${it.id}" in d.hidden }
-        SectionLabel(tr("Planned one-time payments"))
+        SectionLabel(tr("Planned one-time payments")) { TextButtonSmall(tr("+ Add")) { ui.itemForm = ItemForm.new(d.settings.defaultAccountId) } }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 if (plannedShown.isEmpty()) EvenText(if (plannedHidden > 0) tr("All hidden.") else tr("Nothing planned. Add something you'll buy or pay later."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
@@ -237,7 +256,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         } else {
             val owedShown = owed.filter { ui.showHidden || "o:${it.id}" !in d.hidden }
             val owedHidden = owed.count { "o:${it.id}" in d.hidden }
-            SectionLabel(tr("Money coming to you"))
+            SectionLabel(tr("Money coming to you")) { TextButtonSmall(tr("+ Add")) { ui.itemForm = ItemForm.new(d.settings.defaultAccountId).copy(owed = true) } }
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     if (owedShown.isEmpty()) EvenText(if (owedHidden > 0) tr("All hidden.") else tr("Nobody owes you anything. Use “Lent” when you lend money."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
@@ -272,13 +291,6 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-
-        Box(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
-                .border(1.5.dp, p.dash, RoundedCornerShape(14.dp)).tap { ui.itemForm = ItemForm.new(d.settings.defaultAccountId) }.padding(12.dp),
-            contentAlignment = Alignment.Center
-        ) { EvenText(tr("+ Add planned or owed money"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-    }
 }
 
 fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
@@ -292,9 +304,9 @@ fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
         a.kind == AccountKind.CARD -> tr("Credit card · paid from %1\$s", l.account(a.payFromId)?.name ?: "–") + if (a.payDay > 0) tr(" on the %1\$s", dayOrd(a.payDay)) else ""
         a.kind == AccountKind.DEPOT -> tr("%1\$s cash · %2\$s in stocks%3\$s", fmt.big(l.cashBalance(id)), fmt.big(l.stocksValue(a)), lock)
         a.kind == AccountKind.CASH -> tr("In your wallet")
-        a.savings == SavingsMode.WHOLE -> tr("Savings account%1\$s", lock)
-        a.savings == SavingsMode.PART && l.savingsOf(id) > 0 -> tr("%1\$s saved · %2\$s free%3\$s", fmt.big(l.savingsOf(id)), fmt.big(l.free(id)), lock)
-        else -> tr("Everyday account%1\$s", lock)
+        a.savings == SavingsMode.WHOLE -> tr("Savings account")
+        a.savings == SavingsMode.PART && l.savingsOf(id) > 0 -> tr("%1\$s set aside · %2\$s free", fmt.big(l.savingsOf(id)), fmt.big(l.free(id)))
+        else -> tr("Everyday account")
     }
 }
 
@@ -363,6 +375,14 @@ private fun ItemRow(
 }
 
 
+/** Starting a trip asks first, since it makes savings spendable. */
+private fun askStartTrip(vm: WalletViewModel) {
+    vm.ask(tr("Start a trip?"), tr("Savings become spendable until you end it. Trip spending starts at 0."), tr("Start trip")) {
+        val (next, _) = Ops.setTravel(vm.data, true, vm.today)
+        vm.update(tr("Travel mode on · your savings count as spendable")) { next }
+    }
+}
+
 /** Travel mode switch: savings and locked accounts count as spendable while it is on. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -372,12 +392,7 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
     val l = vm.ledger
     if (!on) {
         // Off: one slim row. Starting a trip asks first, since it makes savings spendable.
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap {
-            vm.ask(tr("Start a trip?"), tr("Savings become spendable until you end it. Trip spending starts at 0."), tr("Start trip")) {
-                val (next, _) = Ops.setTravel(vm.data, true, vm.today)
-                vm.update(tr("Travel mode on · your savings count as spendable")) { next }
-            }
-        }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap { askStartTrip(vm) }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LineIcon("plane", p.muted, 18.dp)
             EvenText(tr("Travel mode · off"), color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
             EvenText(tr("Start trip ›"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)

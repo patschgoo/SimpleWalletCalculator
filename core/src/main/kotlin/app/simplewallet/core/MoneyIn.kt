@@ -75,9 +75,31 @@ object MoneyIn {
      * else the spending one it is money back for ("Pizza Lena" -> Eating out, "Mama" -> Family & friends).
      */
     fun guessReceived(d: WalletData, text: String): Recognition.Guess? {
-        guess(d, text)?.let { return it }
+        val inG = guess(d, text)
+        // Refund words ("Rückerstattung", "Retoure", "Storno"…): money back, never income. A learned pick or
+        // other money in that isn't income ("Steuererstattung" -> Tax back) still wins.
+        val refundWords = Recognition.refundWords(text)
+        val strong = refundWords.any { it != Recognition.WEAK_REFUND }
+        if (refundWords.isNotEmpty() && (inG == null || (strong && !inG.learned && countsAsIncome(d, inG.categoryId)))) refundGuess(d, text, orOther = strong)?.let { return it }
+        inG?.let { return it }
         val spend = Cats.guessIds(d, received = true).filter { c -> d.categories.any { it.id == c && !it.isIncome } }.toSet()
         return Recognition.guess(text, d.learned, spend, Recognition.peopleOf(d))
+    }
+
+    /**
+     * Received money named as a refund ("Rückerstattung Zalando"): the spending category it lowers, guessed from
+     * the rest of the name among the categories switched on for Spent, else Other. A person's name ("Geld zurück
+     * Hans") stays Family & friends (money in). Null when there is no spending category at all, or with
+     * [orOther] false when nothing in the name matched.
+     */
+    fun refundGuess(d: WalletData, text: String, orOther: Boolean = true): Recognition.Guess? {
+        val spend = Cats.guessIds(d, received = false).filter { c -> d.categories.any { it.id == c && !it.isIncome } }.toSet()
+        val g = Recognition.guess(text, d.learned, spend, Recognition.peopleOf(d))
+        if (g != null && g.categoryId in IN_SPENDING) return g
+        if (g != null) return g.copy(refund = true)
+        if (!orOther) return null
+        val other = d.categories.firstOrNull { it.id == "other" && !it.isIncome } ?: d.categories.firstOrNull { !it.isIncome && it.id !in IN_SPENDING } ?: return null
+        return Recognition.Guess(other.id, "", false, refund = true)
     }
 
     /**

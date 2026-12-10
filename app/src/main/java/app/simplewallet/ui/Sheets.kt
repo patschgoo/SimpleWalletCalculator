@@ -429,31 +429,6 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             color = p.warn, fontSize = 13.sp, lineHeight = 18.sp
         )
 
-        if (a.kind == AccountKind.BANK) {
-            Segmented(listOf(SavingsMode.PART to tr("Partly savings"), SavingsMode.WHOLE to tr("All savings")), a.savings, { m ->
-                vm.update { Ops.updateAccount(it, a.copy(savings = m, locked = m == SavingsMode.WHOLE)) }
-            })
-        }
-        if (a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT && a.kind != AccountKind.CASH) {
-            val (room, saved) = Ops.asideRoom(d, a.id)
-            Card {
-                Row {
-                    Column(Modifier.weight(1f)) {
-                        EvenText(tr("Saved in this account"), color = p.muted, fontSize = 13.sp)
-                        Text(own(saved), style = num(20.sp, color = p.pos))
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        EvenText(tr("Free to use"), color = p.muted, fontSize = 13.sp)
-                        Text(own(room), style = num(20.sp, color = p.text))
-                    }
-                }
-                Gap(12.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SoftButton(tr("Put aside"), Modifier.weight(1f), bg = p.posSoft, fg = p.pos) { ui.entry = Entry.Aside(a.id, false) }
-                    SoftButton(tr("Take out"), Modifier.weight(1f)) { ui.entry = Entry.Aside(a.id, true) }
-                }
-            }
-        }
         if (a.kind == AccountKind.DEPOT) {
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -490,6 +465,8 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
+        // Free vs. set aside, and the goals inside this account (mockup 03 A).
+        if (a.kind == AccountKind.BANK || a.kind == AccountKind.DEPOT) SetAsidePart(vm, ui, fmt, a)
         if (a.kind == AccountKind.CASH) CashPockets(vm, a, l, fmt)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -509,12 +486,6 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                if (!isCard) {
-                    ToggleRow(tr("Counts for spending"), if (a.locked) tr("Locked: not part of what you can spend (travel mode still uses it)") else tr("Part of what you can spend each month"), !a.locked, {
-                        vm.update(if (a.locked) tr("%1\$s counts for spending", a.name) else tr("%1\$s locked", a.name)) { Ops.updateAccount(it, a.copy(locked = !a.locked)) }
-                    })
-                    Divider()
-                }
                 ToggleRow(tr("Show on Home"), tr("Off: hidden from the Home screen, still counted in the total"), a.showOnHome, {
                     vm.update { Ops.updateAccount(it, a.copy(showOnHome = !a.showOnHome)) }
                 })

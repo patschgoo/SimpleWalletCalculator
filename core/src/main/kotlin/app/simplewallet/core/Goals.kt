@@ -7,15 +7,19 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Goals. Nothing fills by itself: Put in fills a goal.
- * - Something to buy ([isBuy]) and Every month goals ([Goal.monthly]) hold their own money: Put in moves it out of
- *   an account (a GOAL entry), so it's in no balance and not in the total, only in the goal.
- *   A buy goal ends with [spend] (logged as spending, marked as from the goal). An Every month goal ends its month
- *   with [keep]: the money goes back into the keeping (saved part) of its account, and the goal asks only for
- *   the rest until the month ends ([shownTarget]). Money still in it when a month ends is kept by [monthEnd].
- * - Savings account goals ([isAccount]) follow that account's savings; Put in moves money there; [finish] puts a
- *   reached one under Done goals.
- * A goal never shows more than its target, and Put in can't go over it.
+ * Goals. Nothing fills by itself: Set aside (Put in) fills a goal.
+ * Every account has two parts, free and set aside; a goal is a named slice of an account's set-aside money, so
+ * goal money always stays in its account and in the total.
+ * - Something to buy ([isBuy]) and Every month goals ([Goal.monthly]) hold their own slice: setting money aside
+ *   books a GOAL entry (no balance effect) that moves free money of an account into the goal's slice there.
+ *   A buy goal ends with [spend] (logged as spending from that account, marked as from the goal: the balance and
+ *   the slice go down together). An Every month goal ends its month with [keep]: the slice becomes the
+ *   account's plain set-aside part, and the goal asks only for the rest until the month ends ([shownTarget]).
+ *   Money still in it when a month ends is kept by [monthEnd]. Release ([takeOut]) makes the slice free again.
+ * - Savings account goals ([isAccount]) follow that account's set-aside money; Set aside moves money there;
+ *   [finish] puts a reached one under Done goals.
+ * A goal never shows more than its target, Set aside can't go over it, and it never takes more than the
+ * source account has free ([maxPutIn]).
  */
 object Goals {
     /** Title of the GOAL entries that hand money back when it's kept or spent (not shown in Recent). */
@@ -50,7 +54,7 @@ object Goals {
     /** What the goal asks for now: an Every month goal only the rest after what was kept this month. */
     fun shownTarget(l: Ledger, g: Goal): Cents = if (g.monthly) max(0, g.targetCents - keptThisMonth(l, g)) else g.targetCents
 
-    /** A savings account goal's account savings, in its own currency. */
+    /** A savings account goal's account savings (everything set aside there), in its own currency. */
     private fun accountSavings(l: Ledger, g: Goal): Cents {
         val id = g.accountId ?: return 0
         val a = l.account(id) ?: return 0
@@ -58,8 +62,22 @@ object Goals {
         val bal = l.nativeBalance(id)
         return when (a.savings) {
             SavingsMode.WHOLE -> max(0, bal)
-            SavingsMode.PART -> max(0, min(l.nativeSavedPart(id), bal))
-            SavingsMode.NONE -> 0
+            SavingsMode.PART -> max(0, min(l.nativeSavedPart(id), bal)) + l.nativeGoalIn(id)
+            SavingsMode.NONE -> l.nativeGoalIn(id)
+        }
+    }
+
+    /**
+     * How much an account can give to a goal, in its own currency, without touching what is set aside there:
+     * an everyday account its free money; a savings account (all set aside) or a depot what isn't in a goal yet.
+     */
+    fun canGive(l: Ledger, accountId: String): Cents {
+        val a = l.account(accountId) ?: return 0
+        return when {
+            a.kind == AccountKind.CARD -> 0
+            a.kind == AccountKind.DEPOT || a.savings == SavingsMode.NONE -> max(0, l.nativeCash(accountId) - l.nativeGoalIn(accountId))
+            a.savings == SavingsMode.WHOLE -> max(0, l.nativeBalance(accountId) - l.nativeGoalIn(accountId))
+            else -> max(0, l.nativeBalance(accountId) - max(0, min(l.nativeSavedPart(accountId), l.nativeBalance(accountId))) - l.nativeGoalIn(accountId))
         }
     }
 
@@ -101,7 +119,7 @@ object Goals {
         return (left + months - 1) / months
     }
 
-    /** Accounts Put in can take money from: a goal holding money takes main-currency accounts, not cards. */
+    /** Accounts Set aside can take money from: a goal holding money takes main-currency accounts, not cards. */
     fun sources(d: WalletData, g: Goal): List<Account> {
         // Not cash: its counted bills would no longer match.
         if (holdsMoney(g)) return d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && it.kind != AccountKind.CASH && (it.currency == null || it.currency == d.settings.currency) }
@@ -152,39 +170,79 @@ object Goals {
     }
 
     /**
-     * Put money into a goal, at most [room]. A buy or Every month goal takes it out of [fromId] (required).
-     * A savings account goal moves it from [fromId] to its account (none = money already there is put aside
-     * in an everyday account).
+     * The most Set aside can put into a goal from [fromId] now: what the goal still needs ([room]), and never more
+     * than the account can give ([canGive]). A buy or Every month goal needs a source; a savings account goal
+     * with no source sets aside free money already in its (everyday) account.
+     */
+    fun maxPutIn(d: WalletData, goalId: String, fromId: String?, date: LocalDate): Cents {
+        val g = d.goals.firstOrNull { it.id == goalId } ?: return 0
+        val l = Ledger(d, date)
+        val room = room(l, g)
+        val give = if (holdsMoney(g)) {
+            val from = fromId?.takeIf { id -> sources(d, g).any { it.id == id } } ?: return 0
+            canGive(l, from)
+        } else {
+            val linked = l.account(g.accountId) ?: return 0
+            when {
+                fromId != null && fromId != linked.id -> if (sources(d, g).any { it.id == fromId }) canGive(l, fromId) else 0
+                linked.savings == SavingsMode.PART && linked.kind != AccountKind.DEPOT -> canGive(l, linked.id)
+                else -> 0
+            }
+        }
+        return max(0, min(room, give))
+    }
+
+    /** What Set aside really books for [amount]: capped by [maxPutIn], never below 0. */
+    fun capPutIn(d: WalletData, goalId: String, amount: Cents, fromId: String?, date: LocalDate): Cents =
+        max(0, min(amount, maxPutIn(d, goalId, fromId, date)))
+
+    /**
+     * Set aside money into a goal, capped by [capPutIn]. A buy or Every month goal moves free money of [fromId]
+     * (required) into its slice there. A savings account goal moves it from [fromId] to its account and sets it
+     * aside there (none = free money already there is set aside in an everyday account).
      */
     fun putIn(d: WalletData, goalId: String, amount: Cents, fromId: String?, date: LocalDate): WalletData {
         val g = d.goals.firstOrNull { it.id == goalId } ?: return d
-        val a = min(amount, room(Ledger(d, date), g))
+        val a = capPutIn(d, goalId, amount, fromId, date)
         if (a <= 0) return d
-        if (holdsMoney(g)) {
-            val from = fromId?.takeIf { id -> sources(d, g).any { it.id == id } } ?: return d
-            return Ops.addTx(d, Tx(0, TxKind.GOAL, a, g.name, from, date, sourceId = g.id)).first
-        }
+        if (holdsMoney(g)) return Ops.addTx(d, Tx(0, TxKind.GOAL, a, g.name, fromId!!, date, sourceId = g.id)).first
         val linked = g.accountId ?: return d
         val acct = d.accounts.firstOrNull { it.id == linked } ?: return d
         var out = d
         if (fromId != null && fromId != linked) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, a, MOVED, linked, date).copy(accountId = fromId, toAccountId = linked, sourceId = g.id)).first
-        if (acct.savings == SavingsMode.PART) out = Ops.putAside(out, linked, a, date)
+        if (acct.savings == SavingsMode.PART && acct.kind != AccountKind.DEPOT) out = Ops.putAside(out, linked, a, date)
         return out
     }
 
     /**
-     * Takes money out of a goal. A buy or Every month goal gives it back to the accounts it came from (latest
-     * first); a savings account goal's money goes to [toId] (none = stays in the account, no longer saved).
+     * The most Release can take out of a goal: a buy or Every month goal what it holds; a savings account goal the
+     * money set aside in its account outside other goals (an everyday account's plain set-aside part).
+     */
+    fun maxTakeOut(l: Ledger, g: Goal): Cents {
+        if (holdsMoney(g)) return held(l, g)
+        val a = l.account(g.accountId) ?: return 0
+        return when {
+            a.kind == AccountKind.DEPOT || a.savings == SavingsMode.NONE -> max(0, l.nativeCash(a.id) - l.nativeGoalIn(a.id))
+            a.savings == SavingsMode.WHOLE -> max(0, l.nativeBalance(a.id) - l.nativeGoalIn(a.id))
+            else -> max(0, min(l.nativeSavedPart(a.id), l.nativeBalance(a.id)))
+        }
+    }
+
+    /**
+     * Release money from a goal (at most [maxTakeOut]). A buy or Every month goal's slice becomes free again in the
+     * accounts it is in (latest first); a savings account goal's money is released there and goes to [toId]
+     * (none = stays in the account, free).
      */
     fun takeOut(d: WalletData, goalId: String, amount: Cents, toId: String?, date: LocalDate): WalletData {
         val g = d.goals.firstOrNull { it.id == goalId } ?: return d
-        if (amount <= 0) return d
-        if (holdsMoney(g)) return giveBack(d, g, amount, date, internal = false)
+        val a = min(amount, maxTakeOut(Ledger(d, date), g))
+        if (a <= 0) return d
+        if (holdsMoney(g)) return giveBack(d, g, a, date, internal = false)
         val linked = g.accountId ?: return d
         val acct = d.accounts.firstOrNull { it.id == linked } ?: return d
         var out = d
-        if (acct.savings == SavingsMode.PART) out = Ops.putAside(out, linked, -min(amount, Ops.asideRoom(out, linked).second), date)
-        if (toId != null && toId != linked) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, amount, g.name, linked, date).copy(toAccountId = toId, sourceId = g.id)).first
+        if (acct.savings == SavingsMode.PART && acct.kind != AccountKind.DEPOT) out = Ops.putAside(out, linked, -a, date)
+        if (toId != null && toId != linked) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, a, g.name, linked, date).copy(toAccountId = toId, sourceId = g.id)).first
         return out
     }
 
@@ -207,8 +265,9 @@ object Goals {
     }
 
     /**
-     * Every month goal: moves all its money into keeping. Each part goes back to the account it came from, then
-     * (when the goal names an account) on to that account, and is put aside there if it's an everyday account.
+     * Every month goal: Keep. Its slice in each account becomes that account's plain set-aside part (still set
+     * aside, no longer in the goal); when the goal names another account, the money moves there first and is set
+     * aside there (a savings account holds it as a whole).
      * [forMonth] is the month it counts for (default: [date]'s); the goal then asks only for the rest that month.
      */
     fun keep(d: WalletData, goalId: String, date: LocalDate, forMonth: String = MonthKey.of(date)): WalletData {
@@ -283,8 +342,14 @@ object Goals {
 
     /** Does this money count as payday for [g]: income (not other money in), and the goal's income if it names one. */
     private fun isPayday(d: WalletData, g: Goal, t: Tx): Boolean =
-        t.kind == TxKind.IN && t.id >= g.paySince && MoneyIn.countsAsIncome(d, t.categoryId) && !(t.categoryId != null && d.categories.any { it.id == t.categoryId && !it.isIncome }) &&
-            (g.payIncome == null || t.sourceId == g.payIncome)
+        t.kind == TxKind.IN && t.id >= g.paySince && isIncome(d, t) && (g.payIncome == null || t.sourceId == g.payIncome)
+
+    /**
+     * Received money that counts as income (a category with [Category.asIncome]: Income, Side job, Benefits…).
+     * Refunds, other money in and unknown categories never do; only very old entries without a category count.
+     */
+    fun isIncome(d: WalletData, t: Tx): Boolean =
+        t.kind == TxKind.IN && (t.categoryId == null || d.categories.any { it.id == t.categoryId && it.isIncome && it.asIncome })
 
     /**
      * What goals do by themselves, in order: money left in an Every month goal from an earlier month is kept
