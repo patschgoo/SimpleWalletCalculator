@@ -44,6 +44,13 @@ class BudgetRecurringTest {
         assertEquals(180_000L, ins.last().amountCents)
     }
 
+    @Test fun monthSummaryForTabletCard() {
+        val st = Ledger(data(), day).monthStats(m)
+        // Money in = the tax back (Lohn is still to come); out = Lidl; recurring paid = Miete.
+        assertEquals(1_600L, st.moneyInCents)
+        assertEquals(1_600L - 20_000 - 45_000, st.differenceCents)
+    }
+
     @Test fun switchOffKeepsLimitEverydayOnly() {
         val st = Ledger(data(), day).monthStats(m)
         assertFalse(st.countsRecurring)

@@ -1645,8 +1645,10 @@ private val DE: Map<String, String> = hashMapOf(
     "%1\$s set aside · %2\$s again next month" to "%1\$s zurückgelegt · %2\$s wieder nächsten Monat",
     "Set aside · again next month" to "Zurückgelegt · nächsten Monat wieder",
     "+ Set aside" to "+ Zurücklegen",
-    "goal.keepAside" to "Zurückgelegt lassen",
     "%1\$s kept set aside" to "%1\$s bleiben zurückgelegt",
+    // Follow-up picks (10 Dec): Keep button, tablet month card
+    "%1\$s kept in %2\$s" to "%1\$s bleiben in %2\$s",
+    "%1\$s in Budget" to "%1\$s im Budget",
     "Set money aside for it in an account. It stays there, in your total, until you spend it." to "Leg auf einem Konto Geld dafür zurück. Es bleibt dort und zählt zu deinem Geld, bis du es ausgibst.",
     "Progress is what is set aside in that account. Set aside moves money there." to "Fortschritt ist, was auf dem Konto zurückgelegt ist. Zurücklegen verschiebt Geld dorthin.",
     "Set money aside for it. Reached, it stays set aside in the account. Starts again each month." to "Leg Geld dafür zurück. Erreicht, bleibt es auf dem Konto zurückgelegt. Beginnt jeden Monat neu.",

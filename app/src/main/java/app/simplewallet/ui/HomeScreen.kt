@@ -91,6 +91,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val hiddenTx = d.txs.count { "t:${it.id}" in d.hidden }
 
     // What you have: balance, notices, limit, accounts, Recent.
+    val wide = isWideLayout()
     val havePane: LazyListScope.() -> Unit = {
         block {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -228,11 +229,13 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val nextPane: LazyListScope.() -> Unit = {
         // ---- Coming up ----
         block { ComingUp(vm, ui, fmt) }
+        // ---- This month in Budget (tablets and landscape only, where the right column has room) ----
+        if (wide) block { MonthSummary(vm, ui, fmt) }
         // ---- Recurring ----
         block { RecurringSummary(vm, ui, fmt) }
     }
     val pad = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp)
-    if (isWideLayout()) {
+    if (wide) {
         // Tablets and landscape: two columns side by side, each scrolling on its own.
         Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = pad, content = havePane)
@@ -513,6 +516,38 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
         if (total > rows.size) Text(tr("See all %1\$s", total), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.heightIn(min = 48.dp).tap { ui.page = Page.COMING }.padding(start = 4.dp, top = 14.dp, end = 8.dp))
+    }
+}
+
+/** "December in Budget": money in, everyday spending, recurring paid and the difference. Shown on wide screens. */
+@Composable
+private fun MonthSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val p = P
+    val month = YearMonth.from(vm.today)
+    val st = vm.ledger.monthStats(month)
+    Column {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            EvenText(tr("%1\$s in Budget", monthName(month)), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            TextButtonSmall(tr("Open")) { ui.budgetMonth = null; ui.go(Tab.BUDGET) }
+        }
+        Gap(4.dp)
+        Card(onClick = { ui.budgetMonth = null; ui.go(Tab.BUDGET) }) {
+            SummaryLine(tr("Money in"), "+" + fmt.small(st.moneyInCents), if (st.moneyInCents > 0) p.moneyIn else p.text)
+            SummaryLine(tr("Everyday spending"), (if (st.spentCents > 0) "−" else "") + fmt.small(st.spentCents), p.text)
+            SummaryLine(tr("Recurring paid"), (if (st.recurringCents > 0) "−" else "") + fmt.small(st.recurringCents), p.text)
+            Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(p.line))
+            val diff = st.differenceCents
+            SummaryLine(tr("Difference"), (if (diff > 0) "+" else if (diff < 0) "−" else "") + fmt.small(kotlin.math.abs(diff)), if (diff > 0) p.moneyIn else if (diff < 0) p.moneyOut else p.text, bold = true)
+        }
+    }
+}
+
+@Composable
+private fun SummaryLine(label: String, amount: String, color: Color, bold: Boolean = false) {
+    val p = P
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = p.text, fontSize = 14.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(amount, style = num(14.sp, FontWeight.SemiBold, color), maxLines = 1)
     }
 }
 

@@ -367,6 +367,10 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         /** What comes off the limit: everyday spending, plus the month's recurring payments when they count. */
         val countedCents: Cents get() = spentCents + if (countsRecurring) recurringCents + recurringDueCents else 0
         val leftCents: Cents get() = limitCents - countedCents
+        /** All money received in the month (income and other money in, refunds left out). */
+        val moneyInCents: Cents get() = incomeCents + otherInCents
+        /** Money in minus everyday spending and recurring payments booked in the month. */
+        val differenceCents: Cents get() = moneyInCents - spentCents - recurringCents
         val over: Boolean get() = countedCents > limitCents
     }
 
