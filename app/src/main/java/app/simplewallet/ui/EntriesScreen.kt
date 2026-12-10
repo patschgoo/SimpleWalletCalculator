@@ -32,8 +32,9 @@ import java.time.LocalDate
  * What the entries page lists: spending in one category, everything in one account, or one day.
  * [from]..[to] limits the dates (a month for a category, one day for a day).
  */
-data class EntryFilter(val title: String, val accountId: String? = null, val categoryId: String? = null, val from: LocalDate? = null, val to: LocalDate? = null) {
+data class EntryFilter(val title: String, val accountId: String? = null, val categoryId: String? = null, val from: LocalDate? = null, val to: LocalDate? = null, val txIds: Set<Long>? = null) {
     fun matches(t: Tx): Boolean =
+        (txIds == null || t.id in txIds) &&
         (accountId == null || t.accountId == accountId || (t.kind == TxKind.MOVE && t.toAccountId == accountId)) &&
             // A category lists its spending and its refunds (money back into it), like the Budget number.
             (categoryId == null || ((t.kind == TxKind.OUT || t.kind == TxKind.IN) && (t.categoryId ?: if (t.kind == TxKind.OUT) "other" else null) == categoryId)) &&

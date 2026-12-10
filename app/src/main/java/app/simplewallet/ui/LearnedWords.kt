@@ -42,7 +42,6 @@ fun LearnedScreen(vm: WalletViewModel, ui: Ui) {
     val p = P
     val d = vm.data
     var picked by remember { mutableStateOf<String?>(null) }
-    val cats = d.categories.filter { !it.isIncome }
     val danger = p.warnColor(app.simplewallet.core.WarnColor.RED)
     val groups = d.learned.entries.groupBy { e -> d.categories.firstOrNull { it.id == e.value } }
         .toList().sortedBy { (c, _) -> c?.let { d.categories.indexOf(it) } ?: Int.MAX_VALUE }
@@ -98,7 +97,9 @@ fun LearnedScreen(vm: WalletViewModel, ui: Ui) {
                 EvenText(tr("Pick the category this word should mean."), color = p.muted, fontSize = 13.sp)
                 Gap(12.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    cats.forEach { c -> Pill(c.name, c.id == now, c.icon, catColor(d, c)) { vm.update { it.copy(learned = it.learned + (w to c.id)) }; picked = null } }
+                    // A word for received money picks from money-in categories, a spending word from spending ones.
+                    val inWord = d.categories.any { it.id == now && it.isIncome }
+                    d.categories.filter { it.isIncome == inWord }.forEach { c -> Pill(c.name, c.id == now, c.icon, catColor(d, c)) { vm.update { it.copy(learned = it.learned + (w to c.id)) }; picked = null } }
                 }
                 Gap(16.dp)
                 Row(verticalAlignment = Alignment.CenterVertically) {

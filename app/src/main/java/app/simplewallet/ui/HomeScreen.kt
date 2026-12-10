@@ -118,6 +118,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
         if (wrap != null) block { WrapUpCard(vm, wrap, fmt) }
+        // Once, after the update that brought money-in categories: older received money was sorted by name.
+        if (d.inSorted.isNotEmpty()) block { InSortedCard(vm, ui) }
         // A currency in use without a rate is counted 1:1 until one is set: say so.
         val missing = Ops.missingRates(d)
         if (missing.isNotEmpty()) block {
@@ -217,6 +219,27 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 /** A list item with the usual 16 dp gap above it. */
 private fun LazyListScope.block(content: @Composable () -> Unit) {
     item { Box(Modifier.padding(top = 16.dp)) { content() } }
+}
+
+@Composable
+private fun InSortedCard(vm: WalletViewModel, ui: Ui) {
+    val p = P
+    val d = vm.data
+    val n = app.simplewallet.core.MoneyIn.sortedCount(d)
+    Card {
+        EvenText(tr("Received money now has categories"), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Gap(4.dp)
+        EvenText(tr("%1\$s received entries got one from their names, like Lohn → Salary or Kirchensteuer → Tax back. The rest is Other money in.", n),
+            color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+        Gap(12.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SoftButton(tr("Undo"), Modifier.weight(1f)) { vm.update(tr("Put back as before")) { app.simplewallet.core.MoneyIn.undo(it) } }
+            if (n > 0) SoftButton(tr("See them"), Modifier.weight(1f)) {
+                ui.showEntries(EntryFilter(tr("Sorted received money"), txIds = d.inSorted.keys.mapNotNull { it.toLongOrNull() }.toSet()))
+            }
+            SoftButton(tr("Got it"), Modifier.weight(1f)) { vm.update { it.copy(inSorted = emptyMap()) } }
+        }
+    }
 }
 
 @Composable

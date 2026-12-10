@@ -77,6 +77,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (skippedOnLoad > 0) showToast(tr("%1\$s entries couldn't be read · the original file is kept", skippedOnLoad))
     }
 
+    /** Categories added by an update (e.g. money-in ones) come with English names: in German, they get German ones. */
+    private fun namedNewCategories(d: WalletData): WalletData =
+        if (d.settings.language == app.simplewallet.core.Lang.DE) app.simplewallet.ui.withCategoryLanguage(d, app.simplewallet.core.Lang.DE) else d
+
     private fun load(): WalletData {
         val now = LocalDate.now()
         // The last good version is kept as a backup in case the main file was cut off mid-write.
@@ -93,7 +97,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             val r = WalletJson.readReport(file.readText(), now)
             // Some entries could not be read: keep the original file so nothing is lost for good.
             if (r.skipped > 0) { file.copyTo(File(file.parentFile, "wallet.partly-read-${System.currentTimeMillis()}.json"), overwrite = true); skippedOnLoad = r.skipped }
-            r.data
+            namedNewCategories(r.data)
         } catch (e: Exception) {
             // Never overwrite data we could not read: keep a copy next to it.
             file.copyTo(File(file.parentFile, "wallet.unreadable-${System.currentTimeMillis()}.json"), overwrite = true)
@@ -437,7 +441,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             val r = WalletJson.readReport(text, today)
             today = LocalDate.now()
             // Recurring payments and card pay days that fell due since the backup are booked now.
-            val d0 = try { Ops.processCards(Ops.processRecurring(r.data, today), today) } catch (e: Exception) { r.data }
+            val d0 = try { Ops.processCards(Ops.processRecurring(namedNewCategories(r.data), today), today) } catch (e: Exception) { r.data }
             // Restoring from the first-start screen always leads into the app, never back to setup.
             // You just restored from a backup, so that counts as backed up now (not the date stored in the file).
             val d1 = d0.copy(settings = d0.settings.copy(lastBackupAt = nowText()))

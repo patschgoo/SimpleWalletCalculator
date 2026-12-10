@@ -83,12 +83,14 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
         TxKind.ADJ -> TxLook("adjust", p.cat(0xFF64748B), "${date} · ${acct}", (if (t.amountCents > 0) "+" else "−") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.BILL -> {
             val rec = l.data.recurring.firstOrNull { it.id == t.sourceId }
-            TxLook(if (rec != null) "repeat" else "receipt", if (rec != null) Color(rec.color).let { if (it.luminance() > 0.85f) p.muted else it } else p.cat(0xFF64748B),
-                "${date} · ${if (rec != null) tr("Recurring") else tr("Planned")} · ${acct}", "−" + fmt.small(t.amountCents), p.moneyOut)
+            // A recurring payment with a category shows its picture and colour.
+            val rc = rec?.let { recCategory(l.data, it) } ?: l.category(t.categoryId)?.takeIf { !it.isIncome }
+            TxLook(rc?.icon ?: if (rec != null) "repeat" else "receipt", rc?.let { p.cat(it.color) } ?: if (rec != null) Color(rec.color).let { if (it.luminance() > 0.85f) p.muted else it } else p.cat(0xFF64748B),
+                "${date} · ${if (rec != null) tr("Recurring") else tr("Planned")}${rc?.let { " · " + it.name } ?: ""} · ${acct}", "−" + fmt.small(t.amountCents), p.moneyOut)
         }
         TxKind.IN -> {
-            val c = l.category(t.categoryId) ?: l.category("income")
-            TxLook(c?.icon ?: "arrowIn", p.cat(c?.color ?: 0xFF16A34A), if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.name ?: tr("Income")} · ${acct}", "+" + fmt.small(t.amountCents), p.moneyIn)
+            val c = l.category(t.categoryId) ?: l.category(app.simplewallet.core.MoneyIn.SALARY)
+            TxLook(c?.icon ?: "arrowIn", p.cat(c?.color ?: 0xFF16A34A), if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.name ?: tr("Money in")} · ${acct}", "+" + fmt.small(t.amountCents), p.moneyIn)
         }
         TxKind.OUT -> {
             val c = l.category(t.categoryId) ?: l.category("other")

@@ -45,8 +45,10 @@ val CAT_COLORS = listOf(0xFF16A34AL, 0xFF0D9488L, 0xFF0284C7L, 0xFF4F46E5L, 0xFF
 fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val d = vm.data
-    val cats = d.categories.filter { !it.isIncome }
-    var sel by remember { mutableStateOf(cats.firstOrNull()?.id) }
+    // Spending or money in (Salary, Tax back, Gift…): the same page for both.
+    var moneyIn by remember { mutableStateOf(false) }
+    val cats = d.categories.filter { it.isIncome == moneyIn }
+    var sel by remember(moneyIn) { mutableStateOf(cats.firstOrNull()?.id) }
     val c = cats.firstOrNull { it.id == sel } ?: cats.firstOrNull()
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
@@ -54,7 +56,9 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader(tr("Categories")) { ui.page = null }
-        EvenText(tr("Tap a category to change it. Limits per category are optional; the monthly limit is in Settings."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        Segmented(listOf(false to tr("Spending"), true to tr("Money in")), moneyIn, { moneyIn = it })
+        EvenText(if (moneyIn) tr("For money you receive. Income ones count as income; the others (tax back, gifts, things sold) show as other money in.")
+            else tr("Tap a category to change it. Limits per category are optional; the monthly limit is in Settings."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         if (c != null) {
             val col = p.cat(c.color)
             Card {
@@ -115,6 +119,11 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }) { ownPicker = false }
                 }
                 Gap(14.dp)
+                if (moneyIn) {
+                    EvenText(tr("Counts as"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Gap(6.dp)
+                    Segmented(listOf(true to tr("Income"), false to tr("Other money in")), c.asIncome, { v -> vm.update { Ops.updateCategory(it, c.copy(asIncome = v)) } })
+                } else
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f).tap { ui.entry = Entry.CategoryLimit(c.id) }) {
                         EvenText(tr("Monthly limit · tap to type"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -123,11 +132,12 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     IconButtonBox("minus", tr("Lower limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = maxOf(0, c.limitCents - 1_000))) } }
                     IconButtonBox("plus", tr("Raise limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = c.limitCents + 1_000)) } }
                 }
-                if (c.id != "other") {
+                if (c.id != "other" && c.id != app.simplewallet.core.MoneyIn.SALARY && c.id != app.simplewallet.core.MoneyIn.OTHER_IN) {
                     Gap(12.dp)
                     SoftButton(tr("Delete category"), Modifier.fillMaxWidth(), fg = p.warn) {
-                        vm.ask(tr("Delete %1\$s?", c.name), tr("Its entries move to Other."), tr("Delete")) {
-                            vm.update(tr("Deleted %1\$s · its entries moved to Other", c.name)) { Ops.deleteCategory(it, c.id) }
+                        val into = if (moneyIn) tr("Other money in") else tr("Other")
+                        vm.ask(tr("Delete %1\$s?", c.name), tr("Its entries move to %1\$s.", into), tr("Delete")) {
+                            vm.update(tr("Deleted %1\$s · its entries moved to %2\$s", c.name, into)) { Ops.deleteCategory(it, c.id) }
                             sel = null
                         }
                     }
@@ -141,7 +151,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     if (cat == null) {
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).border(1.5.dp, p.dash, RoundedCornerShape(18.dp))
-                                .tap { vm.update { dd -> val (d2, nid) = Ops.addCategory(dd, tr("New category"), 0xFF0284C7, "gift"); sel = nid; d2 } }.padding(12.dp),
+                                .tap { vm.update { dd -> val (d2, nid) = Ops.addCategory(dd, tr("New category"), 0xFF0284C7, "gift", moneyIn = moneyIn); sel = nid; d2 } }.padding(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Chip("plus", p.surface2, p.muted, 36.dp, 18.dp, 11.dp)
@@ -159,7 +169,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         ) {
                             Chip(cat.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 36.dp, 19.dp, 11.dp)
                             Text(cat.name, color = p.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            EvenText(if (cat.limitCents > 0) fmt.plain(cat.limitCents) else tr("No limit"), color = p.muted, fontSize = 11.sp)
+                            EvenText(if (moneyIn) (if (cat.asIncome) tr("Income") else tr("Other money in")) else if (cat.limitCents > 0) fmt.plain(cat.limitCents) else tr("No limit"), color = p.muted, fontSize = 11.sp)
                         }
                     }
                 }

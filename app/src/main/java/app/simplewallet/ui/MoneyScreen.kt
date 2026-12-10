@@ -155,18 +155,19 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // ---- savings goals: pots and goals that follow an account ----
         GoalsSection(vm, fmt)
 
-        // ---- income: each job or source on its own ----
+        // ---- money in: each job or source on its own (salary, Kindergeld, rent you get…) ----
         val incomes = d.recurring.filter { it.income }.sortedBy { it.nextDate }
-        SectionLabel(tr("Income")) { if (incomes.isNotEmpty()) Text("+" + fmt.small(l.incomePerMonth) + tr(" a month"), style = num(13.sp, FontWeight.SemiBold, p.moneyIn)) }
+        SectionLabel(tr("Money in")) { if (incomes.isNotEmpty()) Text("+" + fmt.small(l.incomePerMonth) + tr(" a month"), style = num(13.sp, FontWeight.SemiBold, p.moneyIn)) }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                if (incomes.isEmpty()) EvenText(tr("Add your paycheck and any other income, like a second job. Each one is booked on its day."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 14.dp))
+                if (incomes.isEmpty()) EvenText(tr("Add your paycheck and any other money that comes regularly, like Kindergeld. Each one is booked on its day."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 14.dp))
                 incomes.forEach { r ->
                     Row(Modifier.fillMaxWidth().tap { ui.recurringOpen = r.id }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Chip("arrowIn", p.posSoft, p.pos)
+                        val cat = recCategory(d, r)
+                        if (cat != null) p.cat(cat.color).let { col -> Chip(cat.icon, col.copy(alpha = if (p.dark) 0.18f else 0.12f), col) } else Chip("arrowIn", p.posSoft, p.pos)
                         Column(Modifier.weight(1f)) {
                             Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(shortEvery(r.every, r.unit) + " · " + dateText(r.nextDate, today), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text((cat?.let { it.name + " · " } ?: "") + shortEvery(r.every, r.unit) + " · " + dateText(r.nextDate, today), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Text("+" + fmt.small(r.amountCents), style = num(16.sp, FontWeight.SemiBold, p.moneyIn))
                     }
@@ -175,7 +176,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Box(Modifier.fillMaxWidth().tap {
                     ui.recurringForm = RecurringForm.new(d.settings.defaultAccountId, today).copy(income = true, color = REC_COLORS[5])
                 }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                    EvenText(if (incomes.isEmpty()) tr("+ Add income") else tr("+ Add another income"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    EvenText(if (incomes.isEmpty()) tr("+ Add money in") else tr("+ Add more money in"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
@@ -184,7 +185,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip("repeat", p.surface2, p.text)
                 Column(Modifier.weight(1f)) {
-                    Text(tr("Recurring & income"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tr("Recurring"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(androidx.compose.ui.text.buildAnnotatedString {
                         pushStyle(androidx.compose.ui.text.SpanStyle(color = p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
                         append(fmt.small(l.recurringPerMonth)); pop()

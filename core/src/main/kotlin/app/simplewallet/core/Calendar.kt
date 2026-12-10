@@ -50,7 +50,7 @@ class MoneyCalendar(private val l: Ledger) {
             var d = r.nextDate
             var guard = 0
             while (!d.isAfter(to) && guard < 2000) {
-                if (d.isAfter(today) && inRange(d)) out += CalItem(d, r.name, l.mainAmount(r), r.income, true, source = "recurring", id = r.id)
+                if (d.isAfter(today) && inRange(d)) out += CalItem(d, r.name, l.mainAmount(r), r.income, true, r.categoryId, source = "recurring", id = r.id)
                 d = Recur.after(r, d); guard++
             }
         }
@@ -62,7 +62,7 @@ class MoneyCalendar(private val l: Ledger) {
         for (o in l.data.owed) {
             val left = l.owedLeft(o)
             val d = o.expected?.let { maxOf(it, today) } ?: continue
-            if (left > 0 && inRange(d)) out += CalItem(d, o.name, left, true, true, source = "owed", id = o.id)
+            if (left > 0 && inRange(d)) out += CalItem(d, o.name, left, true, true, o.refundCat, source = "owed", id = o.id)
         }
         return out.sortedWith(compareBy<CalItem>({ it.date }, { it.coming }, { it.income }))
     }

@@ -111,7 +111,10 @@ data class Category(
     val color: Long,
     val icon: String,
     val limitCents: Cents = 0,
-    val isIncome: Boolean = false
+    /** A money-in category (Salary, Tax back, Gift…): for received money, never spending. */
+    val isIncome: Boolean = false,
+    /** For a money-in category: counts as income (Salary, Benefits); the others are "other money in". */
+    val asIncome: Boolean = false
 )
 
 /**
@@ -163,7 +166,9 @@ data class Recurring(
     /** Billed in another currency: [amountCents] is in it and is converted at the rate of the day it is paid. */
     val currency: String? = null,
     /** Paused: the next date it had before pausing (null = not paused). Payments in the pause are not booked. */
-    val pausedNext: LocalDate? = null
+    val pausedNext: LocalDate? = null,
+    /** Its category: a spending one for a payment, a money-in one for money coming in. Null = none picked. */
+    val categoryId: String? = null
 )
 
 /** A one-time payment you plan to make (e.g. "Something for Papa"). */
@@ -191,7 +196,7 @@ data class Owed(
     val done: Boolean = false,
     /** When you expect to get it; null = no set date. */
     val expected: LocalDate? = null,
-    /** A refund expected later: the spending category it goes back to when it arrives. */
+    /** Its category when it arrives: a spending one for a refund, a money-in one (Tax back…) otherwise. */
     val refundCat: String? = null
 )
 
@@ -358,6 +363,8 @@ data class Settings(
     val remindIncome: Boolean = false,
     /** Money tab › "Pay & cards": Pay buttons that open your tap-to-pay apps, and your loyalty cards (off by default). */
     val payCards: Boolean = false,
+    /** Order of the Received kinds on + ("other", "refund", "income"); the first is picked when nothing is guessed. */
+    val receivedOrder: List<String> = MoneyIn.ORDER,
     /** The pay apps added on the Money tab (package names), in the order their Pay buttons show. */
     val payApps: List<String> = emptyList()
 )
@@ -398,6 +405,11 @@ data class WalletData(
     val hidden: Set<String> = emptySet(),
     /** Words the user corrected: normalised text -> category id. */
     val learned: Map<String, String> = emptyMap(),
+    /**
+     * Received entries and recurring money that got a category when money-in categories came (tx id or recurring
+     * id -> the category before, "" = none), for Undo. Empty once undone or dismissed.
+     */
+    val inSorted: Map<String, String> = emptyMap(),
     /** The last month the user saw; used for the month wrap-up card. Format yyyy-MM. */
     val lastSeenMonth: String? = null,
     val nextId: Long = 1,
@@ -435,9 +447,10 @@ object Defaults {
         Category("family", "Family & friends", 0xFFE11D48, "heart", 0),
         Category("home", "Home", 0xFFA16207, "home", 0),
         Category("health", "Health", 0xFF059669, "health", 0),
-        Category("other", "Other", 0xFF64748B, "grid", 0),
-        Category("income", "Income", 0xFF16A34A, "arrowIn", 0, isIncome = true)
-    )
+        Category("ins", "Insurance", 0xFF2563EB, "shield", 0),
+        Category("tel", "Phone & internet", 0xFF65A30D, "phone", 0),
+        Category("other", "Other", 0xFF64748B, "grid", 0)
+    ) + MoneyIn.categories
 }
 
 object MonthKey {

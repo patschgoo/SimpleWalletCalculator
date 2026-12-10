@@ -85,7 +85,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     run {
         val perMonth = l.recurringPerMonth
         val incomeLine = @Composable {
-            if (l.incomePerMonth > 0) Text(tr("Income: +") + fmt.small(if (yearly) l.incomePerMonth * 12 else l.incomePerMonth) + (if (yearly) tr(" a year") else tr(" a month")), style = num(14.sp, FontWeight.SemiBold, p.moneyIn))
+            if (l.incomePerMonth > 0) Text(tr("Money in: +") + fmt.small(if (yearly) l.incomePerMonth * 12 else l.incomePerMonth) + (if (yearly) tr(" a year") else tr(" a month")), style = num(14.sp, FontWeight.SemiBold, p.moneyIn))
         }
         val payments = d.recurring.filter { !it.income }
         when (d.settings.recurringTotalStyle) {
@@ -113,7 +113,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val shares = payments.sortedByDescending { l.perMonth(it) }
                     val sum = shares.sumOf { l.perMonth(it) }.coerceAtLeast(1)
                     Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        shares.forEach { r -> Box(Modifier.weight(l.perMonth(r).toFloat().coerceAtLeast(sum / 80f)).fillMaxHeight().background(recColor(r.color, p))) }
+                        shares.forEach { r -> Box(Modifier.weight(l.perMonth(r).toFloat().coerceAtLeast(sum / 80f)).fillMaxHeight().background(recTint(d, r, p))) }
                     }
                 }
                 Gap(10.dp)
@@ -141,7 +141,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Row(Modifier.fillMaxWidth().height(26.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
                     (0 until 30).forEach { i ->
                         val r = hits[i]
-                        Box(Modifier.weight(1f).height(if (r != null) 26.dp else 12.dp).clip(RoundedCornerShape(3.dp)).background(if (r != null) recColor(r.color, p) else p.surface2))
+                        Box(Modifier.weight(1f).height(if (r != null) 26.dp else 12.dp).clip(RoundedCornerShape(3.dp)).background(if (r != null) recTint(d, r, p) else p.surface2))
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
@@ -159,8 +159,10 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Pill(tr("Price"), byPrice) { sortView = 1 }
         }
         list.forEach { r ->
-            val c = Color(r.color)
-            val tint = recColor(r.color, p)
+            // With a category, the card takes its picture and colour.
+            val cat = recCategory(d, r)
+            val c = recBase(d, r, p)
+            val tint = recTint(d, r, p)
             val days = l.daysUntil(r.nextDate, vm.today)
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(lerp(p.surface, tint, if (p.dark) 0.20f else 0.13f))
@@ -170,11 +172,12 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 val box = p.tone(c)
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(box)
                     .then(p.edgeFor(box)?.let { Modifier.border(1.dp, it, RoundedCornerShape(13.dp)) } ?: Modifier), contentAlignment = Alignment.Center) {
-                    Text(r.name.take(1).uppercase(), color = inkOn(box), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    if (cat != null) LineIcon(cat.icon, inkOn(box), 22.dp)
+                    else Text(r.name.take(1).uppercase(), color = inkOn(box), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text((if (r.income) tr("Income · ") else "") + shortEvery(r.every, r.unit) + " · " + (l.account(r.accountId)?.name ?: ""), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text((cat?.let { it.name + " · " } ?: if (r.income) tr("Money in · ") else "") + shortEvery(r.every, r.unit) + " · " + (l.account(r.accountId)?.name ?: ""), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text((if (r.income) "+" else "−") + recAmount(r, fmt), style = num(17.sp, FontWeight.SemiBold, if (r.income) p.moneyIn else p.moneyOut))
@@ -188,7 +191,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, p.dash, RoundedCornerShape(14.dp))
                 .tap { ui.recurringForm = RecurringForm.new(d.settings.defaultAccountId, vm.today) }.padding(12.dp),
             contentAlignment = Alignment.Center
-        ) { EvenText(tr("+ Add a payment or income"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+        ) { EvenText(tr("+ Add a payment or money in"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
     }
 }
 
@@ -201,7 +204,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val l = vm.ledger
         val r = d.recurring.firstOrNull { it.id == id } ?: return@Sheet
         val p = P
-        val c = p.tone(Color(r.color))
+        val c = p.tone(recBase(d, r, p))
         val ink = inkOn(c)
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c)
@@ -291,12 +294,14 @@ data class RecurringForm(
     /** Billed in another currency (null = main). */
     val currency: String? = null,
     /** One-time payment: category picked by hand (null = guessed from the name, "" = none). */
-    val cat: String? = null
+    val cat: String? = null,
+    /** Recurring: category picked by hand (null = guessed from the name, "" = none). */
+    val category: String? = null
 ) {
     companion object {
         fun new(acct: String, today: LocalDate) = RecurringForm(null, "", "", 1, RepeatUnit.MONTH, today, REC_COLORS[2], acct, "", false)
         fun edit(r: Recurring) = RecurringForm(r.id, r.name, Money.toInput(r.amountCents), r.every, r.unit, r.nextDate, r.color, r.accountId, r.note, false,
-            r.income, if (r.saveCents > 0) Money.toInput(r.saveCents) else "", r.saveTo, r.currency)
+            r.income, if (r.saveCents > 0) Money.toInput(r.saveCents) else "", r.saveTo, r.currency, category = r.categoryId)
     }
 }
 
@@ -310,8 +315,8 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         if (f == null) return@Sheet
         val p = P
         val d = vm.data
-        SheetHeader(if (f.editId == null) (if (f.income) tr("New income") else tr("New payment")) else tr("Edit %1\$s", f.name), onClose = { ui.recurringForm = null })
-        Segmented(listOf(false to tr("Payment"), true to tr("Income")), f.income, { ui.recurringForm = f.copy(income = it, oneTime = false, color = if (it && f.color == REC_COLORS[2]) REC_COLORS[5] else f.color) })
+        SheetHeader(if (f.editId == null) (if (f.income) tr("New money in") else tr("New payment")) else tr("Edit %1\$s", f.name), onClose = { ui.recurringForm = null })
+        Segmented(listOf(false to tr("Payment"), true to tr("Money in")), f.income, { ui.recurringForm = f.copy(income = it, oneTime = false, category = null, color = if (it && f.color == REC_COLORS[2]) REC_COLORS[5] else f.color) })
         if (f.editId == null && !f.income) Segmented(listOf(false to tr("Recurring"), true to tr("One time")), f.oneTime, { ui.recurringForm = f.copy(oneTime = it) })
         InputField(f.name, { ui.recurringForm = f.copy(name = it) }, if (f.income) tr("Name, e.g. Main job") else tr("Name, e.g. Netflix"), icon = "pencil")
         // A payment billed in another currency (Settings: Also for recurring payments).
@@ -368,7 +373,12 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                 AccountPills(trAs("label.saveto", "Savings"), targets.map { it.id to (if (it.id == f.acct) tr("Savings in %1\$s", it.name) else it.name) }, sel) { ui.recurringForm = f.copy(saveTo = it) }
             }
         }
-        if (!f.oneTime) {
+        val recCat = if (f.oneTime) null else recurringCategory(d, f.income, f.name, f.category)
+        if (!f.oneTime) RecurringCategoryRow(d, f.income, f.name, f.category) { ui.recurringForm = f.copy(category = it) }
+        if (!f.oneTime && recCat != null) {
+            EvenText(tr("Colour: from the category"), color = p.muted, fontSize = 12.sp)
+            InputField(f.note, { ui.recurringForm = f.copy(note = it) }, tr("Note, e.g. Cancel 1 month before"), icon = "pencil")
+        } else if (!f.oneTime) {
             // Label above, so all colours fit on one row; each has a full-size tap area.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 EvenText(tr("Colour"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -389,7 +399,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         val nm = f.name.trim().ifBlank { if (f.income) autoIncome else "" }
         // Billed in another currency: needs a rate first.
         val ok = nm.isNotBlank() && amt != null && amt > 0 && (f.currency == null || f.currency == Money.currency.code || f.income || d.settings.rates[f.currency] != null)
-        BigButton(if (f.editId != null) tr("Save") else if (f.oneTime) tr("Add planned payment") else if (f.income) tr("Add recurring income") else tr("Add recurring payment"), ok) {
+        BigButton(if (f.editId != null) tr("Save") else if (f.oneTime) tr("Add planned payment") else if (f.income) tr("Add recurring money in") else tr("Add recurring payment"), ok) {
             val typedCents = amt ?: return@BigButton
             // A one-time payment typed in another currency is planned in the main one, at the saved rate.
             val cents = if (f.oneTime) f.currency?.takeIf { it != Money.currency.code }?.let { c -> d.settings.rates[c]?.let { r -> Money.convert(typedCents, r) } } ?: typedCents else typedCents
@@ -401,7 +411,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                 f.editId == null -> vm.update(tr("Added %1\$s", nm)) { data ->
                     // Payments before today are already in your balance, so only future ones get booked.
                     val r0 = Recurring("", nm, cents, f.every, f.unit, f.first, f.acct, f.color, f.note.trim(), f.first, f.income, saveCents, saveTo,
-                        currency = f.currency?.takeIf { !f.income && it != Money.currency.code })
+                        currency = f.currency?.takeIf { !f.income && it != Money.currency.code }, categoryId = recCat)
                     val next = if (f.first.isBefore(vm.today)) Recur.after(r0, vm.today.minusDays(1)) else f.first
                     Ops.processRecurring(Ops.addRecurring(data, r0.copy(nextDate = next)), vm.today)
                 }
@@ -412,7 +422,8 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                     val updated = old.copy(
                         name = nm, amountCents = cents, every = f.every, unit = f.unit, nextDate = f.first,
                         accountId = f.acct, color = f.color, note = f.note.trim(), startDate = if (scheduleChanged) f.first else old.startDate,
-                        income = f.income, saveCents = saveCents, saveTo = saveTo, currency = if (f.income) old.currency else f.currency?.takeIf { it != Money.currency.code }
+                        income = f.income, saveCents = saveCents, saveTo = saveTo, currency = if (f.income) old.currency else f.currency?.takeIf { it != Money.currency.code },
+                        categoryId = recCat
                     )
                     val safe = if (updated.nextDate.isBefore(vm.today)) updated.copy(nextDate = Recur.after(updated, vm.today.minusDays(1))) else updated
                     Ops.processRecurring(Ops.updateRecurring(data, safe), vm.today)
