@@ -386,7 +386,9 @@ data class Settings(
     /** Money tab › "Pay & cards": Pay buttons that open your tap-to-pay apps, and your loyalty cards (off by default). */
     val payCards: Boolean = false,
     /** The pay apps added on the Money tab (package names), in the order their Pay buttons show. */
-    val payApps: List<String> = emptyList()
+    val payApps: List<String> = emptyList(),
+    /** Settings › Look › Style: the ready-made look picked (Calm is the default look), or Custom. See [LookStyles]. */
+    val lookStyle: LookStyle = LookStyle.CALM
 )
 
 /**
