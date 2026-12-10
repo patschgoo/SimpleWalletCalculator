@@ -127,6 +127,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
+        // "Did Lohn arrive?": recurring payments with Ask me first that are due wait here until you say yes.
+        if (app.simplewallet.core.AskFirst.toAsk(d, today).isNotEmpty()) block { AskFirstCards(vm, fmt) }
         if (wrap != null) block { WrapUpCard(vm, wrap, fmt) }
         // Once, after the update that brought money-in categories: older received money was sorted by name.
         if (d.inSorted.isNotEmpty()) block { InSortedCard(vm, ui) }
