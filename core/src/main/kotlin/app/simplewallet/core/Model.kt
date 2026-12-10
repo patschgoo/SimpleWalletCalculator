@@ -251,6 +251,8 @@ data class Settings(
     val recognise: Boolean = true,
     val homeShows: HomeShows = HomeShows.BOTH,
     val showOwed: Boolean = true,
+    /** Home: the small "money in goals" line under the total. */
+    val homeGoals: Boolean = true,
     val roundSmall: Rounding = Rounding.EXACT,
     val roundBig: Rounding = Rounding.EXACT,
     val limitMode: LimitMode = LimitMode.SPEND,
@@ -415,7 +417,7 @@ data class Goal(
     val payIncome: String? = null,
     /** Only income entries with an id from here on fill it (set when payday filling is switched on). */
     val paySince: Long = 0,
-    /** Every month goal: once full, it goes into keeping by itself. */
+    /** Every month goal: once full, it goes into keeping by itself. Savings account goal: once reached, it finishes by itself. */
     val autoKeep: Boolean = false
 )
 

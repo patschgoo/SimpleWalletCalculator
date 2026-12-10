@@ -366,6 +366,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 "monthEnd" -> app.simplewallet.ui.tr("Month over · %1\$s of %2\$s went into keeping", money, name(a))
                 "payday" -> if (a == "1") app.simplewallet.ui.tr("%1\$s went into a goal", money) else app.simplewallet.ui.tr("%1\$s went into %2\$s goals", money, a)
                 "autoKeep" -> app.simplewallet.ui.tr("%1\$s full · %2\$s went into keeping", name(a), money)
+                "autoFinish" -> app.simplewallet.ui.tr("%1\$s reached · moved to Done goals", name(a))
                 else -> null
             }
         }.joinToString(" · ").ifEmpty { null }

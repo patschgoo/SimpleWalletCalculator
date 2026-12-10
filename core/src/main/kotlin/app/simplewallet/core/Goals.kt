@@ -82,6 +82,9 @@ object Goals {
 
     fun reached(l: Ledger, g: Goal): Boolean = g.targetCents > 0 && progress(l, g) >= g.targetCents
 
+    /** An Every month goal whose month is kept in full: out of the list until the next month starts. */
+    fun doneThisMonth(l: Ledger, g: Goal): Boolean = g.monthly && g.targetCents > 0 && keptThisMonth(l, g) >= g.targetCents
+
     /** How much Put in can still take. */
     fun room(l: Ledger, g: Goal): Cents = when {
         isAccount(g) -> max(0, g.targetCents - accountSavings(l, g))
@@ -100,7 +103,8 @@ object Goals {
 
     /** Accounts Put in can take money from: a goal holding money takes main-currency accounts, not cards. */
     fun sources(d: WalletData, g: Goal): List<Account> {
-        if (holdsMoney(g)) return d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && (it.currency == null || it.currency == d.settings.currency) }
+        // Not cash: its counted bills would no longer match.
+        if (holdsMoney(g)) return d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && it.kind != AccountKind.CASH && (it.currency == null || it.currency == d.settings.currency) }
         val target = d.accounts.firstOrNull { it.id == g.accountId } ?: return emptyList()
         return d.accounts.filter { it.id != target.id && !it.archived && it.kind != AccountKind.CARD && it.currency == target.currency }
     }
@@ -312,6 +316,10 @@ object Goals {
             out = out.copy(goals = out.goals.map { if (it.id == g0.id) it.copy(paySince = max(it.paySince, newSince)) else it })
         }
         if (filled > 0) msgs += "payday|${goalsFilled.size}|$filled"
+        // Reached savings account goals that finish by themselves.
+        for (g in out.goals.filter { isAccount(it) && it.autoKeep && !it.done }) {
+            if (reached(Ledger(out, today), g)) { out = finish(out, g.id); msgs += "autoFinish|${g.id}|${g.targetCents}" }
+        }
         // Full Every month goals that keep by themselves.
         for (g in out.goals.filter { it.monthly && it.autoKeep }) {
             val l = Ledger(out, today)

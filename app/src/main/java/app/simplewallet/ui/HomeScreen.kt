@@ -99,7 +99,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         if (fmt.showing) Text("= " + fmt.main(l.total), color = p.muted, fontSize = 13.sp, maxLines = 1)
                         // Money put into goals isn't in the total: a small line says how much.
                         val inGoals = d.goals.filter { !it.done }.sumOf { app.simplewallet.core.Goals.held(l, it) - if (app.simplewallet.core.Goals.isBuy(it)) it.potCents else 0L }
-                        if (inGoals > 0) Row(Modifier.semanticsLabel(tr("+ %1\$s in goals", fmt.small(inGoals))), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        if (inGoals > 0 && s.homeGoals) Row(Modifier.semanticsLabel(tr("+ %1\$s in goals", fmt.small(inGoals))), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             LineIcon("target", p.cat(0xFFDB2777), 11.dp)
                             Text(fmt.small(inGoals), color = p.cat(0xFFDB2777), fontSize = 11.sp, maxLines = 1)
                         }

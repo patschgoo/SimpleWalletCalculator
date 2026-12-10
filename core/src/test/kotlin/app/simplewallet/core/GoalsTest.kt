@@ -123,6 +123,32 @@ class GoalsTest {
         assertEquals(true, WalletJson.read(WalletJson.write(d), day).goals[0].done)
     }
 
+    @Test fun savingsAccountGoalWithAutoKeepFinishesByItself() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        val tg = d.accounts[1].id
+        d = Goals.add(d, "Tagesgeld 6.000", 600_000, null, tg, 0)
+        d = d.copy(goals = d.goals.map { it.copy(autoKeep = true) })
+        val (d1, m1) = Goals.automatic(d, day)
+        assertEquals(false, d1.goals[0].done)
+        assertEquals(0, m1.size)
+        d = Goals.putIn(d1, d1.goals[0].id, 100_000, giro, day)
+        val (d2, m2) = Goals.automatic(d, day)
+        assertEquals(true, d2.goals[0].done)
+        assertEquals(listOf("autoFinish|${d2.goals[0].id}|600000"), m2)
+    }
+
+    @Test fun monthlyGoalKeptInFullRestsUntilNextMonth() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        d = Goals.add(d, "Saving", 50_000, null, giro, 0, monthly = true)
+        val g = d.goals[0].id
+        d = Goals.putIn(d, g, 50_000, giro, day)
+        d = Goals.keep(d, g, day)
+        assertEquals(true, Goals.doneThisMonth(Ledger(d, day), d.goals[0]))
+        assertEquals(false, Goals.doneThisMonth(Ledger(d, day.plusMonths(1)), d.goals[0]))
+    }
+
     @Test fun paydayFillsGoalsAndAutoKeepKeepsThem() {
         var d = setUp()
         val giro = d.accounts[0].id

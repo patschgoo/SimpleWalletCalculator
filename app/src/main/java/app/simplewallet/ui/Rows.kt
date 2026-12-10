@@ -77,6 +77,17 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
     val p = P
     val acct = l.account(t.accountId)?.name ?: "?"
     val date = dayLabel(t.date, today)
+    // Goal money (into/out of a goal, moved for a goal, kept from a goal) shows the goal's flag and colour.
+    val goal = if (t.kind == TxKind.GOAL || t.kind == TxKind.SAVE || t.kind == TxKind.MOVE) l.data.goals.firstOrNull { it.id == t.sourceId } else null
+    if (goal != null) {
+        val gc = p.cat(goal.color)
+        val gl = when (t.kind) {
+            TxKind.SAVE -> TxLook(GOAL_TAG_ICON, gc, tr("%1\$s · Kept in %2\$s", date, acct), (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), gc)
+            TxKind.MOVE -> TxLook(GOAL_TAG_ICON, gc, "${date} · ${acct} → ${l.account(t.toAccountId)?.name ?: "?"}", fmt.small(t.amountCents), gc)
+            else -> TxLook(GOAL_TAG_ICON, gc, if (t.amountCents >= 0) tr("%1\$s · %2\$s · not spending", date, acct) else tr("%1\$s · back to %2\$s", date, acct), (if (t.amountCents < 0) "+" else "") + fmt.small(kotlin.math.abs(t.amountCents)), gc)
+        }
+        return gl
+    }
     return when (t.kind) {
         TxKind.LEND -> TxLook("user", p.cat(0xFF0284C7), tr("%1\$s · Lent from %2\$s · not spending", date, acct), "−" + fmt.small(t.amountCents), p.moneyOut)
         TxKind.REPAY -> TxLook("user", p.cat(0xFF0284C7), tr("%1\$s · Back to %2\$s · not income", date, acct), "+" + fmt.small(t.amountCents), p.moneyIn)
