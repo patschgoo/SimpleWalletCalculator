@@ -44,7 +44,7 @@ class MoneyTest {
 }
 
 class RecognitionTest {
-    private val ids = Defaults.categories.map { it.id }.toSet()
+    private val ids = Defaults.categories.filter { it.onSpent && !it.isIncome }.map { it.id }.toSet()
     private fun g(t: String) = Recognition.guess(t, emptyMap(), ids)?.categoryId
 
     @Test fun germanAndEnglish() {

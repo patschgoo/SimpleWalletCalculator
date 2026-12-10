@@ -595,7 +595,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 f.note = v
                 if (f.kind == TxKind.IN && isNewOrEdit) guessReceived(d, f, v)
                 else if (catShown && !f.catTouched) {
-                    val g = if (d.settings.recognise) Recognition.guess(v, d.learned, validCats.map { it.id }.toSet(), Recognition.peopleOf(d)) else null
+                    val g = if (d.settings.recognise) Recognition.guess(v, d.learned, app.simplewallet.core.Cats.guessIds(d, received = false), Recognition.peopleOf(d)) else null
                     f.guess = g
                     f.cat = g?.categoryId ?: otherId
                 }
@@ -636,7 +636,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 Text(tr("Change"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        if (pickOpen) CategoryPicker(validCats, f.cat, onPick = { id -> f.cat = id; f.catTouched = true; f.guess = null; pickOpen = false }, onClose = { pickOpen = false })
+        if (pickOpen) CategoryPicker(app.simplewallet.core.Cats.spent(d, f.cat), f.cat, off = app.simplewallet.core.Cats.spentOff(d, f.cat), onPick = { id -> f.cat = id; f.catTouched = true; f.guess = null; pickOpen = false }, onClose = { pickOpen = false })
     }
 
     // ---- received money: one list (Income, Tax back… then the spending categories it can be money back for) ----
@@ -650,7 +650,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             c.isIncome && c.asIncome -> tr("Counts as income")
             else -> tr("Money in, not income")
         }
-        MoneyInChips(d, MoneyIn.receivedCats(d), f.inCat, hint) { id -> f.setInCat(d, id); f.inCatTouched = true; f.guess = null }
+        MoneyInChips(d, MoneyIn.receivedCats(d, f.inCat), f.inCat, hint, off = app.simplewallet.core.Cats.receivedOff(d, f.inCat)) { id -> f.setInCat(d, id); f.inCatTouched = true; f.guess = null }
     }
 
     // ---- account and date: one summary line, tap for a sheet ----
@@ -1011,10 +1011,11 @@ private fun BottomPanel(title: String, onClose: () -> Unit, content: @Composable
 
 /** Every spending category in one sheet; tap one and it closes. */
 @Composable
-private fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: String, onPick: (String) -> Unit, onClose: () -> Unit) {
+private fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: String, off: List<app.simplewallet.core.Category> = emptyList(), onPick: (String) -> Unit, onClose: () -> Unit) {
     val p = P
-    BottomPanel(tr("Category"), onClose) {
-                cats.chunked(4).forEach { rowCats ->
+    var more by remember { mutableStateOf(false) }
+    @Composable fun Grid(list: List<app.simplewallet.core.Category>, faded: Boolean) {
+                list.chunked(4).forEach { rowCats ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         rowCats.forEach { c ->
                             val on = c.id == current
@@ -1024,8 +1025,8 @@ private fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: 
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Box(Modifier.size(50.dp).then(if (on) Modifier.border(2.dp, col, RoundedCornerShape(17.dp)) else Modifier).padding(3.dp)
-                                    .clip(RoundedCornerShape(14.dp)).background(col.copy(alpha = if (p.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) {
-                                    LineIcon(c.icon, col, 22.dp)
+                                    .clip(RoundedCornerShape(14.dp)).background(col.copy(alpha = if (faded) 0.08f else if (p.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) {
+                                    LineIcon(c.icon, if (faded) col.copy(alpha = 0.7f) else col, 22.dp)
                                 }
                                 WholeWordText(c.name, color = if (on) p.text else p.muted, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, textAlign = TextAlign.Center)
                             }
@@ -1033,5 +1034,19 @@ private fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: 
                         repeat(4 - rowCats.size) { Box(Modifier.weight(1f)) }
                     }
                 }
+    }
+    BottomPanel(tr("Category"), onClose) {
+        Grid(cats, false)
+        if (off.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap { more = !more }.padding(horizontal = 6.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(if (more) tr("Less") else tr("More… (%1\$s off)", off.size.toString()), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                LineIcon(if (more) "up" else "down", p.acc, 16.dp)
+            }
+            if (more) {
+                EvenText(tr("Switched off · picking one uses it just for this"), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+                Grid(off, true)
+            }
+        }
     }
 }

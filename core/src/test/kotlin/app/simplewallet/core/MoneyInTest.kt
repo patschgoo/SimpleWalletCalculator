@@ -27,9 +27,12 @@ class MoneyInTest {
         assertFalse(Recognition.isRefund("Lohn"))
         fun r(t: String) = MoneyIn.guessReceived(d, t)?.categoryId
         assertEquals("in_tax", r("Kirchensteuer"))
-        assertEquals("eat", r("Pizza Lena"))
+        // Eating out and Shopping start switched off for received money (10 Dec picks).
         assertEquals("family", r("Mama"))
-        assertEquals("shop", r("Amazon"))
+        assertNull(r("Amazon"))
+        val on = Cats.setOn(Cats.setOn(d, "eat", true, true), "shop", true, true)
+        assertEquals("eat", MoneyIn.guessReceived(on, "Pizza Lena")?.categoryId)
+        assertEquals("shop", MoneyIn.guessReceived(on, "Amazon")?.categoryId)
     }
 
     @Test fun onlyIncomeCategoriesCountAsIncome() {

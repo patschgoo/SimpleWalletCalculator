@@ -8,6 +8,22 @@ object Recognition {
     data class Guess(val categoryId: String, val word: String, val learned: Boolean, /** A person's name decided it ("Hans"). */ val person: Boolean = false)
 
     private val WORDS: Map<String, String> = mapOf(
+        // Narrower categories first: they win while switched on; when off, the broader one below catches the word.
+        "coffee" to "starbucks tchibo balzac coffeefellows einstein cafe kaffee coffee espresso cappuccino latte snack snacks kiosk spaeti baecker baeckerei backshop kamps bakery croissant",
+        "drug" to "dm rossmann budni drogerie drugstore zahnpasta shampoo",
+        "beauty" to "friseur frisoer haircut barber barbershop nagelstudio nails kosmetik kosmetikerin beauty douglas flaconi sephora waxing",
+        "sport" to "gym fitness fitnessstudio mcfit fitx cleverfit johnreed urbansportsclub sportverein verein decathlon schwimmbad hallenbad klettern boulder yoga sport",
+        "edu" to "schule uni universitaet semesterbeitrag semesterticket studium kurs kurse nachhilfe udemy coursera sprachkurs volkshochschule vhs fahrschule course school tuition schoolbooks",
+        "kids" to "kita kindergarten krippe windeln pampers spielzeug mytoys babysitter kinder kind kids toys",
+        "gifts" to "geschenk geschenke geburtstagsgeschenk weihnachtsgeschenk mitbringsel present presents",
+        "donate" to "spende spenden donation donate unicef caritas diakonie wikipedia betterplace",
+        "fees" to "gebuehr gebuehren kontofuehrung kontogebuehr kontofuehrungsgebuehr bankgebuehr dispo dispozinsen mahngebuehr jahresgebuehr fee fees",
+        "taxpaid" to "kfzsteuer hundesteuer steuernachzahlung nachzahlung grundsteuer",
+        "car" to "werkstatt tuev inspektion reifen reifenwechsel oelwechsel kfz atu autoteile autowaesche waschanlage carwash parken parkhaus parking parkticket bussgeld strafzettel garage autoversicherung",
+        "transport" to "bahn db deutschebahn flixbus flixtrain bvg mvv hvv rmv vbb vrr kvb deutschlandticket fahrkarte bus tram ubahn sbahn taxi uber bolt freenow lime tier voi nextbike train metro",
+        "travel" to "hotel booking airbnb hostel urlaub reise flug fluege lufthansa ryanair eurowings easyjet condor tui expedia check24 ferienwohnung trip holiday vacation flight flights",
+        "hobby" to "kino cinema cinemaxx uci theater konzert eventim ticketmaster museum freizeitpark zoo bowling escaperoom hobby basteln instrument festival",
+        "pets" to "fressnapf futterhaus zooplus tierarzt tieraerztin hundefutter katzenfutter katzenstreu hundeschule hund katze pet pets vet petfood",
         "groc" to "jerrys reis nudeln lidl aldi rewe edeka netto penny kaufland norma globus tegut marktkauf famila combi nahkauf denns alnatura bioladen biomarkt billa hofer migros coop flink gorillas getir picnic knuspr supermarkt einkauf einkaufen lebensmittel wocheneinkauf markt wochenmarkt obst gemuese milch brot getraenke getraenkemarkt trinkgut grocery groceries supermarket food tesco sainsbury asda waitrose walmart costco",
         "eat" to "hansimglueck peterpane doener doner kebab doenerbude restaurant pizza pizzeria pasta burger mcdonalds mcd mces bk burgerking kfc subway dominos vapiano nordsee sushi asia thai inder italiener grieche imbiss pommes currywurst essen mittag mittagessen abendessen fruehstueck brunch mensa kantine cafe kaffee coffee starbucks tchibo cafeteria baecker baeckerei backshop kamps bakery eis eisdiele bubble lieferando wolt ubereats deliveroo takeaway lunch dinner breakfast kneipe bier cocktail drinks",
         "fuel" to "tanken tanke tankstelle getankt aral shell esso jet totalenergies omv avia agip eni westfalen benzin diesel sprit e10 e5 adblue fuel petrol ladesaeule ionity enbw tesla supercharger charging carwash waschanlage autowaesche",
@@ -23,13 +39,21 @@ object Recognition {
 
     /** Received money: what it was (German and English). Keys are the built-in money-in category ids. */
     private val IN_WORDS: Map<String, String> = mapOf(
+        "in_side" to "nebenjob minijob aushilfe werkstudent ferienjob freelance freiberuflich honorar sidejob gig",
+        "in_bonus" to "bonus praemie weihnachtsgeld urlaubsgeld ueberstunden overtime provision sonderzahlung inflationspraemie",
+        "in_invest" to "aktie aktien etf etfs wertpapier wertpapiere depotverkauf krypto bitcoin crypto shares stocks",
+        "in_reward" to "cashback payback punkte reward rewards kwk werbepraemie freundschaftswerbung referral shoop",
+        "in_dep" to "pfand pfandbon leergut kaution deposit",
+        "in_rent" to "mieteinnahme mieteinnahmen untermiete untermieter mieter rent",
+        "in_work" to "spesen reisekosten auslagen kilometergeld fahrtkosten expenses",
+        "in_pocket" to "taschengeld pocketmoney",
+        "in_win" to "gewinn gewonnen lotto lottery gewinnspiel casino wette bet winnings",
         "income" to "lohn gehalt gehaltszahlung lohnzahlung verdienst arbeit arbeitgeber minijob nebenjob aushilfe werkstudent ferienjob honorar provision trinkgeld tips tip salary paycheck paycheque payday payroll wage wages pay job freelance invoice overtime ueberstunden",
         "in_ben" to "kindergeld bafoeg wohngeld elterngeld buergergeld arbeitslosengeld alg krankengeld rente pension unterhalt stipendium jobcenter arbeitsagentur familienkasse rentenversicherung benefit benefits allowance scholarship grant",
         "in_tax" to "steuer steuern steuererstattung steuerrueckzahlung kirchensteuer lohnsteuer einkommensteuer lohnsteuerjahresausgleich finanzamt elster steuererklaerung tax taxes taxrefund hmrc irs",
         "in_gift" to "geschenk geschenkt geburtstag weihnachten taschengeld ostern hochzeit gift gifts present birthday christmas xmas",
         "in_sold" to "verkauft verkauf verkaufen kleinanzeigen vinted momox rebuy wirkaufens flohmarkt sold sale sell selling",
-        "in_int" to "zinsen zins zinsgutschrift dividende dividenden ausschuettung tagesgeld festgeld interest dividend dividends",
-        "in_cb" to "cashback bonus praemie werbepraemie payback punkte reward rewards kwk freundschaftswerbung referral"
+        "in_int" to "zinsen zins zinsgutschrift dividende dividenden ausschuettung tagesgeld festgeld interest dividend dividends"
     )
 
     private val IN_LIST: List<Pair<String, String>> =

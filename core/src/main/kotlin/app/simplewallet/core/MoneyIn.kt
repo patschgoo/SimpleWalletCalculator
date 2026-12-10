@@ -15,11 +15,20 @@ object MoneyIn {
     /** Money-in categories: Income and Benefits count as income, the rest is other money in. */
     val categories = listOf(
         Category(SALARY, "Income", 0xFF16A34A, "cash", 0, isIncome = true, asIncome = true),
+        Category("in_side", "Side job", 0xFF15803D, "briefcase", 0, isIncome = true, asIncome = true),
+        Category("in_bonus", "Bonus & extra pay", 0xFFCA8A04, "star", 0, isIncome = true, asIncome = true),
         Category("in_tax", "Tax back", 0xFF0284C7, "receipt", 0, isIncome = true),
         Category("in_int", "Interest & dividends", 0xFF7C3AED, "trend", 0, isIncome = true),
+        Category("in_invest", "Investments sold", 0xFF4338CA, "bank", 0, isIncome = true),
         Category("in_sold", "Sold", 0xFFEA580C, "bag", 0, isIncome = true),
         Category("in_gift", "Gift", 0xFFDB2777, "gift", 0, isIncome = true),
-        Category("in_ben", "Benefits", 0xFF0D9488, "user", 0, isIncome = true, asIncome = true)
+        Category("in_ben", "Benefits", 0xFF0D9488, "user", 0, isIncome = true, asIncome = true),
+        Category("in_reward", "Cashback & rewards", 0xFF9333EA, "percent", 0, isIncome = true),
+        Category("in_dep", "Deposit back", 0xFF0F766E, "undo", 0, isIncome = true),
+        Category("in_rent", "Rent received", 0xFFA16207, "key", 0, isIncome = true, asIncome = true),
+        Category("in_work", "Work expenses back", 0xFF475569, "briefcase", 0, isIncome = true, onReceived = false),
+        Category("in_pocket", "Pocket money", 0xFFF472B6, "smile", 0, isIncome = true, onReceived = false),
+        Category("in_win", "Winnings", 0xFFF59E0B, "trophy", 0, isIncome = true, onReceived = false)
     )
 
     /** New spending categories that came with this (for bills). */
@@ -28,9 +37,6 @@ object MoneyIn {
         Category("tel", "Phone & internet", 0xFF65A30D, "phone", 0)
     )
 
-    /** Spending categories that money rarely comes back for: not offered on Received. */
-    val NOT_BACK = setOf("groc", "fuel", "tel")
-
     /** Spending categories whose received money is money in (a gift from family), not money back. */
     val IN_SPENDING = setOf(FAMILY)
 
@@ -38,8 +44,7 @@ object MoneyIn {
     fun otherCats(d: WalletData) = d.categories.filter { it.isIncome && !it.asIncome }
 
     /** What you can pick for received money: money-in categories, then the spending ones money comes back for. */
-    fun receivedCats(d: WalletData): List<Category> =
-        d.categories.filter { it.isIncome } + d.categories.filter { !it.isIncome && it.id !in NOT_BACK && it.id != "other" } + d.categories.filter { it.id == "other" }
+    fun receivedCats(d: WalletData, keep: String? = null): List<Category> = Cats.received(d, keep)
 
     /** A money-in category id that exists. */
     fun valid(d: WalletData, id: String?): String? = id?.takeIf { c -> d.categories.any { it.id == c && it.isIncome } }
@@ -63,7 +68,7 @@ object MoneyIn {
 
     /** The money-in category for received money from its name: learned, then built-in words. */
     fun guess(d: WalletData, text: String): Recognition.Guess? =
-        Recognition.guessIn(text, d.learned, d.categories.filter { it.isIncome }.map { it.id }.toSet())
+        Recognition.guessIn(text, d.learned, Cats.guessIds(d, received = true).filter { c -> d.categories.any { it.id == c && it.isIncome } }.toSet())
 
     /**
      * Any category for received money from its name: a money-in one first ("Kirchensteuer" -> Tax back),
@@ -71,7 +76,7 @@ object MoneyIn {
      */
     fun guessReceived(d: WalletData, text: String): Recognition.Guess? {
         guess(d, text)?.let { return it }
-        val spend = receivedCats(d).filter { !it.isIncome }.map { it.id }.toSet()
+        val spend = Cats.guessIds(d, received = true).filter { c -> d.categories.any { it.id == c && !it.isIncome } }.toSet()
         return Recognition.guess(text, d.learned, spend, Recognition.peopleOf(d))
     }
 

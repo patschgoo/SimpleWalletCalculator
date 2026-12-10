@@ -61,7 +61,14 @@ val CATEGORY_NAMES_DE = mapOf(
     "Home" to "Wohnen", "Health" to "Gesundheit", "Other" to "Sonstiges", "Income" to "Einkommen",
     "Insurance" to "Versicherung", "Phone & internet" to "Handy & Internet", "Salary" to "Gehalt", "Benefits" to "Sozialleistungen",
     "Tax back" to "Steuererstattung", "Gift" to "Geschenk", "Sold" to "Verkauft", "Interest & dividends" to "Zinsen & Dividenden",
-    "Cashback & bonus" to "Cashback & Bonus", "Other money in" to "Sonstige Einnahmen"
+    "Cashback & bonus" to "Cashback & Bonus", "Other money in" to "Sonstige Einnahmen",
+    "Coffee & snacks" to "Kaffee & Snacks", "Car" to "Auto", "Transport" to "Bus & Bahn", "Travel" to "Reisen",
+    "Drugstore" to "Drogerie", "Hair & beauty" to "Friseur & Beauty", "Hobbies & fun" to "Hobbys & Freizeit",
+    "Sport & fitness" to "Sport & Fitness", "Education" to "Bildung", "Kids" to "Kinder", "Pets" to "Haustiere",
+    "Gifts given" to "Geschenke (gemacht)", "Donations" to "Spenden", "Fees & bank" to "Gebühren & Bank", "Taxes paid" to "Steuern (gezahlt)",
+    "Side job" to "Nebenjob", "Bonus & extra pay" to "Bonus & Sonderzahlung", "Investments sold" to "Anlagen verkauft",
+    "Cashback & rewards" to "Cashback & Prämien", "Deposit back" to "Pfand & Kaution zurück", "Rent received" to "Mieteinnahmen",
+    "Work expenses back" to "Spesen zurück", "Pocket money" to "Taschengeld", "Winnings" to "Gewinne"
 )
 
 /** Gives built-in categories that still have their built-in name the name in [to]. Renamed ones stay as they are. */
@@ -71,6 +78,18 @@ fun withCategoryLanguage(d: app.simplewallet.core.WalletData, to: Lang): app.sim
 }
 
 private val DE: Map<String, String> = hashMapOf(
+    "On +" to "Auf +",
+    "Off on +" to "Aus auf +",
+    "Pick which categories show on +. Switched off ones stay on old entries and in Budget, and \"More…\" on + can still use one." to "Wähle, welche Kategorien auf + erscheinen. Ausgeschaltete bleiben bei alten Einträgen und im Budget, und \"Mehr…\" auf + kann eine trotzdem nutzen.",
+    "%1\$s on Spent" to "%1\$s bei Ausgegeben",
+    "%1\$s on Received" to "%1\$s bei Erhalten",
+    "More… (%1\$s off)" to "Mehr… (%1\$s aus)",
+    "Less" to "Weniger",
+    "Switched off · picking one uses it just for this" to "Ausgeschaltet · gilt nur für diesen Eintrag",
+    "Nothing in %1\$s here." to "Nichts in %1\$s.",
+    "Spent on" to "Ausgegeben für",
+    "Money in as" to "Einnahme als",
+    "Spent it adds it as spending in the category you picked, so your budget sees it. Counted wrong only corrects your cash." to "Ausgegeben trägt es als Ausgabe in der gewählten Kategorie ein, damit dein Budget es sieht. Falsch gezählt korrigiert nur dein Bargeld.",
     "Shared with" to "Geteilt mit",
     "Name, e.g. Max" to "Name, z. B. Max",
     "Their part" to "Ihr Anteil",

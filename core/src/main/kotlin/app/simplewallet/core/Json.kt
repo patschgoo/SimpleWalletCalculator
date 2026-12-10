@@ -26,6 +26,7 @@ object WalletJson {
         o.put("categories", JSONArray(d.categories.map { c ->
             JSONObject().put("id", c.id).put("name", c.name).put("color", c.color).put("icon", c.icon)
                 .put("limit", c.limitCents).put("income", c.isIncome).put("asIncome", c.asIncome)
+                .put("spendOnly", c.spendOnly).put("onS", c.onSpent).put("onR", c.onReceived)
         }))
         o.put("txs", JSONArray(d.txs.map { t ->
             JSONObject().put("id", t.id).put("kind", t.kind.name).put("amt", t.amountCents).put("title", t.title)
@@ -75,7 +76,7 @@ object WalletJson {
             .put("ratesTyped", JSONObject(s.ratesTyped as Map<*, *>)).put("pinnedRates", JSONArray(s.pinnedRates.sorted())).put("rateOldMonths", s.rateOldMonths)
             .put("quickCurrencies", JSONArray(s.quickCurrencies.sorted())).put("overColor", s.overColor.name).put("minusColor", s.minusColor.name)
             .putOpt("showIn", s.showIn).put("plusFollowsShown", s.plusFollowsShown).put("plusMoreOpen", s.plusMoreOpen).put("tourSeen", s.tourSeen).putOpt("dateStyle", s.dateStyle).put("calcTravel", s.calcTravel).put("calcHome", s.calcHome).put("calcList", s.calcList).putOpt("calcFrom", s.calcFrom).putOpt("calcTo", s.calcTo)
-            .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("payCards", s.payCards).put("moneyIn", true).put("moneyIn2", true)
+            .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("payCards", s.payCards).put("moneyIn", true).put("moneyIn2", true).put("cats3", true)
             .put("payApps", JSONArray(s.payApps)))
         o.put("hidden", JSONArray(d.hidden.toList()))
         o.put("learned", JSONObject(d.learned as Map<*, *>))
@@ -130,7 +131,8 @@ object WalletJson {
             ).let { acc -> if (a.has("locked")) acc.copy(locked = a.optBoolean("locked")) else acc }
         }.ifEmpty { Defaults.accounts }
         val categories = o.optJSONArray("categories").list(c) { c ->
-            Category(c.getString("id"), c.getString("name"), c.getLong("color"), c.optString("icon", "grid"), c.optLong("limit"), c.optBoolean("income"), c.optBoolean("asIncome", c.getString("id") == MoneyIn.SALARY))
+            Category(c.getString("id"), c.getString("name"), c.getLong("color"), c.optString("icon", "grid"), c.optLong("limit"), c.optBoolean("income"), c.optBoolean("asIncome", c.getString("id") == MoneyIn.SALARY),
+                spendOnly = c.optBoolean("spendOnly", false), onSpent = c.optBoolean("onS", true), onReceived = c.optBoolean("onR", true))
                 // The built-in "Family" is now "Family & friends" (only if it was never renamed).
                 .let { cat -> if (cat.id == "family" && cat.name == "Family") cat.copy(name = "Family & friends") else cat }
         }.ifEmpty { Defaults.categories }
@@ -251,7 +253,7 @@ object WalletJson {
             !so.optBoolean("moneyIn", false) -> MoneyIn.migrate(data)
             !so.optBoolean("moneyIn2", false) -> MoneyIn.simplify(data)
             else -> data
-        }
+        }.let { if (so.optBoolean("cats3", false)) it else Cats.migrate(it) }
         return Report(Goals.migrateMonthly(sorted), c.skipped)
     }
 }

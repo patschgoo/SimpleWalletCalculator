@@ -114,7 +114,13 @@ data class Category(
     /** A money-in category (Salary, Tax back, Gift…): for received money, never spending. */
     val isIncome: Boolean = false,
     /** For a money-in category: counts as income (Salary, Benefits); the others are "other money in". */
-    val asIncome: Boolean = false
+    val asIncome: Boolean = false,
+    /** Only for spending (Gifts given, Taxes paid): never offered for received money. Money-in ones are only for received money. */
+    val spendOnly: Boolean = false,
+    /** Shown on + when spending. Off only hides it there: old entries, Budget and Chart keep it. */
+    val onSpent: Boolean = true,
+    /** Shown on + when receiving. */
+    val onReceived: Boolean = true
 )
 
 /**
@@ -441,21 +447,41 @@ object Defaults {
         Account("cash", "Cash 1", AccountKind.CASH, SavingsMode.PART),
         Account("tr", "Stocks 1", AccountKind.DEPOT, SavingsMode.NONE)
     )
-    val categories = listOf(
-        Category("groc", "Groceries", 0xFF16A34A, "bag", 0),
-        Category("eat", "Eating out", 0xFFEA580C, "utensils", 0),
-        Category("fuel", "Fuel", 0xFF0284C7, "fuel", 0),
-        Category("shop", "Shopping", 0xFF7C3AED, "cart", 0),
-        Category("clothes", "Clothes", 0xFFDB2777, "shirt", 0),
-        Category("games", "Games", 0xFF4F46E5, "gamepad", 0),
+    /**
+     * Every built-in spending category. Ones you didn't pick start switched off (Settings › Categories),
+     * and most only show on Spent: switch "Received" on to use one for money back.
+     */
+    val spending = listOf(
+        Category("groc", "Groceries", 0xFF16A34A, "bag", 0, onReceived = false),
+        Category("eat", "Eating out", 0xFFEA580C, "utensils", 0, onReceived = false),
+        Category("coffee", "Coffee & snacks", 0xFF92400E, "coffee", 0, onSpent = false, onReceived = false),
+        Category("fuel", "Fuel", 0xFF0284C7, "fuel", 0, onReceived = false),
+        Category("car", "Car", 0xFF475569, "car", 0, onReceived = false),
+        Category("transport", "Transport", 0xFF0891B2, "bus", 0, onReceived = false),
+        Category("travel", "Travel", 0xFF0EA5E9, "plane", 0, onReceived = false),
+        Category("shop", "Shopping", 0xFF7C3AED, "cart", 0, onReceived = false),
+        Category("clothes", "Clothes", 0xFFDB2777, "shirt", 0, onReceived = false),
+        Category("drug", "Drugstore", 0xFF14B8A6, "drop", 0, onSpent = false, onReceived = false),
+        Category("beauty", "Hair & beauty", 0xFFC026D3, "scissors", 0, onSpent = false, onReceived = false),
+        Category("games", "Games", 0xFF4F46E5, "gamepad", 0, onReceived = false),
+        Category("hobby", "Hobbies & fun", 0xFFF59E0B, "music", 0, onReceived = false),
+        Category("sport", "Sport & fitness", 0xFF22C55E, "dumbbell", 0, onSpent = false, onReceived = false),
+        Category("edu", "Education", 0xFF6366F1, "book", 0, onSpent = false, onReceived = false),
         Category("subs", "Subscriptions", 0xFF0D9488, "repeat", 0),
         Category("family", "Family & friends", 0xFFE11D48, "heart", 0),
-        Category("home", "Home", 0xFFA16207, "home", 0),
-        Category("health", "Health", 0xFF059669, "health", 0),
+        Category("kids", "Kids", 0xFFF472B6, "smile", 0, onSpent = false, onReceived = false),
+        Category("pets", "Pets", 0xFFB45309, "paw", 0, onReceived = false),
+        Category("gifts", "Gifts given", 0xFFBE185D, "gift", 0, spendOnly = true, onSpent = false, onReceived = false),
+        Category("donate", "Donations", 0xFFDC2626, "sparkle", 0, spendOnly = true, onSpent = false, onReceived = false),
+        Category("home", "Home", 0xFFA16207, "home", 0, onReceived = false),
+        Category("health", "Health", 0xFF059669, "health", 0, onReceived = false),
         Category("ins", "Insurance", 0xFF2563EB, "shield", 0),
-        Category("tel", "Phone & internet", 0xFF65A30D, "phone", 0),
+        Category("tel", "Phone & internet", 0xFF65A30D, "phone", 0, onReceived = false),
+        Category("fees", "Fees & bank", 0xFF64748B, "percent", 0, onSpent = false, onReceived = false),
+        Category("taxpaid", "Taxes paid", 0xFF0369A1, "receipt", 0, spendOnly = true, onSpent = false, onReceived = false),
         Category("other", "Other", 0xFF64748B, "grid", 0)
-    ) + MoneyIn.categories
+    )
+    val categories = spending + MoneyIn.categories
 }
 
 object MonthKey {

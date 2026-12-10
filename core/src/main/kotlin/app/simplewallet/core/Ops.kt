@@ -81,9 +81,11 @@ object Ops {
     fun learn(d: WalletData, text: String, categoryId: String): WalletData {
         val key = Recognition.learnKey(text)
         if (key.isEmpty()) return d
-        val validIds = d.categories.map { it.id }.toSet()
+        // Compared with what the built-in words would guess among the switched-on categories, so a pick
+        // of a switched-off one ("More…") is remembered.
+        val validIds = d.categories.filter { it.onSpent && !it.isIncome }.map { it.id }.toSet()
         val moneyIn = d.categories.any { it.id == categoryId && it.isIncome }
-        val builtIn = if (moneyIn) Recognition.guessIn(text, emptyMap(), d.categories.filter { it.isIncome }.map { it.id }.toSet())?.categoryId
+        val builtIn = if (moneyIn) Recognition.guessIn(text, emptyMap(), d.categories.filter { it.isIncome && it.onReceived }.map { it.id }.toSet())?.categoryId
             else Recognition.builtIn(text, validIds)?.categoryId
         val learned = if (builtIn == categoryId) d.learned - key else d.learned + (key to categoryId)
         return d.copy(learned = learned)
@@ -567,7 +569,7 @@ object Ops {
             return d1.copy(categories = list) to cid
         }
         val incomeAt = list.indexOfFirst { it.isIncome }.let { if (it < 0) list.size else it }
-        list.add(incomeAt, Category(cid, name, color, icon))
+        list.add(incomeAt, Category(cid, name, color, icon, onReceived = false))
         return d1.copy(categories = list) to cid
     }
 

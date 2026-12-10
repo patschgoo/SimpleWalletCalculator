@@ -49,6 +49,17 @@ object Ic {
         "book" to "M4 19.5A2.5 2.5 0 0 1 6.5 17H20 M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z",
         "music" to "M9 18V5l12-2v13 M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
         "paw" to "M11 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M18 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M20 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.8 1.2 4 4 0 0 0-2.4-2.4A3.5 3.5 0 0 1 5 10.5 5 5 0 0 1 9 10z",
+        "bus" to "M8 6v6 M16 6v6 M2 12h20 M4 18V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12z M4 18h16 M7 18v3 M17 18v3",
+        "scissors" to "M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M20 4 8.1 15.9 M14.5 14.5 20 20 M8.1 8.1 12 12",
+        "dumbbell" to "M6 6v12 M18 6v12 M3 9v6 M21 9v6 M6 12h12",
+        "drop" to "M12 2.7l5.7 5.6a8 8 0 1 1-11.4 0z",
+        "smile" to "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M8 14s1.5 2 4 2 4-2 4-2 M9 9h.01 M15 9h.01",
+        "percent" to "M19 5 5 19 M6.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z M17.5 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+        "briefcase" to "M4 7h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2 M2 13h20",
+        "star" to "M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z",
+        "key" to "M7.5 21a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z M11.4 11.6 21 2 M17 6l3 3 M14.5 8.5l2 2",
+        "undo" to "M9 14 4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
+        "trophy" to "M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0z M17 5h3v2a3 3 0 0 1-3 3 M7 5H4v2a3 3 0 0 0 3 3",
         // navigation and controls
         "nav_home" to "M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10",
         "nav_budget" to "M21 12A9 9 0 1 1 12 3v9z M15 3.3A9 9 0 0 1 20.7 9H15z",
@@ -73,7 +84,7 @@ object Ic {
     )
 
     /** Icons a category can use. */
-    val categoryChoices = listOf("bag", "utensils", "coffee", "fuel", "car", "cart", "shirt", "gamepad", "repeat", "heart", "gift", "home", "health", "plane", "book", "music", "paw", "shield", "phone", "cash", "receipt", "trend", "sparkle", "user", "grid")
+    val categoryChoices = listOf("bag", "utensils", "coffee", "fuel", "car", "cart", "shirt", "gamepad", "repeat", "heart", "gift", "home", "health", "plane", "book", "music", "paw", "shield", "phone", "bus", "scissors", "dumbbell", "drop", "smile", "percent", "briefcase", "star", "key", "undo", "trophy", "bank", "cash", "receipt", "trend", "sparkle", "user", "grid")
 
     private val cache = HashMap<String, ImageVector>()
 
