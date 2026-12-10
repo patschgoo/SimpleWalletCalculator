@@ -6,7 +6,7 @@ import java.time.LocalDate
 object Backup {
     /**
      * A backup without the history of single entries, for privacy. Each account keeps its balance and saved
-     * part as of [today] (baked into its opening amounts), so a restore shows the same money. Entries dated
+     * part as of [today] (baked into its opening amounts), and each goal its money, so a restore shows the same money. Entries dated
      * after today stay, as do recurring payments, categories and settings. Past budget months, trip spending
      * are left out; learned shop words stay (user choice). Open planned payments and money owed stay when [keepUpcoming]
      * (a partly paid-back amount becomes what is still open); finished ones are dropped.
@@ -21,7 +21,14 @@ object Backup {
                 openingSavedCents = if (a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT) l.nativeSavedPart(a.id) else a.openingSavedCents
             )
         }
-        val txs = d.txs.filter { it.date.isAfter(cut) }
+        // Goal money is set aside inside the accounts (already in the baked balances); each goal keeps its slice per
+        // account as one GOAL entry (no balance effect), dated when money last went in, so nothing is lost (INT-1).
+        val goalSlices = d.txs.filter { it.kind == TxKind.GOAL && !it.date.isAfter(cut) }.groupBy { it.sourceId to it.accountId }
+            .mapNotNull { (_, ts) ->
+                val net = ts.sumOf { it.amountCents }
+                if (net <= 0) null else ts.maxBy { it.id }.copy(amountCents = net, date = ts.filter { it.amountCents > 0 }.maxOf { it.date }, fx = null, toFx = null)
+            }
+        val txs = (goalSlices + d.txs.filter { it.date.isAfter(cut) }).sortedBy { it.id }
         val keptIds = txs.map { it.id }.toSet()
         val owed = if (!keepUpcoming) emptyList() else d.owed.filter { !it.done }.mapNotNull { o ->
             // Paybacks after the cut stay as entries, so only earlier ones are taken off here (else they count twice).

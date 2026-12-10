@@ -270,6 +270,6 @@ object WalletJson {
             !so.optBoolean("moneyIn2", false) -> MoneyIn.simplify(data)
             else -> data
         }.let { if (so.optBoolean("cats3", false)) it else Cats.migrate(it) }
-        return Report(Goals.migrateMonthly(sorted), c.skipped)
+        return Report(Saving.migrate(Goals.migrateMonthly(sorted)), c.skipped)
     }
 }

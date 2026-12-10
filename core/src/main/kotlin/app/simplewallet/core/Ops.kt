@@ -177,6 +177,7 @@ object Ops {
 
     /**
      * The real balance [target] minus what the app has now, in the account's own currency (a depot: its cash).
+     * Goal money is set aside inside the account, so it is already part of what the app has (never counted twice).
      * Negative: the bank shows less. Null for an unknown account.
      */
     fun balanceGap(d: WalletData, accountId: String, target: Cents): Cents? {
@@ -214,12 +215,15 @@ object Ops {
         return addTx(d, nativeTx(d, TxKind.SAVE, amount, title, accountId, date)).first
     }
 
-    /** How much can be put aside / taken out right now, in the account's own currency (like [putAside]). */
+    /**
+     * How much can be set aside (the free money) / released (the plain set-aside part, goals not included) right
+     * now, in the account's own currency (like [putAside]).
+     */
     fun asideRoom(d: WalletData, accountId: String): Pair<Cents, Cents> {
         val l = Ledger(d)
         val bal = l.nativeBalance(accountId)
         val saved = max(0, min(l.nativeSavedPart(accountId), bal))
-        return max(0, bal - saved) to saved
+        return max(0, bal - saved - l.nativeGoalIn(accountId)) to saved
     }
 
     /**
