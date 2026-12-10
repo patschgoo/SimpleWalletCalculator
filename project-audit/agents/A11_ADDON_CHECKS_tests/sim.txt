@@ -1,0 +1,25 @@
+days=1096 txs=328 goals=9 owed=12 ms=11623
+end: total=3742680 spendable=1073564 k1=393325/saved 99116/goal 60000/free 234209, k2=2355000/saved 0/goal 0/free 0, cash=752133/saved 5000/goal 0/free 747133, cc=-24563/saved 0/goal 0/free -24563, tr=50000/saved 0/goal 0/free 150000, yen=17517700/saved 0/goal 0/free 116785
+goal Japan held=0 progress=0 done=true kept=0/null
+goal Monat held=0 progress=0 done=false kept=12000/2026-11
+goal Monat Tagesgeld held=0 progress=0 done=false kept=15000/2026-10
+goal Notgroschen held=0 progress=2000000 done=true kept=0/null
+goal Trip 2024 held=0 progress=0 done=true kept=0/null
+goal Trip 2024 held=0 progress=0 done=true kept=0/null
+goal Trip 2025 held=0 progress=0 done=true kept=0/null
+goal Trip 2025 held=0 progress=0 done=true kept=0/null
+goal Trip 2026 held=60000 progress=60000 done=false kept=0/null
+undo=23
+--- anomalies (first day, count) ---
+goal-money>balance:k1 x328: 2024-02-27: goalIn 15000 bal 13425
+neg-free-example x1: 2024-02-27: OUT 634 Kauf, LEND 5000 Lent to Hans | free -1575 goalIn 15000
+negative-free:k1 x332: 2024-02-27: free -1575 bal 13425 saved 0 goalIn 15000
+json-text-roundtrip x5: 2024-03-10: differs in: hidden hidden=["t:42","t:44","t:106","t:180","t:216"] vs ["t:42","t:44","t:106","t:216","t:180"]
+month-cats!=spent x164: 2024-05-02: cats 2868 spent 0
+info:restored-balances-only x3: 2024-06-02: continued from a scope 2 copy
+--- backup/restore differences (first day, count) ---
+balances:monthStats.spent x155: 2023-12-03: live=11447 restored=0
+balances:monthStats.saved x151: 2023-12-03: live=-4375 restored=0
+balances:monthStats.income x18: 2023-12-31: live=280000 restored=0
+thisMonth:tripSpent x9: 2024-04-14: live=47522 restored=9105
+balances:tripSpent x9: 2024-04-14: live=47522 restored=0

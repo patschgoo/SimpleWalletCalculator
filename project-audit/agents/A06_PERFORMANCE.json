@@ -1,0 +1,545 @@
+{
+  "audit_version": 5,
+  "baseline_commit": "9f591de",
+  "findings": [
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "PendingIntent identity built from request code alone (hashCode and hashCode+1) on intents that are otherwise identical; tag hashes of sequential ids differ by exactly 1.",
+      "related": [
+        "round2 SEC-1",
+        "PERF-3"
+      ],
+      "id": "PERF-1",
+      "title": "Overdue reminders: \"Mark paid\" of planned payment p<n> is the same PendingIntent as the \"open\" tap of p<n+1> (round-2 SEC-1 is NOT fixed)",
+      "type": "DEFECT",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/Reminders.kt",
+          "symbol": "PaymentReminders.check / show",
+          "lines": "88-95, 133-152"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "addPlanned",
+          "lines": "140-143"
+        }
+      ],
+      "evidence": "Overdue notes use tag \"overdue:${id}\" (Reminders.kt:93). show() makes the body tap PendingIntent.getActivity(ctx, code = tag.hashCode(), Intent(ctx, MainActivity) ...) (:136-137) and Mark paid PendingIntent.getActivity(ctx, code + 1, Intent(ctx, MainActivity).putExtra(payPlanned, id)) (:147-148), both FLAG_UPDATE_CURRENT, same component, no action/data, so Intent.filterEquals treats them as equal (extras are not part of PendingIntent identity). Planned ids come from one counter: Ops.addPlanned -> \"p$id\". Scratch test A06ChecksTest.overdueTagsOfConsecutivePlannedIdsCollide: open(p13)=1636491448, pay(p12)=1636491448, equal=true; two planned payments added one after the other got ids [p1, p2] and the same collision holds. Reminders.overdue returns them in insertion order [p1, p2].",
+      "problem": "When two planned payments with consecutive ids are overdue: posting p<n> then p<n+1> overwrites p<n>'s Mark paid extras, so Mark paid only opens the app. When p<n> is (re)posted after p<n+1> (weekly re-reminder on a different weekday, or a snooze firing later), p<n>'s Mark paid overwrites p<n+1>'s body tap, so tapping the note for one payment books the OTHER payment as paid (a BILL entry, balance change). This is silent money-data corruption from a normal flow; only the toast name hints at it.",
+      "recommendation": "Give each PendingIntent a distinct intent identity: e.g. open = Intent(...).setAction(\"open\").setData(Uri.parse(\"simplewallet://note/$tag\")), pay = setAction(\"pay\").setData(Uri.parse(\"simplewallet://pay/$plannedId\")). Simplest alternative: keep request codes but put open/pay in different actions (setAction(\"app.simplewallet.OPEN\") / \"app.simplewallet.PAY\"), which alone removes the clash. Add a JVM test that open/pay identities never collide for ids p1..p10000.",
+      "expected_benefit": "Notification buttons always act on the payment shown; no wrong bookings.",
+      "effort": "S",
+      "regression_risk": "Low: notifications posted by the old version keep their old PendingIntents until replaced; MainActivity.handle must still read the id (from extras or data).",
+      "verification": "Problem: run A06ChecksTest (hash equality). On a device: create two planned payments dated in the past on different weekdays, let both be reminded, then wait for one weekly re-reminder; tap the other note's body. Fix: the same steps book the right payment; unit test over identities passes."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "Persistence work is tied to viewModelScope, whose cancellation can prevent queued coroutines from ever starting; there is no flush in onCleared().",
+      "related": [
+        "PERF-7",
+        "PERF-11"
+      ],
+      "id": "PERF-2",
+      "title": "New save path: a change queued behind a running write is dropped when the screen closes for good (viewModelScope cancelled before the queued coroutine starts)",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+          "symbol": "save / writeAtomically",
+          "lines": "49-54, 472-496"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "save",
+          "lines": "976, 1013, 1081"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+          "symbol": "makeSafetyCopy",
+          "lines": "405-424"
+        }
+      ],
+      "evidence": "save(): if (pending.getAndSet(d) != null) return; viewModelScope.launch(io) { withContext(NonCancellable) { saveLock.withLock { ... } } } with io = Dispatchers.IO.limitedParallelism(1). NonCancellable only protects a coroutine that has already started. While write A blocks the single io lane (WalletJson.write + fsync + .bak copy), a second save() launches B, which waits in the dispatcher queue; if viewModelScope is cancelled (onCleared) in that window, B never starts and the newest data (held only in pending) is never written. JVM replica of the exact code (A06SaveRaceTest.changeQueuedBehindARunningWriteIsLostWhenTheScopeIsCancelled): on disk after cancel = v1, v2 lost. Same replica with cancel right after a single save(): 172 of 200 never written. With CoroutineStart.ATOMIC (A06ChecksTest.atomicStartKeepsTheQueuedSave) v2 is written. Two saves per tap are normal: EntrySheet save calls vm.remember{lastKind} (:976) or vm.remember{lastPicked} (:1013) before vm.update(add entry) (:1081), so the entry itself is the queued save; makeSafetyCopy also runs on the same io lane. Measured write time per save (JVM median): 7 ms at 578 entries, 24-36 ms at 6.2k, 70 ms at 17k entries (several times longer on a phone).",
+      "problem": "If the Activity finishes (onCleared) while a write is running and another change is queued, the queued change - often the entry just logged - is silently lost; the next start loads the older file. The code comment says it 'finishes even if the screen closes', which is only true for the coroutine already running. Trigger: back from Home on Android 8-11 (root activity finishes; minSdk 26) shortly after saving, or any other finish; on Android 12+ back does not finish the root activity, so it is rarer there. Process death (swipe from recents) during the write window also loses the queued change (unavoidable but the window can be kept small).",
+      "recommendation": "Launch the save with start = CoroutineStart.ATOMIC (body is guaranteed to start; NonCancellable then covers the rest), or run saves in an application-lifetime scope (CoroutineScope(SupervisorJob() + io) held by the Application) instead of viewModelScope. Also override onCleared() to flush: runBlocking { saveLock.withLock { pending.getAndSet(null)?.let { writeAtomically(WalletJson.write(it)) } } }. Optionally merge the remember{lastKind}/remember{lastPicked} changes into the same update so one tap is one save.",
+      "expected_benefit": "No silent loss of the last change when leaving the app; matches what the code comment promises.",
+      "effort": "S",
+      "regression_risk": "Low. ATOMIC changes only start semantics; a flush in onCleared runs on the main thread once (tens to a few hundred ms for a big wallet).",
+      "verification": "Problem: run A06SaveRaceTest (replica). On a device (Android 11): log an entry of a different kind than last time and press back immediately with a large wallet; reopen. Fix: replica with ATOMIC keeps v2 (A06ChecksTest); device repro keeps the entry."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "Internal notification actions are delivered through the public launcher Activity and trusted by extras alone.",
+      "related": [
+        "round2 SEC-2",
+        "PERF-1"
+      ],
+      "id": "PERF-3",
+      "title": "Exported MainActivity accepts payPlanned and quickAdd extras from any app: enumerable ids let another app mark every planned payment paid, turn off budget warnings, cancel notes (round-2 SEC-2 still open, new surface added)",
+      "type": "RISK",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+          "symbol": "handle / payNow",
+          "lines": "95-111"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/QuickAdd.kt",
+          "symbol": "take / open",
+          "lines": "49-54, 57-68"
+        },
+        {
+          "path": "app/src/main/AndroidManifest.xml",
+          "symbol": "MainActivity exported=true",
+          "lines": "36-47"
+        }
+      ],
+      "evidence": "handle(): val id = i?.getStringExtra(\"payPlanned\") ... payNow(id) -> vm.update { Ops.payPlanned(it, id, vm.today) } with no check that the intent came from the app's own notification. Ids are sequential (Ops.addPlanned: \"p$id\"; ids [p1, p2] in A06ChecksTest). QuickAdd.take() accepts quickAdd=warnOff (-> vm.update budgetWarnOn=false, QuickAdd.kt:66) and any tag (-> PaymentReminders.cancel). With the lock off, or on with payUnlocked, payment happens at once; otherwise right after unlock.",
+      "problem": "Any installed app that can start an activity (in the foreground; Android 10+ limits background starts) can loop payPlanned=p1..pN and book every open planned payment as paid (BILL entries, balances change; only the last one has Undo), switch off budget warnings, or dismiss reminders. Requires a malicious or buggy app on the phone; no permission needed.",
+      "recommendation": "Send notification actions to a non-exported component: a small exported=false trampoline Activity (or the existing non-exported ReminderReceiver) that stores the request (e.g. in a process-wide holder or prefs) and then starts MainActivity without extras. Simplest alternative: put a random per-install secret (kept in private prefs) into the app's own PendingIntents and ignore payPlanned/warnOff/tag extras without it. Keep an allow-list for the harmless shortcut actions (spend, cash, received, plus, budget).",
+      "expected_benefit": "Only the app's own notifications can change money data.",
+      "effort": "S",
+      "regression_risk": "Notification actions must still work from a cold start and while locked; test Mark paid with lock on/off and payUnlocked.",
+      "verification": "Problem: adb shell am start -n app.simplewallet/.MainActivity --es payPlanned p2 books p2. Fix: the same command does nothing; the notification's Mark paid still works."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "Persistence API is synchronous; the ViewModel holds non-null data from construction.",
+      "related": [
+        "round2 PERF-3",
+        "round2 PERF-9",
+        "round2 SEC-15"
+      ],
+      "id": "PERF-4",
+      "title": "Cold start and resume still do whole-file work on the main thread: wallet.json read + parse + migrations in the ViewModel constructor, weekly safety copy serialized on the main thread, refreshDay run twice; backup actions also on the main thread",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+          "symbol": "data by mutableStateOf(load()), init, refreshDay, makeSafetyCopy, exportFile, saveToDownloads, saveTo, restoreSafety",
+          "lines": "69, 101-104, 110-134, 379-394, 405-416, 562-603"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+          "symbol": "onResume",
+          "lines": "113-119"
+        }
+      ],
+      "evidence": "var data by mutableStateOf(load()) runs on the main thread when MainActivity first touches vm. Measured WalletJson.readReport (JVM, median / first call): 578 entries 80 KB: 4.6 ms; 6,227 entries 660 KB: 31 ms / 140 ms; 17,197 entries 1.8 MB: 82-93 ms / 92 ms. init{refreshDay()} and onResume{refreshDay()} both run on a cold start. makeSafetyCopy builds the text on the main thread (Backup.text, :411): full scope (default safetyScope 0) = WalletJson.write 24-70 ms JVM, once a week when due. exportFile/saveToDownloads/saveTo/restoreSafety serialize or parse on the main thread from click handlers. In the failure path goodCopy() parses up to 12 copies on the main thread.",
+      "problem": "Start-up time and tap latency grow linearly with history. Small today (about 5 ms JVM for a year of light use), but a 3-year wallet costs roughly 0.1-0.5 s of blocked main thread on a phone at each cold start, plus the weekly safety copy, with no progress UI. Round-1 PERF-1 (save on main thread) IS fixed; this part (old PERF-3 / PERF-9 / SEC-15) is not.",
+      "recommendation": "Load in a coroutine on Dispatchers.IO and show a blank/splash state until data arrives (data: WalletData? or a Loading flag); build the safety-copy text on the io lane from a captured snapshot (data is immutable, so capturing it is safe); make export/restore suspend functions. Call refreshDay once on cold start (skip the init call or guard by a 'refreshedFor' timestamp).",
+      "expected_benefit": "Start-up and backup taps stay smooth as history grows.",
+      "effort": "M",
+      "regression_risk": "Every screen assumes vm.data is ready; a loading gate in WalletApp is needed; recovery detection moves async.",
+      "verification": "Problem: A06PerfBench timings; on device, systrace/Perfetto of cold start with a 5k-entry wallet. Fix: main thread shows no WalletJson frames during start."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "Derived lists computed in composition without remember keys; formatting helper not stable.",
+      "related": [
+        "round2 PERF-4",
+        "round2 PERF-5"
+      ],
+      "id": "PERF-5",
+      "title": "Home redoes whole-history work on every recomposition (sort, search filter, hidden count, wrap-up with its own Ledger) and recomposes on unrelated changes because Fmt is a new unstable object each time",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/HomeScreen.kt",
+          "symbol": "HomeScreen",
+          "lines": "74-91, 169"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/App.kt",
+          "symbol": "WalletApp / Fmt",
+          "lines": "194, 268, 301, 354-356"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "pendingWrapUp",
+          "lines": "656-667"
+        }
+      ],
+      "evidence": "In the HomeScreen body, not remembered: Ops.pendingWrapUp(d, today) (:80; builds a fresh Ledger(d) and asideRoom), sortedTxs(l, ...) (:81, filter + sort of all booked entries with a string per entry), the search filter (:86, string concat + lowercase per entry), hiddenTx (:91, string per entry), category usage (:169). Measured per call (JVM median, 6.2k / 17.2k entries): sortedTxs 0.4-1.1 / 1.4-1.7 ms; search filter 7-12 / 5-6 ms; hiddenTx 0.6 / 0.6-1.5 ms; pendingWrapUp 2.7-5.3 / 11.2-11.6 ms (only while the wrap-up card is pending). Fmt (App.kt:194) is a plain class created per WalletApp recomposition (:268), and vm/ui are unstable, so HomeScreen never skips; WalletApp-level reads of ui.entry/sheet flags (:354), IME visibility (:301) and vm.confirm (:356) recompose Home on every sheet open/close, keyboard show/hide and dialog. LazyColumn rows do have stable keys (t.id, :192) - good.",
+      "problem": "Each search keystroke on a big wallet costs roughly 10-25 ms JVM (several times more on a phone), i.e. dropped frames while typing; during the first days of a month (wrap-up pending) every Home recomposition rebuilds last month's stats. Small today, grows with history. Round-2 PERF-4 is still open.",
+      "recommendation": "Wrap derived values in remember keyed by inputs: val all = remember(l, ui.showHidden) { sortedTxs(...) }, val wrap = remember(d, today) { Ops.pendingWrapUp(d, today) }, hiddenTx = remember(d.txs, d.hidden) {...}; precompute a lowercase search key per entry once per Ledger. Make Fmt a data class (or remember(d.settings) { Fmt(d.settings) }) so its equality is stable. Simplest single change: the four remember calls.",
+      "expected_benefit": "Smooth typing in Home search and fewer redraws on large wallets.",
+      "effort": "S",
+      "regression_risk": "Wrong remember keys would show stale lists (e.g. after hide/unhide); key on d and today.",
+      "verification": "Problem: A06PerfBench timings; Layout Inspector recomposition counts on device. Fix: Home recomposition count unchanged when opening a sheet; search keystroke < 1 ms of list work."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "No small, cheap side file for background readers; each reader parses the whole document.",
+      "related": [
+        "round2 PERF-6",
+        "PERF-7"
+      ],
+      "id": "PERF-6",
+      "title": "Background surfaces re-read and fully parse wallet.json many times: on the main thread in every ReminderReceiver broadcast, three parses per daily check and per boot, and a full parse each time the Quick Settings panel opens",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/Reminders.kt",
+          "symbol": "ReminderReceiver.onReceive, PaymentReminders.check",
+          "lines": "66-77, 169-196"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/QuickTile.kt",
+          "symbol": "onStartListening",
+          "lines": "18-37"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/Widget.kt",
+          "symbol": "readWallet / updateFromFile",
+          "lines": "39-54"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/StockPrices.kt",
+          "symbol": "wantedFromFile, fetchInBackground",
+          "lines": "83-111"
+        }
+      ],
+      "evidence": "onReceive parses the whole file with org.json on the main thread only to read settings.language, for every action incl. snooze/show (Reminders.kt:172-174): 20 ms (6.2k entries) / 55-60 ms (17k) JVM. ACTION_CHECK then parses twice more with full WalletJson.read + migrations (Widget.updateFromFile, PaymentReminders.check): 31 / 82-93 ms each, and builds two Ledgers. BOOT/MY_PACKAGE_REPLACED: language parse + remindOn parse + StockPrices.wantedFromFile full read, all on the main thread. QuickTile.onStartListening does Widget.readWallet (full read + migrations) on a new Thread each time the QS panel is shown with the tile added. These paths also write the global Tr.lang and Money.currency from background threads (Widget.kt:44-45, Reminders.kt:74-75).",
+      "problem": "Wasted CPU/battery and main-thread time that grows with history; well below ANR limits today. Round-2 PERF-6 is still open and the new tile adds another full parse per panel open.",
+      "recommendation": "After each successful save (QuickAdd.saved is already the hook), write a tiny summary file (language, currency, remindOn, liveRates, linked symbols, widget numbers, due/overdue items) atomically; background code reads only that. Simplest step: move the onReceive language read into the goAsync threads and parse once per broadcast.",
+      "expected_benefit": "Background work becomes constant-time; no main-thread parsing in receivers.",
+      "effort": "M",
+      "regression_risk": "Summary file must be written for every saved version (including recovery/restore) or readers fall back to the full file.",
+      "verification": "Problem: A06PerfBench 'org.json parse only' and 'readReport' rows. Fix: receivers and tile touch only the summary file (check with StrictMode disk-read logging)."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "Per-date balances recomputed from scratch; no shared Ledger between the save path and its follow-ups.",
+      "related": [
+        "round2 PERF-7",
+        "PERF-2"
+      ],
+      "id": "PERF-7",
+      "title": "Keep-at-least mode: past-month stats rescan all entries per account, and QuickAdd.saved builds two fresh Ledgers inside the save lock after every write",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+          "symbol": "limitFor / spendableOn / balanceOn",
+          "lines": "238-251, 466-473"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/QuickAdd.kt",
+          "symbol": "saved",
+          "lines": "71-74"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/Widget.kt",
+          "symbol": "draw",
+          "lines": "73"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/BudgetAlerts.kt",
+          "symbol": "check",
+          "lines": "25"
+        }
+      ],
+      "evidence": "limitFor() for a past month in KEEP mode calls spendableOn(m.atEndOfMonth()), which calls balanceOn per account, each filtering all data.txs. Measured (JVM median): monthStats for 12 past months 11.5 ms SPEND vs 28 ms KEEP (6.2k entries), 6.8 vs 67 ms (17k). QuickAdd.saved: Widget.update and BudgetWarnings.check each build Ledger(d, today) and monthStats(current): 0.7-2 ms in SPEND, 7.5-19 ms in KEEP per save, executed inside saveLock on the single io lane (WalletViewModel.kt:484).",
+      "problem": "Budget month navigation and wrap-up in KEEP mode get slower with history; each save holds the save lane longer, which widens the PERF-2 window. Round-2 PERF-7 still open.",
+      "recommendation": "Compute month-end balances for all months in one sorted pass (cache in the Ledger, like statsCache); in QuickAdd.saved build one Ledger and pass it to both Widget and BudgetWarnings; run QuickAdd.saved after releasing saveLock.",
+      "expected_benefit": "KEEP-mode screens and saves stay fast as history grows.",
+      "effort": "S",
+      "regression_risk": "Month-end balance cache must respect future-dated entries and currency conversion exactly like balanceOn.",
+      "verification": "A06PerfBench KEEP rows before/after; existing KeepModeTest must stay green."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "unknown",
+      "related": [
+        "round2 SEC-12"
+      ],
+      "id": "PERF-8",
+      "title": "Auto Backup on Android 8-11 still uploads wallet.json without requiring client-side encryption",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/res/xml/backup_rules.xml",
+          "lines": "1-4"
+        },
+        {
+          "path": "app/src/main/res/xml/data_extraction_rules.xml",
+          "lines": "1-9"
+        }
+      ],
+      "evidence": "data_extraction_rules.xml (Android 12+) has cloud-backup disableIfNoEncryptionCapabilities=\"true\", but backup_rules.xml (used on Android 8-11, minSdk 26) is <include domain=\"file\" path=\"wallet.json\" /> with no requireFlags=\"clientSideEncryption\".",
+      "problem": "On Android 8-11 devices without a screen lock, the full money history goes to Google Drive backup without end-to-end encryption. Round-2 SEC-12 still open.",
+      "recommendation": "Add requireFlags=\"clientSideEncryption\" to the include in backup_rules.xml (one attribute).",
+      "expected_benefit": "Same protection on all supported Android versions.",
+      "effort": "S",
+      "regression_risk": "Devices without a screen lock on Android 9-11 no longer back up the wallet (intended).",
+      "verification": "Inspect the XML; adb shell bmgr backupnow on an Android 11 device without lock: wallet.json excluded."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "unknown",
+      "related": [
+        "round2 SEC-5",
+        "round2 SEC-7",
+        "round2 SEC-6"
+      ],
+      "id": "PERF-9",
+      "title": "Release trust chain: CI silently falls back to the public debug keystore in the repo, the production key is used on every claude/** push, actions are tag-pinned, and the in-app updater installs whatever 'latest' holds",
+      "type": "RISK",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/build.gradle.kts",
+          "symbol": "signingConfigs.app",
+          "lines": "24-41"
+        },
+        {
+          "path": ".github/workflows/build.yml",
+          "lines": "1-55"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/Updater.kt",
+          "symbol": "latest / fetch",
+          "lines": "104-162"
+        }
+      ],
+      "evidence": "build.gradle.kts: without SIGNING_KEYSTORE_PATH the release is signed with app/debug-shared.keystore (committed to the repo, standard Android debug-key defaults; not printed here). build.yml runs on push to main and claude/**, pull_request, workflow_dispatch with permissions: contents: write for all; the keystore secret is decoded for every non-fork run; actions are pinned by tag (@v4), not SHA; no step fails when the secret is missing. Updater checks https, file name pattern and size only (no hash or signer check before handing to the installer). Whether the secret is configured could not be checked (no GitHub access in this audit).",
+      "problem": "If the secret is (or ever was) missing, the owner's installed app is signed with a key anyone can download from the public repo, so any APK with package app.simplewallet signed with it installs as an update and gets the wallet data. With the secret set, the production key is still exposed to every branch build and third-party action version. Android's installer signer check is the only real update guard. Round-2 SEC-5/SEC-7 still open.",
+      "recommendation": "Fail the release build when the secret is missing (if [ -z \"$KEYSTORE_B64\" ] && [ \"$GITHUB_REF\" = refs/heads/main ]; then exit 1; fi) and use the debug key only for debug/branch builds; decode the production key only on main; pin actions by commit SHA; set permissions: contents: read globally and write only in the publish job. Optionally publish the APK SHA-256 in the release notes and check it in Updater.fetch.",
+      "expected_benefit": "Updates can only come from the owner's private key; branch builds can't leak it.",
+      "effort": "S",
+      "regression_risk": "Branch APKs would no longer install over the main build (different key) - intended; document it.",
+      "verification": "Check repo secrets in GitHub settings; run the workflow without the secret on main: it must fail. apksigner verify --print-certs on the published APK shows the private cert."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "unknown",
+      "related": [
+        "round2 SEC-4"
+      ],
+      "id": "PERF-10",
+      "title": "Recovery: the kept unreadable file is reachable only while the recovery screen is up; its copy among safety copies is deleted after 30 days",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+          "symbol": "keepNew / makeSafetyCopy / brokenForSharing",
+          "lines": "155-164, 418-421, 227-234"
+        }
+      ],
+      "evidence": "keepNew() writes wallet.<tag>-<ms>.json next to the wallet and copy-<stamp>_before-<tag>.json into safety/. makeSafetyCopy deletes every _before- copy older than 30 days (:420-421). brokenForSharing() returns null once recovery == null (:228). Nothing else lists wallet.unreadable-*.json / wallet.partly-read-*.json.",
+      "problem": "After 'Open anyway' or 'Start fresh', the original damaged file (which may hold the entries that could not be read) can be reached from the UI for 30 days only; afterwards it sits in app storage unreachable. Round-2 SEC-4 is otherwise fixed (recovery screen, no silent setup, no overwrite).",
+      "recommendation": "Never auto-delete _before-unreadable / _before-partly-read copies (or keep them 1 year), or list the kept files under Settings > Backup with Send.",
+      "expected_benefit": "A partly damaged wallet can still be rescued later.",
+      "effort": "S",
+      "regression_risk": "None significant (a little storage).",
+      "verification": "Code reading; device: corrupt wallet.json, pick Open anyway, move clock 31 days, open Settings > Backup."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "unknown",
+      "related": [
+        "round2 PERF-2",
+        "PERF-2"
+      ],
+      "id": "PERF-11",
+      "title": "Every save copies the whole old file to wallet.json.bak (delete-then-copy, not synced), so .bak is only one change old and can be left truncated when storage is full",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+          "symbol": "writeAtomically",
+          "lines": "491-496"
+        }
+      ],
+      "evidence": "writeAtomically: tmp written + fd.sync(), then file.copyTo(backup, overwrite = true) (Kotlin copyTo deletes the target first, then copies; no sync), then tmp.renameTo(file); fallback file.writeText(text) is not atomic. File sizes measured: 80 KB (578 entries), 660 KB (6.2k), 1.8 MB (17k), so each change writes 2x that.",
+      "problem": "The .bak protects only against the very last write; a logic bug that saves bad data twice leaves no good .bak (safety copies are weekly). On a nearly full disk the copy can fail after deleting .bak (main file stays good). Round-2 PERF-2 still open; impact low because the main write is atomic.",
+      "recommendation": "Rename instead of copy (file -> .bak, then tmp -> file) which is cheaper and atomic per step; or keep .bak only once per day/session so it is a meaningfully older version.",
+      "expected_benefit": "Halves write volume per change and makes .bak a useful rollback point.",
+      "effort": "S",
+      "regression_risk": "With rename-rename there is a moment with no wallet.json; load() already falls back to .bak when the file is missing.",
+      "verification": "Code reading; test by filling storage in an emulator."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "unknown",
+      "related": [
+        "round2 SEC-11"
+      ],
+      "id": "PERF-12",
+      "title": "Privacy surfaces: with App lock on the widget still shows 'Over budget in <month>' in the warning colour state, and without App lock nothing is protected on the lock screen or in recents",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/Widget.kt",
+          "symbol": "draw",
+          "lines": "73-88"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/Reminders.kt",
+          "symbol": "lockOn",
+          "lines": "104"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/BudgetAlerts.kt",
+          "symbol": "post",
+          "lines": "44-63"
+        }
+      ],
+      "evidence": "Widget.draw sets the title to tr(\"Over budget in %1$s\") when over, before checking locked(ctx), and only the amount becomes 'Unlock to see'. lockOn() requires the app lock; with the lock off, reminders and budget notes show amounts on the lock screen (unless Hide amounts) and recents is not secured (applySecure needs lock.on).",
+      "problem": "Minor information leak on the home screen while locked; privacy features depend entirely on turning App lock on. Round-2 SEC-11 still open (may be an intended product choice).",
+      "recommendation": "When locked, show a neutral title ('SimpleWallet · this month'); consider offering 'Hide amounts on lock screen' independent of the app lock.",
+      "expected_benefit": "Consistent privacy when the lock is on.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Code reading; device with lock on and spending over the limit: widget title."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "unknown",
+      "related": [
+        "round2 SEC-14"
+      ],
+      "id": "PERF-13",
+      "title": "App lock unchanged: 4-digit PIN, weak-class biometrics, lockout end stored as wall-clock time, 10-minute grace after the app's own pickers",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/AppLock.kt",
+          "lines": "41-47, 69-87, 100-116"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+          "symbol": "canUseBiometric / promptBiometric",
+          "lines": "67-82"
+        }
+      ],
+      "evidence": "PIN hashed with PBKDF2-HMAC-SHA256, 20,000 iterations, 16-byte salt, constant-time compare (good). waitUntil restored from prefs 'waitWall' minus System.currentTimeMillis(), so moving the clock forward and restarting the app ends the wait. BIOMETRIC_WEAK allowed. left(): grace = max(afterSec, 600) after openingOwnScreen(). Lockout escalates 30 s / 1 min / 5 min / 15 min per 5 wrong tries.",
+      "problem": "Adequate against a casual person with the phone; brute force of 10,000 PINs is slowed to days, less with clock changes. Round-2 SEC-14 still open; data at rest is not encrypted anyway (the lock is a UI lock).",
+      "recommendation": "Allow 6-digit PINs; store the lockout end as elapsedRealtime plus a boot count (or keep counting wrong tries across restarts without a time end); prefer BIOMETRIC_STRONG where available.",
+      "expected_benefit": "Harder to bypass by someone holding the unlocked phone.",
+      "effort": "S",
+      "regression_risk": "Changing PIN length needs a migration of the stored hash (ask for a new PIN).",
+      "verification": "Code reading."
+    },
+    {
+      "agent": "A06",
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null,
+      "root_cause": "unknown",
+      "related": [
+        "round2 SEC-9",
+        "round2 SEC-10"
+      ],
+      "id": "PERF-14",
+      "title": "Restore and live data trust: backup version never checked, amounts not range-checked on restore, live prices/rates only checked for >0 and finite",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Json.kt",
+          "symbol": "looksLikeBackup / readReport",
+          "lines": "93-96, 118-273"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/StockQuotes.kt",
+          "symbol": "parseChart / cents",
+          "lines": "54-68"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+          "symbol": "fetchRates",
+          "lines": "281-297"
+        }
+      ],
+      "evidence": "WalletJson.VERSION = 1 is written but never read; looksLikeBackup only needs 'version' and 'accounts'. Amount fields are read with getLong/optLong without bounds (a backup with amt 9e18 is accepted). parseChart accepts any finite price > 0; cents() = Math.round(price*100) saturates to Long.MAX for absurd prices. fetchRates keeps any finite rate > 0. Positive: unknown entry kinds and bad dates are counted as skipped and lead to the recovery screen / a 'broken entries skipped' message (A06ChecksTest.newerKindIsCountedAsSkipped: skipped=1); truncated JSON throws and falls back to .bak.",
+      "problem": "A file from a newer app version or a hand-edited file can be restored with silently dropped fields; one bad price/rate response can make totals absurd until fixed by hand. Round-2 SEC-9/SEC-10 still open (partly mitigated).",
+      "recommendation": "Read 'version' and refuse (with a clear message) files written by a newer format; clamp amounts to a sane range (e.g. |amt| < 10^13 cents) and count out-of-range entries as skipped; ignore quotes/rates that move more than e.g. x10 from the last known value unless confirmed.",
+      "expected_benefit": "Restores and live updates can't quietly corrupt totals.",
+      "effort": "S",
+      "regression_risk": "Legitimate large values (e.g. JPY) must stay inside the clamp.",
+      "verification": "JVM tests: restore with version 2 -> refused; amt 9e18 -> skipped; parseChart with price 1e300 -> ignored."
+    }
+  ],
+  "clusters": []
+}

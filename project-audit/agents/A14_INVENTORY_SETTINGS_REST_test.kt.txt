@@ -1,0 +1,66 @@
+package app.simplewallet.core
+
+import java.time.LocalDate
+import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+
+/** A14 (round 3 inventory): scratch scenario for INV3-15. Prints what it sees, then asserts the observed behaviour. */
+class A14InventoryTest {
+    private val day = LocalDate.of(2026, 12, 8)
+    private fun setUp(): WalletData = Ops.finishSetup(
+        WalletData.fresh(day),
+        listOf(Ops.SetupAccount("Giro", AccountKind.BANK, SavingsMode.PART, 300_000)),
+        LimitMode.SPEND, 100_000
+    )
+
+    @Test fun deletingOtherMoneyInCategoryMakesItIncomeAndFillsPaydayGoal() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        println("A14 in_tax present=" + d.categories.any { it.id == "in_tax" } + " asIncome=" + d.categories.firstOrNull { it.id == "in_tax" }?.asIncome)
+        d = Goals.add(d, "Urlaub", 100_000, null, giro, 0)
+        val g = d.goals[0].id
+        d = Goals.setPayday(d, g, 20_000, null, null)
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 5_000, "Steuer", giro, day, categoryId = "in_tax")).first
+        val (d1, m1) = Goals.automatic(d, day)
+        val held1 = Goals.held(Ledger(d1, day), d1.goals[0])
+        println("A14 before delete: msgs=$m1 held=$held1 countsAsIncome=" + MoneyIn.countsAsIncome(d1, "in_tax"))
+        val d2 = Ops.deleteCategory(d1, "in_tax")
+        val moved = d2.txs.first { it.title == "Steuer" }.categoryId
+        val (d3, m3) = Goals.automatic(d2, day)
+        val held3 = Goals.held(Ledger(d3, day), d3.goals[0])
+        val newTx = d3.txs.filter { t -> d2.txs.none { it.id == t.id } }
+        println("A14 after delete: tx category=$moved msgs=$m3 held=$held3 isAccountGoal=" + Goals.isAccount(d3.goals[0]) + " new entries=" + newTx.map { "${it.kind}:${it.amountCents}:${it.accountId}" })
+        assertEquals(0L, held1)
+        assertEquals(MoneyIn.SALARY, moved)
+        assertTrue("payday filling ran for the old tax refund", m3.any { it.startsWith("payday|") } && newTx.isNotEmpty())
+    }
+}
+
+// ---- contrast.py (used for INV3-06 / INV3-07; run with python3) ----
+// import colorsys
+// def hsl(h,s,l):
+//     r,g,b=colorsys.hls_to_rgb(h/360,l,s); return (r,g,b)
+// def lin(c): return c/12.92 if c<=0.03928 else ((c+0.055)/1.055)**2.4
+// def lum(rgb): r,g,b=[lin(x) for x in rgb]; return 0.2126*r+0.7152*g+0.0722*b
+// def cr(a,b):
+//     la,lb=lum(a),lum(b); hi,lo=max(la,lb),min(la,lb); return (hi+0.05)/(lo+0.05)
+// def hexc(h): return tuple(int(h[i:i+2],16)/255 for i in (0,2,4))
+// white=(1,1,1); ink=hexc('0E0F12'); lightbg=hexc('F6F6F3'); darkbg=hexc('0E0F12'); darksurf=hexc('17191D')
+// worstL=[];worstD=[]
+// for h in range(0,360,5):
+//   for b in [0,0.25,0.5,0.75,1.0]:
+//     L=hsl(h,0.72,0.22+0.22*b); D=hsl(h,0.85,0.55+0.22*b)
+//     worstL.append((round(cr(L,white),2),round(cr(L,lightbg),2),h,b)); worstD.append((round(cr(D,ink),2),h,b))
+// worstL.sort(); worstD.sort()
+// print("custom light accent: (white-ink ratio, vs light bg, hue, bright) worst 6:",worstL[:6])
+// print("count light <4.5 white ink:",sum(1 for x in worstL if x[0]<4.5),"of",len(worstL))
+// print("custom dark accent ink ratio worst:",worstD[:4])
+// for n,l,d in [("cobalt","3447D4","9AA7FF"),("teal","0D6B63","2DD4BF"),("plum","9D174D","F472B6"),("amber","9A4A06","FBBF24")]:
+//   print(n,"light white ink",round(cr(hexc(l),white),2),"dark ink",round(cr(hexc(d),ink),2))
+// # picker preview text colour vs actual: preview uses white in light, 0E0F12 in dark => same as accInk. fine
+// # category custom colour vs picker preview
+// for h in (0,60,120,220,300):
+//   for b in (0,0.5,1):
+//     prevL=hsl(h,0.72,0.22+0.22*b); saved=hsl(h,0.72,0.32+0.2*b)
+//     print(h,b,"preview",tuple(round(x*255) for x in prevL),"saved",tuple(round(x*255) for x in saved), "savedL vs white",round(cr(saved,white),2))
