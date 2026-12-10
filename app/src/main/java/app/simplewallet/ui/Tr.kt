@@ -1432,6 +1432,8 @@ private val DE: Map<String, String> = hashMapOf(
     "Kept this month" to "Diesen Monat zurückgelegt",
     "%1\$s · Kept in %2\$s" to "%1\$s · Zurückgelegt in %2\$s",
     "%1\$s reached · moved to Done goals" to "%1\$s erreicht · bei den erledigten Zielen",
+    "Goal amounts" to "Beträge von Zielen",
+    "Goal colour" to "Zielfarbe",
     "Show money in goals" to "Geld in Zielen zeigen",
     "A small line under the total: money put into goals isn't in it." to "Kleine Zeile unter dem Gesamtbetrag: Geld in Zielen ist darin nicht enthalten.",
     "On payday, put in" to "Am Zahltag einzahlen",

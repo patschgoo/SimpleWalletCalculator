@@ -365,6 +365,13 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(16.dp)
+            EvenText(tr("Goal amounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Gap(10.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ColourChoice(Money.format(26000), p.cat(0xFFF472B6), s.goalAmountsColored, Modifier.weight(1f), tr("Goal colour")) { set { it.copy(goalAmountsColored = true) } }
+                ColourChoice(Money.format(26000), p.muted, !s.goalAmountsColored, Modifier.weight(1f), tr("Plain")) { set { it.copy(goalAmountsColored = false) } }
+            }
+            Gap(16.dp)
             EvenText(tr("Over budget"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -253,6 +253,8 @@ data class Settings(
     val showOwed: Boolean = true,
     /** Home: the small "money in goals" line under the total. */
     val homeGoals: Boolean = true,
+    /** Rows made by a goal show their amount in the goal's colour (true) or plain grey (false). */
+    val goalAmountsColored: Boolean = false,
     val roundSmall: Rounding = Rounding.EXACT,
     val roundBig: Rounding = Rounding.EXACT,
     val limitMode: LimitMode = LimitMode.SPEND,
