@@ -71,6 +71,14 @@ fun withCategoryLanguage(d: app.simplewallet.core.WalletData, to: Lang): app.sim
 }
 
 private val DE: Map<String, String> = hashMapOf(
+    "Shared with" to "Geteilt mit",
+    "Name, e.g. Max" to "Name, z. B. Max",
+    "Their part" to "Ihr Anteil",
+    "+ Share with someone" to "+ Mit jemandem teilen",
+    "You pay %1\$s. Each time it's paid, their part shows under money owed to you." to "Du zahlst %1\$s. Bei jeder Zahlung steht ihr Anteil unter Geld, das man dir schuldet.",
+    "Shared with %1\$s · you pay %2\$s" to "Geteilt mit %1\$s · du zahlst %2\$s",
+    " · you pay %1\$s" to " · du zahlst %1\$s",
+    "Their part of %1\$s · %2\$s" to "Anteil an %1\$s · %2\$s",
     "Money back: lowers what you spent on %1\$s" to "Geld zurück: senkt deine Ausgaben für %1\$s",
     "Counts as income" to "Zählt als Einkommen",
     "Money in, not income" to "Einnahme, kein Einkommen",

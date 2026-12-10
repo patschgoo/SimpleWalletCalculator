@@ -209,7 +209,9 @@ object Ops {
                     val main = l.mainAmount(r)
                     val fee = if (code != null) l.feeFor(r.accountId, main, code) else 0L
                     val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it, fee) } }
-                    addTx(out, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, next, categoryId = r.categoryId?.takeIf { c -> out.categories.any { it.id == c && !it.isIncome } }, sourceId = r.id, fx = fx)).first
+                    val booked = addTx(out, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, next, categoryId = r.categoryId?.takeIf { c -> out.categories.any { it.id == c && !it.isIncome } }, sourceId = r.id, fx = fx)).first
+                    // Shared with others: each one's part is money they owe you, expected on the payment day.
+                    r.shares.fold(booked) { acc, sh -> addShareOwed(acc, r, sh, next) }
                 }
                 next = Recur.after(r, next)
                 guard++
@@ -217,6 +219,13 @@ object Ops {
             if (next == r.nextDate) r else r.copy(nextDate = next, pausedNext = null)
         }
         return out.copy(recurring = recs)
+    }
+
+    /** One person's part of a shared payment, as money they owe you (paying back is not income). */
+    private fun addShareOwed(d: WalletData, r: Recurring, sh: Share, date: LocalDate): WalletData {
+        if (sh.amountCents <= 0 || sh.name.isBlank()) return d
+        val (id, d1) = d.takeId()
+        return d1.copy(owed = d1.owed + Owed("o$id", sh.name.trim(), sh.amountCents, r.accountId, lent = true, note = r.name, since = date, expected = date))
     }
 
     fun addRecurring(d: WalletData, r: Recurring): WalletData {

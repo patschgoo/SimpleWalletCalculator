@@ -112,3 +112,20 @@ class MoneyInTest {
         assertEquals(2, MoneyIn.sortedCount(back))
     }
 }
+
+class SharedPaymentTest {
+    private val day = LocalDate.of(2026, 12, 3)
+
+    @Test fun sharedPaymentLeavesWhatTheyOweYou() {
+        var d = WalletData.fresh(day)
+        d = d.copy(recurring = listOf(Recurring("r93", "Spotify Family", 1_799, 1, RepeatUnit.MONTH, day, "k1", 0xFF000000, categoryId = "subs",
+            shares = listOf(Share("Max", 400), Share("Tom", 400)))))
+        d = Ops.processRecurring(d, day)
+        assertEquals(listOf("Max" to 400L, "Tom" to 400L), d.owed.map { it.name to it.amountCents })
+        assertTrue(d.owed.all { it.lent && it.note == "Spotify Family" && it.expected == day })
+        val back = WalletJson.read(WalletJson.write(d), day)
+        assertEquals(999L, Ledger(back, day).yourPart(back.recurring.single()))
+        // Booked once: running again the same day adds nothing.
+        assertEquals(2, Ops.processRecurring(back, day).owed.size)
+    }
+}

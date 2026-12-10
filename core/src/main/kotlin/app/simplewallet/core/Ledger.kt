@@ -476,6 +476,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** One payment of a recurring payment in the main currency (converted at today's saved rate). */
     fun mainAmount(r: Recurring): Cents = toMain(r.amountCents, r.currency)
 
+    /** What a shared payment costs you: the amount less everyone else's part. */
+    fun yourPart(r: Recurring): Cents = max(0, mainAmount(r) - r.shares.sumOf { it.amountCents })
+
     fun perMonth(r: Recurring): Cents {
         val amt = mainAmount(r)
         return when (r.unit) {

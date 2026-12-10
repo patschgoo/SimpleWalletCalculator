@@ -168,8 +168,13 @@ data class Recurring(
     /** Paused: the next date it had before pausing (null = not paused). Payments in the pause are not booked. */
     val pausedNext: LocalDate? = null,
     /** Its category: a spending one for a payment, a money-in one for money coming in. Null = none picked. */
-    val categoryId: String? = null
+    val categoryId: String? = null,
+    /** A payment shared with others (Spotify Family): each person's part becomes money they owe you each time it's paid. */
+    val shares: List<Share> = emptyList()
 )
+
+/** One person's part of a shared recurring payment. */
+data class Share(val name: String, val amountCents: Cents)
 
 /** A one-time payment you plan to make (e.g. "Something for Papa"). */
 data class Planned(
