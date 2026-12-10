@@ -386,7 +386,11 @@ data class Settings(
     /** Money tab › "Pay & cards": Pay buttons that open your tap-to-pay apps, and your loyalty cards (off by default). */
     val payCards: Boolean = false,
     /** The pay apps added on the Money tab (package names), in the order their Pay buttons show. */
-    val payApps: List<String> = emptyList()
+    val payApps: List<String> = emptyList(),
+    /** Budget warnings (Settings › Reminders): a note at 80 % and/or 100 % of the month's limit (0 both, 80, 100), and for category limits. */
+    val budgetWarnOn: Boolean = true,
+    val budgetWarnAt: Int = 0,
+    val budgetWarnCats: Boolean = false
 )
 
 /**
