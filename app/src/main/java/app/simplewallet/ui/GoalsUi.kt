@@ -155,8 +155,9 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onEdit: (
             // Only the main buttons; Release lives in the goal sheet (tap the goal).
             FlowRow(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (room > 0 && accountOk) SmallButton(tr("+ Set aside"), filled = true) { onMoney(true) }
-                if (g.monthly && held > 0) SmallButton(trAs("goal.keepAside", "Keep set aside"), filled = room <= 0) {
-                    vm.update(tr("%1\$s kept set aside", fmt.main(held))) { Goals.keep(it, g.id, vm.today) }
+                if (g.monthly && held > 0) SmallButton(tr("Keep"), filled = room <= 0) {
+                    val inAcct = g.accountId?.let { id -> l.account(id)?.name }
+                    vm.update(if (inAcct != null) tr("%1\$s kept in %2\$s", fmt.main(held), inAcct) else tr("%1\$s kept set aside", fmt.main(held))) { Goals.keep(it, g.id, vm.today) }
                 }
                 if (Goals.isBuy(g) && held > 0) SmallButton(tr("Spent"), filled = room <= 0) { onSpend() }
                 if (Goals.isAccount(g) && reached) SmallButton(tr("Finish"), filled = true) { vm.update(tr("Goal finished")) { Goals.finish(it, g.id) } }
