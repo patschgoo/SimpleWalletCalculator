@@ -81,9 +81,11 @@ object Ops {
     fun learn(d: WalletData, text: String, categoryId: String): WalletData {
         val key = Recognition.learnKey(text)
         if (key.isEmpty()) return d
-        val validIds = d.categories.map { it.id }.toSet()
+        // Compared with what the built-in words would guess among the switched-on categories, so a pick
+        // of a switched-off one ("More…") is remembered.
+        val validIds = d.categories.filter { it.onSpent && !it.isIncome }.map { it.id }.toSet()
         val moneyIn = d.categories.any { it.id == categoryId && it.isIncome }
-        val builtIn = if (moneyIn) Recognition.guessIn(text, emptyMap(), d.categories.filter { it.isIncome }.map { it.id }.toSet())?.categoryId
+        val builtIn = if (moneyIn) Recognition.guessIn(text, emptyMap(), d.categories.filter { it.isIncome && it.onReceived }.map { it.id }.toSet())?.categoryId
             else Recognition.builtIn(text, validIds)?.categoryId
         val learned = if (builtIn == categoryId) d.learned - key else d.learned + (key to categoryId)
         return d.copy(learned = learned)
@@ -117,7 +119,7 @@ object Ops {
         else Tx(0, TxKind.IN, pay, if (part) "${o.name} (part)" else o.name, o.accountId, date,
             // A refund goes back to its spending category (lowers what was spent), like one booked on +.
                         // Expected money gets its money-in category (picked, else guessed from the name).
-            categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guess(d, o.name)?.categoryId ?: MoneyIn.OTHER_IN, sourceId = o.id)
+            categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guess(d, o.name)?.categoryId ?: MoneyIn.SALARY, sourceId = o.id)
         val d2 = if (pay > 0) addTx(d, tx).first else d
         return if (part) d2 else d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
     }
@@ -209,7 +211,9 @@ object Ops {
                     val main = l.mainAmount(r)
                     val fee = if (code != null) l.feeFor(r.accountId, main, code) else 0L
                     val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it, fee) } }
-                    addTx(out, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, next, categoryId = r.categoryId?.takeIf { c -> out.categories.any { it.id == c && !it.isIncome } }, sourceId = r.id, fx = fx)).first
+                    val booked = addTx(out, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, next, categoryId = r.categoryId?.takeIf { c -> out.categories.any { it.id == c && !it.isIncome } }, sourceId = r.id, fx = fx)).first
+                    // Shared with others: each one's part is money they owe you, expected on the payment day.
+                    r.shares.fold(booked) { acc, sh -> addShareOwed(acc, r, sh, next) }
                 }
                 next = Recur.after(r, next)
                 guard++
@@ -217,6 +221,13 @@ object Ops {
             if (next == r.nextDate) r else r.copy(nextDate = next, pausedNext = null)
         }
         return out.copy(recurring = recs)
+    }
+
+    /** One person's part of a shared payment, as money they owe you (paying back is not income). */
+    private fun addShareOwed(d: WalletData, r: Recurring, sh: Share, date: LocalDate): WalletData {
+        if (sh.amountCents <= 0 || sh.name.isBlank()) return d
+        val (id, d1) = d.takeId()
+        return d1.copy(owed = d1.owed + Owed("o$id", sh.name.trim(), sh.amountCents, r.accountId, lent = true, note = r.name, since = date, expected = date))
     }
 
     fun addRecurring(d: WalletData, r: Recurring): WalletData {
@@ -554,25 +565,23 @@ object Ops {
         val cid = "c$id"
         val list = d1.categories.toMutableList()
         if (moneyIn) {
-            // Before "Other money in", which stays last.
-            val at = list.indexOfFirst { it.id == MoneyIn.OTHER_IN }.let { if (it < 0) list.size else it }
-            list.add(at, Category(cid, name, color, icon, isIncome = true, asIncome = asIncome))
+            list.add(Category(cid, name, color, icon, isIncome = true, asIncome = asIncome))
             return d1.copy(categories = list) to cid
         }
         val incomeAt = list.indexOfFirst { it.isIncome }.let { if (it < 0) list.size else it }
-        list.add(incomeAt, Category(cid, name, color, icon))
+        list.add(incomeAt, Category(cid, name, color, icon, onReceived = false))
         return d1.copy(categories = list) to cid
     }
 
-    /** Deletes a category; its past entries move to "Other" (money in: "Other money in"). */
+    /** Deletes a category; its past entries move to "Other" (money in: "Income"). */
     fun deleteCategory(d: WalletData, id: String): WalletData {
-        if (id == "other" || id == MoneyIn.SALARY || id == MoneyIn.OTHER_IN) return d
-        val into = if (d.categories.any { it.id == id && it.isIncome }) MoneyIn.OTHER_IN else "other"
+        if (id == "other" || id == MoneyIn.SALARY) return d
+        val into = if (d.categories.any { it.id == id && it.isIncome }) MoneyIn.SALARY else "other"
         return d.copy(
             categories = d.categories.filter { it.id != id },
             txs = d.txs.map { if (it.categoryId == id) it.copy(categoryId = into) else it },
             planned = d.planned.map { if (it.categoryId == id) it.copy(categoryId = "other") else it },
-            recurring = d.recurring.map { if (it.categoryId == id) it.copy(categoryId = if (into == "other") null else into) else it },
+            recurring = d.recurring.map { if (it.categoryId == id) it.copy(categoryId = if (it.income) MoneyIn.SALARY else null) else it },
             owed = d.owed.map { if (it.refundCat == id) it.copy(refundCat = null) else it },
             learned = d.learned.filterValues { it != id }
         )

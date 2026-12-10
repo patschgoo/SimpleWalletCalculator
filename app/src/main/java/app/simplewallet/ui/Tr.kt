@@ -61,7 +61,14 @@ val CATEGORY_NAMES_DE = mapOf(
     "Home" to "Wohnen", "Health" to "Gesundheit", "Other" to "Sonstiges", "Income" to "Einkommen",
     "Insurance" to "Versicherung", "Phone & internet" to "Handy & Internet", "Salary" to "Gehalt", "Benefits" to "Sozialleistungen",
     "Tax back" to "Steuererstattung", "Gift" to "Geschenk", "Sold" to "Verkauft", "Interest & dividends" to "Zinsen & Dividenden",
-    "Cashback & bonus" to "Cashback & Bonus", "Other money in" to "Sonstige Einnahmen"
+    "Cashback & bonus" to "Cashback & Bonus", "Other money in" to "Sonstige Einnahmen",
+    "Coffee & snacks" to "Kaffee & Snacks", "Car" to "Auto", "Transport" to "Bus & Bahn", "Travel" to "Reisen",
+    "Drugstore" to "Drogerie", "Hair & beauty" to "Friseur & Beauty", "Hobbies & fun" to "Hobbys & Freizeit",
+    "Sport & fitness" to "Sport & Fitness", "Education" to "Bildung", "Kids" to "Kinder", "Pets" to "Haustiere",
+    "Gifts given" to "Geschenke (gemacht)", "Donations" to "Spenden", "Fees & bank" to "Gebühren & Bank", "Taxes paid" to "Steuern (gezahlt)",
+    "Side job" to "Nebenjob", "Bonus & extra pay" to "Bonus & Sonderzahlung", "Investments sold" to "Anlagen verkauft",
+    "Cashback & rewards" to "Cashback & Prämien", "Deposit back" to "Pfand & Kaution zurück", "Rent received" to "Mieteinnahmen",
+    "Work expenses back" to "Spesen zurück", "Pocket money" to "Taschengeld", "Winnings" to "Gewinne"
 )
 
 /** Gives built-in categories that still have their built-in name the name in [to]. Renamed ones stay as they are. */
@@ -71,6 +78,32 @@ fun withCategoryLanguage(d: app.simplewallet.core.WalletData, to: Lang): app.sim
 }
 
 private val DE: Map<String, String> = hashMapOf(
+    "On +" to "Auf +",
+    "Off on +" to "Aus auf +",
+    "Pick which categories show on +. Switched off ones stay on old entries and in Budget, and \"More…\" on + can still use one." to "Wähle, welche Kategorien auf + erscheinen. Ausgeschaltete bleiben bei alten Einträgen und im Budget, und \"Mehr…\" auf + kann eine trotzdem nutzen.",
+    "%1\$s on Spent" to "%1\$s bei Ausgegeben",
+    "%1\$s on Received" to "%1\$s bei Erhalten",
+    "More… (%1\$s off)" to "Mehr… (%1\$s aus)",
+    "Less" to "Weniger",
+    "Switched off · picking one uses it just for this" to "Ausgeschaltet · gilt nur für diesen Eintrag",
+    "Nothing in %1\$s here." to "Nichts in %1\$s.",
+    "Spent on" to "Ausgegeben für",
+    "Money in as" to "Einnahme als",
+    "Spent it adds it as spending in the category you picked, so your budget sees it. Counted wrong only corrects your cash." to "Ausgegeben trägt es als Ausgabe in der gewählten Kategorie ein, damit dein Budget es sieht. Falsch gezählt korrigiert nur dein Bargeld.",
+    "Shared with" to "Geteilt mit",
+    "Name, e.g. Max" to "Name, z. B. Max",
+    "Their part" to "Ihr Anteil",
+    "+ Share with someone" to "+ Mit jemandem teilen",
+    "You pay %1\$s. Each time it's paid, their part shows under money owed to you." to "Du zahlst %1\$s. Bei jeder Zahlung steht ihr Anteil unter Geld, das man dir schuldet.",
+    "Shared with %1\$s · you pay %2\$s" to "Geteilt mit %1\$s · du zahlst %2\$s",
+    " · you pay %1\$s" to " · du zahlst %1\$s",
+    "Their part of %1\$s · %2\$s" to "Anteil an %1\$s · %2\$s",
+    "Money back: lowers what you spent on %1\$s" to "Geld zurück: senkt deine Ausgaben für %1\$s",
+    "Counts as income" to "Zählt als Einkommen",
+    "Money in, not income" to "Einnahme, kein Einkommen",
+    "%1\$s · money back" to "%1\$s · Geld zurück",
+    "%1\$s received entries got one from their names, like Kirchensteuer → Tax back or Pizza Lena → Eating out (money back)." to "%1\$s Einträge haben eine nach ihrem Namen bekommen, z. B. Kirchensteuer → Steuererstattung oder Pizza Lena → Essen gehen (Geld zurück).",
+    "For money you receive. Income ones count as income; the others (tax back, gifts, things sold) are other money in. Received money can also use a spending category: then it's money back." to "Für Geld, das du bekommst. Einkommen zählt als Einkommen; der Rest (Steuererstattung, Geschenke, Verkauftes) sind sonstige Einnahmen. Erhaltenes Geld kann auch eine Ausgaben-Kategorie haben: dann ist es Geld zurück.",
     "Comes every month, like a paycheck? Make it recurring →" to "Kommt jeden Monat, wie Gehalt? Als wiederkehrend anlegen →",
     "Colour: from the category" to "Farbe: von der Kategorie",
     "New money in" to "Neue Einnahme",

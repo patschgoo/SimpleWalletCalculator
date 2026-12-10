@@ -213,7 +213,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
 fun plannedCategory(d: app.simplewallet.core.WalletData, name: String, picked: String?): String? {
     val spend = d.categories.filter { !it.isIncome }
     if (picked != null) return picked.takeIf { id -> spend.any { it.id == id } }
-    return app.simplewallet.core.Recognition.guess(name, d.learned, spend.map { it.id }.toSet(), app.simplewallet.core.Recognition.peopleOf(d))?.categoryId
+    return app.simplewallet.core.Recognition.guess(name, d.learned, app.simplewallet.core.Cats.guessIds(d, received = false), app.simplewallet.core.Recognition.peopleOf(d))?.categoryId
 }
 
 /** Category row for planned payments: guessed from the name until one is picked; "None" makes it a bill. */
@@ -222,8 +222,7 @@ fun plannedCategory(d: app.simplewallet.core.WalletData, name: String, picked: S
 fun PlannedCategoryRow(d: app.simplewallet.core.WalletData, name: String, picked: String?, onPick: (String?) -> Unit) {
     val now = plannedCategory(d, name, picked)
     EvenText(if (picked == null && now != null) tr("Category · guessed from the name") else tr("Category (optional)"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        d.categories.filter { !it.isIncome }.forEach { c -> Pill(c.name, now == c.id, c.icon, catColor(d, c)) { onPick(if (now == c.id && picked != null) null else c.id) } }
+    CatPills(d, app.simplewallet.core.Cats.spent(d, now), app.simplewallet.core.Cats.spentOff(d, now), now, { id -> onPick(if (now == id && picked != null) null else id) }) {
         Pill(tr("None"), now == null) { onPick("") }
     }
     EvenText(if (now == null) tr("No category: a bill, not counted in the budget.") else tr("Counts in the budget once paid."), color = P.muted, fontSize = 12.sp)

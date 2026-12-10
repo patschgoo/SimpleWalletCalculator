@@ -100,8 +100,8 @@ class ReviewTest {
 
     // 9. Recognition false positives for common German texts.
     @Test fun recognitionGermanFalsePositives() {
-        val ids = Defaults.categories.map { it.id }.toSet()
-        val wrong = listOf("Sparkasse Gebühr", "Sparplan ETF", "TK Beitrag", "Bar abgehoben", "Müller",
+        val ids = Defaults.categories.filter { it.onSpent && !it.isIncome }.map { it.id }.toSet()
+        val wrong = listOf("Sparplan ETF", "TK Beitrag", "Bar abgehoben", "Müller",
             "Rentenversicherung", "Raiffeisenbank", "Roller", "Mangos")
             .mapNotNull { t -> Recognition.builtIn(t, ids)?.let { "$t -> ${it.categoryId}" } }
         assertEquals(emptyList<String>(), wrong)

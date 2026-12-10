@@ -70,7 +70,7 @@ object EntryDraft {
     internal fun save(ctx: android.content.Context, f: Form) {
         prefs(ctx).edit().putLong("time", System.currentTimeMillis()).putString("kind", f.kind.name).putString("amount", f.amount).putString("note", f.note)
             .putString("cat", f.cat).putBoolean("catTouched", f.catTouched).putString("acct", f.acct).putString("to", f.to).putString("date", f.date.toString())
-            .putBoolean("noDate", f.noDate).putString("inGroup", f.inGroup).putString("inCat", f.inCat).putBoolean("inTouched", f.inTouched).putString("foreign", f.foreign).putString("rate", f.rate).putBoolean("flip", f.flip).apply()
+            .putBoolean("noDate", f.noDate).putString("inCat", f.inCat).putBoolean("inCatTouched", f.inCatTouched).putString("foreign", f.foreign).putString("rate", f.rate).putBoolean("flip", f.flip).apply()
     }
     internal fun apply(ctx: android.content.Context, f: Form, d: app.simplewallet.core.WalletData) {
         val p = prefs(ctx)
@@ -82,29 +82,21 @@ object EntryDraft {
         p.getString("to", null)?.takeIf { a -> d.accounts.any { it.id == a } }?.let { f.to = it }
         p.getString("date", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let { f.date = it }
         f.noDate = p.getBoolean("noDate", false)
-        p.getString("inGroup", null)?.takeIf { it in MoneyIn.ORDER }?.let { f.inGroup = it }
-        p.getString("inCat", null)?.let { MoneyIn.valid(d, it) }?.let { f.inCat = it }
-        f.inTouched = p.getBoolean("inTouched", false)
+        p.getString("inCat", null)?.let { MoneyIn.validReceived(d, it) }?.let { f.setInCat(d, it) }
+        f.inCatTouched = p.getBoolean("inCatTouched", false)
         f.foreign = p.getString("foreign", null); f.rate = p.getString("rate", "") ?: ""; f.flip = p.getBoolean("flip", false)
     }
 }
 
 internal class Form {
     var kind by mutableStateOf(TxKind.OUT)
-    /** Received money that gives back spending (a refund): booked in a spending category. */
+    /** Received money with a spending category: money back, it lowers that spending. Follows [inCat]. */
     var refund by mutableStateOf(false)
-    /** Received money that isn't a refund: income (Salary, Benefits) instead of other money in. */
-    var inIncome by mutableStateOf(false)
-    /** Its money-in category. */
-    var inCat by mutableStateOf(MoneyIn.OTHER_IN)
-    /** Received kind (Other / Refund / Income) picked by hand: the name no longer switches it. */
-    var inTouched by mutableStateOf(false)
-    /** Money-in category picked by hand: remembered for the name when saved. */
+    /** Received money's category: a money-in one (Income, Tax back…) or a spending one it is money back for. */
+    var inCat by mutableStateOf(MoneyIn.SALARY)
+    /** Received money's category picked by hand: remembered for the name when saved. */
     var inCatTouched by mutableStateOf(false)
-    /** The Received kind: [MoneyIn.OTHER], [MoneyIn.REFUND] or [MoneyIn.INCOME]. */
-    var inGroup: String
-        get() = if (refund) MoneyIn.REFUND else if (inIncome) MoneyIn.INCOME else MoneyIn.OTHER
-        set(v) { refund = v == MoneyIn.REFUND; inIncome = v == MoneyIn.INCOME }
+    fun setInCat(d: app.simplewallet.core.WalletData, id: String) { inCat = id; refund = MoneyIn.isBack(d, id) }
     var amount by mutableStateOf("")
     var note by mutableStateOf("")
     var cat by mutableStateOf("groc")
@@ -217,8 +209,8 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         vm.refreshDay()
         val def = d.settings.defaultAccountId
         f.amount = ""; f.note = ""; f.refund = false; f.catTouched = false; f.guess = null; f.date = vm.today
-        // Received starts on the first kind of your order, with that kind's fallback category.
-        f.inGroup = d.settings.receivedOrder.firstOrNull() ?: MoneyIn.OTHER; f.inCat = moneyInFallback(d, f.inGroup); f.inTouched = false; f.inCatTouched = false
+        // Received starts on Income until the name says otherwise.
+        f.setInCat(d, MoneyIn.SALARY); f.inCatTouched = false
         f.cat = d.categories.firstOrNull { it.id == "other" && !it.isIncome }?.id ?: d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def && !it.archived }?.id ?: def
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
@@ -242,12 +234,8 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     f.amount = Money.toInput(fx.cents, signed = t.kind == TxKind.ADJ || t.kind == TxKind.SAVE)
                     if (Math.round(fx.cents / fx.rate) + fx.feeCents != t.amountCents && t.kind != TxKind.ADJ && t.kind != TxKind.SAVE) f.bank = Money.toInput(t.amountCents)
                 }
-                if (t.kind == TxKind.IN && t.categoryId != null && d.categories.any { it.id == t.categoryId && !it.isIncome }) f.refund = true
-                else if (t.kind == TxKind.IN) {
-                    f.inCat = MoneyIn.valid(d, t.categoryId) ?: MoneyIn.SALARY
-                    f.inIncome = MoneyIn.countsAsIncome(d, f.inCat); f.inTouched = true; f.inCatTouched = true
-                }
-                if (t.kind == TxKind.OUT || f.refund) {
+                if (t.kind == TxKind.IN) { f.setInCat(d, MoneyIn.validReceived(d, t.categoryId) ?: MoneyIn.SALARY); f.inCatTouched = true }
+                if (t.kind == TxKind.OUT) {
                     f.cat = t.categoryId ?: "other"; f.catTouched = true
                 }
             }
@@ -593,20 +581,11 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 
-    // ---- received: income or a refund of spending ----
-    if (isNewOrEdit && f.kind == TxKind.IN) {
-        // Switched to Received with a name already typed: sort it by that name.
-        LaunchedEffect(Unit) { if (f.note.isNotBlank()) guessReceived(d, f, f.note, validCats) }
-        val names = mapOf(MoneyIn.OTHER to tr("Other"), MoneyIn.REFUND to tr("Refund"), MoneyIn.INCOME to tr("Income"))
-        Segmented(d.settings.receivedOrder.map { it to (names[it] ?: it) }, f.inGroup, { g ->
-            f.inGroup = g; f.inTouched = true
-            if (g != MoneyIn.REFUND && d.categories.none { it.id == f.inCat && it.isIncome && it.asIncome == (g == MoneyIn.INCOME) }) { f.inCat = moneyInFallback(d, g); f.inCatTouched = false }
-        }, height = 40.dp, fontSize = 13.sp, onSheet = true)
-        if (f.refund) EvenText(tr("A refund goes back to its category and lowers what you spent."), color = p.muted, fontSize = 12.sp)
-    }
+    // Switched to Received with a name already typed: sort it by that name.
+    if (isNewOrEdit && f.kind == TxKind.IN) LaunchedEffect(Unit) { if (f.note.isNotBlank()) guessReceived(d, f, f.note) }
 
     // ---- what for: the name comes first, with the number pad still open ----
-    val catShown = isNewOrEdit && (f.kind == TxKind.OUT || (f.kind == TxKind.IN && f.refund))
+    val catShown = isNewOrEdit && f.kind == TxKind.OUT
     // Nothing matched (or nothing typed yet): the entry goes to Other until a category is picked.
     val otherId = validCats.firstOrNull { it.id == "other" }?.id ?: validCats.firstOrNull()?.id ?: "other"
     if (isNewOrEdit) {
@@ -614,9 +593,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             f.note,
             { v ->
                 f.note = v
-                if (f.kind == TxKind.IN && isNewOrEdit) guessReceived(d, f, v, validCats)
+                if (f.kind == TxKind.IN && isNewOrEdit) guessReceived(d, f, v)
                 else if (catShown && !f.catTouched) {
-                    val g = if (d.settings.recognise) Recognition.guess(v, d.learned, validCats.map { it.id }.toSet(), Recognition.peopleOf(d)) else null
+                    val g = if (d.settings.recognise) Recognition.guess(v, d.learned, app.simplewallet.core.Cats.guessIds(d, received = false), Recognition.peopleOf(d)) else null
                     f.guess = g
                     f.cat = g?.categoryId ?: otherId
                 }
@@ -657,19 +636,21 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 Text(tr("Change"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        if (pickOpen) CategoryPicker(validCats, f.cat, onPick = { id -> f.cat = id; f.catTouched = true; f.guess = null; pickOpen = false }, onClose = { pickOpen = false })
+        if (pickOpen) CategoryPicker(app.simplewallet.core.Cats.spent(d, f.cat), f.cat, off = app.simplewallet.core.Cats.spentOff(d, f.cat), onPick = { id -> f.cat = id; f.catTouched = true; f.guess = null; pickOpen = false }, onClose = { pickOpen = false })
     }
 
-    // ---- received money (not a refund): its money-in category, guessed from the name ----
-    if (isNewOrEdit && f.kind == TxKind.IN && !f.refund) {
-        val cats = d.categories.filter { it.isIncome && it.asIncome == f.inIncome }
+    // ---- received money: one list (Income, Tax back… then the spending categories it can be money back for) ----
+    if (isNewOrEdit && f.kind == TxKind.IN) {
         val g = f.guess
+        val c = d.categories.firstOrNull { it.id == f.inCat }
         val hint = when {
-            f.inCatTouched -> null
-            g != null && g.categoryId == f.inCat -> if (g.learned) tr("Remembered from last time") else tr("Guessed from the name")
-            else -> null
+            c == null -> null
+            f.refund -> tr("Money back: lowers what you spent on %1\$s", c.name)
+            !f.inCatTouched && g != null && g.categoryId == f.inCat -> if (g.learned) tr("Remembered from last time") else tr("Guessed from the name")
+            c.isIncome && c.asIncome -> tr("Counts as income")
+            else -> tr("Money in, not income")
         }
-        MoneyInChips(d, cats, f.inCat, hint) { id -> f.inCat = id; f.inCatTouched = true; f.guess = null }
+        MoneyInChips(d, MoneyIn.receivedCats(d, f.inCat), f.inCat, hint, off = app.simplewallet.core.Cats.receivedOff(d, f.inCat)) { id -> f.setInCat(d, id); f.inCatTouched = true; f.guess = null }
     }
 
     // ---- account and date: one summary line, tap for a sheet ----
@@ -707,7 +688,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         EvenText(tr("Comes every month, like a paycheck? Make it recurring →"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tap {
                 ui.recurringForm = RecurringForm.new(f.acct, if (f.noDate) vm.today else f.date).copy(
-                    income = true, name = f.note.trim(), amount = f.amount, color = REC_COLORS[5], save = f.save, category = f.inCat
+                    income = true, name = f.note.trim(), amount = f.amount, color = REC_COLORS[5], save = f.save, category = MoneyIn.valid(vm.data, f.inCat)
                 )
                 ui.entry = null
             }.padding(vertical = 8.dp, horizontal = 4.dp))
@@ -852,7 +833,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         amt == null || amt <= 0 -> tr("Enter an amount")
         f.kind == TxKind.LEND -> if (f.note.isBlank()) tr("Type who you lent it to") else tr("Lend %1\$s", shownAmt(amt))
         f.kind == TxKind.MOVE -> if (f.acct == f.to) tr("Pick two different accounts") else tr("Move %1\$s", shownAmt(amt))
-        f.kind == TxKind.IN && f.refund -> tr("Add refund +%1\$s", shownAmt(amt)) + (validCats.firstOrNull { it.id == f.cat }?.let { " · " + it.name } ?: "")
+        f.kind == TxKind.IN && f.refund -> tr("Add refund +%1\$s", shownAmt(amt)) + (validCats.firstOrNull { it.id == f.inCat }?.let { " · " + it.name } ?: "")
         f.kind == TxKind.IN -> tr("Add +%1\$s", shownAmt(amt))
         else -> tr("Add −%1\$s", shownAmt(amt))
     }
@@ -934,7 +915,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     }
                     val changed = editTx.copy(
                         kind = f.kind, amountCents = amt, title = storedTitle, accountId = f.acct, date = f.date, fx = fx,
-                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> if (f.refund) f.cat else f.inCat; else -> editTx.categoryId?.takeIf { f.kind == editTx.kind } },
+                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> f.inCat; else -> editTx.categoryId?.takeIf { f.kind == editTx.kind } },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null
                     )
                     d1 = Ops.updateTx(d1, changed)
@@ -945,21 +926,21 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         d1 = d1.copy(owed = d1.owed.map { o -> if (o.id == editTx.sourceId && !o.done) o.copy(amountCents = amt, accountId = f.acct, name = lentName(title).ifBlank { o.name }) else o })
                     }
                     if (f.kind == TxKind.OUT && f.note.isNotBlank() && f.catTouched) d1 = Ops.learn(d1, f.note.trim(), f.cat)
-                    if (f.kind == TxKind.IN && !f.refund && f.note.isNotBlank() && f.inCatTouched) d1 = Ops.learn(d1, f.note.trim(), f.inCat)
+                    if (f.kind == TxKind.IN && f.note.isNotBlank() && f.inCatTouched) d1 = Ops.learn(d1, f.note.trim(), f.inCat)
                     d1
                 }
                 e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && (f.noDate || f.date.isAfter(today)) -> {
                     val day = if (f.noDate) null else f.date
                     val name = title.ifBlank { if (f.kind == TxKind.IN) tr("Money coming in") else vm.data.categories.firstOrNull { it.id == f.cat }?.name ?: tr("Payment") }
                     vm.update(tr("Added to Coming up · %1\$s", name) + (day?.let { " · ${dateText(it, today)}" } ?: "")) { d0 ->
-                        if (f.kind == TxKind.IN) Ops.addOwed(d0, name, amt, f.acct, "", today, day, refundCat = if (f.refund) f.cat else f.inCat)
+                        if (f.kind == TxKind.IN) Ops.addOwed(d0, name, amt, f.acct, "", today, day, refundCat = f.inCat)
                         else Ops.addPlanned(d0, name, amt, f.acct, day, f.cat)
                     }
                 }
                 else -> {
                     val tx = Tx(
                         0, f.kind, amt, title, f.acct, f.date,
-                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> if (f.refund) f.cat else f.inCat; else -> null },
+                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> f.inCat; else -> null },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null, fx = fx
                     )
                     val laterNote = if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else ""
@@ -981,7 +962,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     vm.update(msg) { d0 ->
                         var d1 = if (f.kind == TxKind.IN && e is Entry.New) Ops.receive(d0, tx, 0, null) else Ops.addTx(d0, tx).first
                         if (f.kind == TxKind.OUT && f.note.isNotBlank() && f.catTouched) d1 = Ops.learn(d1, f.note.trim(), f.cat)
-                        if (f.kind == TxKind.IN && !f.refund && f.note.isNotBlank() && f.inCatTouched) d1 = Ops.learn(d1, f.note.trim(), f.inCat)
+                        if (f.kind == TxKind.IN && f.note.isNotBlank() && f.inCatTouched) d1 = Ops.learn(d1, f.note.trim(), f.inCat)
                         d1
                     }
                 }
@@ -1030,10 +1011,11 @@ private fun BottomPanel(title: String, onClose: () -> Unit, content: @Composable
 
 /** Every spending category in one sheet; tap one and it closes. */
 @Composable
-private fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: String, onPick: (String) -> Unit, onClose: () -> Unit) {
+private fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: String, off: List<app.simplewallet.core.Category> = emptyList(), onPick: (String) -> Unit, onClose: () -> Unit) {
     val p = P
-    BottomPanel(tr("Category"), onClose) {
-                cats.chunked(4).forEach { rowCats ->
+    var more by remember { mutableStateOf(false) }
+    @Composable fun Grid(list: List<app.simplewallet.core.Category>, faded: Boolean) {
+                list.chunked(4).forEach { rowCats ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         rowCats.forEach { c ->
                             val on = c.id == current
@@ -1043,8 +1025,8 @@ private fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: 
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Box(Modifier.size(50.dp).then(if (on) Modifier.border(2.dp, col, RoundedCornerShape(17.dp)) else Modifier).padding(3.dp)
-                                    .clip(RoundedCornerShape(14.dp)).background(col.copy(alpha = if (p.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) {
-                                    LineIcon(c.icon, col, 22.dp)
+                                    .clip(RoundedCornerShape(14.dp)).background(col.copy(alpha = if (faded) 0.08f else if (p.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) {
+                                    LineIcon(c.icon, if (faded) col.copy(alpha = 0.7f) else col, 22.dp)
                                 }
                                 WholeWordText(c.name, color = if (on) p.text else p.muted, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, textAlign = TextAlign.Center)
                             }
@@ -1052,5 +1034,19 @@ private fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: 
                         repeat(4 - rowCats.size) { Box(Modifier.weight(1f)) }
                     }
                 }
+    }
+    BottomPanel(tr("Category"), onClose) {
+        Grid(cats, false)
+        if (off.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap { more = !more }.padding(horizontal = 6.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(if (more) tr("Less") else tr("More… (%1\$s off)", off.size.toString()), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                LineIcon(if (more) "up" else "down", p.acc, 16.dp)
+            }
+            if (more) {
+                EvenText(tr("Switched off · picking one uses it just for this"), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+                Grid(off, true)
+            }
+        }
     }
 }

@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NamesTest {
-    private val ids = Defaults.categories.filter { !it.isIncome }.map { it.id }.toSet()
+    private val ids = Defaults.categories.filter { !it.isIncome && it.onSpent }.map { it.id }.toSet()
     private fun g(t: String, people: Set<String> = emptySet()) = Recognition.guess(t, emptyMap(), ids, people)
 
     @Test fun firstNamesAreFamily() {

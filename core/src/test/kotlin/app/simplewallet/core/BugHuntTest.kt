@@ -10,7 +10,7 @@ import java.time.YearMonth
 
 class BugHuntTest {
     private val day = LocalDate.of(2026, 12, 7)
-    private val ids = Defaults.categories.map { it.id }.toSet()
+    private val ids = Defaults.categories.filter { it.onSpent && !it.isIncome }.map { it.id }.toSet()
 
     private fun setUp(mode: LimitMode = LimitMode.KEEP): WalletData = Ops.finishSetup(
         WalletData.fresh(day),
