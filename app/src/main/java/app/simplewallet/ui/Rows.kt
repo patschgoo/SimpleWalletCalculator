@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -110,12 +112,11 @@ fun TxRow(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, onClick
         Modifier.fillMaxWidth().alpha(if (hidden) 0.55f else 1f).tap(onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color)
+        GoalBadged(t, l) { Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(txName(t, l), color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 look.badge?.let { CurBadge(it) }
-                if (app.simplewallet.core.Goals.isGoalSpend(t)) GoalTag(t, l)
             }
             Text((if (hidden) tr("Hidden · ") else "") + look.meta, color = P.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -171,13 +172,12 @@ fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, 
         Modifier.fillMaxWidth().heightIn(min = 52.dp).alpha(if (hidden) 0.55f else 1f).tap(onClick).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color, 34.dp, 17.dp, 17.dp)
+        GoalBadged(t, l) { Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color, 34.dp, 17.dp, 17.dp) }
         // The account (if shown) sits under the title, so the amount stays alone on the right and nothing gets squeezed.
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(txName(t, l), color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 look.badge?.let { CurBadge(it) }
-                if (app.simplewallet.core.Goals.isGoalSpend(t)) GoalTag(t, l)
                 if (hidden) LineIcon("eyeOff", P.muted, 14.dp)
             }
             if (showAccount) Text(l.account(t.accountId)?.name ?: "", color = P.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -198,16 +198,18 @@ private fun AmountColumn(look: TxLook, size: androidx.compose.ui.unit.TextUnit) 
 /** The symbol on the tag of something bought with a goal's money. */
 const val GOAL_TAG_ICON = "flag"
 
-/** Tag in the goal's colour next to something bought with a goal's money. */
+/** Something bought with a goal's money: its icon gets a small flag badge in the goal's colour on the corner. */
 @Composable
-fun GoalTag(t: Tx, l: Ledger) {
+fun GoalBadged(t: Tx, l: Ledger, icon: @Composable () -> Unit) {
+    if (!app.simplewallet.core.Goals.isGoalSpend(t)) { icon(); return }
     val col = P.cat(l.data.goals.firstOrNull { app.simplewallet.core.Goals.spendSource(it.id) == t.sourceId }?.color ?: 0xFFDB2777)
-    Row(
-        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).background(col.copy(alpha = if (P.dark) 0.18f else 0.12f)).padding(horizontal = 6.dp, vertical = 1.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        LineIcon(GOAL_TAG_ICON, col, 11.dp)
-        Text(tr("Goal"), color = col, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    Box(Modifier.semanticsLabel(tr("from goal"))) {
+        icon()
+        Box(
+            Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(16.dp).clip(androidx.compose.foundation.shape.CircleShape).background(P.bg).padding(1.5.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape).background(col),
+            contentAlignment = Alignment.Center
+        ) { LineIcon(GOAL_TAG_ICON, P.bg, 9.dp) }
     }
 }
 
