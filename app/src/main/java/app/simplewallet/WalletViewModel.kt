@@ -329,6 +329,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private fun set(d: WalletData) {
         data = d
         val text = WalletJson.write(d)
+        val day = today
         viewModelScope.launch(io) {
             // Finishes even if the screen closes, and is flushed to disk before it replaces the old file.
             withContext(NonCancellable) {
@@ -339,6 +340,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                     if (!tmp.renameTo(file)) { file.writeText(text); tmp.delete() }
                 }
             }
+            // Home-screen widget and budget warnings (QuickAdd.kt).
+            QuickAdd.saved(getApplication<Application>(), d, day)
         }
     }
 
