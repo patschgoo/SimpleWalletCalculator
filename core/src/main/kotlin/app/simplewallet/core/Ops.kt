@@ -118,8 +118,9 @@ object Ops {
         val tx = if (o.lent) Tx(0, TxKind.REPAY, pay, if (part) "${o.name} paid back part" else "${o.name} paid back", o.accountId, date, sourceId = o.id)
         else Tx(0, TxKind.IN, pay, if (part) "${o.name} (part)" else o.name, o.accountId, date,
             // A refund goes back to its spending category (lowers what was spent), like one booked on +.
-                        // Expected money gets its money-in category (picked, else guessed from the name).
-            categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guess(d, o.name)?.categoryId ?: MoneyIn.SALARY, sourceId = o.id)
+            // Expected money gets its category picked, else guessed from the name like received money on +
+            // ("Hans" -> Family & friends, "Rückerstattung Zalando" -> money back), else Income.
+            categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guessReceived(d, o.name)?.categoryId ?: MoneyIn.SALARY, sourceId = o.id)
         val d2 = if (pay > 0) addTx(d, tx).first else d
         return if (part) d2 else d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
     }
@@ -164,13 +165,46 @@ object Ops {
      * For a depot, [target] is the cash in the depot: stocks have their own prices.
      */
     fun setBalance(d: WalletData, accountId: String, target: Cents, date: LocalDate): WalletData {
-        val l = Ledger(d)
-        val a = l.account(accountId) ?: return d
-        // In the account's own currency, so an account kept in dollars is set to an exact dollar amount.
-        val current = if (a.kind == AccountKind.DEPOT) l.nativeCash(accountId) else l.nativeBalance(accountId)
-        val diff = target - current
+        val diff = balanceGap(d, accountId, target) ?: return d
         if (diff == 0L) return d
         return addTx(d, nativeTx(d, TxKind.ADJ, diff, "Balance corrected", accountId, date)).first
+    }
+
+    /** Title of spending found when correcting a balance (the bank shows less). */
+    const val UNLOGGED_OUT = "Unlogged spending"
+    /** Title of money in found when correcting a balance (the bank shows more). */
+    const val UNLOGGED_IN = "Unlogged money in"
+
+    /**
+     * The real balance [target] minus what the app has now, in the account's own currency (a depot: its cash).
+     * Negative: the bank shows less. Null for an unknown account.
+     */
+    fun balanceGap(d: WalletData, accountId: String, target: Cents): Cents? {
+        val l = Ledger(d)
+        val a = l.account(accountId) ?: return null
+        // In the account's own currency, so an account kept in dollars is set to an exact dollar amount.
+        val current = if (a.kind == AccountKind.DEPOT) l.nativeCash(accountId) else l.nativeBalance(accountId)
+        return target - current
+    }
+
+    /** Whether Correct balance asks what the difference was (not for a depot, whose cash is only corrected). */
+    fun asksAboutGap(d: WalletData, accountId: String): Boolean =
+        d.accounts.any { it.id == accountId && it.kind != AccountKind.DEPOT }
+
+    /**
+     * Correct balance with an answer to "What was the difference?". [asEntry] true: a lower balance becomes
+     * spending in [categoryId] (else Other) and a higher one money in (else Income), dated [date], so the month's
+     * budget sees it, like "Count my cash". False (or a depot): a plain correction, as [setBalance].
+     */
+    fun correctBalance(d: WalletData, accountId: String, target: Cents, date: LocalDate, asEntry: Boolean, categoryId: String? = null): WalletData {
+        val diff = balanceGap(d, accountId, target) ?: return d
+        if (diff == 0L) return d
+        if (!asEntry || !asksAboutGap(d, accountId)) return setBalance(d, accountId, target, date)
+        val spent = diff < 0
+        val cat = categoryId?.takeIf { c -> d.categories.any { it.id == c && (if (spent) Cats.canSpend(it) && !it.isIncome else Cats.canReceive(it)) } }
+            ?: if (spent) (d.categories.firstOrNull { it.id == "other" && !it.isIncome } ?: d.categories.firstOrNull { !it.isIncome })?.id else MoneyIn.SALARY
+        val t = nativeTx(d, if (spent) TxKind.OUT else TxKind.IN, kotlin.math.abs(diff), if (spent) UNLOGGED_OUT else UNLOGGED_IN, accountId, date)
+        return addTx(d, t.copy(categoryId = cat)).first
     }
 
     /** Puts money aside (positive) or takes it out of savings (negative) inside a PART account. */
@@ -582,7 +616,8 @@ object Ops {
             txs = d.txs.map { if (it.categoryId == id) it.copy(categoryId = into) else it },
             planned = d.planned.map { if (it.categoryId == id) it.copy(categoryId = "other") else it },
             recurring = d.recurring.map { if (it.categoryId == id) it.copy(categoryId = if (it.income) MoneyIn.SALARY else null) else it },
-            owed = d.owed.map { if (it.refundCat == id) it.copy(refundCat = null) else it },
+            // Money still expected keeps its kind: a refund stays money back (into Other), never becomes income.
+            owed = d.owed.map { if (it.refundCat == id) it.copy(refundCat = into) else it },
             learned = d.learned.filterValues { it != id }
         )
     }

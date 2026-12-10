@@ -283,8 +283,14 @@ object Goals {
 
     /** Does this money count as payday for [g]: income (not other money in), and the goal's income if it names one. */
     private fun isPayday(d: WalletData, g: Goal, t: Tx): Boolean =
-        t.kind == TxKind.IN && t.id >= g.paySince && MoneyIn.countsAsIncome(d, t.categoryId) && !(t.categoryId != null && d.categories.any { it.id == t.categoryId && !it.isIncome }) &&
-            (g.payIncome == null || t.sourceId == g.payIncome)
+        t.kind == TxKind.IN && t.id >= g.paySince && isIncome(d, t) && (g.payIncome == null || t.sourceId == g.payIncome)
+
+    /**
+     * Received money that counts as income (a category with [Category.asIncome]: Income, Side job, Benefits…).
+     * Refunds, other money in and unknown categories never do; only very old entries without a category count.
+     */
+    fun isIncome(d: WalletData, t: Tx): Boolean =
+        t.kind == TxKind.IN && (t.categoryId == null || d.categories.any { it.id == t.categoryId && it.isIncome && it.asIncome })
 
     /**
      * What goals do by themselves, in order: money left in an Every month goal from an earlier month is kept
