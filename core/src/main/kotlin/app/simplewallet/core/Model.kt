@@ -365,8 +365,6 @@ data class Settings(
     val remindIncome: Boolean = false,
     /** Money tab › "Pay & cards": Pay buttons that open your tap-to-pay apps, and your loyalty cards (off by default). */
     val payCards: Boolean = false,
-    /** Order of the Received kinds on + ("other", "refund", "income"); the first is picked when nothing is guessed. */
-    val receivedOrder: List<String> = MoneyIn.ORDER,
     /** The pay apps added on the Money tab (package names), in the order their Pay buttons show. */
     val payApps: List<String> = emptyList()
 )

@@ -117,7 +117,7 @@ object Ops {
         else Tx(0, TxKind.IN, pay, if (part) "${o.name} (part)" else o.name, o.accountId, date,
             // A refund goes back to its spending category (lowers what was spent), like one booked on +.
                         // Expected money gets its money-in category (picked, else guessed from the name).
-            categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guess(d, o.name)?.categoryId ?: MoneyIn.OTHER_IN, sourceId = o.id)
+            categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guess(d, o.name)?.categoryId ?: MoneyIn.SALARY, sourceId = o.id)
         val d2 = if (pay > 0) addTx(d, tx).first else d
         return if (part) d2 else d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
     }
@@ -554,9 +554,7 @@ object Ops {
         val cid = "c$id"
         val list = d1.categories.toMutableList()
         if (moneyIn) {
-            // Before "Other money in", which stays last.
-            val at = list.indexOfFirst { it.id == MoneyIn.OTHER_IN }.let { if (it < 0) list.size else it }
-            list.add(at, Category(cid, name, color, icon, isIncome = true, asIncome = asIncome))
+            list.add(Category(cid, name, color, icon, isIncome = true, asIncome = asIncome))
             return d1.copy(categories = list) to cid
         }
         val incomeAt = list.indexOfFirst { it.isIncome }.let { if (it < 0) list.size else it }
@@ -564,15 +562,15 @@ object Ops {
         return d1.copy(categories = list) to cid
     }
 
-    /** Deletes a category; its past entries move to "Other" (money in: "Other money in"). */
+    /** Deletes a category; its past entries move to "Other" (money in: "Income"). */
     fun deleteCategory(d: WalletData, id: String): WalletData {
-        if (id == "other" || id == MoneyIn.SALARY || id == MoneyIn.OTHER_IN) return d
-        val into = if (d.categories.any { it.id == id && it.isIncome }) MoneyIn.OTHER_IN else "other"
+        if (id == "other" || id == MoneyIn.SALARY) return d
+        val into = if (d.categories.any { it.id == id && it.isIncome }) MoneyIn.SALARY else "other"
         return d.copy(
             categories = d.categories.filter { it.id != id },
             txs = d.txs.map { if (it.categoryId == id) it.copy(categoryId = into) else it },
             planned = d.planned.map { if (it.categoryId == id) it.copy(categoryId = "other") else it },
-            recurring = d.recurring.map { if (it.categoryId == id) it.copy(categoryId = if (into == "other") null else into) else it },
+            recurring = d.recurring.map { if (it.categoryId == id) it.copy(categoryId = if (it.income) MoneyIn.SALARY else null) else it },
             owed = d.owed.map { if (it.refundCat == id) it.copy(refundCat = null) else it },
             learned = d.learned.filterValues { it != id }
         )

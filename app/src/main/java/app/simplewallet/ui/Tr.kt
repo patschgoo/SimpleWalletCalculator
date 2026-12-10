@@ -71,6 +71,12 @@ fun withCategoryLanguage(d: app.simplewallet.core.WalletData, to: Lang): app.sim
 }
 
 private val DE: Map<String, String> = hashMapOf(
+    "Money back: lowers what you spent on %1\$s" to "Geld zurück: senkt deine Ausgaben für %1\$s",
+    "Counts as income" to "Zählt als Einkommen",
+    "Money in, not income" to "Einnahme, kein Einkommen",
+    "%1\$s · money back" to "%1\$s · Geld zurück",
+    "%1\$s received entries got one from their names, like Kirchensteuer → Tax back or Pizza Lena → Eating out (money back)." to "%1\$s Einträge haben eine nach ihrem Namen bekommen, z. B. Kirchensteuer → Steuererstattung oder Pizza Lena → Essen gehen (Geld zurück).",
+    "For money you receive. Income ones count as income; the others (tax back, gifts, things sold) are other money in. Received money can also use a spending category: then it's money back." to "Für Geld, das du bekommst. Einkommen zählt als Einkommen; der Rest (Steuererstattung, Geschenke, Verkauftes) sind sonstige Einnahmen. Erhaltenes Geld kann auch eine Ausgaben-Kategorie haben: dann ist es Geld zurück.",
     "Comes every month, like a paycheck? Make it recurring →" to "Kommt jeden Monat, wie Gehalt? Als wiederkehrend anlegen →",
     "Colour: from the category" to "Farbe: von der Kategorie",
     "New money in" to "Neue Einnahme",

@@ -25,6 +25,11 @@ class MoneyInTest {
         assertNull(g("Hans"))
         assertTrue(Recognition.isRefund("Amazon Rückerstattung"))
         assertFalse(Recognition.isRefund("Lohn"))
+        fun r(t: String) = MoneyIn.guessReceived(d, t)?.categoryId
+        assertEquals("in_tax", r("Kirchensteuer"))
+        assertEquals("eat", r("Pizza Lena"))
+        assertEquals("family", r("Mama"))
+        assertEquals("shop", r("Amazon"))
     }
 
     @Test fun onlyIncomeCategoriesCountAsIncome() {
@@ -32,10 +37,15 @@ class MoneyInTest {
         d = Ops.addTx(d, Tx(0, TxKind.IN, 180_000, "Lohn", "k1", day, categoryId = MoneyIn.SALARY)).first
         d = Ops.addTx(d, Tx(0, TxKind.IN, 1_600, "Kirchensteuer", "k1", day, categoryId = "in_tax")).first
         d = Ops.addTx(d, Tx(0, TxKind.IN, 5_000, "Oma", "k1", day, categoryId = "in_gift")).first
+        // Money from family is money in, not money back; pizza paid back lowers Eating out.
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 6_000, "Pizza", "k1", day, categoryId = "eat")).first
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 2_000, "Pizza Lena", "k1", day, categoryId = "eat")).first
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 3_000, "Mama", "k1", day, categoryId = "family")).first
         val m = Ledger(d, day).monthStats(YearMonth.from(day))
         assertEquals(180_000L, m.incomeCents)
-        assertEquals(6_600L, m.otherInCents)
-        assertEquals(listOf(MoneyIn.SALARY, "in_gift", "in_tax"), m.inByCategory.map { it.category.id })
+        assertEquals(9_600L, m.otherInCents)
+        assertEquals(4_000L, m.byCategory.first { it.category.id == "eat" }.spentCents)
+        assertEquals(listOf(MoneyIn.SALARY, "in_gift", "family", "in_tax"), m.inByCategory.map { it.category.id })
     }
 
     @Test fun oldDataGetsCategoriesAndSortsReceivedMoneyOnce() {
@@ -49,9 +59,9 @@ class MoneyInTest {
         val json = JSONObject(WalletJson.write(d))
         json.getJSONObject("settings").remove("moneyIn")
         val back = WalletJson.read(json.toString(), day)
-        assertEquals("Salary", back.categories.first { it.id == MoneyIn.SALARY }.name)
+        assertEquals("Income", back.categories.first { it.id == MoneyIn.SALARY }.name)
         assertTrue(back.categories.any { it.id == "ins" } && back.categories.any { it.id == "in_tax" })
-        assertEquals(listOf("in_tax", MoneyIn.SALARY, MoneyIn.OTHER_IN), back.txs.filter { it.kind == TxKind.IN }.map { it.categoryId })
+        assertEquals(listOf("in_tax", MoneyIn.SALARY, "family"), back.txs.filter { it.kind == TxKind.IN }.map { it.categoryId })
         assertEquals("in_ben", back.recurring.single().categoryId)
         assertEquals(2, MoneyIn.sortedCount(back))
         // Saved and read again: nothing changes a second time.
@@ -76,14 +86,29 @@ class MoneyInTest {
         assertEquals("in_ben", d.txs.first { it.kind == TxKind.IN }.categoryId)
         val back = WalletJson.read(WalletJson.write(d), day)
         assertEquals(listOf("ins", "in_ben"), back.recurring.map { it.categoryId })
-        assertEquals(MoneyIn.ORDER, back.settings.receivedOrder)
     }
 
     @Test fun deletingMoneyInCategoryMovesToOtherMoneyIn() {
         var d = WalletData.fresh(day)
-        d = Ops.addTx(d, Tx(0, TxKind.IN, 1_000, "Bonus", "k1", day, categoryId = "in_cb")).first
-        d = Ops.deleteCategory(d, "in_cb")
-        assertEquals(MoneyIn.OTHER_IN, d.txs.single().categoryId)
-        assertEquals(d, Ops.deleteCategory(d, MoneyIn.OTHER_IN))
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 1_000, "Oma", "k1", day, categoryId = "in_gift")).first
+        d = Ops.deleteCategory(d, "in_gift")
+        assertEquals(MoneyIn.SALARY, d.txs.single().categoryId)
+        assertEquals(d, Ops.deleteCategory(d, MoneyIn.SALARY))
+    }
+
+    @Test fun simplerListMovesRemovedCategories() {
+        var d = WalletData.fresh(day)
+        // As saved by the first money-in version: Salary, Cashback & bonus, Other money in.
+        d = d.copy(categories = d.categories.map { if (it.id == MoneyIn.SALARY) it.copy(name = "Salary") else it } +
+            Category("in_cb", "Cashback & bonus", 0, "sparkle", isIncome = true) + Category(MoneyIn.OTHER_IN, "Other money in", 0, "grid", isIncome = true))
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 500, "Payback", "k1", day, categoryId = "in_cb")).first
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 700, "Hm", "k1", day, categoryId = MoneyIn.OTHER_IN)).first
+        val json = JSONObject(WalletJson.write(d))
+        json.getJSONObject("settings").remove("moneyIn2")
+        val back = WalletJson.read(json.toString(), day)
+        assertEquals(listOf("shop", "other"), back.txs.map { it.categoryId })
+        assertEquals("Income", back.categories.first { it.id == MoneyIn.SALARY }.name)
+        assertTrue(back.categories.none { it.id == "in_cb" || it.id == MoneyIn.OTHER_IN })
+        assertEquals(2, MoneyIn.sortedCount(back))
     }
 }

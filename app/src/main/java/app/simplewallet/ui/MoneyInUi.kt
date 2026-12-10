@@ -14,42 +14,18 @@ import app.simplewallet.core.MoneyIn
 import app.simplewallet.core.Recognition
 import app.simplewallet.core.WalletData
 
-/** The category received money gets in a kind when nothing is guessed: Salary for income, else "Other money in". */
-internal fun moneyInFallback(d: WalletData, group: String): String = when (group) {
-    MoneyIn.INCOME -> MoneyIn.incomeCats(d).firstOrNull()?.id ?: MoneyIn.SALARY
-    else -> MoneyIn.otherCats(d).firstOrNull { it.id == MoneyIn.OTHER_IN }?.id ?: MoneyIn.otherCats(d).firstOrNull()?.id ?: MoneyIn.OTHER_IN
-}
-
 /**
- * Received money's name decides its kind and category, like spending: "Kirchensteuer" -> Other · Tax back,
- * "Lohn" -> Income · Salary, "Amazon Rückerstattung" -> Refund · Shopping. A kind or category picked by hand stays.
+ * Received money's name picks its category, like spending: "Kirchensteuer" -> Tax back, "Lohn" -> Income,
+ * "Pizza Lena" -> Eating out (money back), "Mama" -> Family & friends. A category picked by hand stays.
  */
-internal fun guessReceived(d: WalletData, f: Form, text: String, spendCats: List<Category>) {
-    val on = d.settings.recognise
-    val g = if (on) MoneyIn.guess(d, text) else null
-    val gCat = g?.let { x -> d.categories.firstOrNull { it.id == x.categoryId } }
-    val first = d.settings.receivedOrder.firstOrNull() ?: MoneyIn.OTHER
-    when {
-        gCat != null -> {
-            val group = if (gCat.asIncome) MoneyIn.INCOME else MoneyIn.OTHER
-            if (!f.inTouched) f.inGroup = group
-            if (!f.inCatTouched && f.inGroup == group) { f.inCat = gCat.id; f.guess = g }
-        }
-        on && !f.inTouched && Recognition.isRefund(text) -> f.inGroup = MoneyIn.REFUND
-        else -> {
-            if (!f.inTouched) f.inGroup = first
-            if (!f.inCatTouched) { f.inCat = moneyInFallback(d, f.inGroup); f.guess = null }
-        }
-    }
-    // A refund's spending category, guessed like on Spent.
-    if (f.refund && !f.catTouched) {
-        val sg = if (on) Recognition.guess(text, d.learned, spendCats.map { it.id }.toSet(), Recognition.peopleOf(d)) else null
-        f.guess = sg
-        f.cat = sg?.categoryId ?: spendCats.firstOrNull { it.id == "other" }?.id ?: spendCats.firstOrNull()?.id ?: "other"
-    }
+internal fun guessReceived(d: WalletData, f: Form, text: String) {
+    if (f.inCatTouched) return
+    val g = if (d.settings.recognise) MoneyIn.guessReceived(d, text) else null
+    f.guess = g
+    f.setInCat(d, g?.categoryId ?: MoneyIn.SALARY)
 }
 
-/** The money-in categories of one kind as chips; the picked one is filled. */
+/** Categories for received money as chips; the picked one is filled. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MoneyInChips(d: WalletData, cats: List<Category>, picked: String, hint: String?, onPick: (String) -> Unit) {
@@ -97,7 +73,7 @@ internal fun RecurringCategoryRow(d: WalletData, income: Boolean, name: String, 
     val guessed = picked == null && name.isNotBlank() && now != null
     EvenText(if (guessed) tr("Category · guessed from the name") else tr("Category"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val cats = if (income) MoneyIn.incomeCats(d) + MoneyIn.otherCats(d) else d.categories.filter { !it.isIncome }
+        val cats = if (income) d.categories.filter { it.isIncome } else d.categories.filter { !it.isIncome }
         cats.forEach { c -> Pill(c.name, now == c.id, c.icon, catColor(d, c) ?: if (now == c.id) p.cat(c.color) else null) { onPick(c.id) } }
         if (!income) Pill(tr("None"), now == null) { onPick("") }
     }

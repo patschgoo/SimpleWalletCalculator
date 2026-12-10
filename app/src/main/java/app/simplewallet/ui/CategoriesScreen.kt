@@ -57,7 +57,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     ) {
         PageHeader(tr("Categories")) { ui.page = null }
         Segmented(listOf(false to tr("Spending"), true to tr("Money in")), moneyIn, { moneyIn = it })
-        EvenText(if (moneyIn) tr("For money you receive. Income ones count as income; the others (tax back, gifts, things sold) show as other money in.")
+        EvenText(if (moneyIn) tr("For money you receive. Income ones count as income; the others (tax back, gifts, things sold) are other money in. Received money can also use a spending category: then it's money back.")
             else tr("Tap a category to change it. Limits per category are optional; the monthly limit is in Settings."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         if (c != null) {
             val col = p.cat(c.color)
@@ -132,10 +132,10 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     IconButtonBox("minus", tr("Lower limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = maxOf(0, c.limitCents - 1_000))) } }
                     IconButtonBox("plus", tr("Raise limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = c.limitCents + 1_000)) } }
                 }
-                if (c.id != "other" && c.id != app.simplewallet.core.MoneyIn.SALARY && c.id != app.simplewallet.core.MoneyIn.OTHER_IN) {
+                if (c.id != "other" && c.id != app.simplewallet.core.MoneyIn.SALARY) {
                     Gap(12.dp)
                     SoftButton(tr("Delete category"), Modifier.fillMaxWidth(), fg = p.warn) {
-                        val into = if (moneyIn) tr("Other money in") else tr("Other")
+                        val into = if (moneyIn) tr("Income") else tr("Other")
                         vm.ask(tr("Delete %1\$s?", c.name), tr("Its entries move to %1\$s.", into), tr("Delete")) {
                             vm.update(tr("Deleted %1\$s · its entries moved to %2\$s", c.name, into)) { Ops.deleteCategory(it, c.id) }
                             sel = null

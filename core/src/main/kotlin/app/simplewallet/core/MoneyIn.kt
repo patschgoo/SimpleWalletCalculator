@@ -2,28 +2,24 @@ package app.simplewallet.core
 
 /**
  * Categories for received money. Not all of it is income: a tax refund, a gift or something sold is
- * "other money in". Salary and Benefits count as income; refunds of spending use a spending category.
+ * "other money in". Income and Benefits count as income. Received money can also have a spending category:
+ * then it is money back and lowers that spending (except Family & friends, which is money in).
  */
 object MoneyIn {
-    /** The Received kinds on +, in the default order. */
-    const val OTHER = "other"
-    const val REFUND = "refund"
-    const val INCOME = "income"
-    val ORDER = listOf(OTHER, REFUND, INCOME)
-
-    /** The built-in salary category keeps the old "income" id, so older entries and backups still point to it. */
+    /** The built-in income category keeps the old "income" id, so older entries and backups still point to it. */
     const val SALARY = "income"
+    /** Removed in the simpler list; still read in old data. */
     const val OTHER_IN = "in_other"
+    const val FAMILY = "family"
 
+    /** Money-in categories: Income and Benefits count as income, the rest is other money in. */
     val categories = listOf(
-        Category(SALARY, "Salary", 0xFF16A34A, "cash", 0, isIncome = true, asIncome = true),
-        Category("in_ben", "Benefits", 0xFF0D9488, "user", 0, isIncome = true, asIncome = true),
+        Category(SALARY, "Income", 0xFF16A34A, "cash", 0, isIncome = true, asIncome = true),
         Category("in_tax", "Tax back", 0xFF0284C7, "receipt", 0, isIncome = true),
-        Category("in_gift", "Gift", 0xFFDB2777, "gift", 0, isIncome = true),
-        Category("in_sold", "Sold", 0xFFEA580C, "bag", 0, isIncome = true),
         Category("in_int", "Interest & dividends", 0xFF7C3AED, "trend", 0, isIncome = true),
-        Category("in_cb", "Cashback & bonus", 0xFFA16207, "sparkle", 0, isIncome = true),
-        Category(OTHER_IN, "Other money in", 0xFF64748B, "grid", 0, isIncome = true)
+        Category("in_sold", "Sold", 0xFFEA580C, "bag", 0, isIncome = true),
+        Category("in_gift", "Gift", 0xFFDB2777, "gift", 0, isIncome = true),
+        Category("in_ben", "Benefits", 0xFF0D9488, "user", 0, isIncome = true, asIncome = true)
     )
 
     /** New spending categories that came with this (for bills). */
@@ -32,31 +28,79 @@ object MoneyIn {
         Category("tel", "Phone & internet", 0xFF65A30D, "phone", 0)
     )
 
-    /** Fixed order, every kind once; unknown or missing kinds fall back to the default. */
-    fun order(list: List<String>): List<String> {
-        val clean = list.filter { it in ORDER }.distinct()
-        return if (clean.size == ORDER.size) clean else ORDER
-    }
+    /** Spending categories that money rarely comes back for: not offered on Received. */
+    val NOT_BACK = setOf("groc", "fuel", "tel")
+
+    /** Spending categories whose received money is money in (a gift from family), not money back. */
+    val IN_SPENDING = setOf(FAMILY)
 
     fun incomeCats(d: WalletData) = d.categories.filter { it.isIncome && it.asIncome }
     fun otherCats(d: WalletData) = d.categories.filter { it.isIncome && !it.asIncome }
 
-    /** A money-in category id that exists, else the fallback for its group. */
+    /** What you can pick for received money: money-in categories, then the spending ones money comes back for. */
+    fun receivedCats(d: WalletData): List<Category> =
+        d.categories.filter { it.isIncome } + d.categories.filter { !it.isIncome && it.id !in NOT_BACK && it.id != "other" } + d.categories.filter { it.id == "other" }
+
+    /** A money-in category id that exists. */
     fun valid(d: WalletData, id: String?): String? = id?.takeIf { c -> d.categories.any { it.id == c && it.isIncome } }
+
+    /** A category received money can have (money-in or spending), else null. */
+    fun validReceived(d: WalletData, id: String?): String? = id?.takeIf { c -> d.categories.any { it.id == c } }
+
+    /** Received money in this category lowers spending (money back): a spending category, except Family & friends. */
+    fun isBack(d: WalletData, categoryId: String?): Boolean =
+        categoryId != null && categoryId !in IN_SPENDING && d.categories.any { it.id == categoryId && !it.isIncome }
+
+    /** The category money in is counted under (money in only, not money back): unknown ones count as Income. */
+    fun inKey(d: WalletData, categoryId: String?): String =
+        categoryId?.takeIf { c -> d.categories.any { it.id == c && (it.isIncome || it.id in IN_SPENDING) } } ?: SALARY
 
     /** True when received money in this category counts as income (also old entries without a category). */
     fun countsAsIncome(d: WalletData, categoryId: String?): Boolean {
-        val c = d.categories.firstOrNull { it.id == (categoryId ?: SALARY) } ?: return true
-        return !c.isIncome || c.asIncome
+        val c = d.categories.firstOrNull { it.id == inKey(d, categoryId) } ?: return true
+        return c.isIncome && c.asIncome
     }
 
-    /** The category for received money from its name: learned, then built-in words. */
+    /** The money-in category for received money from its name: learned, then built-in words. */
     fun guess(d: WalletData, text: String): Recognition.Guess? =
         Recognition.guessIn(text, d.learned, d.categories.filter { it.isIncome }.map { it.id }.toSet())
 
     /**
-     * Adds the money-in categories to data from before they existed, renames the old "Income" to "Salary"
-     * and sorts older received money and recurring money in by name once. What changed goes to [WalletData.inSorted].
+     * Any category for received money from its name: a money-in one first ("Kirchensteuer" -> Tax back),
+     * else the spending one it is money back for ("Pizza Lena" -> Eating out, "Mama" -> Family & friends).
+     */
+    fun guessReceived(d: WalletData, text: String): Recognition.Guess? {
+        guess(d, text)?.let { return it }
+        val spend = receivedCats(d).filter { !it.isIncome }.map { it.id }.toSet()
+        return Recognition.guess(text, d.learned, spend, Recognition.peopleOf(d))
+    }
+
+    /**
+     * The simpler list (10 Dec): "Cashback & bonus" and "Other money in" go (into Shopping and Other), and
+     * "Salary" is called "Income" again. Changed entries are added to [WalletData.inSorted] for Undo.
+     */
+    fun simplify(d: WalletData): WalletData {
+        val move = mapOf("in_cb" to "shop", OTHER_IN to "other").filterValues { v -> d.categories.any { it.id == v } }
+        val sorted = LinkedHashMap(d.inSorted)
+        val txs = d.txs.map { t ->
+            val to = move[t.categoryId] ?: return@map t
+            sorted.putIfAbsent(t.id.toString(), t.categoryId ?: "")
+            t.copy(categoryId = to)
+        }
+        val recurring = d.recurring.map { r ->
+            if (r.categoryId in move) { sorted.putIfAbsent(r.id, r.categoryId ?: ""); r.copy(categoryId = SALARY) } else r
+        }
+        val cats = d.categories.filter { it.id !in move }.map { c ->
+            if (c.id == SALARY && c.name in setOf("Salary", "Gehalt")) c.copy(name = if (c.name == "Gehalt") "Einkommen" else "Income") else c
+        }
+        return d.copy(categories = cats, txs = txs, recurring = recurring, inSorted = sorted,
+            learned = d.learned.mapValues { (_, v) -> move[v] ?: v },
+            owed = d.owed.map { o -> move[o.refundCat]?.let { o.copy(refundCat = it) } ?: o })
+    }
+
+    /**
+     * Adds the money-in categories to data from before they existed and sorts older received money and
+     * recurring money in by name once (unclear ones go to Other). What changed goes to [WalletData.inSorted].
      */
     fun migrate(d: WalletData): WalletData {
         val have = d.categories.map { it.id }.toSet()
@@ -85,7 +129,7 @@ object MoneyIn {
             if (!plain) t
             else {
                 val c = recCat[t.sourceId] ?: out.recurring.firstOrNull { it.id == t.sourceId }?.categoryId
-                    ?: guess(out, t.title)?.categoryId ?: OTHER_IN
+                    ?: guessReceived(out, t.title)?.categoryId ?: "other"
                 if (c == t.categoryId) t else { sorted[t.id.toString()] = t.categoryId ?: ""; t.copy(categoryId = c) }
             }
         })

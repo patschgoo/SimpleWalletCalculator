@@ -381,8 +381,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     fun inMonth(t: Tx, m: YearMonth) = t.date.year == m.year && t.date.monthValue == m.monthValue
 
-    /** Money back for a return: received money with a spending category. It lowers that category's spending. */
-    fun isRefund(t: Tx): Boolean = t.kind == TxKind.IN && t.categoryId != null && data.categories.any { it.id == t.categoryId && !it.isIncome }
+    /** Money back: received money with a spending category (not Family & friends). It lowers that category's spending. */
+    fun isRefund(t: Tx): Boolean = t.kind == TxKind.IN && MoneyIn.isBack(data, t.categoryId)
 
     private val statsCache = HashMap<YearMonth, MonthStats>()
 
@@ -409,8 +409,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             limitCents = limitFor(m, max(0, out.sumOf { it.amountCents } - refunds.sumOf { it.amountCents })),
             incomeCents = moneyIn.filter { MoneyIn.countsAsIncome(data, it.categoryId) }.sumOf { it.amountCents },
             otherInCents = moneyIn.filter { !MoneyIn.countsAsIncome(data, it.categoryId) }.sumOf { it.amountCents },
-            inByCategory = data.categories.filter { it.isIncome }.map { c ->
-                CatSpend(c, moneyIn.filter { (MoneyIn.valid(data, it.categoryId) ?: MoneyIn.SALARY) == c.id }.sumOf { it.amountCents })
+            inByCategory = data.categories.filter { it.isIncome || it.id in MoneyIn.IN_SPENDING }.map { c ->
+                CatSpend(c, moneyIn.filter { MoneyIn.inKey(data, it.categoryId) == c.id }.sumOf { it.amountCents })
             }.filter { it.spentCents > 0 }.sortedByDescending { it.spentCents },
             savedCents = savedIn(txs),
             billsCents = txs.filter { it.kind == TxKind.BILL }.sumOf { it.amountCents },
