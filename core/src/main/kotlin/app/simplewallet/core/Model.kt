@@ -21,7 +21,12 @@ enum class TxKind {
     /** Balance correction (signed). */
     ADJ,
     /** A recurring or planned payment. Leaves the account, but is not part of the spending limit. */
-    BILL
+    BILL,
+    /**
+     * Money put into a goal ([Tx.sourceId] = the goal's id), signed: positive leaves the account and is then only
+     * in the goal (not in any balance or the total), negative comes back. Not spending.
+     */
+    GOAL
 }
 
 /** How an account counts towards savings. */
@@ -257,6 +262,10 @@ data class Settings(
     val recognise: Boolean = true,
     val homeShows: HomeShows = HomeShows.BOTH,
     val showOwed: Boolean = true,
+    /** Home: the small "money in goals" line under the total. */
+    val homeGoals: Boolean = true,
+    /** Rows made by a goal show their amount in the goal's colour (true) or plain grey (false). */
+    val goalAmountsColored: Boolean = false,
     val roundSmall: Rounding = Rounding.EXACT,
     val roundBig: Rounding = Rounding.EXACT,
     val limitMode: LimitMode = LimitMode.SPEND,
@@ -381,9 +390,14 @@ data class Settings(
 )
 
 /**
- * A savings goal. With [accountId] it follows that account (its savings: the whole balance of a savings
- * account, or the saved part of an everyday one). Without it, it is a pot: [potCents] of your savings set
- * aside for it by Put in / Take out (no money moves).
+ * A goal. Three kinds:
+ * - Something to buy (no [accountId], not [monthly]): Put in moves money out of an account into the goal (GOAL
+ *   entries); it is only in the goal until Spent. [potCents] is money from before goals held their own money
+ *   (still in the accounts).
+ * - Every month ([monthly]): filled by Put in the same way. Once reached (or with Move to keeping) the money goes
+ *   back into keeping (the saved part) of [accountId], or of the accounts it came from; [keptCents] is what was
+ *   kept in [keptMonth], and the goal asks only for the rest until the month ends.
+ * - Savings account ([accountId], not [monthly]): progress is that account's savings; Put in moves money there.
  */
 data class Goal(
     val id: String,
@@ -401,7 +415,21 @@ data class Goal(
     /** Monthly goal on an everyday + savings account: once reached, the target is set aside there so it can't be spent. */
     val protect: Boolean = false,
     /** Month ("2026-12") this goal's target was set aside by protect; it isn't set aside again that month. */
-    val protectedMonth: String? = null
+    val protectedMonth: String? = null,
+    /** Every month goal: what was moved into keeping in [keptMonth]. */
+    val keptCents: Cents = 0,
+    val keptMonth: String? = null,
+    /** Finished (a savings account goal) or bought (a buy goal): shown under Done goals. */
+    val done: Boolean = false,
+    /** Put in this much by itself whenever income arrives (0 = off), from [payFrom] (null = where the income arrives). */
+    val payCents: Cents = 0,
+    val payFrom: String? = null,
+    /** Which income fills it: a recurring income's id, or null for any income. */
+    val payIncome: String? = null,
+    /** Only income entries with an id from here on fill it (set when payday filling is switched on). */
+    val paySince: Long = 0,
+    /** Every month goal: once full, it goes into keeping by itself. Savings account goal: once reached, it finishes by itself. */
+    val autoKeep: Boolean = false
 )
 
 data class WalletData(

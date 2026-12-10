@@ -365,6 +365,13 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(16.dp)
+            EvenText(tr("Goal amounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Gap(10.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ColourChoice(Money.format(26000), p.cat(0xFFF472B6), s.goalAmountsColored, Modifier.weight(1f), tr("Goal colour")) { set { it.copy(goalAmountsColored = true) } }
+                ColourChoice(Money.format(26000), p.muted, !s.goalAmountsColored, Modifier.weight(1f), tr("Plain")) { set { it.copy(goalAmountsColored = false) } }
+            }
+            Gap(16.dp)
             EvenText(tr("Over budget"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -397,6 +404,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(6.dp)
             EvenText(tr("Hide single accounts from Home in each account. They still count in the total."), color = p.muted, fontSize = 12.sp)
             ToggleRow(tr("Show money owed to you"), tr("Off: hidden on Home and Money. Still one tap away, and counted when it arrives."), s.showOwed, { set { it.copy(showOwed = !it.showOwed) }; ui.owedPeek = false })
+            ToggleRow(tr("Show money in goals"), tr("A small line under the total: money put into goals isn't in it."), s.homeGoals, { set { it.copy(homeGoals = !it.homeGoals) } })
             Divider()
             ToggleRow(tr("Pay & cards"), tr("On the Money tab: buttons that open your pay apps (Google Wallet, PayPal…), and your loyalty cards shown as a barcode at the till."), s.payCards, { set { it.copy(payCards = !it.payCards) } })
             Divider()

@@ -70,7 +70,7 @@ fun EntriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val newDay = i == 0 || list[i - 1].date != t.date
                     if (newDay && f.from != f.to) Text(dayLabel(t.date, vm.today), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = if (i == 0) 12.dp else 10.dp, bottom = 2.dp))
                     else if (i > 0) Divider()
-                    TxRowCompact(t, l, fmt, vm.today, "t:${t.id}" in d.hidden, f.accountId == null && d.settings.recentAccount) { ui.entry = Entry.Edit(t.id) }
+                    TxRowCompact(t, l, fmt, vm.today, "t:${t.id}" in d.hidden, f.accountId == null && d.settings.recentAccount) { if (t.kind != TxKind.GOAL) ui.entry = Entry.Edit(t.id) }
                 }
             }
         }

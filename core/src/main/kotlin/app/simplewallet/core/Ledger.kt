@@ -29,6 +29,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         else -> if (t.accountId != accountId) 0 else when (t.kind) {
             TxKind.OUT, TxKind.BILL, TxKind.LEND -> -t.amountCents
             TxKind.IN, TxKind.REPAY, TxKind.ADJ -> t.amountCents
+            TxKind.GOAL -> -t.amountCents
             else -> 0
         }
     }

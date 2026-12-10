@@ -17,45 +17,168 @@ class GoalsTest {
         LimitMode.SPEND, 100_000
     )
 
-    @Test fun potsAndLinkedGoals() {
+    @Test fun buyGoalHoldsItsOwnMoney() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        d = Goals.add(d, "Phone", 90_000, LocalDate.of(2027, 4, 1), null, 0)
+        val g = d.goals[0].id
+        val before = Ledger(d, day).total
+        // Put in leaves the account and the total; never more than the goal.
+        d = Goals.putIn(d, g, 64_000, giro, day)
+        d = Goals.putIn(d, g, 50_000, giro, day)
+        var l = Ledger(d, day)
+        assertEquals(90_000L, Goals.held(l, d.goals[0]))
+        assertEquals(0L, Goals.room(l, d.goals[0]))
+        assertEquals(210_000L, l.balance(giro))
+        assertEquals(before - 90_000, l.total)
+        // Take out gives it back.
+        d = Goals.takeOut(d, g, 10_000, null, day)
+        l = Ledger(d, day)
+        assertEquals(80_000L, Goals.held(l, d.goals[0]))
+        assertEquals(220_000L, l.balance(giro))
+        // Spent: logged once as spending from the goal, balance unchanged, goal gone.
+        d = Goals.spend(d, g, "shop", day)
+        l = Ledger(d, day)
+        assertEquals(220_000L, l.balance(giro))
+        assertEquals(true, d.goals[0].done)
+        assertEquals(0L, Goals.held(l, d.goals[0]))
+        val buy = d.txs.last()
+        assertEquals(TxKind.OUT, buy.kind)
+        assertEquals(true, Goals.isGoalSpend(buy))
+        assertEquals(80_000L, l.monthStats(java.time.YearMonth.from(day)).spentCents)
+        val back = WalletJson.read(WalletJson.write(d), day)
+        assertEquals(d.txs, back.txs)
+    }
+
+    @Test fun monthlyGoalKeepsAndAsksForTheRest() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        d = Goals.add(d, "Saving", 100_000, null, giro, 0, monthly = true)
+        val g = d.goals[0].id
+        d = Goals.putIn(d, g, 60_000, giro, day)
+        var l = Ledger(d, day)
+        assertEquals(60_000L, Goals.shown(l, d.goals[0]))
+        assertEquals(240_000L, l.balance(giro))
+        // Move to keeping early: back in Giro, put aside, and the goal asks for the missing 40.000.
+        d = Goals.keep(d, g, day)
+        l = Ledger(d, day)
+        assertEquals(300_000L, l.balance(giro))
+        assertEquals(60_000L, l.nativeSavedPart(giro))
+        assertEquals(40_000L, Goals.shownTarget(l, d.goals[0]))
+        assertEquals(0L, Goals.shown(l, d.goals[0]))
+        assertEquals(60_000L, Goals.progress(l, d.goals[0]))
+        // Can't put in more than the rest.
+        d = Goals.putIn(d, g, 90_000, giro, day)
+        assertEquals(40_000L, Goals.held(Ledger(d, day), d.goals[0]))
+        d = Goals.keep(d, g, day)
+        l = Ledger(d, day)
+        assertEquals(true, Goals.reached(l, d.goals[0]))
+        assertEquals(100_000L, Goals.shown(l, d.goals[0]))
+        // Next month it starts again at the full target.
+        val jan = LocalDate.of(2027, 1, 3)
+        assertEquals(100_000L, Goals.shownTarget(Ledger(d, jan), d.goals[0]))
+        assertEquals(0L, Goals.progress(Ledger(d, jan), d.goals[0]))
+        val back = WalletJson.read(WalletJson.write(d), day)
+        assertEquals(d.goals, back.goals)
+    }
+
+    @Test fun monthlyGoalMoneyIsKeptWhenTheMonthEnds() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        d = Goals.add(d, "Saving", 100_000, null, null, 0, monthly = true)
+        val g = d.goals[0].id
+        d = Goals.putIn(d, g, 30_000, giro, day)
+        assertEquals(0, Goals.monthEnd(d, day).second.size)
+        val jan = LocalDate.of(2027, 1, 2)
+        val (d2, done) = Goals.monthEnd(d, jan)
+        assertEquals(listOf(30_000L), done.map { it.second })
+        val l = Ledger(d2, jan)
+        assertEquals(0L, Goals.held(l, d2.goals[0]))
+        assertEquals(300_000L, l.balance(giro))
+        assertEquals(30_000L, l.nativeSavedPart(giro))
+        // Counted for December, so January asks for the full target.
+        assertEquals(100_000L, Goals.shownTarget(l, d2.goals[0]))
+    }
+
+    @Test fun savingsAccountGoalMovesMoneyAndFinishes() {
         var d = setUp()
         val giro = d.accounts[0].id
         val tg = d.accounts[1].id
-        d = Goals.add(d, "Japan", 300_000, LocalDate.of(2027, 4, 1), null, 0)
-        d = Goals.add(d, "Car", 1_500_000, null, tg, 0)
-        val pot = d.goals[0].id
-        val car = d.goals[1].id
+        d = Goals.add(d, "Tagesgeld 6.000", 600_000, null, tg, 0)
+        val g = d.goals[0].id
         var l = Ledger(d, day)
-        assertEquals(500_000L, Goals.progress(l, d.goals[1]))
-        assertEquals(500_000L, Goals.potRoom(l))
-        // A pot only takes savings that exist.
-        d = Goals.putIn(d, pot, 900_000, null, day)
-        l = Ledger(d, day)
         assertEquals(500_000L, Goals.progress(l, d.goals[0]))
-        assertEquals(0L, Goals.potRoom(l))
-        d = Goals.takeOut(d, pot, 286_000, null, day)
+        assertEquals(listOf(giro), Goals.sources(d, d.goals[0]).map { it.id })
+        val total = l.total
+        d = Goals.putIn(d, g, 200_000, giro, day)
         l = Ledger(d, day)
-        assertEquals(214_000L, Goals.progress(l, d.goals[0]))
-        // 86.000 left over 4 months (Dec -> Apr).
-        assertEquals(21_500L, Goals.perMonth(l, d.goals[0], day))
-        // Linked: Put in moves money from Giro into Tagesgeld.
-        d = Goals.putIn(d, car, 50_000, giro, day)
-        l = Ledger(d, day)
-        assertEquals(550_000L, Goals.progress(l, d.goals[1]))
-        assertEquals(250_000L, l.balance(giro))
-        assertEquals(listOf(giro), Goals.sources(d, d.goals[1]).map { it.id })
-        assertNull(Goals.perMonth(l, d.goals[1], day))
-        // Linked to an everyday account: its saved part.
-        d = Goals.add(d, "Fund", 100_000, null, giro, 0)
-        val fund = d.goals[2].id
-        d = Goals.putIn(d, fund, 40_000, null, day)
-        l = Ledger(d, day)
-        assertEquals(40_000L, Goals.progress(l, d.goals[2]))
-        d = Goals.takeOut(d, fund, 10_000, null, day)
-        assertEquals(30_000L, Goals.progress(Ledger(d, day), d.goals[2]))
-        // Saved and read back.
-        val back = WalletJson.read(WalletJson.write(d), day)
-        assertEquals(d.goals, back.goals)
+        // Only the missing 100.000 moves; the total stays.
+        assertEquals(600_000L, l.balance(tg))
+        assertEquals(200_000L, l.balance(giro))
+        assertEquals(total, l.total)
+        assertEquals(Goals.MOVED, d.txs.last().title)
+        assertEquals(true, Goals.reached(l, d.goals[0]))
+        d = Goals.finish(d, g)
+        assertEquals(true, d.goals[0].done)
+        assertEquals(true, WalletJson.read(WalletJson.write(d), day).goals[0].done)
+    }
+
+    @Test fun savingsAccountGoalWithAutoKeepFinishesByItself() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        val tg = d.accounts[1].id
+        d = Goals.add(d, "Tagesgeld 6.000", 600_000, null, tg, 0)
+        d = d.copy(goals = d.goals.map { it.copy(autoKeep = true) })
+        val (d1, m1) = Goals.automatic(d, day)
+        assertEquals(false, d1.goals[0].done)
+        assertEquals(0, m1.size)
+        d = Goals.putIn(d1, d1.goals[0].id, 100_000, giro, day)
+        val (d2, m2) = Goals.automatic(d, day)
+        assertEquals(true, d2.goals[0].done)
+        assertEquals(listOf("autoFinish|${d2.goals[0].id}|600000"), m2)
+    }
+
+    @Test fun monthlyGoalKeptInFullRestsUntilNextMonth() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        d = Goals.add(d, "Saving", 50_000, null, giro, 0, monthly = true)
+        val g = d.goals[0].id
+        d = Goals.putIn(d, g, 50_000, giro, day)
+        d = Goals.keep(d, g, day)
+        assertEquals(true, Goals.doneThisMonth(Ledger(d, day), d.goals[0]))
+        assertEquals(false, Goals.doneThisMonth(Ledger(d, day.plusMonths(1)), d.goals[0]))
+    }
+
+    @Test fun paydayFillsGoalsAndAutoKeepKeepsThem() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        d = Goals.add(d, "Saving", 100_000, null, giro, 0, monthly = true)
+        d = Goals.add(d, "Phone", 90_000, null, null, 0)
+        val saving = d.goals[0].id
+        val phone = d.goals[1].id
+        // Income from before payday filling was switched on doesn't count.
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 50_000, "Old pay", giro, day, categoryId = MoneyIn.SALARY)).first
+        d = Goals.setPayday(d, saving, 100_000, null, null)
+        d = Goals.setPayday(d, phone, 15_000, "r1", giro)
+        d = d.copy(goals = d.goals.map { if (it.id == saving) it.copy(autoKeep = true) else it })
+        assertEquals(0, Goals.automatic(d, day).second.size)
+        // Any income fills Saving; only the "r1" income fills Phone.
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 237_300, "Arbeit", giro, day, categoryId = MoneyIn.SALARY, sourceId = "r1")).first
+        val (d2, msgs) = Goals.automatic(d, day)
+        val l = Ledger(d2, day)
+        assertEquals(15_000L, Goals.held(l, d2.goals[1]))
+        // Saving was filled and, being full, kept at once.
+        assertEquals(0L, Goals.held(l, d2.goals[0]))
+        assertEquals(100_000L, Goals.progress(l, d2.goals[0]))
+        assertEquals(100_000L, l.nativeSavedPart(giro))
+        assertEquals(true, msgs.any { it.startsWith("payday|2|115000") })
+        // Running again changes nothing.
+        assertEquals(d2, Goals.automatic(d2, day).first)
+        // A refund or a bonus typed by hand only fills the "any income" goal.
+        val d3 = Ops.addTx(d2, Tx(0, TxKind.IN, 30_000, "Bonus", giro, day, categoryId = MoneyIn.SALARY)).first
+        val d4 = Goals.automatic(d3, day).first
+        assertEquals(15_000L, Goals.held(Ledger(d4, day), d4.goals[1]))
+        assertEquals(d4.goals, WalletJson.read(WalletJson.write(d4), day).goals)
     }
 
     @Test fun goalOnAYenAccountCountsInYen() {
@@ -98,17 +221,6 @@ class ReviewRound1Test {
         listOf(Ops.SetupAccount("Giro", AccountKind.BANK, SavingsMode.PART, 300_000), Ops.SetupAccount("Tagesgeld", AccountKind.BANK, SavingsMode.WHOLE, 500_000)),
         LimitMode.SPEND, 100_000
     )
-
-    @Test fun potShowsOnlySavingsThatAreStillThere() {
-        var d = setUp()
-        val tg = d.accounts[1].id
-        d = Goals.add(d, "Japan", 300_000, null, null, 0)
-        d = Goals.putIn(d, d.goals[0].id, 300_000, null, day)
-        d = Ops.addTx(d, Tx(0, TxKind.OUT, 400_000, "Car repair", tg, day)).first
-        val l = Ledger(d, day)
-        assertEquals(100_000L, Goals.progress(l, d.goals[0]))
-        assertEquals(200_000L, Goals.potShort(l, d.goals[0]))
-    }
 
     @Test fun payDaySetBeforeItsDayIsCaughtUpNextMonth() {
         var d = setUp()
@@ -161,32 +273,4 @@ class ReviewRound1Test {
         assertEquals(5_000L, Ledger(d, day).nativeBalance(cash))
     }
 
-    @Test fun monthlyGoalOnAccountSetsAsideWhenReached() {
-        var d = setUp()
-        val giro = d.accounts[0].id
-        val tg = d.accounts[1].id
-        d = Goals.add(d, "Konto savings", 100_000, null, giro, 0, monthly = true, protect = true)
-        val g = d.goals.last()
-        assertEquals(giro, g.accountId)
-        assertEquals(true, g.protect)
-        // Not reached yet: nothing happens.
-        d = Ops.addTx(d, Tx(0, TxKind.IN, 60_000, "Lohn", giro, day)).first
-        assertEquals(0, Goals.protectReached(d, day).second.size)
-        assertEquals(60_000L, Goals.progress(Ledger(d, day), g))
-        // Reached: the target is set aside once.
-        d = Ops.addTx(d, Tx(0, TxKind.IN, 90_000, "Lohn 2", giro, day)).first
-        val (d2, done) = Goals.protectReached(d, day)
-        assertEquals(listOf(100_000L), done.map { it.second })
-        assertEquals(100_000L, Ledger(d2, day).nativeSavedPart(giro))
-        assertEquals(0, Goals.protectReached(d2, day).second.size)
-        // Spending afterwards doesn't undo the goal for this month.
-        val d3 = Ops.addTx(d2, Tx(0, TxKind.OUT, 120_000, "Rent", giro, day)).first
-        assertEquals(100_000L, Goals.progress(Ledger(d3, day), g))
-        // A whole-savings account can't protect (it's all saved already).
-        val d4 = Goals.add(d3, "TG", 50_000, null, tg, 0, monthly = true, protect = true)
-        assertEquals(false, d4.goals.last().protect)
-        // Survives a backup round trip.
-        val back = WalletJson.read(WalletJson.write(d2), day)
-        assertEquals(true, back.goals.first { it.id == g.id }.protect)
-    }
 }

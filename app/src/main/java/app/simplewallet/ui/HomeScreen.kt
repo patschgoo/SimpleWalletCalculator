@@ -66,7 +66,7 @@ fun monthName(m: YearMonth): String = m.month.getDisplayName(TextStyle.FULL, app
 
 /** Entries newest first; hidden ones only when asked for. */
 fun sortedTxs(l: Ledger, showHidden: Boolean): List<Tx> =
-    l.booked.filter { showHidden || "t:${it.id}" !in l.data.hidden }
+    l.booked.filter { (showHidden || "t:${it.id}" !in l.data.hidden) && !(it.kind == TxKind.GOAL && it.title == app.simplewallet.core.Goals.INTERNAL) }
         .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -101,6 +101,12 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         EvenText(tr("Total balance"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         fmt.big(l.total).let { t -> FitLine(t, num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text)) }
                         if (fmt.showing) Text("= " + fmt.main(l.total), color = p.muted, fontSize = 13.sp, maxLines = 1)
+                        // Money put into goals isn't in the total: a small line says how much.
+                        val inGoals = d.goals.filter { !it.done }.sumOf { app.simplewallet.core.Goals.held(l, it) - if (app.simplewallet.core.Goals.isBuy(it)) it.potCents else 0L }
+                        if (inGoals > 0 && s.homeGoals) Row(Modifier.semanticsLabel(tr("+ %1\$s in goals", fmt.small(inGoals))), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            LineIcon("target", p.cat(0xFFDB2777), 11.dp)
+                            Text(fmt.small(inGoals), color = p.cat(0xFFDB2777), fontSize = 11.sp, maxLines = 1)
+                        }
                     } else {
                         Text(monthName(YearMonth.from(today)), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -200,7 +206,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     if (newDay) Text(dayLabel(t.date, today), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(top = if (i == 0) 12.dp else 10.dp, bottom = 2.dp))
                     else Divider()
-                    TxRowCompact(t, l, fmt, today, "t:${t.id}" in d.hidden, s.recentAccount) { ui.entry = Entry.Edit(t.id) }
+                    TxRowCompact(t, l, fmt, today, "t:${t.id}" in d.hidden, s.recentAccount) { if (t.kind != TxKind.GOAL) ui.entry = Entry.Edit(t.id) }
                 }
             }
         }

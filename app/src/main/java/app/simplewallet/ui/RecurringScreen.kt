@@ -288,6 +288,19 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     }
 }
 
+/** Saves the goal amounts typed in a money-in sheet: each goal with an amount fills from [incomeId]; cleared ones stop. */
+private fun applyGoalPay(d: app.simplewallet.core.WalletData, incomeId: String, pay: Map<String, String>?): app.simplewallet.core.WalletData {
+    if (pay == null) return d
+    var out = d
+    for ((gid, typed) in pay) {
+        val g = out.goals.firstOrNull { it.id == gid } ?: continue
+        val cents = Money.parse(typed) ?: 0L
+        out = if (cents > 0) app.simplewallet.core.Goals.setPayday(out, gid, cents, incomeId, g.payFrom)
+        else if (g.payIncome == incomeId) app.simplewallet.core.Goals.setPayday(out, gid, 0, null, null) else out
+    }
+    return out
+}
+
 data class RecurringForm(
     val editId: String?, val name: String, val amount: String, val every: Int, val unit: RepeatUnit,
     val first: LocalDate, val color: Long, val acct: String, val note: String, val oneTime: Boolean,
@@ -298,6 +311,8 @@ data class RecurringForm(
     val cat: String? = null,
     /** Recurring: category picked by hand (null = guessed from the name, "" = none). */
     val category: String? = null,
+    /** Money in: goal id -> amount put into it each time this arrives (typed; null = not touched). */
+    val goalPay: Map<String, String>? = null,
     /** A payment shared with others: (name, their part as typed). */
     val shares: List<Pair<String, String>> = emptyList()
 ) {
@@ -377,6 +392,19 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                 AccountPills(trAs("label.saveto", "Savings"), targets.map { it.id to (if (it.id == f.acct) tr("Savings in %1\$s", it.name) else it.name) }, sel) { ui.recurringForm = f.copy(saveTo = it) }
             }
         }
+        // Money in: goals that get an amount each time it arrives (the same setting as in each goal's sheet).
+        val openGoals = d.goals.filter { !it.done }
+        val goalPay = f.goalPay ?: openGoals.filter { f.editId != null && it.payIncome == f.editId && it.payCents > 0 }.associate { it.id to Money.toInput(it.payCents) }
+        if (f.income && !f.oneTime && openGoals.isNotEmpty()) {
+            EvenText(tr("Into goals when it arrives"), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            openGoals.forEach { g ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(p.cat(g.color)))
+                    Text(goalName(g), color = p.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    InputField(goalPay[g.id] ?: "", { v -> ui.recurringForm = f.copy(goalPay = goalPay + (g.id to v.filter { it.isDigit() || it == ',' || it == '.' })) }, "0", Modifier.width(110.dp), numeric = true)
+                }
+            }
+        }
         val recCat = if (f.oneTime) null else recurringCategory(d, f.income, f.name, f.category)
         if (!f.oneTime) RecurringCategoryRow(d, f.income, f.name, f.category) { ui.recurringForm = f.copy(category = it) }
         // ---- shared with others (Spotify Family): their part is money they owe you each time ----
@@ -432,14 +460,16 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             val saveTo = if (saveCents > 0) saveTo0 else null
             when {
                 f.oneTime -> vm.update(tr("Added %1\$s to planned payments", nm)) { Ops.addPlanned(it, nm, cents, f.acct, f.first, plannedCategory(it, nm, f.cat)) }
-                f.editId == null -> vm.update(tr("Added %1\$s", nm)) { data ->
+                f.editId == null -> vm.update(tr("Added %1\$s", nm)) { data0 ->
+                    val data = if (f.income) applyGoalPay(data0, "r${data0.nextId}", f.goalPay) else data0
                     // Payments before today are already in your balance, so only future ones get booked.
                     val r0 = Recurring("", nm, cents, f.every, f.unit, f.first, f.acct, f.color, f.note.trim(), f.first, f.income, saveCents, saveTo,
                         currency = f.currency?.takeIf { !f.income && it != Money.currency.code }, categoryId = recCat, shares = shareList(f))
                     val next = if (f.first.isBefore(vm.today)) Recur.after(r0, vm.today.minusDays(1)) else f.first
                     Ops.processRecurring(Ops.addRecurring(data, r0.copy(nextDate = next)), vm.today)
                 }
-                else -> vm.update(tr("Saved %1\$s", nm)) { data ->
+                else -> vm.update(tr("Saved %1\$s", nm)) { data0 ->
+                    val data = if (f.income) applyGoalPay(data0, f.editId, f.goalPay) else data0
                     val old = data.recurring.firstOrNull { it.id == f.editId } ?: return@update data
                     // A changed schedule starts again from the chosen next date.
                     val scheduleChanged = old.every != f.every || old.unit != f.unit || old.nextDate != f.first
