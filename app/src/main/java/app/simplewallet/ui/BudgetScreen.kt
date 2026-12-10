@@ -54,6 +54,9 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val idx = months.indexOf(month)
     val isNow = month == current
     val st = l.monthStats(month)
+    val recItems = l.recurringOut(month)
+    val inItems = l.moneyInItems(month)
+    val openIn = { ui.showEntries(EntryFilter(tr("Money in") + " · " + monthName(month), txIds = l.booked.filter { it.kind == app.simplewallet.core.TxKind.IN && !l.isRefund(it) && l.inMonth(it, month) }.map { it.id }.toSet())) }
 
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
@@ -110,8 +113,11 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Text(fmt.small(c.spentCents), style = num(15.sp, FontWeight.SemiBold, p.text))
                         }
                     }
+                    RecurringByCategory(l, st, recItems, vm.today, fmt) { openRecurring(ui, d.settings) }
                 }
             }
+            MoneyInCard(l, inItems, vm.today, fmt, openIn)
+            MonthSumCard(month, st, inItems, fmt)
             return@Column
         }
 
@@ -138,13 +144,23 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(10.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EvenText(tr("Spent "), color = p.muted, fontSize = 14.sp)
-                Text(fmt.small(st.spentCents), style = num(14.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+                Text(fmt.small(st.spentCents) + if (st.countsRecurring && st.recurringCents + st.recurringDueCents > 0) " + " + fmt.small(st.recurringCents + st.recurringDueCents) + " ↻" else "", style = num(14.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
                 Text("${limitLabel} ", color = p.muted, fontSize = 14.sp)
                 Text(limitValue, style = num(14.sp, FontWeight.SemiBold, p.text))
             }
+            // Whether recurring payments come off what is left ("Spend up to" only; switch in Settings).
+            val recAll = st.recurringCents + st.recurringDueCents
+            if (recAll > 0 && d.settings.limitMode == LimitMode.SPEND && !d.settings.travelMode) {
+                Gap(6.dp)
+                EvenText(
+                    if (st.countsRecurring) (if (st.recurringDueCents > 0) tr("Recurring counted · %1\$s of it still due", fmt.small(st.recurringDueCents)) else tr("Recurring counted"))
+                    else tr("Recurring %1\$s not counted · change in Settings", fmt.small(recAll)),
+                    color = if (over) p.over else p.muted, fontSize = 12.sp
+                )
+            }
         }
 
-        SectionLabel(tr("By category")) { TextButtonSmall(tr("Edit limits")) { ui.page = Page.CATEGORIES } }
+        SectionLabel(tr("Spending by category")) { TextButtonSmall(tr("Edit limits")) { ui.page = Page.CATEGORIES } }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 val withLimit = st.byCategory.filter { it.category.limitCents > 0 }
@@ -155,8 +171,11 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     // Tap: the entries behind this bar, for the month shown.
                     Box(Modifier.tap { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(month), categoryId = c.category.id, from = month.atDay(1), to = month.atEndOfMonth())) }) { CategoryBar(c, fmt) }
                 }
+                RecurringByCategory(l, st, recItems, vm.today, fmt) { openRecurring(ui, d.settings) }
             }
         }
+        MoneyInCard(l, inItems, vm.today, fmt, openIn)
+        MonthSumCard(month, st, inItems, fmt)
     }
 }
 

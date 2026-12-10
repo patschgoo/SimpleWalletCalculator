@@ -140,7 +140,13 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 if (s.limitMode == LimitMode.KEEP) NavRow(tr("Monthly budget"), fmt.plain(s.keepCents), tr("Keep at least this · spend what is above"), p.acc) { ui.entry = Entry.Limit }
-                else NavRow(tr("Monthly budget"), fmt.plain(s.monthlyLimitCents), tr("Spend up to this · recurring not counted"), p.acc) { ui.entry = Entry.Limit }
+                else {
+                    NavRow(tr("Monthly budget"), fmt.plain(s.monthlyLimitCents), if (s.limitCountsRecurring) tr("Spend up to this · recurring counted") else tr("Spend up to this · recurring not counted"), p.acc) { ui.entry = Entry.Limit }
+                    Divider()
+                    ToggleRow(tr("Count recurring payments in my limit"),
+                        if (s.limitCountsRecurring) tr("On: the month's recurring payments, paid and still due, come off Left this month too.") else tr("Off: Left this month is only everyday spending."),
+                        s.limitCountsRecurring, { vm.update { it.copy(settings = it.settings.copy(limitCountsRecurring = !it.settings.limitCountsRecurring)) } })
+                }
                 Divider()
                 NavRow(tr("Categories"), "${d.categories.size}", tr("Pictures, colours and limits")) { ui.page = Page.CATEGORIES }
                 Divider()
@@ -658,7 +664,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
 private val SETTINGS_ICONS get() = mapOf(
     tr("Show money owed to you") to "user", tr("Favourite currencies on +") to "cash", tr("Go online for rates and prices") to "repeat", tr("Update rates now") to "down", tr("Exchange rates") to "repeat", tr("Also for recurring payments") to "repeat", tr("Show account in Recent") to "eye",
-    tr("Monthly budget") to "nav_budget", tr("Monthly savings goal") to "piggy", tr("Categories") to "grid", tr("Accounts") to "bank",
+    tr("Monthly budget") to "nav_budget", tr("Count recurring payments in my limit") to "repeat", tr("Monthly savings goal") to "piggy", tr("Categories") to "grid", tr("Accounts") to "bank",
     tr("Recurring") to "repeat", tr("Hide amounts") to "eyeOff", tr("+ fits the page you're on") to "plus",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",
     tr("Recognise category from text") to "sparkle", tr("Order on Received") to "arrowIn", tr("Learned words") to "book", tr("Coloured account icons") to "card", tr("Coloured category icons") to "grid", tr("Show hidden items") to "eye",

@@ -370,7 +370,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         } else {
             val m = YearMonth.from(vm.today)
             val past = (1..3).map { l.monthStats(m.minusMonths(it.toLong())) }.filter { it.txCount > 0 }
-            if (past.isEmpty()) tr("Now %1\$s. Recurring payments are not counted.", fmt.plain(d.settings.monthlyLimitCents))
+            if (past.isEmpty()) (if (d.settings.limitCountsRecurring) tr("Now %1\$s. Recurring payments are counted too.", fmt.plain(d.settings.monthlyLimitCents)) else tr("Now %1\$s. Recurring payments are not counted.", fmt.plain(d.settings.monthlyLimitCents)))
             else tr("Now %1\$s. You spent about %2\$s a month lately.", fmt.plain(d.settings.monthlyLimitCents), fmt.plain(past.sumOf { it.spentCents } / past.size))
         }
         Entry.Goal -> tr("Now %1\$s. 0 means no goal.", fmt.plain(d.settings.savingsGoalCents))

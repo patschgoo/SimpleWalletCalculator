@@ -326,10 +326,57 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         /** Received money that isn't income (Tax back, Gift, Sold…), refunds left out. */
         val otherInCents: Cents = 0,
         /** Received money by money-in category, biggest first ([CatSpend.spentCents] is the amount received). */
-        val inByCategory: List<CatSpend> = emptyList()
+        val inByCategory: List<CatSpend> = emptyList(),
+        /** Recurring payments booked in the month. */
+        val recurringCents: Cents = 0,
+        /** Recurring payments still to come this month (current month only). */
+        val recurringDueCents: Cents = 0,
+        /** Whether recurring payments (paid and due) come off what is left ("Spend up to" with the switch on). */
+        val countsRecurring: Boolean = false
     ) {
-        val leftCents: Cents get() = limitCents - spentCents
-        val over: Boolean get() = spentCents > limitCents
+        /** What comes off the limit: everyday spending, plus the month's recurring payments when they count. */
+        val countedCents: Cents get() = spentCents + if (countsRecurring) recurringCents + recurringDueCents else 0
+        val leftCents: Cents get() = limitCents - countedCents
+        val over: Boolean get() = countedCents > limitCents
+    }
+
+    /** A recurring payment or received money in a month: booked ([done]) or still to come. */
+    data class MonthItem(val name: String, val categoryId: String?, val amountCents: Cents, val date: LocalDate, val done: Boolean, val sourceId: String?)
+
+    private val plannedIds: Set<String> by lazy { data.planned.map { it.id }.toSet() }
+
+    /** Later payments of [r] within [m] (after today, from its next date; none while paused or for past months). */
+    private fun comingIn(r: Recurring, m: YearMonth): List<LocalDate> {
+        if (r.pausedNext != null || m < YearMonth.from(today)) return emptyList()
+        val start = m.atDay(1); val end = m.atEndOfMonth()
+        val out = ArrayList<LocalDate>()
+        var next = r.nextDate
+        var guard = 0
+        while (!next.isAfter(end) && guard < 400) {
+            if (next.isAfter(today) && !next.isBefore(start)) out.add(next)
+            next = Recur.after(r, next); guard++
+        }
+        return out
+    }
+
+    /** Recurring payments of a month: booked ones first, then those still to come; each by date. */
+    fun recurringOut(m: YearMonth): List<MonthItem> {
+        val recs = data.recurring.associateBy { it.id }
+        val done = booked.filter { it.kind == TxKind.BILL && inMonth(it, m) && it.sourceId !in plannedIds }
+            .map { MonthItem(it.title, it.categoryId ?: recs[it.sourceId]?.categoryId, it.amountCents, it.date, true, it.sourceId) }
+        val coming = data.recurring.filter { !it.income }.flatMap { r -> comingIn(r, m).map { MonthItem(r.name, r.categoryId, mainAmount(r), it, false, r.id) } }
+        return done.sortedBy { it.date } + coming.sortedBy { it.date }
+    }
+
+    /** Received money of a month (refunds left out): booked first, then recurring income and dated entries still to come. */
+    fun moneyInItems(m: YearMonth): List<MonthItem> {
+        val recs = data.recurring.associateBy { it.id }
+        val done = booked.filter { it.kind == TxKind.IN && !isRefund(it) && inMonth(it, m) }
+            .map { MonthItem(it.title, it.categoryId ?: recs[it.sourceId]?.categoryId, it.amountCents, it.date, true, it.sourceId) }
+        val coming = data.recurring.filter { it.income }.flatMap { r -> comingIn(r, m).map { MonthItem(r.name, r.categoryId, mainAmount(r), it, false, r.id) } } +
+            scheduled.filter { it.kind == TxKind.IN && !isRefund(it) && inMonth(it, m) && it.sourceId !in recs }
+                .map { MonthItem(it.title, it.categoryId, it.amountCents, it.date, false, it.sourceId) }
+        return done.sortedBy { it.date } + coming.sortedBy { it.date }
     }
 
     fun inMonth(t: Tx, m: YearMonth) = t.date.year == m.year && t.date.monthValue == m.monthValue
@@ -348,6 +395,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val refunds = txs.filter { isRefund(it) }
         // Received money that isn't a refund: income (Salary, Benefits) or other money in (Tax back, Gift…).
         val moneyIn = txs.filter { it.kind == TxKind.IN && !isRefund(it) }
+        val rec = recurringOut(m)
         val byCat = data.categories.filter { !it.isIncome }.map { c ->
             val spent = out.filter { (it.categoryId ?: "other") == c.id }.sumOf { it.amountCents }
             CatSpend(c, max(0, spent - refunds.filter { it.categoryId == c.id }.sumOf { it.amountCents }))
@@ -367,7 +415,10 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             savedCents = savedIn(txs),
             billsCents = txs.filter { it.kind == TxKind.BILL }.sumOf { it.amountCents },
             byCategory = cats,
-            txCount = txs.size
+            txCount = txs.size,
+            recurringCents = rec.filter { it.done }.sumOf { it.amountCents },
+            recurringDueCents = rec.filter { !it.done }.sumOf { it.amountCents },
+            countsRecurring = data.settings.limitCountsRecurring && data.settings.limitMode == LimitMode.SPEND && !(data.settings.travelMode && m >= YearMonth.from(today))
         )
     }
 
@@ -417,7 +468,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val expected = stats.limitCents * day / dim
         val daysLeft = dim - day + 1
         val perDay = if (stats.leftCents > 0) stats.leftCents / daysLeft else 0
-        return Pace(daysLeft, expected, perDay, stats.spentCents > expected, day.toFloat() / dim)
+        return Pace(daysLeft, expected, perDay, stats.countedCents > expected, day.toFloat() / dim)
     }
 
     // ---------- recurring ----------

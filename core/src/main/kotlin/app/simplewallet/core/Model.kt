@@ -250,6 +250,8 @@ data class Settings(
     val roundBig: Rounding = Rounding.EXACT,
     val limitMode: LimitMode = LimitMode.SPEND,
     val monthlyLimitCents: Cents = 100_000,
+    /** "Spend up to" only: recurring payments of the month (paid and still due) also come off what is left. */
+    val limitCountsRecurring: Boolean = false,
     /** For [LimitMode.KEEP]: the least amount of money you want to keep in total. */
     val keepCents: Cents = 0,
     /** False until the first-start setup (accounts and limit) is done. */
