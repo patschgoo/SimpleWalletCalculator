@@ -860,6 +860,7 @@ private val DE: Map<String, String> = hashMapOf(
     "btn.next" to "Weiter",
     "label.saveto" to "Sparen",
     "remind.same" to "Am Tag",
+    "goal.keep" to "Zurücklegen",
     "remind.1" to "1 Tag davor",
     "remind.3" to "3 Tage davor",
     "btn.gotit" to "Erhalten",

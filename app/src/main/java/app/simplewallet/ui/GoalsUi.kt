@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -103,7 +104,7 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
         }
     }
     if (creating) GoalDialog(vm, null) { creating = false }
-    edit?.let { g -> GoalDialog(vm, g) { edit = null } }
+    edit?.let { g -> GoalDialog(vm, g, onTakeOut = { edit = null; money = g to false }) { edit = null } }
     money?.let { (g, inn) -> GoalMoneyDialog(vm, fmt, g, inn) { money = null } }
     spending?.let { g -> GoalSpendDialog(vm, fmt, g) { spending = null } }
 }
@@ -120,7 +121,7 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onEdit: (
     val frac = if (target > 0) (have.toFloat() / target).coerceIn(0f, 1f) else 0f
     val held = Goals.held(l, g)
     val col = p.cat(g.color)
-    Row(Modifier.fillMaxWidth().tap(onEdit).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().tap(onEdit).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
             val track = p.surface2
             Canvas(Modifier.size(56.dp)) {
@@ -151,14 +152,14 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onEdit: (
             listOfNotNull(where, pace, payday).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { EvenText(it, color = p.muted, fontSize = 12.sp) }
             val room = Goals.room(l, g)
             val accountOk = !Goals.isAccount(g) || l.account(g.accountId) != null
-            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Only the main buttons; Take out lives in the goal sheet (tap the goal).
+            FlowRow(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (room > 0 && accountOk) SmallButton(tr("+ Put in"), filled = true) { onMoney(true) }
-                if (g.monthly && held > 0) SmallButton(tr("Move to keeping"), filled = room <= 0) {
+                if (g.monthly && held > 0) SmallButton(trAs("goal.keep", "Keep"), filled = room <= 0) {
                     vm.update(tr("%1\$s went into keeping", fmt.main(held))) { Goals.keep(it, g.id, vm.today) }
                 }
                 if (Goals.isBuy(g) && held > 0) SmallButton(tr("Spent"), filled = room <= 0) { onSpend() }
                 if (Goals.isAccount(g) && reached) SmallButton(tr("Finish"), filled = true) { vm.update(tr("Goal finished")) { Goals.finish(it, g.id) } }
-                if ((held > 0 || (Goals.isAccount(g) && have > 0)) && accountOk) SmallButton(tr("Take out"), filled = false) { onMoney(false) }
             }
         }
     }
@@ -168,9 +169,9 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onEdit: (
 private fun SmallButton(text: String, filled: Boolean, onClick: () -> Unit) {
     val p = P
     Box(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(if (filled) p.acc else p.surface2).tap(onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.clip(RoundedCornerShape(10.dp)).background(if (filled) p.acc else p.surface2).tap(onClick).heightIn(min = 32.dp).padding(horizontal = 11.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = if (filled) p.accInk else p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { Text(text, color = if (filled) p.accInk else p.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 /** A form that comes up from the bottom like every other form in the app (+, recurring, accounts). */
@@ -191,7 +192,7 @@ private fun BottomForm(onClose: () -> Unit, content: @Composable androidx.compos
 /** New goal, or edit / delete one. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
+private fun GoalDialog(vm: WalletViewModel, g: Goal?, onTakeOut: () -> Unit = {}, onClose: () -> Unit) {
     val p = P
     val d = vm.data
     var name by remember { mutableStateOf(g?.let { goalName(it) } ?: "") }
@@ -308,6 +309,11 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
                     if (g == null) vm.update { val id = "g${it.nextId}"; extras(Goals.add(it, saveName, amount!!, by, a, color, monthly), id) }
                     else vm.update { extras(Goals.update(it, g.copy(name = saveName.trim(), targetCents = amount!!, by = if (monthly) null else by, accountId = a, color = color, monthly = monthly, protect = false), vm.today), g.id) }
                     onClose()
+                }
+                if (g != null) {
+                    val gl = vm.ledger
+                    val canTake = (Goals.held(gl, g) > 0 || (Goals.isAccount(g) && Goals.shown(gl, g) > 0)) && (!Goals.isAccount(g) || gl.account(g.accountId) != null)
+                    if (canTake) { Gap(8.dp); SoftButton(tr("Take out"), Modifier.fillMaxWidth()) { onTakeOut() } }
                 }
                 if (g != null) { Gap(8.dp); SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) { vm.ask(tr("Delete %1\$s?", goalName(g)), if (Goals.held(vm.ledger, g) > 0) tr("Money in it goes back to the accounts it came from.") else tr("Money stays where it is; only the goal goes."), tr("Delete")) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id, vm.today) }; onClose() } } }
             }
