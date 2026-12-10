@@ -181,7 +181,14 @@ data class Recurring(
     /** Its category: a spending one for a payment, a money-in one for money coming in. Null = none picked. */
     val categoryId: String? = null,
     /** A payment shared with others (Spotify Family): each person's part becomes money they owe you each time it's paid. */
-    val shares: List<Share> = emptyList()
+    val shares: List<Share> = emptyList(),
+    /**
+     * "Ask me first": a due payment is not booked by itself; it waits on Home ("Did it arrive?") until you say
+     * it did (see [AskFirst]). New money in starts with it on, payments with it off.
+     */
+    val ask: Boolean = false,
+    /** "Not yet" was tapped: Home doesn't ask again before this day. */
+    val askAgain: LocalDate? = null
 )
 
 /** One person's part of a shared recurring payment. */

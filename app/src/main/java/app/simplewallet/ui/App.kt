@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -263,6 +264,16 @@ fun WalletApp(vm: WalletViewModel) {
     MaterialTheme(colorScheme = scheme, typography = typography) {
         CompositionLocalProvider(LocalPalette provides pal) {
             val fmt = Fmt(d.settings)
+            // The wallet couldn't be opened: say so and offer the newest good copy, never setup over it.
+            val rec = vm.recovery
+            if (rec != null) {
+                if (vm.lock.locked) LockScreen(vm)
+                else Box(Modifier.fillMaxSize()) {
+                    RecoveryScreen(vm, rec)
+                    ToastBar(vm, top = false)
+                }
+                return@CompositionLocalProvider
+            }
             if (!d.settings.setupDone) {
                 // Messages (like "That file isn't a SimpleWallet backup") show on the first-start screen too.
                 Box(Modifier.fillMaxSize()) {
@@ -287,7 +298,9 @@ fun WalletApp(vm: WalletViewModel) {
             Box(Modifier.fillMaxSize().background(pal.bg)) {
                 val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
                 Column(Modifier.fillMaxSize().then(if (ui.entry == null) Modifier.imePadding() else Modifier)) {
-                    Box(Modifier.weight(1f)) {
+                    // The last change couldn't be saved: a banner on top (it takes the status bar space from the page).
+                    if (vm.saveFailed) SaveFailedBanner(vm)
+                    Box(Modifier.weight(1f).then(if (vm.saveFailed) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
                         when (ui.page) {
                             Page.RECURRING -> RecurringScreen(vm, ui, fmt)
                             Page.CATEGORIES -> CategoriesScreen(vm, ui, fmt)

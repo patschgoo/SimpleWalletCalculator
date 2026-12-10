@@ -224,31 +224,17 @@ object Ops {
 
     /**
      * Books every recurring payment that is due up to [today] as a BILL entry on its date,
-     * then moves its next date forward. Safe to call often.
+     * then moves its next date forward. Safe to call often. One with "Ask me first" ([Recurring.ask]) is not
+     * booked: it waits until you confirm it ([AskFirst.confirm]); its next date stays where it is.
      */
     fun processRecurring(d: WalletData, today: LocalDate): WalletData {
         var out = d
         val recs = d.recurring.map { r ->
+            if (r.ask) return@map r
             var next = r.nextDate
             var guard = 0
             while (!next.isAfter(today) && guard < 1000) {
-                out = if (r.income) {
-                    // Income kept in another currency (e.g. after a main-currency switch) is converted like bills.
-                    val l = Ledger(out, today)
-                    val code = r.currency?.takeIf { it != out.settings.currency }
-                    val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it) } }
-                    bookReceived(out, Tx(0, TxKind.IN, l.mainAmount(r), r.name, r.accountId, next, categoryId = MoneyIn.valid(out, r.categoryId) ?: MoneyIn.SALARY, sourceId = r.id, fx = fx), r.saveCents, r.saveTo)
-                } else {
-                    // Billed in another currency: converted at the rate saved when it is booked.
-                    val l = Ledger(out, today)
-                    val code = r.currency?.takeIf { it != out.settings.currency }
-                    val main = l.mainAmount(r)
-                    val fee = if (code != null) l.feeFor(r.accountId, main, code) else 0L
-                    val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it, fee) } }
-                    val booked = addTx(out, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, next, categoryId = r.categoryId?.takeIf { c -> out.categories.any { it.id == c && !it.isIncome } }, sourceId = r.id, fx = fx)).first
-                    // Shared with others: each one's part is money they owe you, expected on the payment day.
-                    r.shares.fold(booked) { acc, sh -> addShareOwed(acc, r, sh, next) }
-                }
+                out = bookRecurring(out, r, next, today)
                 next = Recur.after(r, next)
                 guard++
             }
@@ -256,6 +242,29 @@ object Ops {
         }
         return out.copy(recurring = recs)
     }
+
+    /**
+     * Books one payment of [r] on [date], the way it's booked on its day: money in with its savings part,
+     * a payment (converted if billed in another currency) with the shares others owe you. Doesn't move [r] on.
+     */
+    internal fun bookRecurring(d: WalletData, r: Recurring, date: LocalDate, today: LocalDate): WalletData =
+        if (r.income) {
+            // Income kept in another currency (e.g. after a main-currency switch) is converted like bills.
+            val l = Ledger(d, today)
+            val code = r.currency?.takeIf { it != d.settings.currency }
+            val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it) } }
+            bookReceived(d, Tx(0, TxKind.IN, l.mainAmount(r), r.name, r.accountId, date, categoryId = MoneyIn.valid(d, r.categoryId) ?: MoneyIn.SALARY, sourceId = r.id, fx = fx), r.saveCents, r.saveTo)
+        } else {
+            // Billed in another currency: converted at the rate saved when it is booked.
+            val l = Ledger(d, today)
+            val code = r.currency?.takeIf { it != d.settings.currency }
+            val main = l.mainAmount(r)
+            val fee = if (code != null) l.feeFor(r.accountId, main, code) else 0L
+            val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it, fee) } }
+            val booked = addTx(d, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, date, categoryId = r.categoryId?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } }, sourceId = r.id, fx = fx)).first
+            // Shared with others: each one's part is money they owe you, expected on the payment day.
+            r.shares.fold(booked) { acc, sh -> addShareOwed(acc, r, sh, date) }
+        }
 
     /** One person's part of a shared payment, as money they owe you (paying back is not income). */
     private fun addShareOwed(d: WalletData, r: Recurring, sh: Share, date: LocalDate): WalletData {

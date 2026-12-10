@@ -49,8 +49,11 @@ class MoneyCalendar(private val l: Ledger) {
         for (r in l.data.recurring) {
             var d = r.nextDate
             var guard = 0
+            // Waiting for "Ask me first": not booked yet, so it shows on today, like an overdue planned payment.
+            val waiting = AskFirst.isWaiting(r, today)
             while (!d.isAfter(to) && guard < 2000) {
                 if (d.isAfter(today) && inRange(d)) out += CalItem(d, r.name, l.mainAmount(r), r.income, true, r.categoryId, source = "recurring", id = r.id)
+                else if (waiting && !d.isAfter(today) && inRange(today)) out += CalItem(today, r.name, l.mainAmount(r), r.income, true, r.categoryId, source = "recurring", id = r.id)
                 d = Recur.after(r, d); guard++
             }
         }
