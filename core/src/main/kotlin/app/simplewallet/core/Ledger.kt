@@ -322,7 +322,11 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val savedCents: Cents,
         val billsCents: Cents,
         val byCategory: List<CatSpend>,
-        val txCount: Int
+        val txCount: Int,
+        /** Received money that isn't income (Tax back, Gift, Sold…), refunds left out. */
+        val otherInCents: Cents = 0,
+        /** Received money by money-in category, biggest first ([CatSpend.spentCents] is the amount received). */
+        val inByCategory: List<CatSpend> = emptyList()
     ) {
         val leftCents: Cents get() = limitCents - spentCents
         val over: Boolean get() = spentCents > limitCents
@@ -342,6 +346,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val txs = booked.filter { inMonth(it, m) }
         val out = txs.filter { it.kind == TxKind.OUT }
         val refunds = txs.filter { isRefund(it) }
+        // Received money that isn't a refund: income (Salary, Benefits) or other money in (Tax back, Gift…).
+        val moneyIn = txs.filter { it.kind == TxKind.IN && !isRefund(it) }
         val byCat = data.categories.filter { !it.isIncome }.map { c ->
             val spent = out.filter { (it.categoryId ?: "other") == c.id }.sumOf { it.amountCents }
             CatSpend(c, max(0, spent - refunds.filter { it.categoryId == c.id }.sumOf { it.amountCents }))
@@ -353,7 +359,11 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             month = m,
             spentCents = max(0, out.sumOf { it.amountCents } - refunds.sumOf { it.amountCents }),
             limitCents = limitFor(m, max(0, out.sumOf { it.amountCents } - refunds.sumOf { it.amountCents })),
-            incomeCents = txs.filter { it.kind == TxKind.IN && !isRefund(it) }.sumOf { it.amountCents },
+            incomeCents = moneyIn.filter { MoneyIn.countsAsIncome(data, it.categoryId) }.sumOf { it.amountCents },
+            otherInCents = moneyIn.filter { !MoneyIn.countsAsIncome(data, it.categoryId) }.sumOf { it.amountCents },
+            inByCategory = data.categories.filter { it.isIncome }.map { c ->
+                CatSpend(c, moneyIn.filter { (MoneyIn.valid(data, it.categoryId) ?: MoneyIn.SALARY) == c.id }.sumOf { it.amountCents })
+            }.filter { it.spentCents > 0 }.sortedByDescending { it.spentCents },
             savedCents = savedIn(txs),
             billsCents = txs.filter { it.kind == TxKind.BILL }.sumOf { it.amountCents },
             byCategory = cats,

@@ -32,6 +32,8 @@ object Ic {
         "health" to "M10.5 20.5a5 5 0 0 1-7-7l10-10a5 5 0 0 1 7 7z M8.5 8.5l7 7",
         "plane" to "M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z",
         "grid" to "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z",
+        "shield" to "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
+        "phone" to "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M11 18h2",
         "arrowIn" to "M17 7 7 17 M17 17H7V7",
         "move" to "M7 7h13l-4-4 M17 17H4l4 4",
         "adjust" to "M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
@@ -71,7 +73,7 @@ object Ic {
     )
 
     /** Icons a category can use. */
-    val categoryChoices = listOf("bag", "utensils", "coffee", "fuel", "car", "cart", "shirt", "gamepad", "repeat", "heart", "gift", "home", "health", "plane", "book", "music", "paw", "grid")
+    val categoryChoices = listOf("bag", "utensils", "coffee", "fuel", "car", "cart", "shirt", "gamepad", "repeat", "heart", "gift", "home", "health", "plane", "book", "music", "paw", "shield", "phone", "cash", "receipt", "trend", "sparkle", "user", "grid")
 
     private val cache = HashMap<String, ImageVector>()
 

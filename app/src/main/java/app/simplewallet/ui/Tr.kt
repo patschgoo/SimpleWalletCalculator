@@ -58,7 +58,10 @@ fun shortEvery(every: Int, unit: RepeatUnit): String {
 val CATEGORY_NAMES_DE = mapOf(
     "Groceries" to "Lebensmittel", "Eating out" to "Essen gehen", "Fuel" to "Tanken", "Shopping" to "Shopping",
     "Clothes" to "Kleidung", "Games" to "Spiele", "Subscriptions" to "Abos", "Family & friends" to "Familie & Freunde",
-    "Home" to "Wohnen", "Health" to "Gesundheit", "Other" to "Sonstiges", "Income" to "Einkommen"
+    "Home" to "Wohnen", "Health" to "Gesundheit", "Other" to "Sonstiges", "Income" to "Einkommen",
+    "Insurance" to "Versicherung", "Phone & internet" to "Handy & Internet", "Salary" to "Gehalt", "Benefits" to "Sozialleistungen",
+    "Tax back" to "Steuererstattung", "Gift" to "Geschenk", "Sold" to "Verkauft", "Interest & dividends" to "Zinsen & Dividenden",
+    "Cashback & bonus" to "Cashback & Bonus", "Other money in" to "Sonstige Einnahmen"
 )
 
 /** Gives built-in categories that still have their built-in name the name in [to]. Renamed ones stay as they are. */
@@ -68,6 +71,29 @@ fun withCategoryLanguage(d: app.simplewallet.core.WalletData, to: Lang): app.sim
 }
 
 private val DE: Map<String, String> = hashMapOf(
+    "Comes every month, like a paycheck? Make it recurring →" to "Kommt jeden Monat, wie Gehalt? Als wiederkehrend anlegen →",
+    "Colour: from the category" to "Farbe: von der Kategorie",
+    "New money in" to "Neue Einnahme",
+    "Add recurring money in" to "Wiederkehrende Einnahme hinzufügen",
+    "+ Add a payment or money in" to "+ Zahlung oder Einnahme hinzufügen",
+    "Money in: +" to "Einnahmen: +",
+    "Money in · " to "Einnahme · ",
+    "Add your paycheck and any other money that comes regularly, like Kindergeld. Each one is booked on its day." to "Füge dein Gehalt und anderes Geld hinzu, das regelmäßig kommt, wie Kindergeld. Jedes wird an seinem Tag gebucht.",
+    "+ Add money in" to "+ Einnahme hinzufügen",
+    "+ Add more money in" to "+ Weitere Einnahme hinzufügen",
+    "For money you receive. Income ones count as income; the others (tax back, gifts, things sold) show as other money in." to "Für Geld, das du bekommst. Einkommen zählt als Einkommen; der Rest (Steuererstattung, Geschenke, Verkauftes) zählt als sonstige Einnahmen.",
+    "Counts as" to "Zählt als",
+    "Other money in" to "Sonstige Einnahmen",
+    "Its entries move to %1\$s." to "Die Einträge kommen zu %1\$s.",
+    "Deleted %1\$s · its entries moved to %2\$s" to "%1\$s gelöscht · Einträge jetzt in %2\$s",
+    "Order on Received" to "Reihenfolge bei Erhalten",
+    "The first one is picked when the name doesn't tell." to "Die erste wird gewählt, wenn der Name nichts verrät.",
+    "Received money now has categories" to "Erhaltenes Geld hat jetzt Kategorien",
+    "%1\$s received entries got one from their names, like Lohn → Salary or Kirchensteuer → Tax back. The rest is Other money in." to "%1\$s Einträge haben eine nach ihrem Namen bekommen, z. B. Lohn → Gehalt oder Kirchensteuer → Steuererstattung. Der Rest ist Sonstige Einnahmen.",
+    "Put back as before" to "Wie vorher zurückgesetzt",
+    "See them" to "Ansehen",
+    "Sorted received money" to "Sortiertes erhaltenes Geld",
+    " · Other money in: %1\$s" to " · Sonstige Einnahmen: %1\$s",
     "Home" to "Start",
     "Budget" to "Budget",
     "Log spending" to "Ausgabe erfassen",
@@ -752,7 +778,7 @@ private val DE: Map<String, String> = hashMapOf(
     "Where is my data? Who can see it?" to "Wo liegen meine Daten? Wer kann sie sehen?",
     "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”." to "Nur in dieser App auf deinem Handy. Unter Optionen › „Privatsphäre“ kannst du die App mit einer PIN sperren.",
     "What's the difference between planned and recurring?" to "Was ist der Unterschied zwischen geplant und wiederkehrend?",
-    "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring & income”." to "Geplant ist eine einmalige Zahlung, die noch kommt. Wiederkehrendes wiederholt sich von selbst, wie Miete oder Netflix. Du findest es unter Geld › „Wiederkehrendes“.",
+    "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Geplant ist eine einmalige Zahlung, die noch kommt. Wiederkehrendes wiederholt sich von selbst, wie Miete oder Netflix. Du findest es unter Geld › „Wiederkehrendes“.",
     "How does saving inside an account work?" to "Wie spare ich Geld auf einem normalen Konto?",
     "An everyday account can hold a saved part. It counts in your money but not in what you can spend. A savings account is saved as a whole." to "Ein Alltagskonto kann einen gesparten Teil haben. Er zählt zu deinem Geld, aber nicht zu dem, was du ausgeben kannst. Ein Sparkonto gilt komplett als gespart.",
     "How do I use another currency?" to "Wie nutze ich eine andere Währung?",
@@ -762,7 +788,7 @@ private val DE: Map<String, String> = hashMapOf(
     "How do I count my cash?" to "Wie zähle ich mein Bargeld?",
     "In Money, tap your cash and then “Count my cash”. Saving the count sets your cash to what you counted." to "Tippe unter Geld auf dein Bargeld und dann auf „Bargeld zählen“. Beim Speichern wird dein Bargeld auf den gezählten Betrag gesetzt.",
     "How do I pause a subscription?" to "Wie pausiere ich ein Abo?",
-    "Open it in Money › “Recurring & income” and tap “Pause”. “Skip next” leaves out just one payment. “End” stops it for good; past payments stay in your history." to "Öffne es unter Geld › „Wiederkehrendes“ und tippe auf „Pausieren“. „Nächste auslassen“ lässt nur eine Zahlung aus. „Beenden“ stoppt es ganz; bisherige Zahlungen bleiben im Verlauf.",
+    "Open it in Money › “Recurring” and tap “Pause”. “Skip next” leaves out just one payment. “End” stops it for good; past payments stay in your history." to "Öffne es unter Geld › „Wiederkehrendes“ und tippe auf „Pausieren“. „Nächste auslassen“ lässt nur eine Zahlung aus. „Beenden“ stoppt es ganz; bisherige Zahlungen bleiben im Verlauf.",
     "How do I move to a new phone?" to "Wie ziehe ich auf ein neues Handy um?",
     "Settings › “Backup” › “Back up”, and put the file on the new phone. There, tap “Restore from a backup” on the first screen." to "Optionen › „Sicherung“ › „Sichern“ und die Datei aufs neue Handy bringen. Dort auf dem ersten Bildschirm „Sicherung laden“ tippen.",
     "What is travel mode?" to "Was ist der Reisemodus?",

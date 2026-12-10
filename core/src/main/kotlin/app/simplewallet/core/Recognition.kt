@@ -21,6 +21,47 @@ object Recognition {
         "other" to "kino cinema cinemaxx uci theater konzert eventim ticketmaster friseur frisoer haircut barber parken parkhaus parking bahn db deutschebahn flixbus flixtrain bvg mvv hvv deutschlandticket ticket fahrkarte bus taxi uber bolt freenow lime sixt bussgeld post dhl hermes porto spende donation"
     )
 
+    /** Received money: what it was (German and English). Keys are the built-in money-in category ids. */
+    private val IN_WORDS: Map<String, String> = mapOf(
+        "income" to "lohn gehalt gehaltszahlung lohnzahlung verdienst arbeit arbeitgeber minijob nebenjob aushilfe werkstudent ferienjob honorar provision trinkgeld tips tip salary paycheck paycheque payday payroll wage wages pay job freelance invoice overtime ueberstunden",
+        "in_ben" to "kindergeld bafoeg wohngeld elterngeld buergergeld arbeitslosengeld alg krankengeld rente pension unterhalt stipendium jobcenter arbeitsagentur familienkasse rentenversicherung benefit benefits allowance scholarship grant",
+        "in_tax" to "steuer steuern steuererstattung steuerrueckzahlung kirchensteuer lohnsteuer einkommensteuer lohnsteuerjahresausgleich finanzamt elster steuererklaerung tax taxes taxrefund hmrc irs",
+        "in_gift" to "geschenk geschenkt geburtstag weihnachten taschengeld ostern hochzeit gift gifts present birthday christmas xmas",
+        "in_sold" to "verkauft verkauf verkaufen kleinanzeigen vinted momox rebuy wirkaufens flohmarkt sold sale sell selling",
+        "in_int" to "zinsen zins zinsgutschrift dividende dividenden ausschuettung tagesgeld festgeld interest dividend dividends",
+        "in_cb" to "cashback bonus praemie werbepraemie payback punkte reward rewards kwk freundschaftswerbung referral"
+    )
+
+    private val IN_LIST: List<Pair<String, String>> =
+        IN_WORDS.flatMap { (cat, words) -> words.split(' ').filter { it.isNotBlank() }.map { it to cat } }
+
+    /** Words that make received money a refund of spending. */
+    private val REFUND_WORDS = listOf("erstattung", "rueckerstattung", "refund", "refunded", "retoure", "ruecksendung", "zurueck", "storno", "return", "returned", "erstattet")
+
+    /**
+     * The money-in category for received money ("Kirchensteuer" -> Tax back, "Lohn" -> Salary). Learned
+     * corrections first. Any word ending in "steuer" is tax.
+     */
+    fun guessIn(text: String, learned: Map<String, String>, validIds: Set<String>): Guess? {
+        val n = normalise(text)
+        if (n.isEmpty()) return null
+        val parts = n.split(Regex("[^a-z0-9&]+")).filter { it.isNotEmpty() }
+        val joined = parts.joinToString("")
+        val words = (if (parts.size > 2) listOf(joined) else emptyList()) + parts.zipWithNext { a, b -> a + b } + parts
+        learned[n]?.let { if (it in validIds) return Guess(it, text.trim(), true) }
+        for (w in words) learned[w]?.let { if (it in validIds) return Guess(it, w, true) }
+        for (w in words) for ((k, cat) in IN_LIST) if (cat in validIds && w == k) return Guess(cat, w, false)
+        if ("in_tax" in validIds) parts.firstOrNull { it.length > 6 && (it.endsWith("steuer") || it.startsWith("steuer")) }?.let { return Guess("in_tax", it, false) }
+        for (w in words) for ((k, cat) in IN_LIST) if (cat in validIds && k.length >= 5 && w.startsWith(k)) return Guess(cat, w, false)
+        return null
+    }
+
+    /** True when received money's name says it is money back for something bought ("Amazon Rückerstattung"). */
+    fun isRefund(text: String): Boolean {
+        val parts = normalise(text).split(Regex("[^a-z0-9&]+")).filter { it.isNotEmpty() }
+        return parts.any { p -> REFUND_WORDS.any { w -> p == w || (w.length >= 6 && (p.startsWith(w) || p.endsWith(w))) } }
+    }
+
     private val PROVIDERS = setOf("paypal", "klarna")
 
     private val BANKS = listOf("sparkasse", "volksbank", "raiffeisen", "postbank", "commerzbank", "deutschebank", "ing", "dkb", "comdirect", "n26", "ueberweisung", "dauerauftrag", "sparplan", "sparen")
