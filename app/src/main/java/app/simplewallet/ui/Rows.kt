@@ -153,6 +153,8 @@ fun sysTitle(title: String): String {
         "Cash taken from savings" -> tr("Cash taken from savings")
         "Cash spent" -> tr("Cash spent")
         "Cash received" -> tr("Cash received")
+        app.simplewallet.core.Ops.UNLOGGED_OUT -> tr("Unlogged spending")
+        app.simplewallet.core.Ops.UNLOGGED_IN -> tr("Unlogged money in")
         else -> after("Lent to ")?.let { tr("Lent to %1\$s", it) }
             ?: after("Saved from ")?.let { tr("Saved from %1\$s", if (it == "income") tr("income") else it) }
             ?: before(" paid back part")?.let { tr("%1\$s paid back part", it) }

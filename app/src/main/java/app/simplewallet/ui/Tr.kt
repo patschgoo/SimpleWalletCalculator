@@ -1475,5 +1475,27 @@ private val DE: Map<String, String> = hashMapOf(
     "Any income" to "Jedes Einkommen",
     "Where it arrives" to "Wo es ankommt",
     "Auto" to "Auto",
-    "+ %1\$s on payday" to "+ %1\$s am Zahltag"
+    "+ %1\$s on payday" to "+ %1\$s am Zahltag",
+    // Refunds on Received and "What was the difference?" on Correct balance (mockups 14 A, 13 A)
+    "Refund · lowers spending in %1\$s" to "Erstattung · senkt Ausgaben für %1\$s",
+    "Not income · tap to change" to "Kein Einkommen · zum Ändern tippen",
+    "No goal filling · only income does that" to "Füllt keine Ziele · das macht nur Einkommen",
+    "In the app" to "In der App",
+    "Your bank" to "Deine Bank",
+    "What was the %1\$s difference?" to "Was war der Unterschied von %1\$s?",
+    "Counts as money in for %1\$s" to "Zählt als Einnahme im %1\$s",
+    "Counts as spending in %1\$s" to "Zählt als Ausgabe im %1\$s",
+    "Counts against %1\$s · %2\$s over budget" to "Zählt im %1\$s · %2\$s über Budget",
+    "Counts against %1\$s · left to spend drops to %2\$s" to "Zählt im %1\$s · noch übrig sinkt auf %2\$s",
+    "Got money" to "Geld bekommen",
+    "Just correct it" to "Nur korrigieren",
+    "A fee or a mistake · not spending" to "Gebühr oder Fehler · keine Ausgabe",
+    "A mistake · not money in" to "Ein Fehler · keine Einnahme",
+    "%1\$s just corrected" to "%1\$s nur korrigiert",
+    "%1\$s spent · %2\$s" to "%1\$s ausgegeben · %2\$s",
+    "%1\$s money in · %2\$s" to "%1\$s Einnahme · %2\$s",
+    "%1\$s spent" to "%1\$s ausgegeben",
+    "%1\$s money in" to "%1\$s Einnahme",
+    "Unlogged spending" to "Nicht eingetragene Ausgabe",
+    "Unlogged money in" to "Nicht eingetragene Einnahme"
 )
