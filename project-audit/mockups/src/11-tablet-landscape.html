@@ -1,0 +1,111 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>11 Tablet landscape</title>
+<style>
+.page { width: max-content; }
+.tag { white-space: nowrap; }
+.col { flex: none; }
+.tab { width: 1024px; height: 700px; background: var(--bg); border-radius: 30px; border: 10px solid #15171A; position: relative; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+.tab .status { padding: 6px 24px 0; }
+.tab .caption { width: 1024px; }
+.eye { width: 44px; height: 44px; border-radius: 14px; background: #fff; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.tiles2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acct { width: 148px; flex: none; background: #fff; border-radius: 20px; padding: 12px 14px; }
+.acct .ic { width: 32px; height: 32px; border-radius: 10px; font-size: 14px; }
+.dh { font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 0 2px; }
+.rr { display: flex; align-items: center; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--line); }
+.rr:last-child { border-bottom: 0; }
+.rr .ci { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; flex: none; }
+.rr .n { font-size: 15px; font-weight: 500; flex: 1; }
+.rr .a { font-size: 15px; font-weight: 600; }
+.cu { width: 138px; flex: none; border-radius: 18px; padding: 12px; background: #fff; }
+.cu .w { font-size: 13px; font-weight: 600; } .cu .nm { font-size: 15px; font-weight: 600; margin-top: 14px; } .cu .am { font-size: 18px; font-weight: 700; }
+.cu.pink { background: #E91E63; color: #fff; } .cu.green { background: #16A34A; color: #fff; }
+.tnav { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; border-top: 1px solid var(--line); background: var(--bg); display: flex; align-items: center; justify-content: space-around; font-size: 12px; color: var(--muted); }
+.tnav .it { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.tnav .it i { width: 22px; height: 22px; border-radius: 6px; border: 2px solid currentColor; display: block; }
+.tnav .it.on { color: var(--acc); font-weight: 600; }
+.rail { position: absolute; left: 0; top: 26px; bottom: 0; width: 88px; border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 22px; padding-top: 14px; font-size: 12px; color: var(--muted); }
+.rail .it { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.rail .it i { width: 22px; height: 22px; border-radius: 6px; border: 2px solid currentColor; display: block; }
+.rail .it.on { color: var(--acc); font-weight: 600; }
+.rail .it.on i { background: var(--accSoft); }
+.rail .plus { width: 56px; height: 56px; border-radius: 18px; background: var(--acc); color: #fff; font-size: 30px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 8px rgba(52,71,212,.35); margin-bottom: 8px; }
+.sl { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; }
+</style></head><body><div class="page">
+<h1>11 · Use the width on tablets and in landscape</h1>
+<p class="lead">Today on a tablet or a phone turned sideways, Home is the phone layout stretched edge to edge: very wide cards, lots of empty space and the menu spread along the bottom. Proposal: two columns with a sensible maximum width and the menu as a rail on the left.</p>
+<div class="refs">Fixes <b>UX-13</b> (tablet part; the lock screen and + sheet in landscape are separate) · Files: AndroidManifest.xml:40, ui/HomeScreen.kt:131-134, ui/App.kt:337-360 (bottom nav), ui/BudgetScreen.kt:64-67, ui/MoneyScreen.kt:55-58, ui/SettingsScreen.kt:107-110</div>
+<div class="row" style="gap:36px">
+ <div class="col"><span class="tag today">Today</span>
+  <div class="tab"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div style="padding:4px 20px;display:flex;flex-direction:column;gap:14px">
+    <div class="flex between"><div><div class="s13 muted" style="font-weight:500">Total balance</div><div style="font-size:30px;font-weight:500">10.342,18 €</div></div><div class="eye">👁</div></div>
+    <div class="card" style="padding:20px">
+     <div class="flex between"><span class="s14 muted" style="font-weight:500">Left to spend in December</span><span class="ic" style="width:40px;height:40px">✎</span></div>
+     <div style="margin:2px 0 10px"><span class="big" style="font-size:44px">412,00 €</span> <span class="s15 muted">of 1.000,00 €</span></div>
+     <div class="bar"><span style="width:41%"></span></div>
+     <div class="tiles2" style="margin-top:12px"><div class="tile"><div class="b s16">≈ 34,33 €</div><div class="small muted">a day</div></div><div class="tile"><div class="b s16">12 days</div><div class="small muted">left in the month</div></div></div>
+    </div>
+    <div class="flex" style="gap:10px">
+     <div class="acct"><div class="ic">🏦</div><div class="s13 muted" style="margin-top:8px;font-weight:500">Girokonto</div><div class="b" style="font-size:18px">2.012,18 €</div></div>
+     <div class="acct"><div class="ic">🐷</div><div class="s13 muted" style="margin-top:8px;font-weight:500">Tagesgeld</div><div class="b" style="font-size:18px">8.200,00 €</div></div>
+     <div class="acct"><div class="ic">💶</div><div class="s13 muted" style="margin-top:8px;font-weight:500">Bargeld</div><div class="b" style="font-size:18px">130,00 €</div></div>
+    </div>
+    <div class="sec">Recent <a>See all</a></div>
+    <div class="card flat">
+     <div class="dh">Today</div>
+     <div class="rr"><div class="ci" style="background:rgba(234,88,12,.12)">☕</div><div class="n">Coffee</div><div class="a neg">−4,50 €</div></div>
+    </div>
+   </div>
+   <div class="cut" style="bottom:64px"></div>
+   <div class="tnav"><div class="it on"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus" style="width:56px;height:56px;border-radius:50%;background:var(--acc);color:#fff;font-size:30px;display:flex;align-items:center;justify-content:center;margin-top:-16px">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption" style="width:1024px"><b>Problem:</b> the hero card is 980 dp wide, the 412 € sits far left and the pencil far right. Account tiles keep their phone size and leave half the row empty. Only Recent's first row fits; Coming up and the rest are below the fold. The five menu items are spread along the whole bottom edge.</div></div>
+
+ <div class="col"><span class="tag opt rec">A · Two panes and a side rail</span>
+  <div class="tab"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="rail hl" style="border-radius:0 16px 16px 0"><div class="plus">+</div><div class="it on"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+   <div style="position:absolute;left:88px;right:0;top:26px;bottom:0;display:flex;justify-content:center">
+    <div class="hl" style="width:840px;display:flex;gap:20px;padding:6px 20px 0;outline-offset:-2px">
+     <div style="flex:1.15;display:flex;flex-direction:column;gap:14px;min-width:0">
+      <div class="flex between"><div><div class="s13 muted" style="font-weight:500">Total balance</div><div style="font-size:30px;font-weight:500">10.342,18 €</div></div><div class="eye">👁</div></div>
+      <div class="card" style="padding:20px">
+       <div class="flex between"><span class="s14 muted" style="font-weight:500">Left to spend in December</span><span class="ic" style="width:40px;height:40px">✎</span></div>
+       <div style="margin:2px 0 10px;white-space:nowrap"><span class="big" style="font-size:40px">412,00 €</span> <span class="s15 muted">of 1.000,00 €</span></div>
+       <div class="bar"><span style="width:41%"></span></div>
+       <div class="tiles2" style="margin-top:12px"><div class="tile"><div class="b s16">≈ 34,33 €</div><div class="small muted">a day</div></div><div class="tile"><div class="b s16">12 days</div><div class="small muted">left in the month</div></div></div>
+      </div>
+      <div class="flex" style="gap:10px">
+       <div class="acct" style="flex:1;width:auto"><div class="ic">🏦</div><div class="s13 muted" style="margin-top:8px;font-weight:500">Girokonto</div><div class="b" style="font-size:17px">2.012,18 €</div></div>
+       <div class="acct" style="flex:1;width:auto"><div class="ic">🐷</div><div class="s13 muted" style="margin-top:8px;font-weight:500">Tagesgeld</div><div class="b" style="font-size:17px">8.200,00 €</div></div>
+       <div class="acct" style="flex:1;width:auto"><div class="ic">💶</div><div class="s13 muted" style="margin-top:8px;font-weight:500">Bargeld</div><div class="b" style="font-size:17px">130,00 €</div></div>
+      </div>
+      <div class="sec">Recent <a>See all</a></div>
+      <div class="card flat">
+       <div class="dh">Today</div>
+       <div class="rr"><div class="ci" style="background:rgba(234,88,12,.12)">☕</div><div class="n">Coffee</div><div class="a neg">−4,50 €</div></div>
+       <div class="rr"><div class="ci" style="background:rgba(22,163,74,.12)">🛒</div><div class="n">Rewe</div><div class="a neg">−58,00 €</div></div>
+       <div class="rr"><div class="ci" style="background:rgba(19,122,56,.12)">💼</div><div class="n">Lohn</div><div class="a pos">+1.800,00 €</div></div>
+      </div>
+     </div>
+     <div style="flex:1;display:flex;flex-direction:column;gap:14px;min-width:0;padding-top:60px">
+      <div class="sec">Coming up <a>See all</a></div>
+      <div class="flex" style="gap:10px;align-items:stretch">
+       <div class="cu"><div class="w">In 3 days</div><div class="nm">Gift for Papa</div><div class="am neg">−49,99 €</div></div>
+       <div class="cu pink"><div class="w">In 5 days</div><div class="nm">Netflix</div><div class="am">−12,99 €</div></div>
+      </div>
+      <div class="acc s13 b">3 more on the Money tab</div>
+      <div class="sec">December in Budget <a>Open</a></div>
+      <div class="card" style="padding:16px">
+       <div class="sl"><span>Money in</span><span class="b pos">+1.800,00 €</span></div>
+       <div class="sl"><span>Everyday spending</span><span class="b">−588,00 €</span></div>
+       <div class="sl"><span>Recurring paid</span><span class="b">−862,99 €</span></div>
+       <div style="height:1px;background:var(--line);margin:6px 0"></div>
+       <div class="sl"><span class="b">Difference</span><span class="b pos">+349,01 €</span></div>
+      </div>
+      <div class="card flex" style="padding:14px 16px"><div class="ic">↻</div><div class="grow"><div class="s16" style="font-weight:500">Recurring payments</div><div class="s13"><b>312,40 €</b> <span class="muted">a month · 8 payments · 1 income</span></div></div><span class="chev">›</span></div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <div class="caption" style="width:1024px">From about 840 dp of width, Home becomes <b>two columns</b>: what you have on the left (balance, limit, accounts, recent), what's next on the right (Coming up, the month in Budget, recurring). Content is capped at <b>840 dp</b> and centred. The bottom menu becomes a <b>side rail</b> with + on top (Compose NavigationRail). Phones in portrait stay exactly as today.</div></div>
+</div></div></body></html>

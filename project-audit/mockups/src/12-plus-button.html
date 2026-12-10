@@ -1,0 +1,86 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>12 Plus button</title>
+<style>
+.page { width: max-content; }
+.tag { white-space: nowrap; }
+.col { flex: none; }
+.pr { display: flex; align-items: flex-start; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.pr:last-child { border-bottom: 0; }
+.pr .ic { width: 40px; height: 40px; }
+.paid { height: 40px; border-radius: 99px; background: var(--accSoft); color: var(--acc); font-weight: 600; font-size: 13px; padding: 0 14px; display: flex; align-items: center; }
+.dashed { border: 1.5px dashed var(--dash); border-radius: 14px; height: 48px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; font-weight: 600; }
+.tb { position: absolute; background: #15171A; color: #fff; border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 600; line-height: 1.35; }
+.tb::after { content: ""; position: absolute; bottom: -6px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #15171A; }
+.lbl { width: 64px; font-size: 13px; color: var(--muted); font-weight: 500; flex: none; }
+.chooser { position: absolute; left: 50%; transform: translateX(-50%); bottom: 84px; width: 250px; background: #fff; border-radius: 22px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.chooser .it { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 12px; border-radius: 16px; font-size: 15px; font-weight: 600; }
+.chooser .it .ic { width: 34px; height: 34px; border-radius: 50%; font-size: 15px; }
+.chooser .it.first { background: var(--accSoft); color: var(--acc); }
+</style></head><body><div class="page">
+<h1>12 · The big + always logs spending</h1>
+<p class="lead">Today the big + does different things depending on the tab: on Money it opens "Add planned or owed money", yet TalkBack still announces it as "Log spending". Proposal: + always logs spending, and each Money section keeps its own small "+ Add"; or + asks what you want, but only on the Money tab.</p>
+<div class="refs">Fixes <b>UX-1</b> · Files: ui/App.kt:326-335 (plusFollowsPage), App.kt:352 (label "Log spending"), core Model.kt:296 (default on), ui/MoneyScreen.kt:204, 240, 280, ui/Sheets.kt:139-153</div>
+<div class="row">
+ <div class="col"><span class="tag today">Today</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll"><h2 class="t">Money</h2></div>
+   <div class="scrim"></div>
+   <div class="sheet">
+    <div class="handle"></div>
+    <div class="flex between"><div class="b" style="font-size:18px">Add</div><div class="ic" style="width:48px;height:48px;background:#fff;border-radius:14px">✕</div></div>
+    <div class="seg"><span class="on">I'll pay</span><span>I'll get money</span></div>
+    <div class="field" style="color:var(--muted)">✎&nbsp;&nbsp;Coffee</div>
+    <div class="field">3,50 €</div>
+    <div class="flex"><span class="lbl">From</span><div class="flex" style="gap:6px;flex-wrap:wrap"><span class="pill on">Girokonto</span><span class="pill">Bargeld</span></div></div>
+    <div class="flex"><span class="lbl">When</span><div class="flex" style="gap:6px"><span class="pill on">No date</span><span class="pill">Pick a date</span></div></div>
+    <div class="btn" style="height:56px;border-radius:16px;font-size:16px">Add planned payment</div>
+   </div>
+   <div class="tb" style="left:70px;top:150px;width:220px">TalkBack said: "Log spending, button".<br>But this is the planned-payment form.</div>
+  </div>
+  <div class="caption"><b>Problem:</b> on the Money tab you tap + to log a 3,50 € coffee, type it in and save. It becomes a <b>planned payment</b> with no date. The budget doesn't move and nothing says why. (Setting "+ fits the page you're on" is on by default.)</div></div>
+
+ <div class="col"><span class="tag opt rec">A · + is always "Log spending"</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <h2 class="t">Money</h2>
+    <div class="sec">Goals <a>+ New goal</a></div>
+    <div class="card" style="padding:12px 16px"><div class="flex"><div class="ic round">🎯</div><div class="grow"><div class="s16" style="font-weight:500">New laptop</div><div class="s13 muted">450,00 € of 1.000,00 €</div></div></div></div>
+    <div class="sec">Planned one-time payments <a class="hl" style="border-radius:8px;padding:0 4px">+ Add</a></div>
+    <div class="card flat">
+     <div class="pr"><div class="ic">🎁</div><div class="grow"><div class="s16">Gift for Papa</div><div class="s13 muted">Planned for 23.12.</div><div class="flex" style="margin-top:4px"><span class="s16 neg b grow">−49,99 €</span><span class="muted">⊘</span><span class="paid">Paid</span></div></div></div>
+    </div>
+    <div class="sec">Money coming to you <a class="hl" style="border-radius:8px;padding:0 4px">+ Add</a></div>
+    <div class="card flat">
+     <div class="pr"><div class="ic round" style="background:var(--posSoft);color:var(--pos)">👤</div><div class="grow"><div class="s16">Anna owes you</div><div class="s13 muted">Lent 02.12. from Girokonto</div><div class="flex" style="margin-top:4px"><span class="s16 pos b grow">+50,00 €</span><span class="paid">Got it</span></div></div></div>
+    </div>
+   </div>
+   <div class="cut"></div>
+   <div class="tb hl" style="left:118px;bottom:96px">+ = Log spending</div>
+   <div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus hl" style="border-radius:50%">+</div><div class="it on"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">The big + opens the normal spending sheet on <b>every</b> tab, so its TalkBack label is always true. Planned and owed money get a small <b>+ Add</b> right in their own section header (the dashed box at the bottom can go). The setting "+ fits the page you're on" is removed.</div></div>
+
+ <div class="col"><span class="tag opt">B · + asks on the Money tab</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <h2 class="t">Money</h2>
+    <div class="sec">Planned one-time payments</div>
+    <div class="card flat">
+     <div class="pr"><div class="ic">🎁</div><div class="grow"><div class="s16">Gift for Papa</div><div class="s13 muted">Planned for 23.12.</div><div class="flex" style="margin-top:4px"><span class="s16 neg b grow">−49,99 €</span><span class="muted">⊘</span><span class="paid">Paid</span></div></div></div>
+    </div>
+    <div class="sec">Money coming to you</div>
+    <div class="card flat">
+     <div class="pr"><div class="ic round" style="background:var(--posSoft);color:var(--pos)">👤</div><div class="grow"><div class="s16">Anna owes you</div><div class="s13 muted">Lent 02.12. from Girokonto</div><div class="flex" style="margin-top:4px"><span class="s16 pos b grow">+50,00 €</span><span class="paid">Got it</span></div></div></div>
+    </div>
+    <div class="dashed">+ Add planned or owed money</div>
+   </div>
+   <div class="scrim" style="bottom:0"></div>
+   <div class="chooser hl">
+    <div class="it first"><span class="ic" style="background:#fff">−</span>Spending</div>
+    <div class="it"><span class="ic" style="background:var(--posSoft);color:var(--pos)">+</span>Money in</div>
+    <div class="it"><span class="ic">⇄</span>Move</div>
+    <div class="it"><span class="ic">🗓</span>Planned or owed</div>
+   </div>
+   <div class="nav" style="background:transparent;border:0"><div class="it" style="visibility:hidden"><i></i>Home</div><div class="it" style="visibility:hidden"><i></i>B</div><div class="plus" style="font-size:26px">✕</div><div class="it" style="visibility:hidden"><i></i>M</div><div class="it" style="visibility:hidden"><i></i>S</div></div>
+  </div>
+  <div class="caption">On the Money tab only, + opens a small menu. <b>Spending</b> is first and highlighted, so a quick tap-tap still logs the coffee. Other tabs open the spending sheet directly. Costs one extra tap every time on Money.</div></div>
+</div></div></body></html>

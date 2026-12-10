@@ -1,0 +1,122 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>02 Money tab structure</title>
+<style>
+.page { width: max-content; }
+.ar { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.ar:last-child { border-bottom: 0; }
+.ar .ic { width: 40px; height: 40px; }
+.ar .nm { font-size: 16px; font-weight: 500; }
+.ar .sb { font-size: 13px; color: var(--muted); }
+.ar .am { font-size: 16px; font-weight: 600; white-space: nowrap; }
+.ring { width: 56px; height: 56px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; background: radial-gradient(closest-side, #fff 76%, transparent 78%), conic-gradient(var(--c) var(--p), var(--track) 0); }
+.ring.sm { width: 40px; height: 40px; font-size: 11px; }
+.sbtn { height: 32px; border-radius: 10px; padding: 0 10px; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; background: var(--surface2); }
+.sbtn.f { background: var(--acc); color: #fff; }
+.capx { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: var(--accSoft); color: var(--acc); margin-left: 6px; }
+.lc { height: 46px; border-radius: 14px 14px 0 0; color: #fff; font-size: 13px; font-weight: 600; padding: 8px 14px; margin-bottom: -10px; }
+.dash { border: 1.5px dashed var(--dash); border-radius: 14px; height: 48px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--muted); }
+.trv { background: var(--surface); border-radius: 14px; padding: 13px 14px; display: flex; justify-content: space-between; font-size: 15px; }
+.cut.tall { height: 90px; }
+.cnt { position: absolute; left: 4px; width: 18px; height: 18px; border-radius: 50%; background: #15171A; color: #fff; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+</style></head><body><div class="page">
+<h1>2 · A shorter, clearer Money tab</h1>
+<p class="lead">The Money tab stacks up to 11 blocks on one long page, so your accounts sit below a big summary and "where is X?" is hard to answer. Proposal: split Money into a few clear parts so you only see one at a time.</p>
+<div class="refs">Fixes <b>PROD-12</b>, <b>UX-16</b> · Files: ui/MoneyScreen.kt:53-281, ui/GoalsUi.kt, ui/PayCards.kt, ui/BudgetMoney.kt:74-115</div>
+<div class="row">
+
+ <!-- TODAY top -->
+ <div class="col"><span class="tag today">Today · top of Money</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <h2 class="t">Money</h2>
+    <div class="card" style="padding:18px">
+     <div class="muted s14">Net worth today</div><div class="big">12.340,00 €</div>
+     <div class="muted s13" style="margin:2px 0 12px">Accounts, cash and stocks. Money owed to you counts when it arrives.</div>
+     <div class="flex"><div class="tile grow"><div class="muted small">Savings</div><div class="pos b s16">9.400,00 €</div></div><div class="tile grow"><div class="muted small">Stocks</div><div class="b s16">1.879,50 €</div></div></div>
+     <div class="tile flex between" style="margin-top:8px"><span class="s13 muted">After planned &amp; owed</span><span class="acc b s16">11.509,00 €</span></div>
+    </div>
+    <div class="trv"><span>✈ Travel mode · off</span><span class="acc b s14">Start trip ›</span></div>
+    <div class="sec">Accounts <a>Manage</a></div>
+    <div class="card flat">
+     <div class="ar"><div class="ic">🏦</div><div class="grow"><div class="nm">Girokonto</div><div class="sb">1.200,00 € saved · 940,50 € free</div></div><div class="am">2.140,50 €</div></div>
+     <div class="ar"><div class="ic">🐷</div><div class="grow"><div class="nm">Tagesgeld 🔒</div><div class="sb">Savings account</div></div><div class="am">8.200,00 €</div></div>
+     <div class="ar"><div class="ic">👛</div><div class="grow"><div class="nm">Bargeld</div><div class="sb">In your wallet</div></div><div class="am">120,00 €</div></div>
+     <div class="ar"><div class="ic">📈</div><div class="grow"><div class="nm">Trade Republic</div><div class="sb">Holds 3 stocks</div></div><div class="am">1.879,50 €</div></div>
+     <div class="ar acc b s15">+ Cash in another currency</div>
+    </div>
+    <div class="sec">Pay &amp; cards <a>Edit</a></div>
+    <div class="card"><div class="flex"><div class="ic">G</div><div class="ic">P</div><div class="ic">+</div></div></div>
+   </div>
+   <div class="cut tall"></div>
+   <div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it on"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">Net worth, Travel, Accounts, Pay &amp; cards… and this is only the first screen.</div></div>
+
+ <!-- TODAY scrolled -->
+ <div class="col"><span class="tag today">Today · scrolled down (2 more screens)</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="sec">Goals <a>+ New goal</a></div>
+    <div class="card flat">
+     <div class="ar" style="align-items:flex-start"><div class="ring" style="--c:#F9A8D4;--p:80%">80%</div><div class="grow"><div class="nm">Laptop</div><div class="s14" style="font-weight:500">800,00 € of 1.000,00 €</div><div class="muted small">Tagesgeld · + 50,00 € on payday</div><div class="flex" style="gap:6px;margin-top:6px"><span class="sbtn f">+ Put in</span><span class="sbtn">Spent</span></div></div></div>
+     <div class="ar" style="align-items:flex-start"><div class="ring" style="--c:#93C5FD;--p:34%">34%</div><div class="grow"><div class="nm">Emergency <span class="capx">Auto</span></div><div class="s14" style="font-weight:500">1.700,00 € of 5.000,00 €</div><div class="flex" style="gap:6px;margin-top:6px"><span class="sbtn f">+ Put in</span><span class="sbtn">Keep</span></div></div></div>
+    </div>
+    <div class="sec">Done goals (2) <a>Show</a></div>
+    <div class="sec">Money in <a style="color:var(--pos)">+1.800,00 € a month</a></div>
+    <div class="card flat"><div class="ar"><div class="ic">💼</div><div class="grow"><div class="nm">Lohn</div><div class="sb">Salary · Monthly · 30.12.</div></div><div class="am pos">+1.800,00 €</div></div><div class="ar acc b s14" style="justify-content:center">+ Add more money in</div></div>
+    <div class="card flex"><div class="ic" style="width:40px;height:40px">↻</div><div class="grow"><div class="b s16">Recurring</div><div class="s14"><b>312,40 €</b><span class="muted s13"> a month</span></div><div class="muted s13">Subscriptions, rent, paychecks</div></div><span class="chev">›</span></div>
+    <div class="sec">Planned one-time payments</div>
+    <div class="card flat"><div class="ar"><div class="ic">🎁</div><div class="grow"><div class="nm">Winter tyres</div><div class="sb">Planned for 12.12.</div></div><div class="am neg">−480,00 €</div></div></div>
+    <div class="sec">Money coming to you</div>
+    <div class="card flat"><div class="ar"><div class="ic round" style="background:var(--posSoft)">👤</div><div class="grow"><div class="nm">Anna owes you</div><div class="sb">Lent 02.12. from Girokonto</div></div><div class="am pos">+50,00 €</div></div></div>
+    <div class="dash">+ Add planned or owed money</div>
+   </div>
+   <div class="cut tall"></div>
+   <div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it on"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption"><b>Problem:</b> 11 blocks in a row: net worth, travel, accounts, pay &amp; cards, goals, done goals, money in, recurring, planned, money coming to you, add box. Paychecks show twice (Money in and Recurring). "Money in" also means something else on Budget.</div></div>
+
+ <!-- A -->
+ <div class="col"><span class="tag opt rec">A · Three parts on top</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <h2 class="t">Money</h2>
+    <div class="seg hl"><span class="on">Accounts</span><span>Goals</span><span>Coming up</span></div>
+    <div class="card" style="padding:16px 18px">
+     <div class="flex between"><div><div class="muted s14">Net worth today</div><div class="mid" style="font-size:30px">12.340,00 €</div></div><span class="pill" style="height:30px;font-size:12px">✈ Trip</span></div>
+     <div class="muted s13" style="margin-top:4px">After planned &amp; owed: <span class="acc b">11.509,00 €</span></div>
+    </div>
+    <div class="sec">Accounts <a>Manage</a></div>
+    <div class="card flat">
+     <div class="ar"><div class="ic">🏦</div><div class="grow"><div class="nm">Girokonto</div><div class="sb">1.200,00 € saved · 940,50 € free</div></div><div class="am">2.140,50 €</div></div>
+     <div class="ar"><div class="ic">🐷</div><div class="grow"><div class="nm">Tagesgeld 🔒</div><div class="sb">Savings account</div></div><div class="am">8.200,00 €</div></div>
+     <div class="ar"><div class="ic">👛</div><div class="grow"><div class="nm">Bargeld</div><div class="sb">In your wallet</div></div><div class="am">120,00 €</div></div>
+     <div class="ar"><div class="ic">📈</div><div class="grow"><div class="nm">Trade Republic</div><div class="sb">Holds 3 stocks</div></div><div class="am">1.879,50 €</div></div>
+     <div class="ar acc b s15">+ Cash in another currency</div>
+    </div>
+    <div class="card flex"><div class="ic" style="width:40px;height:40px">↻</div><div class="grow"><div class="b s16">Recurring</div><div class="s14"><b>312,40 €</b><span class="muted s13"> a month · 1 income</span></div></div><span class="chev">›</span></div>
+   </div>
+   <div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it on"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">A segmented switch like on Budget. <b>Accounts</b>: net worth and accounts, nothing else. <b>Goals</b>: your goals. <b>Coming up</b>: planned, expected, owed and recurring money in one date list (see mockup 1). Travel becomes a small chip. The app remembers the last part you opened.</div></div>
+
+ <!-- B -->
+ <div class="col"><span class="tag opt">B · Short overview</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <h2 class="t">Money</h2>
+    <div class="card" style="padding:18px">
+     <div class="muted s14">Net worth today</div><div class="big">12.340,00 €</div>
+     <div class="flex" style="margin-top:10px"><div class="tile grow"><div class="muted small">Savings</div><div class="pos b s16">9.400,00 €</div></div><div class="tile grow"><div class="muted small">Stocks</div><div class="b s16">1.879,50 €</div></div></div>
+    </div>
+    <div class="card flat hl">
+     <div class="ar"><div class="ic">🏦</div><div class="grow"><div class="nm">Accounts</div><div class="sb">4 accounts · 12.340,00 €</div></div><span class="chev">›</span></div>
+     <div class="ar"><div class="ring sm" style="--c:#F9A8D4;--p:45%">45%</div><div class="grow"><div class="nm">Goals</div><div class="sb">3 goals · 45 % of the way</div></div><span class="chev">›</span></div>
+     <div class="ar"><div class="ic">📅</div><div class="grow"><div class="nm">Coming up</div><div class="sb">6 things · next in 3 days</div></div><span class="chev">›</span></div>
+     <div class="ar"><div class="ic round" style="background:var(--posSoft)">👤</div><div class="grow"><div class="nm">Owed to you</div><div class="sb">2 people · +75,00 €</div></div><span class="chev">›</span></div>
+    </div>
+    <div class="trv"><span>✈ Travel mode · off</span><span class="acc b s14">Start trip ›</span></div>
+   </div>
+   <div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it on"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">Money becomes a short page: net worth plus <b>one row per area</b> with a short summary. Each row opens its own page with the full list (and its own add button). Nothing to scroll, but one more tap to see your accounts.</div></div>
+</div></div></body></html>

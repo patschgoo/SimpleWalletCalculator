@@ -1,0 +1,126 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>01 Coming up in one place</title>
+<style>
+.page { width: max-content; }
+.trow { display: flex; gap: 10px; margin: 0 -16px; padding: 0 16px; overflow: hidden; }
+.ct { flex: none; width: 138px; border-radius: 18px; padding: 12px; background: var(--surface); }
+.ct .w { font-size: 13px; font-weight: 600; margin-bottom: 18px; }
+.ct .n { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct .a { font-size: 18px; font-weight: 700; }
+.ct.pink { background: #E91E63; color: #fff; } .ct.green { background: #16A34A; color: #fff; }
+.rr { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.rr:last-child { border-bottom: 0; }
+.rr .ic { width: 34px; height: 34px; font-size: 15px; }
+.rr .nm { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rr .sb { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.rr .am { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.ty { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 99px; margin-left: 4px; vertical-align: 1px; }
+.ty.pl { background: var(--surface2); color: var(--muted); }
+.ty.re { background: rgba(233,30,99,.12); color: #BE185D; }
+.ty.ex { background: var(--posSoft); color: var(--pos); }
+.ty.ow { background: var(--accSoft); color: var(--acc); }
+.grp { font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 0 2px; display: flex; justify-content: space-between; }
+.menu { position: absolute; top: 72px; right: 16px; width: 214px; background: var(--surface); border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 6px 0; }
+.menu div { padding: 10px 14px; font-size: 14px; font-weight: 500; display: flex; justify-content: space-between; }
+.menu div span { font-size: 12px; color: var(--muted); font-weight: 400; }
+.miss { border: 2px dashed #E11D48; border-radius: 14px; padding: 8px 10px; font-size: 12.5px; color: #B4123A; font-weight: 600; background: rgba(225,29,72,.05); }
+</style></head><body><div class="page">
+<h1>1 · All "coming up" money in one place</h1>
+<p class="lead">Home shows the next few payments and money you expect, then sends you to the Money tab for the rest, but the Money tab doesn't list them (some can't be found anywhere). Proposal: one real "Coming up" list that has everything ahead, in date order.</p>
+<div class="refs">Fixes <b>UX-2</b>, helps <b>PROD-6</b>, <b>CONS-2</b> · Files: ui/HomeScreen.kt:394-501, ui/MoneyScreen.kt:156-281, ui/Sheets.kt:133-158, ui/EntrySheet.kt:916-966</div>
+<div class="row">
+
+ <!-- TODAY: Home -->
+ <div class="col"><span class="tag today">Today · Home</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="sec">Recent <a>See all</a></div>
+    <div class="card flat">
+     <div class="muted small b" style="padding-top:10px">Yesterday</div>
+     <div class="rr"><div class="ic round" style="background:rgba(22,163,74,.12)">🛒</div><div class="grow nm">Lidl</div><div class="am neg">−23,40 €</div></div>
+     <div class="rr"><div class="ic round" style="background:rgba(180,83,9,.12)">⛽</div><div class="grow nm">Aral</div><div class="am neg">−61,20 €</div></div>
+     <div class="rr"><div class="ic round" style="background:rgba(52,71,212,.12)">☕</div><div class="grow nm">Bäckerei</div><div class="am neg">−4,50 €</div></div>
+     <div class="muted s13" style="padding:10px 0;text-align:center">2 hidden · Show</div>
+    </div>
+    <div class="sec">Coming up <a>See all</a></div>
+    <div class="trow">
+     <div class="ct pink"><div class="w">Tomorrow</div><div class="n">Netflix</div><div class="a">−12,99 €</div></div>
+     <div class="ct"><div class="w">In 2 days</div><div class="n">Winter tyres</div><div class="a neg">−480,00 €</div></div>
+     <div class="ct"><div class="w">In 10 days</div><div class="n">Car insurance</div><div class="a neg">−312,00 €</div></div>
+    </div>
+    <div class="acc s13 b" style="padding-left:4px">3 more on the Money tab</div>
+    <div class="card flex"><div class="ic" style="width:40px;height:40px">↻</div><div class="grow"><div class="s16" style="font-weight:500">Recurring payments</div><div class="s14"><b>312,40 €</b><span class="muted s13"> a month</span></div><div class="muted s13">8 payments · 1 income</div></div><span class="chev">›</span></div>
+   </div>
+   <div class="nav"><div class="it on"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">Home shows the first 6 things ahead. <b>"See all"</b> and <b>"3 more on the Money tab"</b> both just switch to the Money tab.</div></div>
+
+ <!-- TODAY: Money -->
+ <div class="col"><span class="tag today">Today · Money tab, scrolled down</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="card flex"><div class="ic" style="width:40px;height:40px">↻</div><div class="grow"><div class="b s16">Recurring</div><div class="s14"><b>312,40 €</b><span class="muted s13"> a month</span></div><div class="muted s13">Subscriptions, rent, paychecks</div></div><span class="chev">›</span></div>
+    <div class="sec">Planned one-time payments</div>
+    <div class="card flat">
+     <div class="r"><div class="ic" style="width:40px;height:40px">🎁</div><div class="grow"><div class="s16">Winter tyres</div><div class="muted s13">Planned for 12.12.</div></div></div>
+     <div class="flex between" style="padding:0 0 10px"><span class="neg b s16">−480,00 €</span><span class="flex"><span class="muted">⊘</span><span class="pill on" style="height:32px">Paid</span></span></div>
+     <div class="r" style="border-top:1px solid var(--line)"><div class="ic" style="width:40px;height:40px">🎁</div><div class="grow"><div class="s16">Concert tickets</div><div class="muted s13">Planned · from Girokonto</div></div></div>
+     <div class="flex between" style="padding:0 0 10px"><span class="neg b s16">−89,00 €</span><span class="flex"><span class="muted">⊘</span><span class="pill on" style="height:32px">Paid</span></span></div>
+    </div>
+    <div class="sec">Money coming to you</div>
+    <div class="card flat">
+     <div class="r"><div class="ic round" style="width:40px;height:40px;background:var(--posSoft);color:var(--pos)">👤</div><div class="grow"><div class="s16">Anna owes you</div><div class="muted s13">Lent 02.12. from Girokonto</div></div><div class="pos b">+50,00 €</div></div>
+    </div>
+    <div class="miss">Not on this page: Netflix (only behind the Recurring card) and Car insurance (an entry dated 20.12. – it isn't listed anywhere except Home and the calendar).</div>
+   </div>
+   <div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it on"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption"><b>Problem:</b> there is no "Coming up" list here. Things are split over 3 places, and an entry moved to a later date can't be found. (The red dashed box is our note, not part of the app.) There are also 4 different ways to add a future payment.</div></div>
+
+ <!-- A -->
+ <div class="col"><span class="tag opt rec">A · One "Coming up" page</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll nonav" style="gap:10px">
+    <div class="flex between"><div class="flex"><div class="ic" style="background:#fff;width:40px;height:40px">‹</div><span style="font-size:22px;font-weight:600">Coming up</span></div><span class="pill on hl" style="height:36px">+ Add</span></div>
+    <div class="card" style="padding:12px 14px"><div class="flex between s14"><span class="muted">Next 30 days</span><span><span class="neg b">−1.654,99 €</span> · <span class="pos b">+2.270,00 €</span></span></div></div>
+    <div class="card flat hl" style="padding-bottom:4px">
+     <div class="grp"><span>This week</span></div>
+     <div class="rr"><div class="ic" style="background:#E91E63;color:#fff">N</div><div class="grow"><div class="nm">Netflix</div><div class="sb">Fri 11.12. <span class="ty re">Recurring</span></div></div><div class="am neg">−12,99 €</div></div>
+     <div class="rr"><div class="ic">🎁</div><div class="grow"><div class="nm">Winter tyres</div><div class="sb">Sat 12.12. <span class="ty pl">Planned</span></div></div><div class="am neg">−480,00 €</div></div>
+     <div class="grp"><span>Later this month</span></div>
+     <div class="rr"><div class="ic">🚗</div><div class="grow"><div class="nm">Car insurance</div><div class="sb">Sun 20.12. <span class="ty pl">Planned</span></div></div><div class="am neg">−312,00 €</div></div>
+     <div class="rr"><div class="ic round" style="background:var(--posSoft)">👤</div><div class="grow"><div class="nm">Anna</div><div class="sb">Tue 22.12. <span class="ty ow">Owed to you</span></div></div><div class="am pos">+50,00 €</div></div>
+     <div class="rr"><div class="ic" style="background:#16A34A;color:#fff">L</div><div class="grow"><div class="nm">Lohn</div><div class="sb">Wed 30.12. <span class="ty re">Recurring</span></div></div><div class="am pos">+1.800,00 €</div></div>
+     <div class="grp"><span>January</span></div>
+     <div class="rr"><div class="ic" style="background:#E91E63;color:#fff">M</div><div class="grow"><div class="nm">Miete</div><div class="sb">Fri 01.01. <span class="ty re">Recurring</span></div></div><div class="am neg">−850,00 €</div></div>
+     <div class="rr"><div class="ic round" style="background:var(--posSoft)">🧾</div><div class="grow"><div class="nm">Tax refund</div><div class="sb">Tue 05.01. <span class="ty ex">Expected</span></div></div><div class="am pos">+420,00 €</div></div>
+     <div class="grp"><span>No date</span></div>
+     <div class="rr"><div class="ic">🎟</div><div class="grow"><div class="nm">Concert tickets</div><div class="sb"><span class="ty pl" style="margin-left:0">Planned</span></div></div><div class="am neg">−89,00 €</div></div>
+    </div>
+   </div>
+   <div class="menu hl"><div>Planned payment <span>I'll pay</span></div><div>Expected money <span>I'll get</span></div><div>Recurring <span>every month…</span></div><div>Owed to you <span>I lent</span></div></div>
+  </div>
+  <div class="caption">"See all" on Home opens this page. <b>Everything ahead</b> in date order, grouped by week and month. A small label says what kind it is. One <b>+ Add</b> asks which kind, then opens the normal + sheet with a later date.</div></div>
+
+ <!-- B -->
+ <div class="col"><span class="tag opt">B · Coming up on the Money tab</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <h2 class="t">Money</h2>
+    <div class="stack hl" style="gap:10px">
+     <div class="sec" style="padding-top:0">Coming up <a>See all 9</a></div>
+     <div class="card flat">
+      <div class="rr"><div class="ic" style="background:#E91E63;color:#fff">N</div><div class="grow"><div class="nm">Netflix</div><div class="sb">Tomorrow · Recurring</div></div><div class="am neg">−12,99 €</div></div>
+      <div class="rr"><div class="ic">🎁</div><div class="grow"><div class="nm">Winter tyres</div><div class="sb">In 2 days · Planned</div></div><div class="am neg">−480,00 €</div></div>
+      <div class="rr"><div class="ic">🚗</div><div class="grow"><div class="nm">Car insurance</div><div class="sb">20.12. · Entry, later date</div></div><div class="am neg">−312,00 €</div></div>
+      <div class="rr"><div class="ic round" style="background:var(--posSoft)">👤</div><div class="grow"><div class="nm">Anna owes you</div><div class="sb">22.12. · Owed to you</div></div><div class="am pos">+50,00 €</div></div>
+      <div class="rr"><div class="ic" style="background:#16A34A;color:#fff">L</div><div class="grow"><div class="nm">Lohn</div><div class="sb">30.12. · Recurring</div></div><div class="am pos">+1.800,00 €</div></div>
+     </div>
+    </div>
+    <div class="card fade"><div class="muted s14">Net worth today</div><div class="big">12.340,00 €</div></div>
+    <div class="card fade" style="height:120px"><div class="sec" style="padding:0">Accounts</div></div>
+   </div>
+   <div class="cut"></div>
+   <div class="nav"><div class="it"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it on"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">Smaller change: the Money tab gets a <b>Coming up</b> section at the top with the next 5, including entries with a later date. "See all 9" opens the full list. The separate Planned and "Money coming to you" sections go away. Downside: the Money tab gets even longer before you see your accounts.</div></div>
+</div></div></body></html>

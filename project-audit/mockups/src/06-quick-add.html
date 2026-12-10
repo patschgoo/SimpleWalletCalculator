@@ -1,0 +1,123 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>06 Quick add</title>
+<style>
+.page { width: max-content; }
+.tag { white-space: nowrap; }
+.col { flex: none; }
+/* Android home screen (launcher), not the app */
+.home { position: absolute; inset: 0; background: linear-gradient(165deg, #2B3A67 0%, #5E5AA8 45%, #C98BB0 80%, #F0B79A 100%); color: #fff; }
+.home .status { color: #fff; }
+.clock { text-align: center; margin-top: 30px; }
+.clock .h { font-size: 64px; font-weight: 400; letter-spacing: -1px; line-height: 1; }
+.clock .d { font-size: 14px; font-weight: 500; opacity: .9; margin-top: 6px; }
+.grid { position: absolute; left: 14px; right: 14px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 18px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; text-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.app i { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 24px; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+.app.swapp i { background: var(--acc); color: #fff; font-weight: 700; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 74px; display: grid; grid-template-columns: repeat(4, 1fr); }
+.search { position: absolute; left: 18px; right: 18px; bottom: 18px; height: 46px; border-radius: 99px; background: rgba(255,255,255,.85); color: #61656D; display: flex; align-items: center; padding: 0 18px; font-size: 14px; }
+.finger { position: absolute; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.55); border: 2px solid #fff; }
+/* Glance widget 4x1 */
+.widget { position: absolute; left: 14px; right: 14px; top: 170px; height: 84px; border-radius: 28px; background: #F6F6F3; color: var(--text); display: flex; align-items: center; padding: 0 12px 0 18px; gap: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.18); text-shadow: none; }
+.widget .plusw { width: 56px; height: 56px; border-radius: 50%; background: var(--acc); color: #fff; font-size: 30px; display: flex; align-items: center; justify-content: center; flex: none; }
+/* Launcher shortcut popup */
+.pop { position: absolute; left: 18px; width: 230px; border-radius: 22px; background: #F6F6F3; color: var(--text); box-shadow: 0 8px 24px rgba(0,0,0,.3); padding: 6px 0; text-shadow: none; }
+.pop .it { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; font-size: 15px; font-weight: 500; }
+.pop .it .ic { width: 32px; height: 32px; border-radius: 50%; background: var(--accSoft); color: var(--acc); font-size: 15px; }
+.pop .sep { height: 1px; background: var(--line); margin: 4px 0; }
+/* Quick Settings shade */
+.qs { position: absolute; inset: 0; background: #1E1F24; color: #E8E8EC; padding: 34px 16px 0; }
+.qs .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.qs .t2 { height: 68px; border-radius: 22px; background: #33353C; display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 13px; font-weight: 600; }
+.qs .t2.on { background: #C9D0FF; color: #1B2470; }
+.qs .t2 .ic { width: 30px; height: 30px; background: transparent; font-size: 18px; }
+.qs .t2 .sub { font-size: 11px; font-weight: 500; opacity: .75; }
+</style></head><body><div class="page">
+<h1>6 · Log spending without opening the app first</h1>
+<p class="lead">Today the only way in is: find the app icon, open it, unlock, then tap +. Proposal: put "Left to spend" and a + button right on the home screen, or at least offer shortcuts on the app icon and in the pull-down menu.</p>
+<div class="refs">Fixes <b>PROD-5</b> · Files: app/src/main/AndroidManifest.xml:39-48 (only the launcher activity), res/xml/ (no widget, no shortcuts.xml), new: Glance widget, TileService</div>
+<div class="row">
+ <div class="col"><span class="tag today">Today</span>
+  <div class="phone"><div class="home">
+   <div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="clock"><div class="h">9:41</div><div class="d">Saturday, 20 December</div></div>
+   <div class="grid" style="top:430px">
+    <div class="app"><i style="background:#fff">📷</i>Camera</div>
+    <div class="app"><i style="background:#fff">🗺️</i>Maps</div>
+    <div class="app swapp"><i>€</i>SimpleWallet</div>
+    <div class="app"><i style="background:#fff">📝</i>Notes</div>
+   </div>
+   <div class="dock">
+    <div class="app"><i style="background:#fff">📞</i></div><div class="app"><i style="background:#fff">💬</i></div><div class="app"><i style="background:#fff">🌐</i></div><div class="app"><i style="background:#fff">✉️</i></div>
+   </div>
+   <div class="search">Search</div>
+  </div></div>
+  <div class="caption"><b>Problem:</b> nothing of the app shows on the home screen. Long-pressing the icon only offers "App info". To log a 4,50 € coffee: open the app → unlock → tap + → type. Easy to skip at the till, so entries go missing.</div></div>
+
+ <div class="col"><span class="tag opt rec">A · Home screen widget</span>
+  <div class="phone"><div class="home">
+   <div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="clock"><div class="h">9:41</div><div class="d">Saturday, 20 December</div></div>
+   <div class="widget hl">
+    <div class="grow">
+     <div class="s13 muted" style="font-weight:500">Left to spend in December</div>
+     <div class="flex" style="gap:8px;align-items:baseline"><span class="mid">412 €</span><span class="s13 muted">· 12 days</span></div>
+     <div class="bar" style="height:6px;margin-top:6px"><span style="width:41%"></span></div>
+    </div>
+    <div class="plusw">+</div>
+   </div>
+   <div class="grid" style="top:430px">
+    <div class="app"><i style="background:#fff">📷</i>Camera</div>
+    <div class="app"><i style="background:#fff">🗺️</i>Maps</div>
+    <div class="app swapp"><i>€</i>SimpleWallet</div>
+    <div class="app"><i style="background:#fff">📝</i>Notes</div>
+   </div>
+   <div class="dock">
+    <div class="app"><i style="background:#fff">📞</i></div><div class="app"><i style="background:#fff">💬</i></div><div class="app"><i style="background:#fff">🌐</i></div><div class="app"><i style="background:#fff">✉️</i></div>
+   </div>
+   <div class="search">Search</div>
+  </div></div>
+  <div class="caption">A wide widget (4×1) shows <b>what's left this month</b> and the days left. The round <b>+</b> opens the normal + sheet straight away (still behind App lock). Tapping the number opens Budget. With "Hide amounts" on it shows <b>•••• €</b>.</div></div>
+
+ <div class="col"><span class="tag opt">B · Icon shortcuts</span>
+  <div class="phone"><div class="home">
+   <div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="clock"><div class="h">9:41</div><div class="d">Saturday, 20 December</div></div>
+   <div style="position:absolute;inset:0;background:rgba(0,0,0,.25)"></div>
+   <div class="pop hl" style="top:186px;left:110px">
+    <div class="it"><span class="ic">−</span>Log spending</div>
+    <div class="it"><span class="ic">€</span>Log cash</div>
+    <div class="it"><span class="ic">+</span>Received money</div>
+    <div class="sep"></div>
+    <div class="it muted" style="font-size:14px"><span class="ic" style="background:var(--surface2);color:var(--muted)">i</span>App info</div>
+   </div>
+   <div class="grid" style="top:430px">
+    <div class="app fade"><i style="background:#fff">📷</i>Camera</div>
+    <div class="app fade"><i style="background:#fff">🗺️</i>Maps</div>
+    <div class="app swapp"><i>€</i>SimpleWallet</div>
+    <div class="app fade"><i style="background:#fff">📝</i>Notes</div>
+   </div>
+   <div class="dock fade">
+    <div class="app"><i style="background:#fff">📞</i></div><div class="app"><i style="background:#fff">💬</i></div><div class="app"><i style="background:#fff">🌐</i></div><div class="app"><i style="background:#fff">✉️</i></div>
+   </div>
+   <div class="search fade">Search</div>
+  </div></div>
+  <div class="caption"><b>Long-press the app icon</b> and three shortcuts appear. Each opens the + sheet already set up: Spent from Girokonto, Spent from Bargeld, or Received. They can also be dragged out as their own icons.</div></div>
+
+ <div class="col"><span class="tag opt">B · plus a Quick Settings tile</span>
+  <div class="phone"><div class="qs">
+   <div class="flex between s13"><span style="font-size:28px;font-weight:400">9:41</span><span>Sat, 20 Dec</span></div>
+   <div class="tiles">
+    <div class="t2 on"><span class="ic">📶</span><div>Internet<div class="sub">Home WiFi</div></div></div>
+    <div class="t2"><span class="ic">ᛒ</span><div>Bluetooth<div class="sub">Off</div></div></div>
+    <div class="t2"><span class="ic">🔦</span><div>Flashlight</div></div>
+    <div class="t2"><span class="ic">🌙</span><div>Do Not Disturb</div></div>
+    <div class="t2 on hl"><span class="ic">€</span><div>Log spending<div class="sub">412 € left</div></div></div>
+    <div class="t2"><span class="ic">⟳</span><div>Auto-rotate</div></div>
+   </div>
+   <div style="margin:22px auto 0;width:36px;height:4px;border-radius:4px;background:#55575E"></div>
+   <div style="margin-top:22px;background:#2A2C32;border-radius:22px;padding:14px 16px;font-size:13px">
+    <div class="b">Messages</div><div style="opacity:.7">Anna: Pizza tonight?</div>
+   </div>
+  </div></div>
+  <div class="caption">Swipe down from the top: a <b>Log spending</b> tile opens the + sheet from anywhere, even inside another app. The user adds it once with the pencil in Quick Settings.</div></div>
+</div></div></body></html>
