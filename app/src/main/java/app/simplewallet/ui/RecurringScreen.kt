@@ -61,7 +61,8 @@ fun RecurringScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PageHeader(tr("Recurring")) { ui.page = null }
+        // Its own "+ Add" (the big + always logs spending).
+        PageHeader(tr("Recurring"), trailing = { Pill(tr("+ Add"), true) { ui.recurringForm = RecurringForm.new(vm.data.settings.defaultAccountId, vm.today) } }) { ui.page = null }
         RecurringBody(vm, ui, fmt)
     }
 }

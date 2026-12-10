@@ -60,7 +60,7 @@ import app.simplewallet.core.TxKind
 import java.time.YearMonth
 
 enum class Tab { HOME, BUDGET, MONEY, SETTINGS }
-enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC, ENTRIES, HELP, LEARNED }
+enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC, ENTRIES, HELP, LEARNED, COMING }
 
 /** What the entry sheet is doing. */
 sealed class Entry {
@@ -280,6 +280,7 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.ENTRIES -> EntriesScreen(vm, ui, fmt)
                             Page.HELP -> HelpScreen(vm, ui)
                             Page.LEARNED -> LearnedScreen(vm, ui)
+                            Page.COMING -> ComingUpScreen(vm, ui, fmt)
                             null -> when (ui.tab) {
                                 Tab.HOME -> HomeScreen(vm, ui, fmt)
                                 Tab.BUDGET -> BudgetScreen(vm, ui, fmt)
@@ -322,16 +323,9 @@ fun WalletApp(vm: WalletViewModel) {
     }
 }
 
-/** What + adds: something that fits the page you're on (if that's switched on), otherwise a new entry. */
-private fun plus(ui: Ui, vm: WalletViewModel) {
-    val s = vm.data.settings
-    val acct = s.defaultAccountId
-    when {
-        s.plusFollowsPage && ui.page == Page.RECURRING ->
-            ui.recurringForm = RecurringForm.new(acct, vm.today)
-        s.plusFollowsPage && ui.page == null && ui.tab == Tab.MONEY -> ui.itemForm = ItemForm.new(acct)
-        else -> ui.entry = Entry.New(fromPlus = true)
-    }
+/** + always logs spending, on every tab and page (pages add their own things with their own "+ Add"). */
+private fun plus(ui: Ui) {
+    ui.entry = Entry.New(fromPlus = true)
 }
 
 @Composable
@@ -348,7 +342,7 @@ private fun BottomNav(ui: Ui, vm: WalletViewModel) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier.offset(y = (-8).dp).size(56.dp).shadow(6.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = p.acc, spotColor = p.acc)
-                        .clip(androidx.compose.foundation.shape.CircleShape).background(p.acc).tap { plus(ui, vm) }
+                        .clip(androidx.compose.foundation.shape.CircleShape).background(p.acc).tap { plus(ui) }
                         .semanticsLabel(tr("Log spending")),
                     contentAlignment = Alignment.Center
                 ) { LineIcon("plus", p.accInk, 26.dp) }

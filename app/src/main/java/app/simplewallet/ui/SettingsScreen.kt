@@ -458,11 +458,8 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             ScreensSettings(s.views) { v -> set { it.copy(views = v) } }
         }
 
-        FoldSection("add" in openSecs, { flip("add") }, "plus", tr("Adding entries"), listOf(
-            if (s.plusFollowsPage) tr("Fits the page") else tr("Always spending"),
-            if (s.recognise) tr("recognition on") else tr("recognition off")).joinToString(" · ")) {
-                ToggleRow(tr("+ fits the page you're on"), if (s.plusFollowsPage) tr("On: on Recurring + adds a recurring payment or income, on Money a planned payment or money owed. Everywhere else: spending.") else tr("Off: + always adds spending."), s.plusFollowsPage, { set { it.copy(plusFollowsPage = !it.plusFollowsPage) } })
-                Divider()
+        // + always logs spending now; the old "+ fits the page you're on" switch is gone (its field stays in the file).
+        FoldSection("add" in openSecs, { flip("add") }, "plus", tr("Adding entries"), if (s.recognise) tr("Recognition on") else tr("Recognition off")) {
                 ToggleRow(tr("+ opens on the type you used last"), if (s.plusRemembers) tr("On: starts on Received if you last added income, Spent if you last spent.") else tr("Off: always starts on Spent."), s.plusRemembers, { set { it.copy(plusRemembers = !it.plusRemembers) } })
                 Divider()
                 ToggleRow(tr("Recognise category from text"), tr("Type “Lidl”, “tanken” or “Amazon” and the category is picked for you. German and English. It learns when you change it."), s.recognise, { set { it.copy(recognise = !it.recognise) } })
@@ -671,7 +668,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 private val SETTINGS_ICONS get() = mapOf(
     tr("Show money owed to you") to "user", tr("Favourite currencies on +") to "cash", tr("Go online for rates and prices") to "repeat", tr("Update rates now") to "down", tr("Exchange rates") to "repeat", tr("Also for recurring payments") to "repeat", tr("Show account in Recent") to "eye",
     tr("Monthly budget") to "nav_budget", tr("Count recurring payments in my limit") to "repeat", tr("Monthly savings goal") to "piggy", tr("Categories") to "grid", tr("Accounts") to "bank",
-    tr("Recurring") to "repeat", tr("Hide amounts") to "eyeOff", tr("+ fits the page you're on") to "plus",
+    tr("Recurring") to "repeat", tr("Hide amounts") to "eyeOff",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",
     tr("Recognise category from text") to "sparkle", tr("Learned words") to "book", tr("Coloured account icons") to "card", tr("Coloured category icons") to "grid", tr("Show hidden items") to "eye",
     tr("Include history in backups") to "eye", tr("Back up") to "down", tr("Save backup elsewhere") to "move", tr("Send a backup") to "share", tr("Restore a backup") to "up"

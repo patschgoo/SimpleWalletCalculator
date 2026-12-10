@@ -1497,5 +1497,19 @@ private val DE: Map<String, String> = hashMapOf(
     "%1\$s spent" to "%1\$s ausgegeben",
     "%1\$s money in" to "%1\$s Einnahme",
     "Unlogged spending" to "Nicht eingetragene Ausgabe",
-    "Unlogged money in" to "Nicht eingetragene Einnahme"
+    "Unlogged money in" to "Nicht eingetragene Einnahme",
+    // ---- Coming up page, Money tab parts, + always logs spending (wave1-B) ----
+    "Expected money" to "Erwartetes Geld",
+    "I'll get" to "Ich bekomme",
+    "every month…" to "jeden Monat…",
+    "Owed to you" to "Schuldet dir",
+    "I lent" to "Ich habe verliehen",
+    "This week" to "Diese Woche",
+    "Later this month" to "Später im Monat",
+    "Overdue" to "Überfällig",
+    "See all %1\$s" to "Alle %1\$s ansehen",
+    "Nothing coming up. Use + Add for a planned payment, money you expect or a recurring payment." to "Nichts steht an. Mit „+ Hinzufügen“ trägst du eine geplante Zahlung, erwartetes Geld oder eine wiederkehrende Zahlung ein.",
+    "Recognition on" to "Erkennung an",
+    "Recognition off" to "Erkennung aus",
+    "Money tab shows" to "Geld-Tab zeigt"
 )

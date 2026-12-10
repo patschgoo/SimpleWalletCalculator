@@ -292,7 +292,7 @@ data class Settings(
     val lastSaveTo: String? = null,
     /** + opens on the type you used last (Spent, Received, Move, Lent) instead of always Spent. */
     val plusRemembers: Boolean = false,
-    /** + adds what fits the page: a recurring payment on Recurring, a planned payment or money owed on Money. */
+    /** No longer used: + always logs spending. Kept so older files still read and write the same. */
     val plusFollowsPage: Boolean = true,
     /** Recurring payments and income are listed in the Budget tab instead of on their own page. */
     val recurringInBudget: Boolean = false,
