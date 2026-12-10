@@ -126,7 +126,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val over = st.over
         val frac = if (st.limitCents > 0) (st.leftCents.toFloat() / st.limitCents).coerceIn(0f, 1f) else 0f
         val drain by animateFloatAsState(frac, tween(600), label = "drain")
-        val limitLabel = if (d.settings.travelMode) tr("Travel mode") else if (d.settings.limitMode == LimitMode.KEEP) tr("Keeping") else tr("Limit")
+        val limitLabel = if (d.settings.travelMode) tr("Travel mode") else if (d.settings.limitMode == LimitMode.KEEP) tr("Keep at least") else tr("Limit")
         val limitValue = if (d.settings.travelMode) tr("All money") else if (d.settings.limitMode == LimitMode.KEEP) fmt.plain(d.settings.keepCents) else fmt.plain(st.limitCents)
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (over) p.overSoft else p.surface)

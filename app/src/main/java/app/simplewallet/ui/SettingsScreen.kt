@@ -658,7 +658,6 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(6.dp)
             EvenText(tr("Hide single accounts from Home in each account. They still count in the total."), color = p.muted, fontSize = 12.sp)
             ToggleRow(tr("Show money owed to you"), tr("Off: hidden on Home and Money. Still one tap away, and counted when it arrives."), s.showOwed, { set { it.copy(showOwed = !it.showOwed) }; ui.owedPeek = false })
-            ToggleRow(tr("Show money in goals"), tr("A small line under the total: money put into goals isn't in it."), s.homeGoals, { set { it.copy(homeGoals = !it.homeGoals) } })
             Divider()
             Gap(12.dp)
             TitleInfo(tr("Coming up on Home")) { look = "coming" }

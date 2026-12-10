@@ -304,9 +304,9 @@ fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
         a.kind == AccountKind.CARD -> tr("Credit card · paid from %1\$s", l.account(a.payFromId)?.name ?: "–") + if (a.payDay > 0) tr(" on the %1\$s", dayOrd(a.payDay)) else ""
         a.kind == AccountKind.DEPOT -> tr("%1\$s cash · %2\$s in stocks%3\$s", fmt.big(l.cashBalance(id)), fmt.big(l.stocksValue(a)), lock)
         a.kind == AccountKind.CASH -> tr("In your wallet")
-        a.savings == SavingsMode.WHOLE -> tr("Savings account%1\$s", lock)
-        a.savings == SavingsMode.PART && l.savingsOf(id) > 0 -> tr("%1\$s saved · %2\$s free%3\$s", fmt.big(l.savingsOf(id)), fmt.big(l.free(id)), lock)
-        else -> tr("Everyday account%1\$s", lock)
+        a.savings == SavingsMode.WHOLE -> tr("Savings account")
+        a.savings == SavingsMode.PART && l.savingsOf(id) > 0 -> tr("%1\$s set aside · %2\$s free", fmt.big(l.savingsOf(id)), fmt.big(l.free(id)))
+        else -> tr("Everyday account")
     }
 }
 

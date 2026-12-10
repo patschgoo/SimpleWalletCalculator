@@ -101,12 +101,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         EvenText(tr("Total balance"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         fmt.big(l.total).let { t -> FitLine(t, num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text)) }
                         if (fmt.showing) Text("= " + fmt.main(l.total), color = p.muted, fontSize = 13.sp, maxLines = 1)
-                        // Money put into goals isn't in the total: a small line says how much.
-                        val inGoals = d.goals.filter { !it.done }.sumOf { app.simplewallet.core.Goals.held(l, it) - if (app.simplewallet.core.Goals.isBuy(it)) it.potCents else 0L }
-                        if (inGoals > 0 && s.homeGoals) Row(Modifier.semanticsLabel(tr("+ %1\$s in goals", fmt.small(inGoals))), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            LineIcon("target", p.cat(0xFFDB2777), 11.dp)
-                            Text(fmt.small(inGoals), color = p.cat(0xFFDB2777), fontSize = 11.sp, maxLines = 1)
-                        }
+                        // Goal money is set aside inside its accounts, so it is already in the total (no extra line).
                     } else {
                         Text(monthName(YearMonth.from(today)), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -278,11 +273,11 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         Gap(12.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (w.canPutAside > 0 && acct != null) {
-                // Equal buttons; the amount sits small under "Put aside".
+                // Equal buttons; the amount sits small under "Set aside".
                 Column(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(p.posSoft).tap {
-                    vm.update(tr("%1\$s put aside in %2\$s", fmt.plain(w.canPutAside), acct.name)) { d -> Ops.applyWrapUp(d, w, vm.today) }
+                    vm.update(tr("%1\$s set aside in %2\$s", fmt.plain(w.canPutAside), acct.name)) { d -> Ops.applyWrapUp(d, w, vm.today) }
                 }.padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(tr("Put aside"), color = p.pos, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(tr("Set aside"), color = p.pos, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Text(fmt.plain(w.canPutAside), color = p.pos, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
@@ -383,7 +378,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         val note = when {
             trip || travel -> paceText.takeIf { trip && over }
-            vm.data.settings.limitMode == LimitMode.KEEP -> tr("Only unlocked accounts count") + (if (vm.data.settings.keepCents > 0) tr(" · keeping %1\$s", fmt.plain(vm.data.settings.keepCents)) else "")
+            vm.data.settings.limitMode == LimitMode.KEEP -> tr("Only free money counts") + (if (vm.data.settings.keepCents > 0) tr(" · keep at least %1\$s", fmt.plain(vm.data.settings.keepCents)) else "")
             !over && pace.ahead -> tr("Faster than planned")
             else -> null
         }

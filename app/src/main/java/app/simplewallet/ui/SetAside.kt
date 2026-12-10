@@ -1,0 +1,125 @@
+package app.simplewallet.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.simplewallet.WalletViewModel
+import app.simplewallet.core.Account
+import app.simplewallet.core.AccountKind
+import app.simplewallet.core.Goals
+import app.simplewallet.core.Saving
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Account sheet, "Free vs. set aside" (mockup 03 A): the one switch Everyday | Savings, what is free to spend and
+ * what is set aside, the goals inside this account (named parts of what is set aside), "+ Name a part (new goal)"
+ * and Set aside / Release. Shown for bank accounts; a depot shows only its goals.
+ */
+@Composable
+fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
+    val p = P
+    val d = vm.data
+    val l = vm.ledger
+    val code = l.curOf(a)
+    fun own(x: Long): String = code?.let { fmt.inCur(x, it) } ?: fmt.big(x)
+    val savings = Saving.isSavings(a)
+    var newGoal by remember(a.id) { mutableStateOf(false) }
+    var putInto by remember(a.id) { mutableStateOf<String?>(null) }
+
+    if (a.kind == AccountKind.BANK) {
+        Segmented(listOf(false to trAs("acct.everyday", "Everyday"), true to trAs("acct.savings", "Savings")), savings, { s ->
+            vm.update(if (s) tr("%1\$s is a savings account: all of it is set aside", a.name) else tr("%1\$s is an everyday account", a.name)) { Saving.setSavings(it, a.id, s) }
+        })
+        EvenText(
+            if (savings) tr("All of it is set aside: in your total, not for spending (travel mode still uses it).")
+            else tr("Free money counts for spending. Set-aside money stays yours and in your total, just not to spend."),
+            color = p.muted, fontSize = 12.sp, lineHeight = 16.sp
+        )
+    }
+    // Goals inside this account: buy and Every month goals with money here, and savings account goals on it.
+    val goals = d.goals.filter { g -> !g.done && (((Goals.heldBy(d, g)[a.id] ?: 0L) > 0L) || (Goals.isAccount(g) && g.accountId == a.id)) }
+    val canGoal = a.kind != AccountKind.CASH && a.kind != AccountKind.CARD && (code == null)
+    val parts = a.kind == AccountKind.BANK
+    if (!parts && goals.isEmpty()) return
+    Card {
+        if (parts) {
+            val nb = l.nativeBalance(a.id)
+            val aside = if (savings) max(0L, nb) else max(0L, min(l.nativeSavedPart(a.id), nb)) + l.nativeGoalIn(a.id)
+            val free = nb - aside
+            Row {
+                Column(Modifier.weight(1f)) {
+                    EvenText(tr("Free to spend"), color = p.muted, fontSize = 13.sp)
+                    Text(own(free), style = num(20.sp, color = if (free < 0) p.warn else p.text))
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    EvenText(tr("Set aside"), color = p.muted, fontSize = 13.sp)
+                    Text(own(aside), style = num(20.sp, color = p.pos))
+                }
+            }
+            Gap(10.dp)
+            ProgressBar(if (nb > 0) aside.toFloat() / nb else 0f, p.pos, p.surface2, height = 12.dp)
+            if (free < 0) { Gap(6.dp); EvenText(tr("%1\$s more was spent than is free here: it came out of what you set aside.", own(-free)), color = p.warn, fontSize = 12.sp, lineHeight = 16.sp) }
+        }
+        goals.forEachIndexed { i, g ->
+            if (parts || i > 0) Divider()
+            val cur = Goals.currencyOf(l, g)
+            val here = if (Goals.isAccount(g)) Goals.shown(l, g) else Goals.heldBy(d, g)[a.id] ?: 0L
+            val frac = if (g.targetCents > 0) (Goals.progress(l, g).toFloat() / g.targetCents).coerceIn(0f, 1f) else 0f
+            val col = p.cat(g.color)
+            Row(Modifier.fillMaxWidth().tap { putInto = g.id }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    val track = p.surface2
+                    Canvas(Modifier.size(40.dp)) {
+                        val w = 4.dp.toPx()
+                        val arc = Size(size.width - w, size.height - w)
+                        drawArc(track, 0f, 360f, false, Offset(w / 2, w / 2), arc, style = Stroke(w))
+                        if (frac > 0) drawArc(col, -90f, 360f * frac, false, Offset(w / 2, w / 2), arc, style = Stroke(w, cap = StrokeCap.Round))
+                    }
+                    Text(pct(Math.round(frac * 100)), style = num(10.sp, FontWeight.SemiBold, p.text))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(goalName(g), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tr("of %1\$s", fmt.inCur(g.targetCents, cur)), color = p.muted, fontSize = 13.sp, maxLines = 1)
+                }
+                Text(fmt.inCur(here, cur), style = num(16.sp, FontWeight.SemiBold, p.text))
+            }
+        }
+        if (canGoal) {
+            if (parts || goals.isNotEmpty()) Divider()
+            Box(Modifier.fillMaxWidth().tap { newGoal = true }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                EvenText(tr("+ Name a part (new goal)"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (parts && !savings) {
+            Gap(4.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton(tr("Set aside"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { ui.entry = Entry.Aside(a.id, false) }
+                SoftButton(tr("Release"), Modifier.weight(1f)) { ui.entry = Entry.Aside(a.id, true) }
+            }
+        }
+    }
+    if (newGoal) NewGoalDialog(vm, onCreated = { id -> putInto = id }) { newGoal = false }
+    putInto?.let { id -> d.goals.firstOrNull { it.id == id }?.let { g -> GoalSetAsideDialog(vm, fmt, g, a.id) { putInto = null } } }
+}

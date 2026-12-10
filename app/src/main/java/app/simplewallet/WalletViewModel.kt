@@ -522,9 +522,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             val (kind, a, b) = m.split("|").let { Triple(it[0], it.getOrElse(1) { "" }, it.getOrElse(2) { "0" }.toLongOrNull() ?: 0L) }
             val money = app.simplewallet.core.Money.format(b)
             when (kind) {
-                "monthEnd" -> app.simplewallet.ui.tr("Month over · %1\$s of %2\$s went into keeping", money, name(a))
-                "payday" -> if (a == "1") app.simplewallet.ui.tr("%1\$s went into a goal", money) else app.simplewallet.ui.tr("%1\$s went into %2\$s goals", money, a)
-                "autoKeep" -> app.simplewallet.ui.tr("%1\$s full · %2\$s went into keeping", name(a), money)
+                "monthEnd" -> app.simplewallet.ui.tr("Month over · %1\$s of %2\$s stays set aside", money, name(a))
+                "payday" -> if (a == "1") app.simplewallet.ui.tr("%1\$s set aside for a goal", money) else app.simplewallet.ui.tr("%1\$s set aside for %2\$s goals", money, a)
+                "autoKeep" -> app.simplewallet.ui.tr("%1\$s full · %2\$s kept set aside", name(a), money)
                 "autoFinish" -> app.simplewallet.ui.tr("%1\$s reached · moved to Done goals", name(a))
                 else -> null
             }

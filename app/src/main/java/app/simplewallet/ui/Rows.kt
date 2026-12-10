@@ -84,17 +84,17 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
         // Amount: goal colour or plain grey (Settings › Colours › Goal amounts); the flag always has the goal colour.
         val ac = if (l.data.settings.goalAmountsColored) gc else p.muted
         val gl = when (t.kind) {
-            TxKind.SAVE -> TxLook(GOAL_TAG_ICON, gc, tr("%1\$s · Kept in %2\$s", date, acct), (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), ac)
+            TxKind.SAVE -> TxLook(GOAL_TAG_ICON, gc, tr("%1\$s · set aside in %2\$s", date, acct), (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), ac)
             TxKind.MOVE -> TxLook(GOAL_TAG_ICON, gc, "${date} · ${acct} → ${l.account(t.toAccountId)?.name ?: "?"}", fmt.small(t.amountCents), ac)
-            else -> TxLook(GOAL_TAG_ICON, gc, if (t.amountCents >= 0) tr("%1\$s · %2\$s · not spending", date, acct) else tr("%1\$s · back to %2\$s", date, acct), (if (t.amountCents < 0) "+" else "") + fmt.small(kotlin.math.abs(t.amountCents)), ac)
+            else -> TxLook(GOAL_TAG_ICON, gc, if (t.amountCents >= 0) tr("%1\$s · set aside in %2\$s", date, acct) else tr("%1\$s · free again in %2\$s", date, acct), fmt.small(kotlin.math.abs(t.amountCents)), ac)
         }
         return gl
     }
     return when (t.kind) {
         TxKind.LEND -> TxLook("user", p.cat(0xFF0284C7), tr("%1\$s · Lent from %2\$s · not spending", date, acct), "−" + fmt.small(t.amountCents), p.moneyOut)
         TxKind.REPAY -> TxLook("user", p.cat(0xFF0284C7), tr("%1\$s · Back to %2\$s · not income", date, acct), "+" + fmt.small(t.amountCents), p.moneyIn)
-        TxKind.SAVE -> TxLook("piggy", p.cat(0xFF16A34A), tr("%1\$s · Savings in %2\$s", date, acct), (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
-        TxKind.GOAL -> TxLook("move", p.cat(0xFF64748B), if (t.amountCents >= 0) tr("%1\$s · %2\$s · not spending", date, acct) else tr("%1\$s · back to %2\$s", date, acct), (if (t.amountCents < 0) "+" else "") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
+        TxKind.SAVE -> TxLook("piggy", p.cat(0xFF16A34A), tr("%1\$s · set aside in %2\$s", date, acct), (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
+        TxKind.GOAL -> TxLook("move", p.cat(0xFF64748B), if (t.amountCents >= 0) tr("%1\$s · set aside in %2\$s", date, acct) else tr("%1\$s · free again in %2\$s", date, acct), fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.MOVE -> TxLook("move", p.cat(0xFF64748B), "${date} · ${acct} → ${l.account(t.toAccountId)?.name ?: "?"}", fmt.small(t.amountCents), p.muted)
         TxKind.ADJ -> TxLook("adjust", p.cat(0xFF64748B), "${date} · ${acct}", (if (t.amountCents > 0) "+" else "−") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.BILL -> {
@@ -147,10 +147,10 @@ fun sysTitle(title: String): String {
     return when (title) {
         "Balance corrected" -> tr("Balance corrected")
         app.simplewallet.core.Goals.MOVED -> tr("Moved (goal)")
-        "Put aside" -> trAs("entry.putAside", "Put aside")
-        "Taken from savings" -> tr("Taken from savings")
-        "Cash put aside" -> tr("Cash put aside")
-        "Cash taken from savings" -> tr("Cash taken from savings")
+        "Put aside" -> trAs("entry.putAside", "Set aside")
+        "Taken from savings" -> tr("Released")
+        "Cash put aside" -> tr("Cash set aside")
+        "Cash taken from savings" -> tr("Cash released")
         "Cash spent" -> tr("Cash spent")
         "Cash received" -> tr("Cash received")
         app.simplewallet.core.Ops.UNLOGGED_OUT -> tr("Unlogged spending")
@@ -169,7 +169,7 @@ fun sysTitle(title: String): String {
 fun lentName(title: String): String = title.removePrefix("Lent to ").removePrefix(tr("Lent to ")).trim()
 
 /** An entry's name; without one, its category (e.g. "Tanken", "Family & friends"), else its kind. */
-fun txName(t: Tx, l: Ledger): String = if (t.kind == TxKind.GOAL) (if (t.amountCents >= 0) tr("Into goal: %1\$s", t.title) else tr("Out of goal: %1\$s", t.title)) else sysTitle(t.title).ifBlank {
+fun txName(t: Tx, l: Ledger): String = if (t.kind == TxKind.GOAL) (if (t.amountCents >= 0) tr("Set aside for %1\$s", t.title) else tr("Released from %1\$s", t.title)) else sysTitle(t.title).ifBlank {
     (if (t.kind == TxKind.OUT || t.kind == TxKind.IN) t.categoryId?.let { l.category(it)?.name } else null) ?: kindName(t.kind)
 }
 
