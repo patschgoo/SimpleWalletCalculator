@@ -264,6 +264,63 @@ object Goals {
         return out.copy(goals = out.goals.map { if (it.id == g.id) it.copy(done = true, potCents = 0) else it })
     }
 
+    /**
+     * Payday filling: sets how much a goal gets whenever [incomeId] (null = any income) arrives, taken from [fromId]
+     * (null = the account the income arrives in). Only income booked from now on counts.
+     */
+    fun setPayday(d: WalletData, goalId: String, amount: Cents, incomeId: String?, fromId: String?): WalletData =
+        d.copy(goals = d.goals.map { g ->
+            if (g.id != goalId) g
+            else {
+                val changed = g.payCents != amount || g.payIncome != incomeId || g.payFrom != fromId
+                g.copy(payCents = max(0, amount), payIncome = incomeId, payFrom = fromId, paySince = if (changed || g.paySince == 0L) d.nextId else g.paySince)
+            }
+        })
+
+    /** Does this money count as payday for [g]: income (not other money in), and the goal's income if it names one. */
+    private fun isPayday(d: WalletData, g: Goal, t: Tx): Boolean =
+        t.kind == TxKind.IN && t.id >= g.paySince && MoneyIn.countsAsIncome(d, t.categoryId) && !(t.categoryId != null && d.categories.any { it.id == t.categoryId && !it.isIncome }) &&
+            (g.payIncome == null || t.sourceId == g.payIncome)
+
+    /**
+     * What goals do by themselves, in order: money left in an Every month goal from an earlier month is kept
+     * ([monthEnd]); goals with payday filling get their amount from each new income; Every month goals with
+     * [Goal.autoKeep] that are full go into keeping. Returns the data and short messages.
+     */
+    fun automatic(d: WalletData, today: LocalDate): Pair<WalletData, List<String>> {
+        val msgs = mutableListOf<String>()
+        val (afterMonth, kept) = monthEnd(d, today)
+        var out = afterMonth
+        kept.forEach { (g, c) -> msgs += "monthEnd|${g.id}|$c" }
+        // Payday filling.
+        var filled = 0L
+        val goalsFilled = mutableSetOf<String>()
+        for (g0 in out.goals.filter { !it.done && it.payCents > 0 }) {
+            val incomes = out.txs.filter { !it.date.isAfter(today) && isPayday(out, g0, it) }.sortedBy { it.id }
+            if (incomes.isEmpty()) continue
+            val newSince = incomes.maxOf { it.id } + 1
+            for (t in incomes) {
+                val g = out.goals.first { it.id == g0.id }
+                val from = g.payFrom?.takeIf { id -> out.accounts.any { it.id == id && !it.archived } } ?: t.accountId
+                val before = held(Ledger(out, today), g) + (if (isAccount(g)) accountSavings(Ledger(out, today), g) else 0)
+                out = putIn(out, g.id, g.payCents, from, t.date)
+                val g2 = out.goals.first { it.id == g0.id }
+                val after = held(Ledger(out, today), g2) + (if (isAccount(g2)) accountSavings(Ledger(out, today), g2) else 0)
+                if (after > before) { filled += after - before; goalsFilled += g.id }
+            }
+            // Later entries with smaller ids can't appear, so remember where this goal's payday reading stopped.
+            out = out.copy(goals = out.goals.map { if (it.id == g0.id) it.copy(paySince = max(it.paySince, newSince)) else it })
+        }
+        if (filled > 0) msgs += "payday|${goalsFilled.size}|$filled"
+        // Full Every month goals that keep by themselves.
+        for (g in out.goals.filter { it.monthly && it.autoKeep }) {
+            val l = Ledger(out, today)
+            val h = held(l, g)
+            if (h > 0 && reached(l, g)) { out = keep(out, g.id, today); msgs += "autoKeep|${g.id}|$h" }
+        }
+        return out to msgs
+    }
+
     /** Puts a goal under Done goals (or back). */
     fun finish(d: WalletData, goalId: String, done: Boolean = true): WalletData =
         d.copy(goals = d.goals.map { if (it.id == goalId) it.copy(done = done) else it })

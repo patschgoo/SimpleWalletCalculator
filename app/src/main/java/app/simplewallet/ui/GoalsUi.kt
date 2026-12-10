@@ -131,6 +131,7 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onEdit: (
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(goalName(g), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (g.monthly && g.autoKeep) Text(tr("Auto"), color = p.acc, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clip(CircleShape).background(p.accSoft).padding(horizontal = 8.dp, vertical = 2.dp))
                 if (reached) Text(tr("Reached"), color = p.pos, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clip(CircleShape).background(p.posSoft).padding(horizontal = 8.dp, vertical = 2.dp))
             }
             Text(tr("%1\$s of %2\$s", fmt.inCur(have, cur), fmt.inCur(target, cur)), style = num(14.sp, FontWeight.Medium, p.text))
@@ -143,7 +144,8 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onEdit: (
                 else -> null
             }
             val pace = Goals.perMonth(l, g)?.let { tr("≈ %1\$s a month", fmt.inCur(it, cur)) }
-            listOfNotNull(where, pace).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { EvenText(it, color = p.muted, fontSize = 12.sp) }
+            val payday = g.payCents.takeIf { it > 0 }?.let { tr("+ %1\$s on payday", fmt.main(it)) }
+            listOfNotNull(where, pace, payday).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { EvenText(it, color = p.muted, fontSize = 12.sp) }
             val room = Goals.room(l, g)
             val accountOk = !Goals.isAccount(g) || l.account(g.accountId) != null
             FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -201,6 +203,12 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
     val monthAccts = d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT }
     var macct by remember { mutableStateOf(g?.accountId?.takeIf { g.monthly }) }
     var color by remember { mutableStateOf(g?.color ?: GOAL_COLORS[d.goals.size % GOAL_COLORS.size]) }
+    // Payday filling: amount, which income (null = any), from which account (null = where it arrives).
+    var pay by remember { mutableStateOf(g?.payCents?.takeIf { it > 0 }?.let { Money.toInput(it) } ?: "") }
+    var payIncome by remember { mutableStateOf(g?.payIncome) }
+    var payFrom by remember { mutableStateOf(g?.payFrom) }
+    var autoKeep by remember { mutableStateOf(g?.autoKeep ?: false) }
+    val incomes = d.recurring.filter { it.income }
     var pickDate by remember { mutableStateOf(false) }
     BottomForm(onClose) {
         run {
@@ -242,6 +250,36 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
                 val an = monthAccts.firstOrNull { it.id == macct }?.name
                 EvenText(if (an == null) tr("Kept money goes back to the accounts it came from, as savings.") else tr("Kept money goes to %1\$s, as savings.", an), color = p.muted, fontSize = 12.sp)
             }
+            if (mode == 2) {
+                Gap(10.dp)
+                Row(Modifier.fillMaxWidth().tap { autoKeep = !autoKeep }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        EvenText(tr("Keep it when it's full"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        EvenText(tr("Goes into keeping by itself once it's full."), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
+                    }
+                    Switch(autoKeep)
+                }
+            }
+            Gap(12.dp)
+            EvenText(tr("On payday, put in"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Gap(8.dp)
+            InputField(pay, { v -> pay = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("Amount (optional)"), numeric = true, bg = p.surface)
+            if ((Money.parse(pay) ?: 0L) > 0) {
+                Gap(8.dp)
+                EvenText(tr("When this arrives"), color = p.muted, fontSize = 13.sp)
+                Gap(6.dp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    incomes.forEach { r -> Pill(r.name, payIncome == r.id) { payIncome = r.id } }
+                    Pill(tr("Any income"), payIncome == null || incomes.none { it.id == payIncome }) { payIncome = null }
+                }
+                Gap(8.dp)
+                EvenText(tr("From"), color = p.muted, fontSize = 13.sp)
+                Gap(6.dp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill(tr("Where it arrives"), payFrom == null) { payFrom = null }
+                    d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT }.forEach { a -> Pill(a.name, payFrom == a.id, a.icon, acctColors(d)(a.id)) { payFrom = a.id } }
+                }
+            }
             Gap(12.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GOAL_COLORS.forEach { c ->
@@ -258,8 +296,12 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onClose: () -> Unit) {
                     val monthly = mode == 2
                     // The default name stays untranslated in the data, so it follows the language.
                     val saveName = if (monthly && name.trim() == tr(Goals.MONTHLY_NAME)) Goals.MONTHLY_NAME else name
-                    if (g == null) vm.update { Goals.add(it, saveName, amount!!, by, a, color, monthly) }
-                    else vm.update { Goals.update(it, g.copy(name = saveName.trim(), targetCents = amount!!, by = if (monthly) null else by, accountId = a, color = color, monthly = monthly, protect = false), vm.today) }
+                    val payCents = Money.parse(pay) ?: 0L
+                    val inc = payIncome?.takeIf { id -> incomes.any { it.id == id } }
+                    fun extras(data: app.simplewallet.core.WalletData, id: String) = Goals.setPayday(data, id, payCents, if (payCents > 0) inc else null, if (payCents > 0) payFrom else null)
+                        .let { x -> x.copy(goals = x.goals.map { if (it.id == id) it.copy(autoKeep = monthly && autoKeep) else it }) }
+                    if (g == null) vm.update { val id = "g${it.nextId}"; extras(Goals.add(it, saveName, amount!!, by, a, color, monthly), id) }
+                    else vm.update { extras(Goals.update(it, g.copy(name = saveName.trim(), targetCents = amount!!, by = if (monthly) null else by, accountId = a, color = color, monthly = monthly, protect = false), vm.today), g.id) }
                     onClose()
                 }
                 if (g != null) { Gap(8.dp); SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) { vm.ask(tr("Delete %1\$s?", goalName(g)), if (Goals.held(vm.ledger, g) > 0) tr("Money in it goes back to the accounts it came from.") else tr("Money stays where it is; only the goal goes."), tr("Delete")) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id, vm.today) }; onClose() } } }

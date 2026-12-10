@@ -1420,5 +1420,18 @@ private val DE: Map<String, String> = hashMapOf(
     "Leaves the account and is only in the goal. It doesn't count in your total." to "Verlässt das Konto und ist nur im Ziel. Es zählt nicht zu deinem Gesamtbetrag.",
     "Shows in your spending once, marked as from this goal. The goal moves to Done goals." to "Erscheint einmal bei deinen Ausgaben, markiert als aus diesem Ziel. Das Ziel kommt zu den erledigten Zielen.",
     "%1\$s spent from %2\$s" to "%1\$s aus %2\$s ausgegeben",
-    "+ %1\$s in goals" to "+ %1\$s in Zielen"
+    "+ %1\$s in goals" to "+ %1\$s in Zielen",
+    "%1\$s went into a goal" to "%1\$s ging in ein Ziel",
+    "%1\$s went into %2\$s goals" to "%1\$s gingen in %2\$s Ziele",
+    "%1\$s full · %2\$s went into keeping" to "%1\$s voll · %2\$s zurückgelegt",
+    "Into goals when it arrives" to "In Ziele, wenn es ankommt",
+    "Keep it when it's full" to "Zurücklegen, wenn voll",
+    "Goes into keeping by itself once it's full." to "Wird von selbst zurückgelegt, sobald es voll ist.",
+    "On payday, put in" to "Am Zahltag einzahlen",
+    "Amount (optional)" to "Betrag (optional)",
+    "When this arrives" to "Wenn das ankommt",
+    "Any income" to "Jedes Einkommen",
+    "Where it arrives" to "Wo es ankommt",
+    "Auto" to "Auto",
+    "+ %1\$s on payday" to "+ %1\$s am Zahltag"
 )

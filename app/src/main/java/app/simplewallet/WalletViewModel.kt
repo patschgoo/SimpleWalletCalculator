@@ -354,11 +354,22 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (msg != null) showToast(msg, if (undoable && message != null) ({ set(before) }) else null)
     }
 
-    /** Money still in an Every month goal from an earlier month goes into keeping by itself; returns the data and a message. */
+    /** What goals do by themselves (month end, payday filling, keep when full); returns the data and a message. */
     private fun protectGoals(d: WalletData): Pair<WalletData, String?> {
-        val (out, done) = try { app.simplewallet.core.Goals.monthEnd(d, today) } catch (e: Exception) { return d to null }
-        val first = done.firstOrNull() ?: return d to null
-        return out to app.simplewallet.ui.tr("Month over · %1\$s of %2\$s went into keeping", app.simplewallet.core.Money.format(first.second), app.simplewallet.ui.goalName(first.first))
+        val (out, msgs) = try { app.simplewallet.core.Goals.automatic(d, today) } catch (e: Exception) { return d to null }
+        if (msgs.isEmpty()) return d to null
+        fun name(id: String) = out.goals.firstOrNull { it.id == id }?.let { app.simplewallet.ui.goalName(it) } ?: ""
+        val text = msgs.mapNotNull { m ->
+            val (kind, a, b) = m.split("|").let { Triple(it[0], it.getOrElse(1) { "" }, it.getOrElse(2) { "0" }.toLongOrNull() ?: 0L) }
+            val money = app.simplewallet.core.Money.format(b)
+            when (kind) {
+                "monthEnd" -> app.simplewallet.ui.tr("Month over · %1\$s of %2\$s went into keeping", money, name(a))
+                "payday" -> if (a == "1") app.simplewallet.ui.tr("%1\$s went into a goal", money) else app.simplewallet.ui.tr("%1\$s went into %2\$s goals", money, a)
+                "autoKeep" -> app.simplewallet.ui.tr("%1\$s full · %2\$s went into keeping", name(a), money)
+                else -> null
+            }
+        }.joinToString(" · ").ifEmpty { null }
+        return out to text
     }
 
     /** Saves a small preference without a message. An open undo would throw it away again, so that offer ends. */

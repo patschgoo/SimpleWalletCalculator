@@ -196,7 +196,7 @@ private fun AmountColumn(look: TxLook, size: androidx.compose.ui.unit.TextUnit) 
 }
 
 /** The symbol on the tag of something bought with a goal's money. */
-const val GOAL_TAG_ICON = "target"
+const val GOAL_TAG_ICON = "flag"
 
 /** Tag in the goal's colour next to something bought with a goal's money. */
 @Composable

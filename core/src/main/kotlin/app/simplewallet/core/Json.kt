@@ -46,7 +46,7 @@ object WalletJson {
         }))
         o.put("goals", JSONArray(d.goals.map { g ->
             JSONObject().put("id", g.id).put("name", g.name).put("target", g.targetCents).putOpt("by", g.by?.toString())
-                .putOpt("acct", g.accountId).put("pot", g.potCents).put("color", g.color).put("monthly", g.monthly).put("protect", g.protect).putOpt("protectedMonth", g.protectedMonth).put("kept", g.keptCents).putOpt("keptMonth", g.keptMonth).put("done", g.done)
+                .putOpt("acct", g.accountId).put("pot", g.potCents).put("color", g.color).put("monthly", g.monthly).put("protect", g.protect).putOpt("protectedMonth", g.protectedMonth).put("kept", g.keptCents).putOpt("keptMonth", g.keptMonth).put("done", g.done).put("pay", g.payCents).putOpt("payFrom", g.payFrom).putOpt("payIncome", g.payIncome).put("paySince", g.paySince).put("autoKeep", g.autoKeep)
         }))
         o.put("cards", JSONArray(d.cards.map { k ->
             JSONObject().put("id", k.id).put("name", k.name).put("number", k.number).put("format", k.format).put("color", k.color)
@@ -167,7 +167,7 @@ object WalletJson {
         }
         val goals = o.optJSONArray("goals").list(c) { g ->
             Goal(g.getString("id"), g.getString("name"), g.getLong("target").coerceAtLeast(0), g.str("by")?.let { day(it) }, g.str("acct"),
-                g.optLong("pot").coerceAtLeast(0), g.optLong("color", 0xFFF472B6), g.optBoolean("monthly"), g.optBoolean("protect"), g.str("protectedMonth"), g.optLong("kept").coerceAtLeast(0), g.str("keptMonth"), g.optBoolean("done"))
+                g.optLong("pot").coerceAtLeast(0), g.optLong("color", 0xFFF472B6), g.optBoolean("monthly"), g.optBoolean("protect"), g.str("protectedMonth"), g.optLong("kept").coerceAtLeast(0), g.str("keptMonth"), g.optBoolean("done"), g.optLong("pay").coerceAtLeast(0), g.str("payFrom"), g.str("payIncome"), g.optLong("paySince"), g.optBoolean("autoKeep"))
         }
         val owed = o.optJSONArray("owed").list(c) { w ->
             Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),

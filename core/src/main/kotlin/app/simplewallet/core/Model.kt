@@ -407,7 +407,16 @@ data class Goal(
     val keptCents: Cents = 0,
     val keptMonth: String? = null,
     /** Finished (a savings account goal) or bought (a buy goal): shown under Done goals. */
-    val done: Boolean = false
+    val done: Boolean = false,
+    /** Put in this much by itself whenever income arrives (0 = off), from [payFrom] (null = where the income arrives). */
+    val payCents: Cents = 0,
+    val payFrom: String? = null,
+    /** Which income fills it: a recurring income's id, or null for any income. */
+    val payIncome: String? = null,
+    /** Only income entries with an id from here on fill it (set when payday filling is switched on). */
+    val paySince: Long = 0,
+    /** Every month goal: once full, it goes into keeping by itself. */
+    val autoKeep: Boolean = false
 )
 
 data class WalletData(

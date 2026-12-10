@@ -123,6 +123,38 @@ class GoalsTest {
         assertEquals(true, WalletJson.read(WalletJson.write(d), day).goals[0].done)
     }
 
+    @Test fun paydayFillsGoalsAndAutoKeepKeepsThem() {
+        var d = setUp()
+        val giro = d.accounts[0].id
+        d = Goals.add(d, "Saving", 100_000, null, giro, 0, monthly = true)
+        d = Goals.add(d, "Phone", 90_000, null, null, 0)
+        val saving = d.goals[0].id
+        val phone = d.goals[1].id
+        // Income from before payday filling was switched on doesn't count.
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 50_000, "Old pay", giro, day, categoryId = MoneyIn.SALARY)).first
+        d = Goals.setPayday(d, saving, 100_000, null, null)
+        d = Goals.setPayday(d, phone, 15_000, "r1", giro)
+        d = d.copy(goals = d.goals.map { if (it.id == saving) it.copy(autoKeep = true) else it })
+        assertEquals(0, Goals.automatic(d, day).second.size)
+        // Any income fills Saving; only the "r1" income fills Phone.
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 237_300, "Arbeit", giro, day, categoryId = MoneyIn.SALARY, sourceId = "r1")).first
+        val (d2, msgs) = Goals.automatic(d, day)
+        val l = Ledger(d2, day)
+        assertEquals(15_000L, Goals.held(l, d2.goals[1]))
+        // Saving was filled and, being full, kept at once.
+        assertEquals(0L, Goals.held(l, d2.goals[0]))
+        assertEquals(100_000L, Goals.progress(l, d2.goals[0]))
+        assertEquals(100_000L, l.nativeSavedPart(giro))
+        assertEquals(true, msgs.any { it.startsWith("payday|2|115000") })
+        // Running again changes nothing.
+        assertEquals(d2, Goals.automatic(d2, day).first)
+        // A refund or a bonus typed by hand only fills the "any income" goal.
+        val d3 = Ops.addTx(d2, Tx(0, TxKind.IN, 30_000, "Bonus", giro, day, categoryId = MoneyIn.SALARY)).first
+        val d4 = Goals.automatic(d3, day).first
+        assertEquals(15_000L, Goals.held(Ledger(d4, day), d4.goals[1]))
+        assertEquals(d4.goals, WalletJson.read(WalletJson.write(d4), day).goals)
+    }
+
     @Test fun goalOnAYenAccountCountsInYen() {
         var d = setUp()
         d = d.copy(settings = d.settings.copy(rates = mapOf("JPY" to 160.0)))
