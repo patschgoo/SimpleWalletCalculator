@@ -41,6 +41,7 @@ object WalletJson {
                 .put("color", r.color).put("note", r.note).put("start", r.startDate.toString())
                 .put("income", r.income).put("save", r.saveCents).putOpt("saveTo", r.saveTo).putOpt("cur", r.currency).putOpt("pausedNext", r.pausedNext?.toString()).putOpt("cat", r.categoryId)
                 .put("shares", JSONArray(r.shares.map { JSONObject().put("name", it.name).put("amt", it.amountCents) }))
+                .put("ask", r.ask).putOpt("askAgain", r.askAgain?.toString())
         }))
         o.put("planned", JSONArray(d.planned.map { p ->
             JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
@@ -116,11 +117,17 @@ object WalletJson {
     fun readReport(text: String, today: LocalDate): Report {
         val o = JSONObject(text)
         val c = Counter()
+        // A missing main section is damage too (read as empty or defaults, which would change your money).
+        if (o.optJSONArray("accounts") == null) c.skipped++
+        if (o.optJSONArray("txs") == null) c.skipped++
+        if (o.optJSONObject("settings") == null) c.skipped++
         val accounts = o.optJSONArray("accounts").list(c) { a ->
             Account(
                 id = a.getString("id"), name = a.getString("name"),
                 kind = enumOr(a.str("kind"), AccountKind.BANK), savings = enumOr(a.str("savings"), SavingsMode.PART),
-                openingCents = a.optLong("opening"), openingSavedCents = a.optLong("openingSaved"),
+                // An opening amount that isn't a number skips the account (counted), instead of reading it as 0.
+                openingCents = if (a.has("opening")) a.getLong("opening") else { c.skipped++; 0L },
+                openingSavedCents = if (a.has("openingSaved") && !a.isNull("openingSaved")) a.getLong("openingSaved") else 0L,
                 showOnHome = a.optBoolean("showOnHome", true), archived = a.optBoolean("archived", false),
                 payFromId = a.str("payFrom"), payDay = a.optInt("payDay", 0).coerceIn(0, 31), paidMonth = a.str("paidMonth"),
                 cashSpend = Cash.fromJson(a.optJSONObject("cashSpend")), cashSaved = Cash.fromJson(a.optJSONObject("cashSaved")), cashCountedOn = a.str("countedOn")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
@@ -163,7 +170,10 @@ object WalletJson {
                 currency = r.str("cur")?.takeIf { Currency.known(it) },
                 pausedNext = r.str("pausedNext")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 categoryId = r.str("cat"),
-                shares = r.optJSONArray("shares")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> Share(o.optString("name"), o.optLong("amt").coerceAtLeast(0)).takeIf { it.name.isNotBlank() && it.amountCents > 0 } } } } ?: emptyList()
+                shares = r.optJSONArray("shares")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> Share(o.optString("name"), o.optLong("amt").coerceAtLeast(0)).takeIf { it.name.isNotBlank() && it.amountCents > 0 } } } } ?: emptyList(),
+                // Saved before "Ask me first": money in starts with it on, payments with it off.
+                ask = r.optBoolean("ask", r.optBoolean("income")),
+                askAgain = r.str("askAgain")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             )
         }
         val planned = o.optJSONArray("planned").list(c) { p ->

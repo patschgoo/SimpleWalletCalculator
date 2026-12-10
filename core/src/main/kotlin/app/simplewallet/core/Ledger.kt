@@ -260,8 +260,10 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         for (r in data.recurring.filter { !it.income && counts(it.accountId) }) {
             var next = r.nextDate
             var guard = 0
+            // One waiting for "Ask me first" isn't booked yet, so it is still due.
+            val waiting = AskFirst.isWaiting(r, today)
             while (!next.isAfter(end) && guard < 400) {
-                if (next.isAfter(today)) sum += mainAmount(r)
+                if (next.isAfter(today) || waiting) sum += mainAmount(r)
                 next = Recur.after(r, next); guard++
             }
         }
@@ -348,13 +350,16 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     /** Later payments of [r] within [m] (after today, from its next date; none while paused or for past months). */
     private fun comingIn(r: Recurring, m: YearMonth): List<LocalDate> {
-        if (r.pausedNext != null || m < YearMonth.from(today)) return emptyList()
+        // Waiting for "Ask me first" (not booked yet): still to come, shown on today.
+        val waiting = AskFirst.isWaiting(r, today) && m == YearMonth.from(today)
+        if ((r.pausedNext != null && !waiting) || m < YearMonth.from(today)) return emptyList()
         val start = m.atDay(1); val end = m.atEndOfMonth()
         val out = ArrayList<LocalDate>()
         var next = r.nextDate
         var guard = 0
         while (!next.isAfter(end) && guard < 400) {
             if (next.isAfter(today) && !next.isBefore(start)) out.add(next)
+            else if (waiting && !next.isAfter(today)) out.add(today)
             next = Recur.after(r, next); guard++
         }
         return out
