@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SimpleWallet</string>
+    <string name="app_name" translatable="false">SimpleWallet</string>
+    <!-- Quick add (app shortcuts, Quick Settings tile, home-screen widget). Static shortcuts can't use tr(): German in values-de. -->
+    <string name="shortcut_spend">Log spending</string>
+    <string name="shortcut_cash">Log cash</string>
+    <string name="shortcut_received">Received money</string>
+    <string name="widget_description">Left to spend this month, with a + button</string>
 </resources>

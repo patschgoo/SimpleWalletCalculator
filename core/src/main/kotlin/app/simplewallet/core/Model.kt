@@ -388,7 +388,11 @@ data class Settings(
     /** The pay apps added on the Money tab (package names), in the order their Pay buttons show. */
     val payApps: List<String> = emptyList(),
     /** Settings › Look › Style: the ready-made look picked (Calm is the default look), or Custom. See [LookStyles]. */
-    val lookStyle: LookStyle = LookStyle.CALM
+    val lookStyle: LookStyle = LookStyle.CALM,
+    /** Budget warnings (Settings › Reminders): a note at 80 % and/or 100 % of the month's limit (0 both, 80, 100), and for category limits. */
+    val budgetWarnOn: Boolean = true,
+    val budgetWarnAt: Int = 0,
+    val budgetWarnCats: Boolean = false
 )
 
 /**

@@ -77,7 +77,8 @@ object WalletJson {
             .put("quickCurrencies", JSONArray(s.quickCurrencies.sorted())).put("overColor", s.overColor.name).put("minusColor", s.minusColor.name)
             .putOpt("showIn", s.showIn).put("plusFollowsShown", s.plusFollowsShown).put("plusMoreOpen", s.plusMoreOpen).put("tourSeen", s.tourSeen).putOpt("dateStyle", s.dateStyle).put("calcTravel", s.calcTravel).put("calcHome", s.calcHome).put("calcList", s.calcList).putOpt("calcFrom", s.calcFrom).putOpt("calcTo", s.calcTo)
             .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("payCards", s.payCards).put("moneyIn", true).put("moneyIn2", true).put("cats3", true)
-            .put("payApps", JSONArray(s.payApps)).put("look", s.lookStyle.name))
+            .put("payApps", JSONArray(s.payApps)).put("look", s.lookStyle.name)
+            .put("warnOn", s.budgetWarnOn).put("warnAt", s.budgetWarnAt).put("warnCats", s.budgetWarnCats))
         o.put("hidden", JSONArray(d.hidden.toList()))
         o.put("learned", JSONObject(d.learned as Map<*, *>))
         o.put("inSorted", JSONObject(d.inSorted as Map<*, *>))
@@ -220,6 +221,7 @@ object WalletJson {
             calcFrom = so.str("calcFrom")?.takeIf { Currency.known(it) }, calcTo = so.str("calcTo")?.takeIf { Currency.known(it) },
             remindOn = so.optBoolean("remindOn", true), remindDays = so.optInt("remindDays", 1).takeIf { it in listOf(0, 1, 3) } ?: 1, remindIncome = so.optBoolean("remindIncome", false), payCards = so.optBoolean("payCards", false),
             payApps = so.optJSONArray("payApps")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.distinct() } ?: emptyList(),
+            budgetWarnOn = so.optBoolean("warnOn", true), budgetWarnAt = so.optInt("warnAt", 0).takeIf { it in listOf(0, 80, 100) } ?: 0, budgetWarnCats = so.optBoolean("warnCats", false),
             tripCurrency = so.str("tripCurrency")?.takeIf { Currency.known(it) }, fxStyle = enumOr(so.str("fxStyle"), def.fxStyle),
             currencies = so.optJSONArray("currencies")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet() } ?: emptySet(),
             travelMode = so.optBoolean("travel", false), travelSavingsStart = so.optLong("travelStart"),

@@ -105,7 +105,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val missing = if (s.multiCurrency || d.accounts.any { it.currency != null } || d.recurring.any { it.currency != null }) Ops.missingRates(d) else emptyList()
         val accountsSum = (if (missing.isNotEmpty()) "⚠ " else "") + listOf(
             tr("%1\$s accounts", d.accounts.size), s.currency, if (s.liveRates) tr("live rates on") else tr("live rates off")).joinToString(" · ")
-        val remindSum = if (s.remindOn) when (s.remindDays) { 0 -> tr("Same day"); 3 -> tr("3 days before"); else -> tr("1 day before") } else tr("Reminders off")
+        val remindSum = (if (s.remindOn) when (s.remindDays) { 0 -> tr("Same day"); 3 -> tr("3 days before"); else -> tr("1 day before") } else tr("Reminders off")) + (if (!s.budgetWarnOn) "" else " · " + when (s.budgetWarnAt) { 80 -> "80\u00A0%"; 100 -> "100\u00A0%"; else -> "80\u00A0% / 100\u00A0%" })
         val lockSum = if (vm.lock.on) tr("app lock on") else tr("app lock off")
         val themeSum = when (s.theme) { ThemeMode.SYSTEM -> tr("System theme"); ThemeMode.LIGHT -> tr("Light theme"); ThemeMode.DARK -> tr("Dark theme") }
         val langSum = if (s.language == Lang.DE) "Deutsch" else "English"
@@ -465,6 +465,21 @@ fun SettingsPrivacyPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Segmented(listOf(0 to trAs("remind.same", "Same day"), 1 to trAs("remind.1", "1 day before"), 3 to trAs("remind.3", "3 days before")), s.remindDays, { v -> set { it.copy(remindDays = v) } })
                 Gap(4.dp)
                 ToggleRow(tr("Also money you expect"), tr("E.g. your paycheck or a tax refund."), s.remindIncome, { set { it.copy(remindIncome = !it.remindIncome) } })
+            }
+            // Budget warnings: a note at 80 % and/or 100 % of the month's limit (BudgetAlerts.kt).
+            ToggleRow(tr("Warn me about my budget"), tr("One note when the month's limit is nearly or fully used."), s.budgetWarnOn, {
+                set { it.copy(budgetWarnOn = !it.budgetWarnOn) }
+                if (vm.data.settings.budgetWarnOn) (ctx as? app.simplewallet.MainActivity)?.askNotifyNow()
+            })
+            if (s.budgetWarnOn) {
+                if (!s.remindOn && !app.simplewallet.PaymentReminders.canNotify(ctx)) EvenText(tr("Notifications are off for SimpleWallet. Allow them in Android's settings to get reminders."), color = p.warn, fontSize = 12.sp)
+                Gap(6.dp)
+                EvenText(tr("Warn me at"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Gap(8.dp)
+                Segmented(listOf(80 to "80\u00A0%", 100 to "100\u00A0%", 0 to tr("Both")), s.budgetWarnAt, { v -> set { it.copy(budgetWarnAt = v) } })
+                Gap(4.dp)
+                val catEx = vm.data.categories.firstOrNull { !it.isIncome && it.limitCents > 0 }
+                ToggleRow(tr("Also for category limits"), if (catEx != null) tr("E.g. %1\$s %2\$s", catEx.name, fmt.plain(catEx.limitCents)) else tr("Only categories with a limit (Budget › Edit limits)."), s.budgetWarnCats, { set { it.copy(budgetWarnCats = !it.budgetWarnCats) } })
             }
         }
 

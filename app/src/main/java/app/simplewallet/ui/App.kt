@@ -281,6 +281,9 @@ fun WalletApp(vm: WalletViewModel) {
                 TourScreen { if (ui.tourAgain) ui.tourAgain = false else vm.remember { it.copy(settings = it.settings.copy(tourSeen = true)) } }
                 return@CompositionLocalProvider
             }
+            // Widget, app shortcuts, Quick Settings tile, budget notes: open what was asked for (only ever unlocked).
+            val quick = app.simplewallet.QuickAdd.pending
+            androidx.compose.runtime.LaunchedEffect(quick) { if (quick != null) { app.simplewallet.QuickAdd.pending = null; app.simplewallet.QuickAdd.open(quick, ui, vm) } }
             Box(Modifier.fillMaxSize().background(pal.bg)) {
                 val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
                 Column(Modifier.fillMaxSize().then(if (ui.entry == null) Modifier.imePadding() else Modifier)) {

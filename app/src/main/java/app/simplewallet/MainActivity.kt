@@ -53,6 +53,9 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         vm.lock.left()
+        // The widget follows App lock and Hide amounts changed while the app was open.
+        val d = vm.data; val t = vm.today
+        Thread { try { Widget.update(applicationContext, d, t) } catch (e: Exception) { } }.start()
     }
 
     /** Blank preview in the app switcher (and no screenshots) while the app lock is on with that switch. */
@@ -90,6 +93,8 @@ class MainActivity : FragmentActivity() {
 
     /** “Mark paid” on a reminder for a planned payment. */
     private fun handle(i: Intent?) {
+        // Widget, app shortcuts, Quick Settings tile, budget notes: the app opens it once unlocked (QuickAdd).
+        QuickAdd.take(this, i)
         val id = i?.getStringExtra(PaymentReminders.EXTRA_PAY_PLANNED) ?: return
         i.removeExtra(PaymentReminders.EXTRA_PAY_PLANNED)
         i.getStringExtra("tag")?.let { PaymentReminders.cancel(this, it) }

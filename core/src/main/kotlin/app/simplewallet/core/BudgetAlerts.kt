@@ -1,0 +1,66 @@
+package app.simplewallet.core
+
+import java.time.LocalDate
+import java.time.YearMonth
+
+/**
+ * Budget warnings (Settings › Reminders › Warn me about my budget): one note when this month's spending passes
+ * 80 % and one at 100 % of the monthly limit, and the same for category limits when that is switched on.
+ * Each threshold is sent once per month; [due] says which notes are newly due, given the marks already sent.
+ *
+ * Keep-at-least mode: the month's limit is what you spent plus what is still spendable above the amount you keep
+ * (see [Ledger.monthStats]), so the percentages are of that. Travel mode has its own trip budget: no warnings then.
+ */
+object BudgetAlerts {
+    /** One note. [categoryId] null: the monthly limit. [percent] is 80 or 100. */
+    data class Alert(
+        val key: String,
+        val percent: Int,
+        val categoryId: String?,
+        val categoryName: String?,
+        val month: YearMonth,
+        val spentCents: Cents,
+        val limitCents: Cents,
+        /** Days left in the month, today included (like Home). */
+        val daysLeft: Int
+    ) {
+        val leftCents: Cents get() = limitCents - spentCents
+    }
+
+    /** What to post, and every mark to remember (a jump straight past 100 % also marks 80 % as done). */
+    data class Result(val alerts: List<Alert>, val marks: Set<String>)
+
+    /** The thresholds chosen: 80, 100 or both. */
+    fun thresholds(s: Settings): List<Int> = when (s.budgetWarnAt) { 80 -> listOf(80); 100 -> listOf(100); else -> listOf(80, 100) }
+
+    fun key(m: YearMonth, categoryId: String?, percent: Int): String = "$m|${categoryId?.let { "cat:$it" } ?: "limit"}|$percent"
+
+    /** Marks from earlier months are no longer needed. */
+    fun prune(sent: Set<String>, today: LocalDate): Set<String> = YearMonth.from(today).toString().let { m -> sent.filter { it.startsWith("$m|") }.toSet() }
+
+    /** The notes that are newly due this month. At most one note per limit at a time (the highest threshold reached). */
+    fun due(l: Ledger, today: LocalDate, sent: Set<String>): Result {
+        val s = l.data.settings
+        if (!s.budgetWarnOn || s.travelMode) return Result(emptyList(), emptySet())
+        val m = YearMonth.from(today)
+        val daysLeft = m.lengthOfMonth() - today.dayOfMonth + 1
+        val st = l.monthStats(m)
+        val wanted = thresholds(s)
+        val alerts = ArrayList<Alert>()
+        val marks = HashSet<String>()
+        fun check(categoryId: String?, name: String?, spent: Cents, limit: Cents) {
+            if (limit <= 0) return
+            val reached = wanted.filter { spent * 100 >= limit * it }
+            if (reached.isEmpty()) return
+            val fresh = reached.filter { key(m, categoryId, it) !in sent }
+            if (fresh.isEmpty()) return
+            reached.forEach { marks += key(m, categoryId, it) }
+            val top = reached.max()
+            // Only announce when the highest threshold reached is new (80 % after 100 % was already said is no news).
+            if (top in fresh) alerts += Alert(key(m, categoryId, top), top, categoryId, name, m, spent, limit, daysLeft)
+        }
+        check(null, null, st.countedCents, st.limitCents)
+        if (s.budgetWarnCats) st.byCategory.forEach { c -> check(c.category.id, c.category.name, c.spentCents, c.category.limitCents) }
+        return Result(alerts, marks)
+    }
+}
