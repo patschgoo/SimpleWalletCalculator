@@ -79,6 +79,7 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
         TxKind.LEND -> TxLook("user", p.cat(0xFF0284C7), tr("%1\$s · Lent from %2\$s · not spending", date, acct), "−" + fmt.small(t.amountCents), p.moneyOut)
         TxKind.REPAY -> TxLook("user", p.cat(0xFF0284C7), tr("%1\$s · Back to %2\$s · not income", date, acct), "+" + fmt.small(t.amountCents), p.moneyIn)
         TxKind.SAVE -> TxLook("piggy", p.cat(0xFF16A34A), tr("%1\$s · Savings in %2\$s", date, acct), (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
+        TxKind.GOAL -> TxLook("move", p.cat(0xFF64748B), if (t.amountCents >= 0) tr("%1\$s · %2\$s · not spending", date, acct) else tr("%1\$s · back to %2\$s", date, acct), (if (t.amountCents < 0) "+" else "") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.MOVE -> TxLook("move", p.cat(0xFF64748B), "${date} · ${acct} → ${l.account(t.toAccountId)?.name ?: "?"}", fmt.small(t.amountCents), p.muted)
         TxKind.ADJ -> TxLook("adjust", p.cat(0xFF64748B), "${date} · ${acct}", (if (t.amountCents > 0) "+" else "−") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.BILL -> {
@@ -94,7 +95,8 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
         }
         TxKind.OUT -> {
             val c = l.category(t.categoryId) ?: l.category("other")
-            TxLook(c?.icon ?: "grid", p.cat(c?.color ?: 0xFF64748B), if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.name ?: tr("Other")} · ${acct}", "−" + fmt.small(t.amountCents), p.moneyOut)
+            val fromGoal = if (app.simplewallet.core.Goals.isGoalSpend(t)) " · " + tr("from goal") else ""
+            TxLook(c?.icon ?: "grid", p.cat(c?.color ?: 0xFF64748B), (if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.name ?: tr("Other")} · ${acct}") + fromGoal, "−" + fmt.small(t.amountCents), p.moneyOut)
         }
     }
 }
@@ -113,6 +115,7 @@ fun TxRow(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, onClick
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(txName(t, l), color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 look.badge?.let { CurBadge(it) }
+                if (app.simplewallet.core.Goals.isGoalSpend(t)) GoalTag(t, l)
             }
             Text((if (hidden) tr("Hidden · ") else "") + look.meta, color = P.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -129,6 +132,7 @@ fun sysTitle(title: String): String {
     fun before(suffix: String) = title.takeIf { it.endsWith(suffix) && it.length > suffix.length }?.removeSuffix(suffix)
     return when (title) {
         "Balance corrected" -> tr("Balance corrected")
+        app.simplewallet.core.Goals.MOVED -> tr("Moved (goal)")
         "Put aside" -> trAs("entry.putAside", "Put aside")
         "Taken from savings" -> tr("Taken from savings")
         "Cash put aside" -> tr("Cash put aside")
@@ -149,13 +153,14 @@ fun sysTitle(title: String): String {
 fun lentName(title: String): String = title.removePrefix("Lent to ").removePrefix(tr("Lent to ")).trim()
 
 /** An entry's name; without one, its category (e.g. "Tanken", "Family & friends"), else its kind. */
-fun txName(t: Tx, l: Ledger): String = sysTitle(t.title).ifBlank {
+fun txName(t: Tx, l: Ledger): String = if (t.kind == TxKind.GOAL) (if (t.amountCents >= 0) tr("Into goal: %1\$s", t.title) else tr("Out of goal: %1\$s", t.title)) else sysTitle(t.title).ifBlank {
     (if (t.kind == TxKind.OUT || t.kind == TxKind.IN) t.categoryId?.let { l.category(it)?.name } else null) ?: kindName(t.kind)
 }
 
 fun kindName(k: TxKind): String = when (k) {
     TxKind.OUT -> tr("Spent"); TxKind.IN -> tr("Received"); TxKind.MOVE -> tr("Moved"); TxKind.LEND -> tr("Lent")
     TxKind.REPAY -> tr("Paid back"); TxKind.SAVE -> tr("Savings"); TxKind.ADJ -> tr("Balance corrected"); TxKind.BILL -> tr("Payment")
+    TxKind.GOAL -> tr("Goal")
 }
 
 /** One-line entry row for Recent: round icon, title, amount (and the account under it if wanted). */
@@ -172,6 +177,7 @@ fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(txName(t, l), color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 look.badge?.let { CurBadge(it) }
+                if (app.simplewallet.core.Goals.isGoalSpend(t)) GoalTag(t, l)
                 if (hidden) LineIcon("eyeOff", P.muted, 14.dp)
             }
             if (showAccount) Text(l.account(t.accountId)?.name ?: "", color = P.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -186,6 +192,22 @@ private fun AmountColumn(look: TxLook, size: androidx.compose.ui.unit.TextUnit) 
     Column(horizontalAlignment = Alignment.End) {
         Text(look.amount, style = num(size, FontWeight.SemiBold, look.amountColor), maxLines = 1, softWrap = false)
         look.approx?.let { Text(it, color = P.muted, fontSize = 12.sp, maxLines = 1, softWrap = false) }
+    }
+}
+
+/** The symbol on the tag of something bought with a goal's money. */
+const val GOAL_TAG_ICON = "target"
+
+/** Tag in the goal's colour next to something bought with a goal's money. */
+@Composable
+fun GoalTag(t: Tx, l: Ledger) {
+    val col = P.cat(l.data.goals.firstOrNull { app.simplewallet.core.Goals.spendSource(it.id) == t.sourceId }?.color ?: 0xFFDB2777)
+    Row(
+        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).background(col.copy(alpha = if (P.dark) 0.18f else 0.12f)).padding(horizontal = 6.dp, vertical = 1.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        LineIcon(GOAL_TAG_ICON, col, 11.dp)
+        Text(tr("Goal"), color = col, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

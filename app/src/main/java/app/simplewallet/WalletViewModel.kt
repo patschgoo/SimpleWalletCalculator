@@ -354,12 +354,11 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (msg != null) showToast(msg, if (undoable && message != null) ({ set(before) }) else null)
     }
 
-    /** Monthly goals that protect their savings set the target aside once reached; returns the data and a message. */
+    /** Money still in an Every month goal from an earlier month goes into keeping by itself; returns the data and a message. */
     private fun protectGoals(d: WalletData): Pair<WalletData, String?> {
-        val (out, done) = try { app.simplewallet.core.Goals.protectReached(d, today) } catch (e: Exception) { return d to null }
+        val (out, done) = try { app.simplewallet.core.Goals.monthEnd(d, today) } catch (e: Exception) { return d to null }
         val first = done.firstOrNull() ?: return d to null
-        val acct = out.accounts.firstOrNull { it.id == first.first.accountId }?.name ?: ""
-        return out to app.simplewallet.ui.tr("Goal reached · %1\$s set aside in %2\$s", app.simplewallet.core.Money.format(first.second), acct)
+        return out to app.simplewallet.ui.tr("Month over · %1\$s of %2\$s went into keeping", app.simplewallet.core.Money.format(first.second), app.simplewallet.ui.goalName(first.first))
     }
 
     /** Saves a small preference without a message. An open undo would throw it away again, so that offer ends. */

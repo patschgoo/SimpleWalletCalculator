@@ -419,7 +419,7 @@ object Ops {
             },
             planned = d.planned.map { it.copy(amountCents = conv(it.amountCents)) },
             owed = d.owed.map { it.copy(amountCents = conv(it.amountCents)) },
-            goals = d.goals.map { g -> if (g.accountId == null) g.copy(targetCents = conv(g.targetCents), potCents = conv(g.potCents)) else g },
+            goals = d.goals.map { g -> if (g.accountId == null) g.copy(targetCents = conv(g.targetCents), potCents = conv(g.potCents), keptCents = conv(g.keptCents)) else g },
             settings = s.copy(
                 currency = code, rates = rates, ratesDate = if (rates.isEmpty()) null else s.ratesDate,
                 currencies = s.currencies - code + old,

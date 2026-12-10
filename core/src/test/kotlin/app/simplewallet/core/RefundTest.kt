@@ -39,15 +39,13 @@ class MonthlyGoalTest {
         assertEquals(1, WalletJson.read(WalletJson.write(back), day).goals.size)
     }
 
-    @Test fun monthlyGoalCountsThisMonthsSaving() {
+    @Test fun monthlyGoalStartsEmpty() {
         var d = WalletData.fresh(day)
         d = Ops.setBalance(d, "k1", 100_000, day)
         d = Goals.add(d, "Save every month", 30_000, null, null, 0, monthly = true)
         d = Ops.putAside(d, "k1", 12_000, day)
-        val l = Ledger(d, day)
-        val g = d.goals.single()
-        assertEquals(l.monthStats(YearMonth.from(day)).savedCents, Goals.progress(l, g))
-        assertEquals(l.savingsTotal, Goals.potRoom(l))
+        // Nothing fills by itself any more.
+        assertEquals(0L, Goals.progress(Ledger(d, day), d.goals.single()))
     }
 }
 

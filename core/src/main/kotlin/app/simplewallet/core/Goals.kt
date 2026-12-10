@@ -6,19 +6,53 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.max
 import kotlin.math.min
 
-/** Savings goals: a pot of your savings, or following an account. */
+/**
+ * Goals. Nothing fills by itself: Put in fills a goal.
+ * - Something to buy ([isBuy]) and Every month goals ([Goal.monthly]) hold their own money: Put in moves it out of
+ *   an account (a GOAL entry), so it's in no balance and not in the total, only in the goal.
+ *   A buy goal ends with [spend] (logged as spending, marked as from the goal). An Every month goal ends its month
+ *   with [keep]: the money goes back into the keeping (saved part) of its account, and the goal asks only for
+ *   the rest until the month ends ([shownTarget]). Money still in it when a month ends is kept by [monthEnd].
+ * - Savings account goals ([isAccount]) follow that account's savings; Put in moves money there; [finish] puts a
+ *   reached one under Done goals.
+ * A goal never shows more than its target, and Put in can't go over it.
+ */
 object Goals {
-    /**
-     * The currency a goal counts in: a goal following an account kept in another currency (e.g. yen cash)
-     * counts, targets and fills in that currency; everything else in the main currency (null).
-     */
-    fun currencyOf(l: Ledger, g: Goal): String? = g.accountId?.let { l.curOf(l.account(it)) }
+    /** Title of the GOAL entries that hand money back when it's kept or spent (not shown in Recent). */
+    const val INTERNAL = "goal:internal"
 
-    /** How far a goal is, in [currencyOf]: the pot, or the linked account's savings (0 if that account is gone). */
-    fun progress(l: Ledger, g: Goal): Cents {
-        if (g.monthly && g.accountId != null) return max(grownThisMonth(l, g.accountId), protectedThisMonth(l, g))
-        if (g.monthly) return max(0, l.monthStats(YearMonth.from(l.today)).savedCents)
-        val id = g.accountId ?: return potCovered(l, g)
+    /** Title of a Put in move into a savings account goal. */
+    const val MOVED = "Moved (goal)"
+
+    /** [Tx.sourceId] of a purchase made with a buy goal's money. */
+    fun spendSource(goalId: String) = "goal:$goalId"
+
+    fun isGoalSpend(t: Tx): Boolean = t.kind == TxKind.OUT && t.sourceId?.startsWith("goal:") == true
+
+    fun isAccount(g: Goal): Boolean = !g.monthly && g.accountId != null
+    fun isBuy(g: Goal): Boolean = !g.monthly && g.accountId == null
+    fun holdsMoney(g: Goal): Boolean = !isAccount(g)
+
+    /** The currency a goal counts in: a savings account goal on an account kept in another currency counts in that. */
+    fun currencyOf(l: Ledger, g: Goal): String? = if (isAccount(g)) l.curOf(l.account(g.accountId)) else null
+
+    /** Money in a goal by the account it came from (main currency). */
+    fun heldBy(d: WalletData, g: Goal): Map<String, Cents> =
+        d.txs.filter { it.kind == TxKind.GOAL && it.sourceId == g.id }.groupBy { it.accountId }
+            .mapValues { (_, ts) -> ts.sumOf { it.amountCents } }.filterValues { it > 0 }
+
+    /** Money in a goal: what was put in, plus a pot's older share of savings (still in the accounts). */
+    fun held(l: Ledger, g: Goal): Cents = if (!holdsMoney(g)) 0 else heldBy(l.data, g).values.sum() + if (isBuy(g)) g.potCents else 0
+
+    /** Every month goal: what was moved into keeping this month. */
+    fun keptThisMonth(l: Ledger, g: Goal): Cents = if (g.monthly && g.keptMonth == MonthKey.of(l.today)) g.keptCents else 0
+
+    /** What the goal asks for now: an Every month goal only the rest after what was kept this month. */
+    fun shownTarget(l: Ledger, g: Goal): Cents = if (g.monthly) max(0, g.targetCents - keptThisMonth(l, g)) else g.targetCents
+
+    /** A savings account goal's account savings, in its own currency. */
+    private fun accountSavings(l: Ledger, g: Goal): Cents {
+        val id = g.accountId ?: return 0
         val a = l.account(id) ?: return 0
         if (l.curOf(a) == null) return l.savingsOf(id)
         val bal = l.nativeBalance(id)
@@ -29,67 +63,30 @@ object Goals {
         }
     }
 
-    /** How much an account grew this month, in its own currency (0 when it shrank). */
-    fun grownThisMonth(l: Ledger, accountId: String): Cents {
-        val a = l.account(accountId) ?: return 0
-        val start = YearMonth.from(l.today).atDay(1).minusDays(1)
-        val before = a.openingCents + l.data.txs.filter { !it.date.isAfter(start) }.sumOf { l.nativeEffect(it, accountId) }
-        return max(0, l.nativeCash(accountId) - before)
-    }
-
-    /** What a protecting goal already set aside this month. */
-    fun protectedThisMonth(l: Ledger, g: Goal): Cents {
-        val m = YearMonth.from(l.today)
-        return l.booked.filter { it.kind == TxKind.SAVE && it.sourceId == g.id && it.date.year == m.year && it.date.monthValue == m.monthValue }.sumOf { it.amountCents }
-    }
-
-    /** True when the goal can protect: monthly, on an everyday + savings account. */
-    fun canProtect(d: WalletData, accountId: String?): Boolean =
-        d.accounts.firstOrNull { it.id == accountId }?.let { it.savings == SavingsMode.PART && it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT } == true
-
     /**
-     * Monthly goals with "protect" that were reached this month set their target aside in their account (once a month),
-     * so the money saved no longer counts as spendable. Returns the new data and what was set aside (goal, amount).
+     * How far a goal is: the money in it (out of [shownTarget]), or the account's savings; never above the target.
+     * An Every month goal whose month is already kept in full shows its whole target.
      */
-    fun protectReached(d: WalletData, today: LocalDate): Pair<WalletData, List<Pair<Goal, Cents>>> {
-        var out = d
-        val done = mutableListOf<Pair<Goal, Cents>>()
-        for (g in d.goals) {
-            val id = g.accountId ?: continue
-            if (!g.monthly || !g.protect || g.targetCents <= 0 || !canProtect(out, id)) continue
-            val l = Ledger(out, today)
-            // Once a month: a set-aside the user deleted again stays deleted.
-            if (g.protectedMonth == MonthKey.of(today) || protectedThisMonth(l, g) > 0) continue
-            if (grownThisMonth(l, id) < g.targetCents) continue
-            val bal = l.nativeBalance(id)
-            val amount = min(g.targetCents, max(0, bal - max(0, min(l.nativeSavedPart(id), bal))))
-            if (amount <= 0) continue
-            out = Ops.addTx(out, Ops.nativeTx(out, TxKind.SAVE, amount, g.name, id, today).copy(sourceId = g.id)).first
-            out = out.copy(goals = out.goals.map { if (it.id == g.id) it.copy(protectedMonth = MonthKey.of(today)) else it })
-            done += g to amount
-        }
-        return out to done
+    fun shown(l: Ledger, g: Goal): Cents = when {
+        isAccount(g) -> min(accountSavings(l, g), g.targetCents)
+        g.monthly && keptThisMonth(l, g) >= g.targetCents && g.targetCents > 0 -> g.targetCents
+        else -> min(held(l, g), shownTarget(l, g))
     }
 
-    /**
-     * What of a pot is still backed by real savings. Pots are covered in their order; when savings were spent
-     * below what the pots hold, the later ones show less (the stored pot stays, so it comes back with new savings).
-     */
-    fun potCovered(l: Ledger, g: Goal): Cents {
-        var left = max(0, l.savingsTotal)
-        for (p in l.data.goals.filter { it.accountId == null && !it.monthly }) {
-            val v = min(p.potCents, left)
-            if (p.id == g.id) return v
-            left -= v
-        }
-        return min(g.potCents, left)
+    /** What was saved towards a goal (an Every month goal: in it plus kept this month), capped at the target. */
+    fun progress(l: Ledger, g: Goal): Cents = when {
+        isAccount(g) -> min(accountSavings(l, g), g.targetCents)
+        g.monthly -> min(held(l, g) + keptThisMonth(l, g), g.targetCents)
+        else -> min(held(l, g), g.targetCents)
     }
 
-    /** How much of a pot is no longer there because the savings were spent (0 when fully covered). */
-    fun potShort(l: Ledger, g: Goal): Cents = if (g.accountId != null || g.monthly) 0 else max(0, g.potCents - potCovered(l, g))
+    fun reached(l: Ledger, g: Goal): Boolean = g.targetCents > 0 && progress(l, g) >= g.targetCents
 
-    /** Savings not given to any pot yet: what Put in can still use for pots. */
-    fun potRoom(l: Ledger): Cents = max(0, l.savingsTotal - l.data.goals.filter { it.accountId == null && !it.monthly }.sumOf { it.potCents })
+    /** How much Put in can still take. */
+    fun room(l: Ledger, g: Goal): Cents = when {
+        isAccount(g) -> max(0, g.targetCents - accountSavings(l, g))
+        else -> max(0, shownTarget(l, g) - held(l, g))
+    }
 
     /** About how much a month is needed to reach the goal by its date; null without a date or when reached. */
     fun perMonth(l: Ledger, g: Goal, today: LocalDate = l.today): Cents? {
@@ -101,9 +98,23 @@ object Goals {
         return (left + months - 1) / months
     }
 
+    /** Accounts Put in can take money from: a goal holding money takes main-currency accounts, not cards. */
+    fun sources(d: WalletData, g: Goal): List<Account> {
+        if (holdsMoney(g)) return d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && (it.currency == null || it.currency == d.settings.currency) }
+        val target = d.accounts.firstOrNull { it.id == g.accountId } ?: return emptyList()
+        return d.accounts.filter { it.id != target.id && !it.archived && it.kind != AccountKind.CARD && it.currency == target.currency }
+    }
+
+    /** True when an Every month goal can keep money in [accountId] (null = the accounts the money came from). */
+    fun canProtect(d: WalletData, accountId: String?): Boolean =
+        d.accounts.firstOrNull { it.id == accountId }?.let { it.savings == SavingsMode.PART && it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT } == true
+
+    /** Kept for older data: goals no longer fill or set aside by themselves. */
+    fun protectReached(d: WalletData, today: LocalDate): Pair<WalletData, List<Pair<Goal, Cents>>> = d to emptyList()
+
     fun add(d: WalletData, name: String, target: Cents, by: LocalDate?, accountId: String?, color: Long, monthly: Boolean = false, protect: Boolean = false): WalletData {
         val id = "g${d.nextId}"
-        return d.copy(nextId = d.nextId + 1, goals = d.goals + Goal(id, name.trim(), max(0, target), if (monthly) null else by, accountId, 0, color, monthly, monthly && protect && canProtect(d, accountId)))
+        return d.copy(nextId = d.nextId + 1, goals = d.goals + Goal(id, name.trim(), max(0, target), if (monthly) null else by, accountId, 0, color, monthly, false))
     }
 
     /** The default name of the goal made from the old monthly savings goal. */
@@ -117,46 +128,143 @@ object Goals {
         return out.copy(settings = out.settings.copy(savingsGoalCents = 0))
     }
 
-    fun update(d: WalletData, g: Goal): WalletData = d.copy(goals = d.goals.map { if (it.id == g.id) g.copy(potCents = if (g.accountId != null) 0 else g.potCents) else it })
+    /**
+     * Saves an edited goal. A goal that changes kind hands its money back first (a buy or Every month goal's
+     * money goes back to its accounts), so no money is left in a goal that can't show it.
+     */
+    fun update(d: WalletData, g: Goal, date: LocalDate = LocalDate.now()): WalletData {
+        val old = d.goals.firstOrNull { it.id == g.id } ?: return d
+        var out = d
+        if (holdsMoney(old) && (isAccount(g) || isBuy(old) != isBuy(g))) out = giveBack(out, old, Long.MAX_VALUE, date, internal = false)
+        val fresh = out.goals.first { it.id == g.id }
+        return out.copy(goals = out.goals.map { if (it.id == g.id) g.copy(potCents = if (isBuy(g)) fresh.potCents else 0) else it })
+    }
 
-    fun delete(d: WalletData, id: String): WalletData = d.copy(goals = d.goals.filter { it.id != id })
-
-    /** Linked goals can be filled from these accounts: same currency as the goal's account, not a card. */
-    fun sources(d: WalletData, g: Goal): List<Account> {
-        val target = d.accounts.firstOrNull { it.id == g.accountId } ?: return emptyList()
-        return d.accounts.filter { it.id != target.id && it.kind != AccountKind.CARD && it.currency == target.currency }
+    /** Deletes a goal; money in it goes back to the accounts it came from. */
+    fun delete(d: WalletData, id: String, date: LocalDate = LocalDate.now()): WalletData {
+        val g = d.goals.firstOrNull { it.id == id } ?: return d
+        val out = if (holdsMoney(g)) giveBack(d, g, Long.MAX_VALUE, date, internal = false) else d
+        return out.copy(goals = out.goals.filter { it.id != id })
     }
 
     /**
-     * Put money into a goal. Pot: up to [potRoom] of your savings is set aside for it (nothing moves).
-     * Linked: moves [amount] (in [currencyOf]) from [fromId] to the goal's account (none = money already there),
-     * and in an everyday account also puts it aside as saved.
+     * Put money into a goal, at most [room]. A buy or Every month goal takes it out of [fromId] (required).
+     * A savings account goal moves it from [fromId] to its account (none = money already there is put aside
+     * in an everyday account).
      */
     fun putIn(d: WalletData, goalId: String, amount: Cents, fromId: String?, date: LocalDate): WalletData {
         val g = d.goals.firstOrNull { it.id == goalId } ?: return d
-        if (amount <= 0) return d
-        val linked = g.accountId
-        if (linked == null) {
-            val add = min(amount, potRoom(Ledger(d, date)))
-            return d.copy(goals = d.goals.map { if (it.id == goalId) it.copy(potCents = it.potCents + add) else it })
+        val a = min(amount, room(Ledger(d, date), g))
+        if (a <= 0) return d
+        if (holdsMoney(g)) {
+            val from = fromId?.takeIf { id -> sources(d, g).any { it.id == id } } ?: return d
+            return Ops.addTx(d, Tx(0, TxKind.GOAL, a, g.name, from, date, sourceId = g.id)).first
         }
+        val linked = g.accountId ?: return d
         val acct = d.accounts.firstOrNull { it.id == linked } ?: return d
         var out = d
-        if (fromId != null && fromId != linked) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, amount, g.name, linked, date).copy(accountId = fromId, toAccountId = linked, sourceId = g.id)).first
-        if (acct.savings == SavingsMode.PART) out = Ops.putAside(out, linked, amount, date)
+        if (fromId != null && fromId != linked) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, a, MOVED, linked, date).copy(accountId = fromId, toAccountId = linked, sourceId = g.id)).first
+        if (acct.savings == SavingsMode.PART) out = Ops.putAside(out, linked, a, date)
         return out
     }
 
-    /** The reverse of [putIn]; a linked goal's money goes to [toId] (none = stays in the account, no longer saved). */
+    /**
+     * Takes money out of a goal. A buy or Every month goal gives it back to the accounts it came from (latest
+     * first); a savings account goal's money goes to [toId] (none = stays in the account, no longer saved).
+     */
     fun takeOut(d: WalletData, goalId: String, amount: Cents, toId: String?, date: LocalDate): WalletData {
         val g = d.goals.firstOrNull { it.id == goalId } ?: return d
         if (amount <= 0) return d
-        val linked = g.accountId
-        if (linked == null) return d.copy(goals = d.goals.map { if (it.id == goalId) it.copy(potCents = max(0, it.potCents - amount)) else it })
+        if (holdsMoney(g)) return giveBack(d, g, amount, date, internal = false)
+        val linked = g.accountId ?: return d
         val acct = d.accounts.firstOrNull { it.id == linked } ?: return d
         var out = d
         if (acct.savings == SavingsMode.PART) out = Ops.putAside(out, linked, -min(amount, Ops.asideRoom(out, linked).second), date)
         if (toId != null && toId != linked) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, amount, g.name, linked, date).copy(toAccountId = toId, sourceId = g.id)).first
         return out
     }
+
+    /** Hands up to [amount] of a goal's money back to its accounts; returns the data. A pot's older share goes first. */
+    private fun giveBack(d: WalletData, g: Goal, amount: Cents, date: LocalDate, internal: Boolean): WalletData {
+        var left = amount
+        var out = d
+        if (isBuy(g) && g.potCents > 0) {
+            val p = min(left, g.potCents)
+            out = out.copy(goals = out.goals.map { if (it.id == g.id) it.copy(potCents = it.potCents - p) else it })
+            left -= p
+        }
+        for ((acct, cents) in heldBy(out, g).entries.reversed()) {
+            if (left <= 0) break
+            val back = min(left, cents)
+            out = Ops.addTx(out, Tx(0, TxKind.GOAL, -back, if (internal) INTERNAL else g.name, acct, date, sourceId = g.id)).first
+            left -= back
+        }
+        return out
+    }
+
+    /**
+     * Every month goal: moves all its money into keeping. Each part goes back to the account it came from, then
+     * (when the goal names an account) on to that account, and is put aside there if it's an everyday account.
+     * [forMonth] is the month it counts for (default: [date]'s); the goal then asks only for the rest that month.
+     */
+    fun keep(d: WalletData, goalId: String, date: LocalDate, forMonth: String = MonthKey.of(date)): WalletData {
+        val g = d.goals.firstOrNull { it.id == goalId }?.takeIf { it.monthly } ?: return d
+        val parts = heldBy(d, g)
+        val total = parts.values.sum()
+        if (total <= 0) return d
+        var out = d
+        val dest = g.accountId?.takeIf { id -> d.accounts.any { it.id == id && !it.archived } }
+        for ((src, cents) in parts) {
+            out = Ops.addTx(out, Tx(0, TxKind.GOAL, -cents, INTERNAL, src, date, sourceId = g.id)).first
+            val to = dest ?: src
+            if (to != src) out = Ops.addTx(out, Tx(0, TxKind.MOVE, cents, MOVED, src, date, toAccountId = to, sourceId = g.id)).first
+            if (canProtect(out, to)) out = Ops.addTx(out, Tx(0, TxKind.SAVE, cents, g.name, to, date, sourceId = g.id)).first
+        }
+        val kept = (if (g.keptMonth == forMonth) g.keptCents else 0) + total
+        return out.copy(goals = out.goals.map { if (it.id == g.id) it.copy(keptCents = kept, keptMonth = forMonth) else it })
+    }
+
+    /**
+     * Money still in an Every month goal when its month is over (put in before this month) goes into keeping
+     * by itself, counted for the month it was put in. Returns the data and how much was kept per goal.
+     */
+    fun monthEnd(d: WalletData, today: LocalDate): Pair<WalletData, List<Pair<Goal, Cents>>> {
+        val start = YearMonth.from(today).atDay(1)
+        var out = d
+        val done = mutableListOf<Pair<Goal, Cents>>()
+        for (g in d.goals.filter { it.monthly }) {
+            val mine = out.txs.filter { it.kind == TxKind.GOAL && it.sourceId == g.id }
+            val held = mine.sumOf { it.amountCents }
+            if (held <= 0) continue
+            val last = mine.filter { it.amountCents > 0 }.maxOfOrNull { it.date } ?: continue
+            if (!last.isBefore(start)) continue
+            out = keep(out, g.id, today, MonthKey.of(last))
+            done += g to held
+        }
+        return out to done
+    }
+
+    /**
+     * Buy goal: you bought it. The money is logged as spending (in [categoryId], marked as from the goal) from the
+     * accounts it came from, and the goal moves to Done goals (its colour stays for the purchase's tag). A pot's
+     * older share is spent from the account with most savings.
+     */
+    fun spend(d: WalletData, goalId: String, categoryId: String?, date: LocalDate): WalletData {
+        val g = d.goals.firstOrNull { it.id == goalId }?.takeIf { isBuy(it) } ?: return d
+        var out = d
+        for ((src, cents) in heldBy(d, g)) {
+            out = Ops.addTx(out, Tx(0, TxKind.GOAL, -cents, INTERNAL, src, date, sourceId = g.id)).first
+            out = Ops.addTx(out, Tx(0, TxKind.OUT, cents, g.name, src, date, categoryId = categoryId, sourceId = spendSource(g.id))).first
+        }
+        if (g.potCents > 0) {
+            val l = Ledger(out, date)
+            val from = out.accounts.filter { it.kind != AccountKind.CARD && l.curOf(it) == null }.maxByOrNull { l.savingsOf(it.id) }
+            if (from != null) out = Ops.addTx(out, Tx(0, TxKind.OUT, g.potCents, g.name, from.id, date, categoryId = categoryId, sourceId = spendSource(g.id))).first
+        }
+        return out.copy(goals = out.goals.map { if (it.id == g.id) it.copy(done = true, potCents = 0) else it })
+    }
+
+    /** Puts a goal under Done goals (or back). */
+    fun finish(d: WalletData, goalId: String, done: Boolean = true): WalletData =
+        d.copy(goals = d.goals.map { if (it.id == goalId) it.copy(done = done) else it })
 }
