@@ -87,10 +87,15 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
                         Text(pct(Math.round(frac * 100)), style = num(12.sp, FontWeight.SemiBold, p.text))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(goalName(g), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val reached = have >= g.targetCents && g.targetCents > 0
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(goalName(g), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            if (reached) Text(tr("Reached"), color = p.pos, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clip(CircleShape).background(p.posSoft).padding(horizontal = 8.dp, vertical = 2.dp))
+                        }
                         Text(tr("%1\$s of %2\$s", fmt.inCur(have, cur), fmt.inCur(g.targetCents, cur)), style = num(14.sp, FontWeight.Medium, p.text))
-                        val where = if (g.monthly) (g.accountId?.let { id -> l.account(id)?.name?.let { n -> if (g.protect) tr("%1\$s · set aside when reached", n) else tr("%1\$s · resets each month", n) } } ?: tr("Resets each month")) else g.accountId?.let { id -> l.account(id)?.let { tr("Follows %1\$s", it.name) } ?: tr("Its account was removed") } ?: tr("Pot")
-                        val pace = Goals.perMonth(l, g)?.let { tr("≈ %1\$s a month", fmt.inCur(it, cur)) } ?: if (have >= g.targetCents && g.targetCents > 0) tr("Reached") else null
+                        // Short: just the account (the edit sheet says how it fills); "Reached" is the green tag by the name.
+                        val where = if (g.monthly) (g.accountId?.let { id -> l.account(id)?.name } ?: tr("Resets each month")) else g.accountId?.let { id -> l.account(id)?.let { tr("Follows %1\$s", it.name) } ?: tr("Its account was removed") } ?: tr("Pot")
+                        val pace = Goals.perMonth(l, g)?.let { tr("≈ %1\$s a month", fmt.inCur(it, cur)) }
                         EvenText(listOfNotNull(where, pace).joinToString(" · "), color = p.muted, fontSize = 12.sp)
                         Goals.potShort(l, g).takeIf { it > 0 }?.let { EvenText(tr("%1\$s of it was spent from your savings", fmt.inCur(it, cur)), color = p.muted, fontSize = 12.sp) }
                         val canMove = !g.monthly && (g.accountId == null || l.account(g.accountId) != null)
