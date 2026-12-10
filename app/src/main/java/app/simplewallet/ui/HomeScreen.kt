@@ -80,8 +80,12 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val wrap = Ops.pendingWrapUp(d, today)
     val all = sortedTxs(l, ui.showHidden)
     val q = ui.query.trim().lowercase()
-    val filtered = if (ui.showAllRecent && q.isNotEmpty()) all.filter { t ->
-        (t.title + " " + (l.category(t.categoryId)?.name ?: "") + " " + (l.account(t.accountId)?.name ?: "")).lowercase().contains(q)
+    // Spending without a category counts as Other, like in Budget.
+    fun catOf(t: app.simplewallet.core.Tx) = t.categoryId ?: if (t.kind == app.simplewallet.core.TxKind.OUT) "other" else null
+    val rc = ui.recentCat.takeIf { ui.showAllRecent }
+    val filtered = if (ui.showAllRecent && (q.isNotEmpty() || rc != null)) all.filter { t ->
+        (rc == null || catOf(t) == rc) &&
+        (q.isEmpty() || (t.title + " " + (l.category(t.categoryId)?.name ?: "") + " " + (l.account(t.accountId)?.name ?: "")).lowercase().contains(q))
     } else all
     val shown = if (ui.showAllRecent) filtered else filtered.take(5)
     val hiddenTx = d.txs.count { "t:${it.id}" in d.hidden }
@@ -157,7 +161,16 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
         if (ui.showAllRecent) block {
-            InputField(ui.query, { ui.query = it }, tr("Search, e.g. Amazon or Fuel"), icon = "search")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                InputField(ui.query, { ui.query = it }, tr("Search, e.g. Amazon or Fuel"), icon = "search")
+                // Only categories your entries use, most used first.
+                val used = all.mapNotNull { catOf(it) }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+                    .mapNotNull { (id, _) -> l.category(id) }
+                if (used.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Pill(tr("All"), rc == null) { ui.recentCat = null }
+                    used.forEach { c -> Pill(c.name, rc == c.id, c.icon, P.cat(c.color)) { ui.recentCat = if (rc == c.id) null else c.id } }
+                }
+            }
         }
         if (shown.isEmpty()) item {
             Card(Modifier.padding(top = 4.dp)) {
@@ -165,6 +178,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     when {
                         d.txs.isEmpty() -> tr("Nothing yet. Tap + to log what you spend.")
                         q.isNotEmpty() -> tr("Nothing matches “%1\$s”.", ui.query.trim())
+                        rc != null -> tr("Nothing in %1\$s here.", l.category(rc)?.name ?: "")
                         else -> tr("Everything here is hidden.")
                     },
                     color = p.muted, fontSize = 14.sp
@@ -200,7 +214,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             ) {
                 if (ui.showAllRecent) {
                     TextButtonSmall(tr("Show less")) {
-                        ui.showAllRecent = !ui.showAllRecent; if (!ui.showAllRecent) ui.query = ""
+                        ui.showAllRecent = !ui.showAllRecent; if (!ui.showAllRecent) { ui.query = ""; ui.recentCat = null }
                     }
                 }
                 if (hiddenTx > 0) {
@@ -229,7 +243,7 @@ private fun InSortedCard(vm: WalletViewModel, ui: Ui) {
     Card {
         EvenText(tr("Received money now has categories"), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Gap(4.dp)
-        EvenText(tr("%1\$s received entries got one from their names, like Lohn → Salary or Kirchensteuer → Tax back. The rest is Other money in.", n),
+        EvenText(tr("%1\$s received entries got one from their names, like Kirchensteuer → Tax back or Pizza Lena → Eating out (money back).", n),
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
         Gap(12.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

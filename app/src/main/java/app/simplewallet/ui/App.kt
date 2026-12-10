@@ -133,6 +133,8 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
         set(v) { calYearChartState = v; mem?.set(YEAR_CHART, if (v) 1 else 0) }
     var showAllRecent by mutableStateOf(false)
     var query by mutableStateOf("")
+    /** Category chip picked above Recent's "See all" list (null = all). */
+    var recentCat by mutableStateOf<String?>(null)
     var showHidden by mutableStateOf(false)
     var owedPeek by mutableStateOf(false)
 

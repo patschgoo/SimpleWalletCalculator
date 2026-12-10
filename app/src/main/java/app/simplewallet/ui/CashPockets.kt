@@ -16,6 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -196,22 +199,28 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
             }
         }
         askDiff?.let { d ->
+            // What the difference was for: Other / Income until you pick one.
+            var cat by remember(d) { mutableStateOf(if (d < 0) "other" else app.simplewallet.core.MoneyIn.SALARY) }
             fun save(asEntry: Boolean) {
                 val msg = when { !asEntry -> tr("Cash counted · %1\$s", cf(Cash.total(spend) + Cash.total(saved))); d < 0 -> tr("%1\$s cash spent · count saved", cf(-d)); else -> tr("%1\$s cash received · count saved", cf(d)) }
-                vm.update(msg) { Cash.saveCount(it, a.id, spend, saved, asEntry, vm.today) }
+                vm.update(msg) { Cash.saveCount(it, a.id, spend, saved, asEntry, vm.today, cat) }
                 askDiff = null; counting = false
             }
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { askDiff = null },
                 title = { EvenText(maskAmounts(if (d < 0) tr("%1\$s less than your cash. What was it?", cf(-d)) else tr("%1\$s more than your cash. Where from?", cf(d)), hideAll)) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val dd = vm.data
+                        EvenText(if (d < 0) tr("Spent on") else tr("Money in as"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        if (d < 0) CatPills(dd, app.simplewallet.core.Cats.spent(dd, cat), app.simplewallet.core.Cats.spentOff(dd, cat), cat, { cat = it })
+                        else CatPills(dd, app.simplewallet.core.Cats.received(dd, cat), app.simplewallet.core.Cats.receivedOff(dd, cat), cat, { cat = it })
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             DialogChoice(if (d < 0) tr("Spent it") else tr("Received it"), Modifier.weight(1f), p.acc, p.accInk) { save(true) }
                             DialogChoice(tr("Counted wrong"), Modifier.weight(1f), p.accSoft, p.acc) { save(false) }
                             DialogChoice(tr("Go back"), Modifier.weight(1f), p.surface2, p.text) { askDiff = null }
                         }
-                        EvenText(if (d < 0) tr("Spent it adds it as spending in Other, so your budget sees it. Counted wrong only corrects your cash.")
+                        EvenText(if (d < 0) tr("Spent it adds it as spending in the category you picked, so your budget sees it. Counted wrong only corrects your cash.")
                             else tr("Received it adds it as money in. Counted wrong only corrects your cash."), color = p.muted, fontSize = 12.sp)
                     }
                 },

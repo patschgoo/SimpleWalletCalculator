@@ -102,7 +102,7 @@ fun MoneyInCard(l: Ledger, items: List<Ledger.MonthItem>, today: LocalDate, fmt:
             Gap(4.dp)
             items.forEachIndexed { idx, i ->
                 if (idx > 0) Divider()
-                val cat = l.category(i.categoryId)?.takeIf { it.isIncome }
+                val cat = l.category(i.categoryId)?.takeIf { it.isIncome || it.id in app.simplewallet.core.MoneyIn.IN_SPENDING }
                 val col = if (cat != null) p.cat(cat.color) else p.moneyIn
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).alpha(if (i.done) 1f else 0.7f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Chip(cat?.icon ?: "arrowIn", col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp, 11.dp)

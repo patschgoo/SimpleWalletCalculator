@@ -462,8 +462,6 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Divider()
                     NavRow(tr("Learned words"), "${d.learned.size}", sub = tr("What it learned when you changed a category")) { ui.page = Page.LEARNED }
                 }
-                Divider()
-                ReceivedOrderRow(s.receivedOrder) { o -> set { it.copy(receivedOrder = o) } }
         }
 
         // App lock lives in the app's own preferences (never in backups).
@@ -667,7 +665,7 @@ private val SETTINGS_ICONS get() = mapOf(
     tr("Monthly budget") to "nav_budget", tr("Count recurring payments in my limit") to "repeat", tr("Monthly savings goal") to "piggy", tr("Categories") to "grid", tr("Accounts") to "bank",
     tr("Recurring") to "repeat", tr("Hide amounts") to "eyeOff", tr("+ fits the page you're on") to "plus",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",
-    tr("Recognise category from text") to "sparkle", tr("Order on Received") to "arrowIn", tr("Learned words") to "book", tr("Coloured account icons") to "card", tr("Coloured category icons") to "grid", tr("Show hidden items") to "eye",
+    tr("Recognise category from text") to "sparkle", tr("Learned words") to "book", tr("Coloured account icons") to "card", tr("Coloured category icons") to "grid", tr("Show hidden items") to "eye",
     tr("Include history in backups") to "eye", tr("Back up") to "down", tr("Save backup elsewhere") to "move", tr("Send a backup") to "share", tr("Restore a backup") to "up"
 )
 
@@ -802,20 +800,3 @@ private fun MiniChip(icon: String, name: String, iconColor: Color) {
 }
 
 
-/** Order of the Received kinds on + (Other, Refund, Income); the first is picked when the name doesn't tell. */
-@Composable
-private fun ReceivedOrderRow(order: List<String>, onChange: (List<String>) -> Unit) {
-    val p = P
-    val names = mapOf(app.simplewallet.core.MoneyIn.OTHER to tr("Other"), app.simplewallet.core.MoneyIn.REFUND to tr("Refund"), app.simplewallet.core.MoneyIn.INCOME to tr("Income"))
-    Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        EvenText(tr("Order on Received"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        EvenText(tr("The first one is picked when the name doesn't tell."), color = p.muted, fontSize = 13.sp)
-        order.forEachIndexed { i, k ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${i + 1}. " + (names[k] ?: k), color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                if (i > 0) IconButtonBox("up", tr("Move up"), bg = p.surface2, size = 40.dp) { onChange(order.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) }
-                if (i < order.size - 1) IconButtonBox("down", tr("Move down"), bg = p.surface2, size = 40.dp) { onChange(order.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) }
-            }
-        }
-    }
-}

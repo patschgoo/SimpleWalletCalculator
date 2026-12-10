@@ -26,6 +26,7 @@ object WalletJson {
         o.put("categories", JSONArray(d.categories.map { c ->
             JSONObject().put("id", c.id).put("name", c.name).put("color", c.color).put("icon", c.icon)
                 .put("limit", c.limitCents).put("income", c.isIncome).put("asIncome", c.asIncome)
+                .put("spendOnly", c.spendOnly).put("onS", c.onSpent).put("onR", c.onReceived)
         }))
         o.put("txs", JSONArray(d.txs.map { t ->
             JSONObject().put("id", t.id).put("kind", t.kind.name).put("amt", t.amountCents).put("title", t.title)
@@ -39,6 +40,7 @@ object WalletJson {
                 .put("unit", r.unit.name).put("next", r.nextDate.toString()).put("acct", r.accountId)
                 .put("color", r.color).put("note", r.note).put("start", r.startDate.toString())
                 .put("income", r.income).put("save", r.saveCents).putOpt("saveTo", r.saveTo).putOpt("cur", r.currency).putOpt("pausedNext", r.pausedNext?.toString()).putOpt("cat", r.categoryId)
+                .put("shares", JSONArray(r.shares.map { JSONObject().put("name", it.name).put("amt", it.amountCents) }))
         }))
         o.put("planned", JSONArray(d.planned.map { p ->
             JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
@@ -74,7 +76,7 @@ object WalletJson {
             .put("ratesTyped", JSONObject(s.ratesTyped as Map<*, *>)).put("pinnedRates", JSONArray(s.pinnedRates.sorted())).put("rateOldMonths", s.rateOldMonths)
             .put("quickCurrencies", JSONArray(s.quickCurrencies.sorted())).put("overColor", s.overColor.name).put("minusColor", s.minusColor.name)
             .putOpt("showIn", s.showIn).put("plusFollowsShown", s.plusFollowsShown).put("plusMoreOpen", s.plusMoreOpen).put("tourSeen", s.tourSeen).putOpt("dateStyle", s.dateStyle).put("calcTravel", s.calcTravel).put("calcHome", s.calcHome).put("calcList", s.calcList).putOpt("calcFrom", s.calcFrom).putOpt("calcTo", s.calcTo)
-            .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("payCards", s.payCards).put("receivedOrder", JSONArray(s.receivedOrder)).put("moneyIn", true)
+            .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("payCards", s.payCards).put("moneyIn", true).put("moneyIn2", true).put("cats3", true)
             .put("payApps", JSONArray(s.payApps)))
         o.put("hidden", JSONArray(d.hidden.toList()))
         o.put("learned", JSONObject(d.learned as Map<*, *>))
@@ -129,7 +131,8 @@ object WalletJson {
             ).let { acc -> if (a.has("locked")) acc.copy(locked = a.optBoolean("locked")) else acc }
         }.ifEmpty { Defaults.accounts }
         val categories = o.optJSONArray("categories").list(c) { c ->
-            Category(c.getString("id"), c.getString("name"), c.getLong("color"), c.optString("icon", "grid"), c.optLong("limit"), c.optBoolean("income"), c.optBoolean("asIncome", c.getString("id") == MoneyIn.SALARY))
+            Category(c.getString("id"), c.getString("name"), c.getLong("color"), c.optString("icon", "grid"), c.optLong("limit"), c.optBoolean("income"), c.optBoolean("asIncome", c.getString("id") == MoneyIn.SALARY),
+                spendOnly = c.optBoolean("spendOnly", false), onSpent = c.optBoolean("onS", true), onReceived = c.optBoolean("onR", true))
                 // The built-in "Family" is now "Family & friends" (only if it was never renamed).
                 .let { cat -> if (cat.id == "family" && cat.name == "Family") cat.copy(name = "Family & friends") else cat }
         }.ifEmpty { Defaults.categories }
@@ -159,7 +162,8 @@ object WalletJson {
                 income = r.optBoolean("income"), saveCents = r.optLong("save").coerceAtLeast(0), saveTo = r.str("saveTo"),
                 currency = r.str("cur")?.takeIf { Currency.known(it) },
                 pausedNext = r.str("pausedNext")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-                categoryId = r.str("cat")
+                categoryId = r.str("cat"),
+                shares = r.optJSONArray("shares")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> Share(o.optString("name"), o.optLong("amt").coerceAtLeast(0)).takeIf { it.name.isNotBlank() && it.amountCents > 0 } } } } ?: emptyList()
             )
         }
         val planned = o.optJSONArray("planned").list(c) { p ->
@@ -215,7 +219,6 @@ object WalletJson {
             showIn = so.str("showIn")?.takeIf { Currency.known(it) }, plusFollowsShown = so.optBoolean("plusFollowsShown", true), plusMoreOpen = so.optBoolean("plusMoreOpen", false), tourSeen = so.optBoolean("tourSeen", true), dateStyle = so.str("dateStyle")?.takeIf { it in listOf("dmy", "mdy", "name") }, calcTravel = so.optBoolean("calcTravel", false), calcHome = so.optBoolean("calcHome", false), calcList = so.optBoolean("calcList", false),
             calcFrom = so.str("calcFrom")?.takeIf { Currency.known(it) }, calcTo = so.str("calcTo")?.takeIf { Currency.known(it) },
             remindOn = so.optBoolean("remindOn", true), remindDays = so.optInt("remindDays", 1).takeIf { it in listOf(0, 1, 3) } ?: 1, remindIncome = so.optBoolean("remindIncome", false), payCards = so.optBoolean("payCards", false),
-            receivedOrder = MoneyIn.order(so.optJSONArray("receivedOrder")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: MoneyIn.ORDER),
             payApps = so.optJSONArray("payApps")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.distinct() } ?: emptyList(),
             tripCurrency = so.str("tripCurrency")?.takeIf { Currency.known(it) }, fxStyle = enumOr(so.str("fxStyle"), def.fxStyle),
             currencies = so.optJSONArray("currencies")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet() } ?: emptySet(),
@@ -245,7 +248,12 @@ object WalletJson {
             inSorted = o.optJSONObject("inSorted")?.let { m -> m.keys().asSequence().associateWith { k -> m.optString(k) } } ?: emptyMap()
         )
         // Data from before money-in categories: add them and sort older received money once.
-        val sorted = if (so.optBoolean("moneyIn", false)) data else MoneyIn.migrate(data)
+        // Then the simpler list (10 Dec): Cashback & bonus and Other money in go, Salary is Income again.
+        val sorted = when {
+            !so.optBoolean("moneyIn", false) -> MoneyIn.migrate(data)
+            !so.optBoolean("moneyIn2", false) -> MoneyIn.simplify(data)
+            else -> data
+        }.let { if (so.optBoolean("cats3", false)) it else Cats.migrate(it) }
         return Report(Goals.migrateMonthly(sorted), c.skipped)
     }
 }

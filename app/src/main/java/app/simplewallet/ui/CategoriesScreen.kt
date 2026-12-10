@@ -14,6 +14,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -45,8 +53,9 @@ val CAT_COLORS = listOf(0xFF16A34AL, 0xFF0D9488L, 0xFF0284C7L, 0xFF4F46E5L, 0xFF
 fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val d = vm.data
-    // Spending or money in (Salary, Tax back, Gift…): the same page for both.
-    var moneyIn by remember { mutableStateOf(false) }
+    // Spending or money in (Salary, Tax back, Gift…): the same page for both. "On +" switches them on and off.
+    var tab by remember { mutableStateOf(0) }
+    val moneyIn = tab == 1
     val cats = d.categories.filter { it.isIncome == moneyIn }
     var sel by remember(moneyIn) { mutableStateOf(cats.firstOrNull()?.id) }
     val c = cats.firstOrNull { it.id == sel } ?: cats.firstOrNull()
@@ -56,8 +65,9 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader(tr("Categories")) { ui.page = null }
-        Segmented(listOf(false to tr("Spending"), true to tr("Money in")), moneyIn, { moneyIn = it })
-        EvenText(if (moneyIn) tr("For money you receive. Income ones count as income; the others (tax back, gifts, things sold) show as other money in.")
+        Segmented(listOf(0 to tr("Spending"), 1 to tr("Money in"), 2 to tr("On +")), tab, { tab = it })
+        if (tab == 2) { CategorySwitches(vm); return@Column }
+        EvenText(if (moneyIn) tr("For money you receive. Income ones count as income; the others (tax back, gifts, things sold) are other money in. Received money can also use a spending category: then it's money back.")
             else tr("Tap a category to change it. Limits per category are optional; the monthly limit is in Settings."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         if (c != null) {
             val col = p.cat(c.color)
@@ -132,10 +142,10 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     IconButtonBox("minus", tr("Lower limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = maxOf(0, c.limitCents - 1_000))) } }
                     IconButtonBox("plus", tr("Raise limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = c.limitCents + 1_000)) } }
                 }
-                if (c.id != "other" && c.id != app.simplewallet.core.MoneyIn.SALARY && c.id != app.simplewallet.core.MoneyIn.OTHER_IN) {
+                if (c.id != "other" && c.id != app.simplewallet.core.MoneyIn.SALARY) {
                     Gap(12.dp)
                     SoftButton(tr("Delete category"), Modifier.fillMaxWidth(), fg = p.warn) {
-                        val into = if (moneyIn) tr("Other money in") else tr("Other")
+                        val into = if (moneyIn) tr("Income") else tr("Other")
                         vm.ask(tr("Delete %1\$s?", c.name), tr("Its entries move to %1\$s.", into), tr("Delete")) {
                             vm.update(tr("Deleted %1\$s · its entries moved to %2\$s", c.name, into)) { Ops.deleteCategory(it, c.id) }
                             sel = null
@@ -161,15 +171,16 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     } else {
                         val col = p.cat(cat.color)
                         val on = c?.id == cat.id
+                        val shown = if (moneyIn) cat.onReceived else cat.onSpent
                         Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(p.surface)
+                            Modifier.weight(1f).alpha(if (shown || on) 1f else 0.5f).clip(RoundedCornerShape(18.dp)).background(p.surface)
                                 .then(if (on) Modifier.border(1.5.dp, col, RoundedCornerShape(18.dp)) else if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(18.dp)) else Modifier)
                                 .tap { sel = cat.id }.padding(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Chip(cat.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 36.dp, 19.dp, 11.dp)
                             Text(cat.name, color = p.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            EvenText(if (moneyIn) (if (cat.asIncome) tr("Income") else tr("Other money in")) else if (cat.limitCents > 0) fmt.plain(cat.limitCents) else tr("No limit"), color = p.muted, fontSize = 11.sp)
+                            EvenText(if (!shown) tr("Off on +") else if (moneyIn) (if (cat.asIncome) tr("Income") else tr("Other money in")) else if (cat.limitCents > 0) fmt.plain(cat.limitCents) else tr("No limit"), color = p.muted, fontSize = 11.sp)
                         }
                     }
                 }
@@ -177,5 +188,50 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
+    }
+}
+
+/**
+ * Every category once, with a Spent and a Received switch: off only hides it from + (old entries, Budget
+ * and Chart keep it). One-way categories have just the switch that fits (Tax back: Received only).
+ */
+@Composable
+private fun CategorySwitches(vm: WalletViewModel) {
+    val p = P
+    val d = vm.data
+    EvenText(tr("Pick which categories show on +. Switched off ones stay on old entries and in Budget, and \"More…\" on + can still use one."),
+        color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+    @Composable fun Head(title: String) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            EvenText(title, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(tr("Spent"), color = p.muted, fontSize = 11.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
+            Text(tr("Received"), color = p.muted, fontSize = 11.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+    @Composable fun SwitchCell(can: Boolean, on: Boolean, label: String, flip: () -> Unit) {
+        Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
+            if (can) Box(Modifier.semantics(mergeDescendants = true) { role = Role.Switch; toggleableState = ToggleableState(on); contentDescription = label }.tap(flip).padding(vertical = 6.dp)) { Switch(on) }
+            else Text("–", color = p.dash, fontSize = 14.sp)
+        }
+    }
+    listOf(tr("Spending") to d.categories.filter { !it.isIncome }, tr("Money in") to d.categories.filter { it.isIncome }).forEach { (title, list) ->
+        Card(padding = 12.dp) {
+            Head(title)
+            list.forEach { c ->
+                val col = p.cat(c.color)
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Chip(c.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 34.dp, 18.dp, 10.dp)
+                    EvenText(c.name, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    // Other always shows for spending: entries without a match go there.
+                    SwitchCell(app.simplewallet.core.Cats.canSpend(c), c.onSpent || c.id == "other", tr("%1\$s on Spent", c.name)) {
+                        vm.update { app.simplewallet.core.Cats.setOn(it, c.id, received = false, on = !c.onSpent) }
+                    }
+                    SwitchCell(app.simplewallet.core.Cats.canReceive(c), c.onReceived, tr("%1\$s on Received", c.name)) {
+                        vm.update { app.simplewallet.core.Cats.setOn(it, c.id, received = true, on = !c.onReceived) }
+                    }
+                }
+            }
+        }
     }
 }

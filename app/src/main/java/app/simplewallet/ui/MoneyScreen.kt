@@ -253,6 +253,8 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             sub = (if (hidden) tr("Hidden · ") else "") + when {
                                 o.done -> tr("Received on %1\$s", acct)
                                 back > 0 -> tr("%1\$s of %2\$s back · tap to add more", fmt.small(back), fmt.small(o.amountCents))
+                                // Their part of a shared payment (Spotify Family): the payment's name and day.
+                                o.lent && o.note.isNotBlank() -> tr("Their part of %1\$s · %2\$s", o.note, dateText(o.since, today))
                                 o.lent -> tr("Lent %1\$s from %2\$s", dateText(o.since, today), acct)
                                 else -> (o.expected?.let { tr("Expected ") + dateText(it, today) + " · " } ?: "") + o.note.ifBlank { tr("Into %1\$s", acct) }
                             },
