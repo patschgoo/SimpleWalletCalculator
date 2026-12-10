@@ -58,4 +58,10 @@ object Views {
         if (v !in defaultChoices(id)) p else p.copy(defaults = if (v == builtIn[id]) p.defaults - id else p.defaults + (id to v))
 
     fun togglePin(p: ViewPrefs, id: String): ViewPrefs = p.copy(pins = if (id in p.pins) p.pins - id else p.pins + id)
+
+    /**
+     * Settings › Look › "Remember where I was": one switch for every view. On, all views come back how you left
+     * them; off, all start fresh from their defaults (single "remember this" pins are dropped, the defaults stay).
+     */
+    fun rememberAll(p: ViewPrefs, on: Boolean): ViewPrefs = p.copy(remember = on, pins = emptySet())
 }

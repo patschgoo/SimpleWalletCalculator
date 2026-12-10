@@ -77,7 +77,7 @@ object WalletJson {
             .put("quickCurrencies", JSONArray(s.quickCurrencies.sorted())).put("overColor", s.overColor.name).put("minusColor", s.minusColor.name)
             .putOpt("showIn", s.showIn).put("plusFollowsShown", s.plusFollowsShown).put("plusMoreOpen", s.plusMoreOpen).put("tourSeen", s.tourSeen).putOpt("dateStyle", s.dateStyle).put("calcTravel", s.calcTravel).put("calcHome", s.calcHome).put("calcList", s.calcList).putOpt("calcFrom", s.calcFrom).putOpt("calcTo", s.calcTo)
             .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("payCards", s.payCards).put("moneyIn", true).put("moneyIn2", true).put("cats3", true)
-            .put("payApps", JSONArray(s.payApps)))
+            .put("payApps", JSONArray(s.payApps)).put("look", s.lookStyle.name))
         o.put("hidden", JSONArray(d.hidden.toList()))
         o.put("learned", JSONObject(d.learned as Map<*, *>))
         o.put("inSorted", JSONObject(d.inSorted as Map<*, *>))
@@ -226,7 +226,11 @@ object WalletJson {
             travelBudgetCents = so.optLong("tripBudget").coerceAtLeast(0), tripBudgetOn = so.optBoolean("tripBudgetOn", so.optLong("tripBudget") > 0), travelStartDate = so.str("tripStart")?.let { runCatching { day(it) }.getOrNull() },
             lastSaveCents = so.optLong("lastSave"), lastSaveTo = so.str("lastSaveTo"), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),
             defaultAccountId = so.optString("defaultAcct", def.defaultAccountId).takeIf { id -> accounts.any { it.id == id } } ?: accounts.first().id
-        )
+        ).let { st ->
+            // Settings › Look › Style: the picked style while its settings are all in place; older files get the style they match.
+            val look = so.str("look")?.let { n -> LookStyle.entries.firstOrNull { it.name == n } }
+            st.copy(lookStyle = if (look != null) LookStyles.current(st.copy(lookStyle = look)) else LookStyles.matching(st))
+        }
         val hidden = HashSet<String>()
         o.optJSONArray("hidden")?.let { for (i in 0 until it.length()) it.opt(i)?.let { v -> hidden.add(v.toString()) } }
         val learned = HashMap<String, String>()
