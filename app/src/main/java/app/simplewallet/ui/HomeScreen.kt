@@ -210,7 +210,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        // "Show all" sits inside the card, small and centred, like "N more on the Money tab".
+        // "Show all" sits inside the card, small and centred, like "See all N" under Coming up.
         if (footer) item(key = "recent-footer") {
             Row(
                 Modifier.fillMaxWidth().padding(top = if (shown.isEmpty()) 8.dp else 0.dp)
@@ -423,7 +423,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     if (d.settings.showOwed) l.openOwed.filter { "o:${it.id}" !in d.hidden }.forEach { o ->
         rows.add(Row3(if (o.lent) tr("%1\$s owes you", o.name) else o.name, if (o.lent) tr("Lent ") + dateText(o.since, today) else whenText(o.expected, tr("No date yet")) + " · " + (l.account(o.accountId)?.name ?: ""), if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(l.owedLeft(o)), p.moneyIn) { ui.itemForm = ItemForm.edit(o) }.on(o.expected, if (o.lent) tr("Lent") else l.account(o.accountId)?.name))
     }
-    // Soonest first; things without a date at the end. The full lists are on the Money tab.
+    // Soonest first; things without a date at the end. The full list is on the Coming up page.
     val sorted = rows.sortedBy { it.date ?: today.plusYears(50) }
     val total = sorted.size
     rows.clear(); rows.addAll(sorted.take(6))
@@ -437,7 +437,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             EvenText(tr("Coming up"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            TextButtonSmall(tr("See all")) { ui.go(Tab.MONEY) }
+            TextButtonSmall(tr("See all")) { ui.page = Page.COMING }
         }
         Gap(4.dp)
         if (rows.isEmpty()) Card { EvenText(tr("Nothing coming up. Pick a later day or “Later, no date” when you add something with +."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
@@ -498,7 +498,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        if (total > rows.size) Text(tr("%1\$s more on the Money tab", total - rows.size), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.heightIn(min = 48.dp).tap { ui.go(Tab.MONEY) }.padding(start = 4.dp, top = 14.dp, end = 8.dp))
+        if (total > rows.size) Text(tr("See all %1\$s", total), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.heightIn(min = 48.dp).tap { ui.page = Page.COMING }.padding(start = 4.dp, top = 14.dp, end = 8.dp))
     }
 }
 
