@@ -91,7 +91,7 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
                         Text(tr("%1\$s of %2\$s", fmt.inCur(have, cur), fmt.inCur(g.targetCents, cur)), style = num(14.sp, FontWeight.Medium, p.text))
                         val where = if (g.monthly) (g.accountId?.let { id -> l.account(id)?.name?.let { n -> if (g.protect) tr("%1\$s · set aside when reached", n) else tr("%1\$s · resets each month", n) } } ?: tr("Resets each month")) else g.accountId?.let { id -> l.account(id)?.let { tr("Follows %1\$s", it.name) } ?: tr("Its account was removed") } ?: tr("Pot")
                         val pace = Goals.perMonth(l, g)?.let { tr("≈ %1\$s a month", fmt.inCur(it, cur)) } ?: if (have >= g.targetCents && g.targetCents > 0) tr("Reached") else null
-                        Text(listOfNotNull(where, pace).joinToString(" · "), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        EvenText(listOfNotNull(where, pace).joinToString(" · "), color = p.muted, fontSize = 12.sp)
                         Goals.potShort(l, g).takeIf { it > 0 }?.let { EvenText(tr("%1\$s of it was spent from your savings", fmt.inCur(it, cur)), color = p.muted, fontSize = 12.sp) }
                         val canMove = !g.monthly && (g.accountId == null || l.account(g.accountId) != null)
                         if (canMove) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
