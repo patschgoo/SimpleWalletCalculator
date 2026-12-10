@@ -2,6 +2,8 @@
 
 The current look (Inter, calm off-white background, white cards with 20 dp corners, Cobalt accent, red for money out and green for money in) is a good base, and the redesign keeps it. Most UX problems are about **structure**: too many places, words and switches for the same idea. They are not about style.
 
+**All mockups are in dark mode** (your rule), using the app's own dark palette from `Theme.kt` (#0E0F12 background, #17191D cards, Cobalt #9AA7FF accent with dark text on it).
+
 **How to read the mockups.**
 - Each mockup is one image: **Today** (redrawn from the current code), then options **A**, **B** and so on, each on its own phone, side by side.
 - A red outline marks what changed. "Suggested" marks the reviewers' pick.
@@ -33,6 +35,8 @@ The current look (Inter, calm off-white background, white cards with 20 dp corne
 | 10 | [Contrast and touch size](mockups/img/10-contrast-and-touch.png) | UX-6, UX-8, UX-9, CONS-6 | One "After": darker light-theme goal colours (all ≥ 4.5:1), 48 dp buttons, money out red everywhere. Includes a contrast table | After |
 | 11 | [Tablet and landscape](mockups/img/11-tablet-landscape.png) | UX-13 | A: side rail and two columns, capped at 840 dp | A |
 | 12 | [What + does](mockups/img/12-plus-button.png) | UX-1 | A: + always logs spending, sections get their own "+ Add". B: on Money only, + opens a small chooser | A |
+| 13 | [Correct balance asks what the difference was](mockups/img/13-correct-balance.png) | PROD-8, PROD-1, RT-17 | A: the sheet shows "700 € + 300 € in goals = 1.000 €" and asks Spent it / Just correct it. B: a monthly "Check with your bank" card per account | A |
+| 14 | [Refunds recognised on +](mockups/img/14-refund-received.png) | QA-1 | A: refund words pick "Refund · lowers spending in Shopping", with no goal filling. B: ask "income or money back?" once per name | A |
 
 ### Notes per mockup
 
@@ -50,12 +54,17 @@ The current look (Inter, calm off-white background, white cards with 20 dp corne
 7. **Budget alerts.** These use the existing reminder notification channel and receiver.
 8. **Confirm salary.** Option A also fixes the "salary came late or was a different amount" case without editing entries afterwards.
 9. **Recovery.** The safety copies and `.bak` already exist; this screen only makes them reachable.
-10. **Contrast.** The ratios were computed with the WCAG formula.
-    - Goal colours today: 1.67 to 2.72:1 on white.
-    - Proposed: #DB2777, #2563EB, #15803D, #A16207, #7C3AED, #0F766E, each ≥ 4.5:1.
-    - Coming up tiles: #E91E63 → #C2185B, and #16A34A → #137A38.
+10. **Contrast.** This mockup was redone for dark mode.
+    - In dark mode the goal colours are fine (6.5 to 10.5:1 on #17191D), so the dark mockup shows the parts that are still wrong:
+      - white text on recurring tiles: #E91E63 is 4.35:1 and #16A34A is 3.30:1, so use #C2185B and #15803D;
+      - empty tick rings at 2.14:1 (use #737983);
+      - 32 dp goal buttons (should be 48 dp);
+      - the money-out colour differing between Home and Budget.
+    - On the light theme the goal colours measure 1.67 to 2.72:1, below 3:1. Proposed light-theme colours, each at least 4.5:1: #DB2777, #2563EB, #15803D, #A16207, #7C3AED, #0F766E (UX-8).
 11. **Tablet.** The app has no width cap today. Landscape phones also cut the lock screen and the + sheet (UX-13, Potential; needs a device check).
 12. **+ button.** The behaviour comes from the "plus follows the page" setting (default on). The TalkBack label "Log spending" is wrong on those pages in any case.
+13. **Correct balance.** Fixes two HIGH findings in one sheet: goal money is no longer counted twice, and forgotten spending counts against the month. Option B builds the habit of checking against the bank (RT-17).
+14. **Refunds.** Core already has `Recognition.isRefund`; the sheet only needs to use it.
 
 ## UI/UX findings without a mockup
 
@@ -63,7 +72,7 @@ These are small enough to describe in words. Details are in [FULL_AUDIT.md](FULL
 
 | ID | Change |
 |---|---|
-| UX-4, CONS-1, PROD-7 | Update texts that describe removed switches or options ("Both", "not counted", "Protect it in my budget") |
+| UX-4, PROD-7 | Update texts that describe removed or changed switches ("not counted", "Protect it in my budget"). CONS-1 ("Both") was rejected by the cross-check |
 | UX-7 | Content descriptions for icon-only buttons, the charts and the custom switch |
 | UX-12 | Budget › Calendar: one control row instead of three stacked segmented controls |
 | UX-14 | Check at 130 % and 200 % font scale; nothing under 11 sp (some amounts are 9.5 sp) |

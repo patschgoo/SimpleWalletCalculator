@@ -1,0 +1,1101 @@
+{
+ "verdicts": [
+  {
+   "id": "LOG-1",
+   "verdict": "Wrong priority",
+   "suggested_priority": "MEDIUM",
+   "note": "Re-ran putInBeyondBalance: giro=-100000 saved=0 held=400000; Goals.kt:161-165 has no balance cap. But money is conserved, the app allows overdraft everywhere (no balance check on spend/move; SetBalance hint 'Use ± for an overdrawn account', EntrySheet.kt:352) and ANY spending below the saved part clamps it (Ledger.kt:136). Real risk is unattended payday filling from payFrom (Goals.kt:308-310). Fix: warn in GoalMoneyDialog (GoalsUi.kt:369) + cap payday filling."
+  },
+  {
+   "id": "LOG-2",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Re-ran: tagesgeld=-400000 giro=1200000 (Goals.kt:187 uses uncapped amount; GoalsUi.kt:369 room=null). It is a move: the total is conserved, so 'money appears from nowhere' is wrong; only the per-account split is off. 'Already there' toast overstating is valid."
+  },
+  {
+   "id": "LOG-3",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Re-ran: monthly target stays 10000, sources=[] after switch. Code confirmed Ops.kt:433, Goals.kt:107. Main-currency switch is a rare action for a EUR-only user; fix when touching currency switch."
+  },
+  {
+   "id": "LOG-4",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Re-ran: yourPart=3000 (expected 2400); Ops.kt:424-430 never maps shares. Same rarity argument as LOG-3."
+  },
+  {
+   "id": "LOG-5",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Re-ran: owed after delete=[Lena:600]. deleteTx (Ops.kt:60-77) has no case for share owed, and addShareOwed (Ops.kt:227-231) stores no link to the BILL (only note=r.name)."
+  },
+  {
+   "id": "LOG-6",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Re-ran: Jan recurringOut=[] stillDue=3000. Ledger.kt:351 returns empty while pausedNext!=null; processRecurring clears it only on booking (Ops.kt:221). Affects one month per pause, and the limit only with limitCountsRecurring (default false, Model.kt:274)."
+  },
+  {
+   "id": "LOG-7",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Re-ran: recurring 0->12000. Reachable: paid planned rows stay listed in their month (MoneyScreen.kt:201) and the form has Delete (Sheets.kt:194-199 -> Ops.deletePlanned keeps the BILL). Only changes the limit with limitCountsRecurring on (default off)."
+  },
+  {
+   "id": "LOG-8",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Re-ran: recurringDue=20000 vs stillDue(keep)=0. recurringOut (Ledger.kt:364-369) has no locked/counts filter and uses mainAmount not yourPart. Only matters when the user turned the PR 54 switch on, which they asked for."
+  },
+  {
+   "id": "LOG-9",
+   "verdict": "User decision",
+   "suggested_priority": null,
+   "note": "Behaviour is deliberate: PR 57 message 'buying logs the spending once' and GoalsTest.kt:48 asserts spentCents=80000 after a goal purchase. The SPEND vs KEEP mismatch (re-ran: over=true vs over=false) is a fair question for the user, not a bug."
+  },
+  {
+   "id": "LOG-10",
+   "verdict": "Partly wrong",
+   "suggested_priority": "MEDIUM",
+   "note": "savedIn (Ledger.kt:440-453) ignores GOAL entries: confirmed (saved=0 after a 500 put-in). But the proposed fix (add all GOAL amounts) would count Something-to-buy money as 'Saved' and never take it off when it is spent; count Every-month goals only, or show 'into goals' as its own line."
+  },
+  {
+   "id": "LOG-11",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Re-ran: spent 25000->15000. Real (Ops.kt:578-583 moves IN 'family' entries to 'other', which isBack() treats as a refund). Rare action (deleting Family & friends), behind a confirm dialog (CategoriesScreen.kt:150)."
+  },
+  {
+   "id": "LOG-12",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Re-ran: spent=5000 sumCats=10000; Ledger.kt:402 vs :409."
+  },
+  {
+   "id": "LOG-13",
+   "verdict": "Partly wrong",
+   "suggested_priority": "LOW",
+   "note": "Payday part confirmed (held=0 msgs=[] paySince=3). Cash-surplus part overstated: the cash dialog preselects Income visibly and offers Spent it / Counted wrong (CashPockets.kt:203,216-218), so it is a visible default, not silent."
+  },
+  {
+   "id": "LOG-14",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Re-ran: giro=300000 done=true held=0. The purchase OUT is editable from Recent (only GOAL kind is blocked, HomeScreen.kt:209)."
+  },
+  {
+   "id": "LOG-15",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Not re-run; Ledger.kt:373-381 confirms only recurring + scheduled IN are listed."
+  },
+  {
+   "id": "LOG-16",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Not re-run; code reading matches (Ledger.kt:436)."
+  },
+  {
+   "id": "ARCH-1",
+   "verdict": "Wrong priority",
+   "suggested_priority": "MEDIUM",
+   "note": "Counts verified (118 vm.update, 37 with .copy(). Risk is real but no reviewer found an actual money bug in UI code; every confirmed money bug is in tested core. Keep as the enabler for DEBT-1; primary of that group."
+  },
+  {
+   "id": "ARCH-2",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Primary over CQ-10. WalletViewModel.kt:358-374 string protocol verified."
+  },
+  {
+   "id": "ARCH-3",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Primary over CQ-7. App.kt:215-217 writes are idempotent per data version; writing snapshot state (Tr.lang) from a background thread is allowed in Compose. Concrete harm small; Dates.style not being state is the only visible effect."
+  },
+  {
+   "id": "ARCH-4",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Primary over DEBT-3. Note: migrateMonthly 'runs every load' is harmless (it zeroes savingsGoalCents after one run, Goals.kt:128-133). Lost unknown keys on downgrade/newer-backup overlaps SEC-9."
+  },
+  {
+   "id": "ARCH-5",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Contains a real bug: refreshStocks/refreshRates finish with remember() (WalletViewModel.kt:195-197) which drops the Undo of a just-saved entry (WalletViewModel.kt:380). Only with live data on."
+  },
+  {
+   "id": "ARCH-6",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Valid, but an M refactor for a single-user app; the + draft (most valuable state) already survives process death."
+  },
+  {
+   "id": "ARCH-7",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Count of unused keys (150) conflicts with CQ-3 (53); CQ-3 counted trAs ids and substrings, so 53 is the better number. Grouped under DEBT-2."
+  },
+  {
+   "id": "ARCH-8",
+   "verdict": "Partly wrong",
+   "suggested_priority": "LOW",
+   "note": "SEC-5 checked the published APK: it is signed with the private CN=SimpleWallet key, so the debug-key fallback is not in use and 'anyone can build an APK that installs over the user's app' is not true today. Remaining risk is the silent fallback = SEC-5 (primary)."
+  },
+  {
+   "id": "ARCH-9",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "build.yml:45-53 delete+create verified. Overlaps SEC-7 on permissions."
+  },
+  {
+   "id": "ARCH-10",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Good plan, but step order should put the data-safety bugs (XC-1, SEC-3, SEC-4, PROD-1 Set balance) before refactors."
+  },
+  {
+   "id": "PERF-1",
+   "verdict": "Wrong priority",
+   "suggested_priority": "MEDIUM",
+   "note": "Mechanism verified (WalletViewModel.kt:331 serialises on main). Numbers are for a synthetic 6k-entry, 3-year wallet; the user's wallet is weeks old, so today's cost is a few ms. Fix is S and should be done together with SEC-3 (same function)."
+  },
+  {
+   "id": "PERF-2",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": ""
+  },
+  {
+   "id": "PERF-3",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Double refreshDay verified (WalletViewModel.kt:76 + MainActivity.kt:110). Effect: two network calls at start; harmless."
+  },
+  {
+   "id": "PERF-4",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Real but scales with history; not noticeable at current size."
+  },
+  {
+   "id": "PERF-5",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "CalendarView.kt:56 verified."
+  },
+  {
+   "id": "PERF-6",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Reminders.kt:173,190 verified; boot-time only."
+  },
+  {
+   "id": "PERF-7",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": ""
+  },
+  {
+   "id": "PERF-8",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Same fix as CQ-12 (primary)."
+  },
+  {
+   "id": "PERF-9",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Overlaps SEC-15."
+  },
+  {
+   "id": "CQ-1",
+   "verdict": "Wrong priority",
+   "suggested_priority": "MEDIUM",
+   "note": "Measured sizes plausible; no direct user impact."
+  },
+  {
+   "id": "CQ-2",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Confirmed Tr.kt:81 vs :974 ('Auf +' vs 'Bei +'); both are correct German, so cosmetic. Also covered by UX-18."
+  },
+  {
+   "id": "CQ-3",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Grouped under DEBT-2."
+  },
+  {
+   "id": "CQ-4",
+   "verdict": "Wrong priority",
+   "suggested_priority": "MEDIUM",
+   "note": "VM:256 catch is deliberate ('A broken entry must never stop the app from opening'); the real issue is silence and all-or-nothing. The set() half is SEC-3."
+  },
+  {
+   "id": "CQ-5",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "No bug traced to the string protocols."
+  },
+  {
+   "id": "CQ-6",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Rows.kt:144-166 matching verified; misreading a user's own 'Lent to X' title is cosmetic."
+  },
+  {
+   "id": "CQ-7",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Duplicate of ARCH-3."
+  },
+  {
+   "id": "CQ-8",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Primary over PROD-13. Entry.Goal never constructed (verified by grep)."
+  },
+  {
+   "id": "CQ-9",
+   "verdict": "Partly wrong",
+   "suggested_priority": "LOW",
+   "note": "Both cited 'leaks' are edit forms showing the number the user is typing: trip budget editor (MoneyScreen.kt:400-402) and the stock form's 'Worth' from typed shares x price (Sheets.kt:351). Structural point (three mechanisms) stands."
+  },
+  {
+   "id": "CQ-10",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Duplicate of ARCH-2."
+  },
+  {
+   "id": "CQ-11",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Verified; all readers are read-only background paths."
+  },
+  {
+   "id": "CQ-12",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Primary over PERF-8."
+  },
+  {
+   "id": "CQ-13",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": ""
+  },
+  {
+   "id": "DEBT-1",
+   "verdict": "Wrong priority",
+   "suggested_priority": "MEDIUM",
+   "note": "Duplicate of ARCH-1 (primary)."
+  },
+  {
+   "id": "DEBT-2",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Primary of the translation-guard group (ARCH-7, CQ-3, CQ-2 dup-key check)."
+  },
+  {
+   "id": "DEBT-3",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Duplicate of ARCH-4. Positional Goal(...) constructor risk at Json.kt:173-174 is the strongest point."
+  },
+  {
+   "id": "DEBT-4",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": ""
+  },
+  {
+   "id": "DEBT-5",
+   "verdict": "User decision",
+   "suggested_priority": "LOW",
+   "note": "Duplicate of PROD-4; the look settings were added at the user's request."
+  },
+  {
+   "id": "SEC-1",
+   "verdict": "Wrong priority",
+   "suggested_priority": "MEDIUM",
+   "note": "Hash re-derived: 'overdue:p12'=1636491447, 'overdue:p13'=1636491448, so Reminders.kt:137/147 collide (no action/data, filterEquals ignores extras). Real. Lowered because the result is visible and undoable: payNow shows 'Marked paid: <name>' with Undo (MainActivity.kt:105 via vm.update). Fix with SEC-2."
+  },
+  {
+   "id": "SEC-2",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Code verified (MainActivity.kt:92-106). Hostile app on the user's own phone is a weak threat for this app; the recents re-delivery after Undo is Potential. Same S fix as SEC-1."
+  },
+  {
+   "id": "SEC-3",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "WalletViewModel.kt:332-341 has no try; viewModelScope exception crashes the process. Fix together with PERF-1 (same function)."
+  },
+  {
+   "id": "SEC-4",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "WalletViewModel.kt:101-105 + Json.kt:251-257 (migrations outside the per-entry try) verified. Safety copies are reachable again after finishing Setup, so recoverable if the user knows."
+  },
+  {
+   "id": "SEC-5",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Primary over ARCH-8. build.yml:24-31 has no else branch."
+  },
+  {
+   "id": "SEC-6",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Spot-checked file refs only."
+  },
+  {
+   "id": "SEC-7",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Spot-checked file refs only."
+  },
+  {
+   "id": "SEC-8",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Proof test re-run in own copy: still fails/prints as reported."
+  },
+  {
+   "id": "SEC-9",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Proof test re-run in own copy: still fails/prints as reported."
+  },
+  {
+   "id": "SEC-10",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Proof test re-run in own copy: still fails/prints as reported."
+  },
+  {
+   "id": "SEC-11",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Spot-checked file refs only."
+  },
+  {
+   "id": "SEC-12",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Spot-checked file refs only."
+  },
+  {
+   "id": "SEC-13",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Spot-checked file refs only."
+  },
+  {
+   "id": "SEC-14",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Spot-checked file refs only."
+  },
+  {
+   "id": "SEC-15",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Overlaps PERF-1, PERF-3, PERF-9."
+  },
+  {
+   "id": "PROD-1",
+   "verdict": "Partly wrong",
+   "suggested_priority": "HIGH",
+   "note": "The outflow model is a user decision (PR 57 message: goals 'take money out of an account (not in the total)'; GoalsUi.kt:359 says so). Re-ran ProdGoalTest: Set balance after a Put in creates money (130000 from 100000). That reconciliation trap and 'Net worth today' excluding goal money (MoneyScreen.kt:69 uses l.total) are real and should be fixed inside the user's model (show 'incl. X in goals' on the account, make Set balance aware), not by remodelling."
+  },
+  {
+   "id": "PROD-2",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Re-ran: kind=IN cat=income. Root cause found: settleOwed uses MoneyIn.guess (income categories only, MoneyIn.kt:70-71) instead of guessReceived, which already maps people's names to Family & friends (MoneyIn.kt:77-81, Names.kt has 'hans'). One-line fix."
+  },
+  {
+   "id": "PROD-3",
+   "verdict": "Wrong priority",
+   "suggested_priority": "MEDIUM",
+   "note": "Subjective, L-sized, and its fix (drop saved part, cash Saved pocket, goals-as-earmarks) reverses features the user asked for (PR 47/51/57). Primary over UX-3."
+  },
+  {
+   "id": "PROD-4",
+   "verdict": "User decision",
+   "suggested_priority": "LOW",
+   "note": "Primary over UX-11 and DEBT-5. Many of these settings were explicit requests; a diet is a conversation with the user, not a defect."
+  },
+  {
+   "id": "PROD-5",
+   "verdict": "Wrong priority",
+   "suggested_priority": "MEDIUM",
+   "note": "Manifest verified (no shortcut/widget/tile). Valuable, but a missing feature the user never asked for; the static app shortcut is S."
+  },
+  {
+   "id": "PROD-6",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Primary over CONS-2. Subjective."
+  },
+  {
+   "id": "PROD-7",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Primary over UX-5; Help.kt:109 verified. UX-5 adds Help.kt:96 ('Refund' switch no longer exists) - fix both."
+  },
+  {
+   "id": "PROD-8",
+   "verdict": "Partly wrong",
+   "suggested_priority": "MEDIUM",
+   "note": "Cash already asks: 'Spent it' / 'Counted wrong' with a category (CashPockets.kt:209-223, PR 47 user request). So 'no choice in either case' is wrong; only bank Set balance lacks the question (Ops.kt:173). Fix = reuse the cash dialog for Set balance."
+  },
+  {
+   "id": "PROD-9",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Suggestion; Ops.kt:195-224 verified."
+  },
+  {
+   "id": "PROD-10",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Suggestion."
+  },
+  {
+   "id": "PROD-11",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": ""
+  },
+  {
+   "id": "PROD-12",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Subjective. Primary over UX-16."
+  },
+  {
+   "id": "PROD-13",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Duplicate of CQ-8."
+  },
+  {
+   "id": "PROD-14",
+   "verdict": "User decision",
+   "suggested_priority": "LOW",
+   "note": "Pay & cards (PR 44/48), calculator buttons (PR 12) and live prices (PR 50) were all requested features."
+  },
+  {
+   "id": "PROD-15",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": ""
+  },
+  {
+   "id": "PROD-16",
+   "verdict": "User decision",
+   "suggested_priority": "LOW",
+   "note": "Hidden items were added on purpose (PR 27)."
+  },
+  {
+   "id": "PROD-17",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": ""
+  },
+  {
+   "id": "PROD-18",
+   "verdict": "User decision",
+   "suggested_priority": "LOW",
+   "note": "PR 58 'Category switches: every category, on/off per Spent and Received' was explicit. Default-off categories (Model.kt:485-509) are a fair question to raise."
+  },
+  {
+   "id": "UX-1",
+   "verdict": "User decision",
+   "suggested_priority": "LOW",
+   "note": "plusFollowsPage is a Settings toggle ('+ fits the page you're on', added PR 8, default on). The opened form is visibly different, so 'types 3,50 and creates a planned payment without noticing' is overstated. Valid remainder: semanticsLabel 'Log spending' (App.kt:352) is wrong when it opens other forms."
+  },
+  {
+   "id": "UX-2",
+   "verdict": "Partly wrong",
+   "suggested_priority": "MEDIUM",
+   "note": "Money does show planned (MoneyScreen.kt:200-225) and owed items, so the target is not empty. Missing there: recurring (one tap away) and future-dated entries (l.scheduled only used at HomeScreen.kt:409 and in the calendar). Future-dated entries come only from editing a date (laterEdit), so rare."
+  },
+  {
+   "id": "UX-3",
+   "verdict": "Wrong priority",
+   "suggested_priority": "MEDIUM",
+   "note": "Duplicate of PROD-3. Objective part ('All savings' contradicted by 'Counts for spending') is weaker than stated: choosing All savings sets locked=true (Sheets.kt:434)."
+  },
+  {
+   "id": "UX-4",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Verified RecurringScreen.kt:102,121 and EntrySheet.kt:373 ignore limitCountsRecurring; S fix."
+  },
+  {
+   "id": "UX-5",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Duplicate of PROD-7."
+  },
+  {
+   "id": "UX-6",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "SmallButton 32 dp (GoalsUi.kt:172); tap() is plain clickable with no min size (Components.kt:81)."
+  },
+  {
+   "id": "UX-7",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Valid list, but one sighted user; no sign TalkBack is used."
+  },
+  {
+   "id": "UX-8",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "GOAL_COLORS (GoalsUi.kt:55) are the dark variants; Palette.cat returns them unchanged in light (Theme.kt:53-57). Goal amount colour is off by default (PR 57), so mainly rings and flags."
+  },
+  {
+   "id": "UX-9",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": ""
+  },
+  {
+   "id": "UX-10",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Subjective. Line refs drifted (the 'in goals' line is HomeScreen.kt:104-108)."
+  },
+  {
+   "id": "UX-11",
+   "verdict": "User decision",
+   "suggested_priority": "LOW",
+   "note": "Duplicate of PROD-4."
+  },
+  {
+   "id": "UX-12",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Not re-checked in depth."
+  },
+  {
+   "id": "UX-13",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Spot-checked."
+  },
+  {
+   "id": "UX-14",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Not re-checked in depth."
+  },
+  {
+   "id": "UX-15",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Spot-checked."
+  },
+  {
+   "id": "UX-16",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Not re-checked in depth."
+  },
+  {
+   "id": "UX-17",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Not re-checked in depth."
+  },
+  {
+   "id": "UX-18",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Spot-checked."
+  },
+  {
+   "id": "CONS-1",
+   "verdict": "Wrong",
+   "suggested_priority": null,
+   "note": "The message only shows when Ops.saveTargets is empty (RecurringScreen.kt:373). A bank PART account is always its own save target (Ops.kt:303), so a bank account never sees it. It shows for cash set to 'Spending', where 'Both' exists (CashPockets.kt:91), or for a credit card (wrong text there, but trivial)."
+  },
+  {
+   "id": "CONS-2",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "Duplicate of PROD-6."
+  },
+  {
+   "id": "CONS-3",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "The light layout for new entries was a deliberate redesign (PR 41/42); the edit layout is older, not contradictory."
+  },
+  {
+   "id": "CONS-4",
+   "verdict": "Agree",
+   "suggested_priority": "MEDIUM",
+   "note": "GoalsUi.kt:176-189 BottomForm verified (radius 24, no handle)."
+  },
+  {
+   "id": "CONS-5",
+   "verdict": "Wrong priority",
+   "suggested_priority": "LOW",
+   "note": "Cosmetic; Done-goal Delete still asks first."
+  },
+  {
+   "id": "CONS-6",
+   "verdict": "Partly wrong",
+   "suggested_priority": "LOW",
+   "note": "Plain-coloured totals vs coloured signed rows can be a deliberate rule. Real mismatches: BudgetMoney.kt:130-131 colours one sum line and not the next, and p.pos ignores the Money-in colour setting."
+  },
+  {
+   "id": "CONS-7",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Not re-checked in depth."
+  },
+  {
+   "id": "CONS-8",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "CONS-8 verified GoalsUi.kt:396 ignores Cats.spent."
+  },
+  {
+   "id": "CONS-9",
+   "verdict": "Agree",
+   "suggested_priority": "LOW",
+   "note": "Not re-checked in depth."
+  }
+ ],
+ "duplicates": [
+  {
+   "primary": "ARCH-1",
+   "others": [
+    "DEBT-1"
+   ]
+  },
+  {
+   "primary": "ARCH-2",
+   "others": [
+    "CQ-10"
+   ]
+  },
+  {
+   "primary": "ARCH-3",
+   "others": [
+    "CQ-7"
+   ]
+  },
+  {
+   "primary": "ARCH-4",
+   "others": [
+    "DEBT-3"
+   ]
+  },
+  {
+   "primary": "SEC-5",
+   "others": [
+    "ARCH-8"
+   ]
+  },
+  {
+   "primary": "SEC-3",
+   "others": [
+    "CQ-4"
+   ]
+  },
+  {
+   "primary": "PERF-1",
+   "others": [
+    "SEC-15"
+   ]
+  },
+  {
+   "primary": "CQ-12",
+   "others": [
+    "PERF-8"
+   ]
+  },
+  {
+   "primary": "CQ-8",
+   "others": [
+    "PROD-13"
+   ]
+  },
+  {
+   "primary": "DEBT-2",
+   "others": [
+    "ARCH-7",
+    "CQ-3"
+   ]
+  },
+  {
+   "primary": "CQ-2",
+   "others": [
+    "UX-18"
+   ]
+  },
+  {
+   "primary": "PROD-3",
+   "others": [
+    "UX-3"
+   ]
+  },
+  {
+   "primary": "PROD-4",
+   "others": [
+    "UX-11",
+    "DEBT-5"
+   ]
+  },
+  {
+   "primary": "PROD-6",
+   "others": [
+    "CONS-2"
+   ]
+  },
+  {
+   "primary": "PROD-7",
+   "others": [
+    "UX-5"
+   ]
+  },
+  {
+   "primary": "PROD-12",
+   "others": [
+    "UX-16"
+   ]
+  },
+  {
+   "primary": "CQ-11",
+   "others": [
+    "PERF-6"
+   ]
+  }
+ ],
+ "dependencies": {
+  "DEBT-1": [
+   "ARCH-1"
+  ],
+  "SEC-2": [
+   "SEC-1"
+  ],
+  "SEC-3": [
+   "PERF-1"
+  ],
+  "SEC-4": [
+   "ARCH-4"
+  ],
+  "PROD-3": [
+   "PROD-1"
+  ],
+  "UX-3": [
+   "PROD-3"
+  ],
+  "LOG-10": [
+   "LOG-9"
+  ],
+  "LOG-14": [
+   "LOG-9"
+  ],
+  "LOG-6": [
+   "LOG-8"
+  ],
+  "LOG-7": [
+   "LOG-8"
+  ],
+  "LOG-4": [
+   "LOG-3"
+  ],
+  "LOG-5": [
+   "CQ-5"
+  ],
+  "UX-4": [
+   "LOG-8"
+  ],
+  "CQ-10": [
+   "ARCH-2"
+  ],
+  "ARCH-2": [
+   "CQ-5"
+  ],
+  "CQ-8": [
+   "ARCH-4"
+  ],
+  "DEBT-3": [
+   "ARCH-4"
+  ],
+  "CONS-5": [
+   "CONS-4"
+  ],
+  "UX-6": [
+   "CONS-5"
+  ],
+  "PROD-8": [
+   "PROD-1"
+  ],
+  "ARCH-10": [
+   "XC-1",
+   "SEC-3",
+   "SEC-4",
+   "PROD-1"
+  ],
+  "PROD-12": [
+   "PROD-3",
+   "PROD-6"
+  ],
+  "UX-16": [
+   "PROD-12"
+  ],
+  "CQ-3": [
+   "DEBT-2"
+  ],
+  "ARCH-7": [
+   "DEBT-2"
+  ],
+  "CQ-2": [
+   "DEBT-2"
+  ],
+  "PROD-7": [
+   "PROD-3"
+  ],
+  "PERF-4": [
+   "PERF-5"
+  ]
+ },
+ "related": {
+  "LOG-1": [
+   "LOG-2",
+   "LOG-13",
+   "PROD-1",
+   "UX-10"
+  ],
+  "LOG-2": [
+   "LOG-1"
+  ],
+  "LOG-3": [
+   "LOG-4",
+   "LOG-13",
+   "PROD-1"
+  ],
+  "LOG-4": [
+   "LOG-3",
+   "LOG-5",
+   "LOG-8"
+  ],
+  "LOG-5": [
+   "LOG-4",
+   "LOG-8",
+   "LOG-14"
+  ],
+  "LOG-6": [
+   "LOG-7",
+   "LOG-8"
+  ],
+  "LOG-7": [
+   "LOG-6",
+   "LOG-8",
+   "PROD-6"
+  ],
+  "LOG-8": [
+   "LOG-6",
+   "LOG-7",
+   "LOG-16",
+   "UX-4"
+  ],
+  "LOG-9": [
+   "LOG-10",
+   "LOG-14",
+   "PROD-1"
+  ],
+  "LOG-10": [
+   "LOG-9",
+   "PROD-3"
+  ],
+  "LOG-11": [
+   "PROD-2"
+  ],
+  "LOG-13": [
+   "LOG-1",
+   "PROD-9",
+   "PROD-8"
+  ],
+  "LOG-14": [
+   "LOG-9",
+   "UX-15"
+  ],
+  "LOG-15": [
+   "UX-2",
+   "PROD-6"
+  ],
+  "LOG-16": [
+   "LOG-8",
+   "PERF-7"
+  ],
+  "PROD-1": [
+   "LOG-1",
+   "PROD-3",
+   "UX-3",
+   "PROD-8",
+   "XC-1",
+   "UX-10"
+  ],
+  "PROD-2": [
+   "LOG-11",
+   "PROD-6",
+   "CONS-2"
+  ],
+  "PROD-3": [
+   "UX-3",
+   "PROD-1",
+   "LOG-10",
+   "CONS-1"
+  ],
+  "PROD-4": [
+   "UX-11",
+   "DEBT-5",
+   "ARCH-5"
+  ],
+  "PROD-6": [
+   "CONS-2",
+   "PROD-2",
+   "UX-2"
+  ],
+  "PROD-7": [
+   "UX-5",
+   "DEBT-2"
+  ],
+  "PROD-8": [
+   "PROD-1",
+   "LOG-13"
+  ],
+  "SEC-1": [
+   "SEC-2"
+  ],
+  "SEC-3": [
+   "CQ-4",
+   "PERF-1",
+   "SEC-4"
+  ],
+  "SEC-4": [
+   "SEC-3",
+   "CQ-4",
+   "SEC-9",
+   "ARCH-4"
+  ],
+  "SEC-5": [
+   "ARCH-8",
+   "SEC-6",
+   "SEC-7",
+   "ARCH-9"
+  ],
+  "SEC-9": [
+   "ARCH-4",
+   "DEBT-3"
+  ],
+  "SEC-11": [
+   "CQ-9"
+  ],
+  "ARCH-1": [
+   "DEBT-1",
+   "CQ-1"
+  ],
+  "ARCH-2": [
+   "CQ-10",
+   "CQ-5",
+   "ARCH-5"
+  ],
+  "ARCH-3": [
+   "CQ-7"
+  ],
+  "ARCH-4": [
+   "DEBT-3",
+   "SEC-9",
+   "CQ-13",
+   "CQ-8"
+  ],
+  "ARCH-5": [
+   "PROD-4",
+   "DEBT-5",
+   "PERF-1"
+  ],
+  "PERF-1": [
+   "SEC-15",
+   "SEC-3",
+   "ARCH-5"
+  ],
+  "PERF-6": [
+   "CQ-11"
+  ],
+  "CQ-12": [
+   "PERF-8"
+  ],
+  "UX-1": [],
+  "UX-2": [
+   "PROD-6",
+   "CONS-2",
+   "LOG-15"
+  ],
+  "UX-4": [
+   "LOG-8"
+  ],
+  "UX-6": [
+   "CONS-5",
+   "UX-10"
+  ],
+  "UX-8": [
+   "UX-9"
+  ],
+  "CONS-8": [
+   "PROD-18"
+  ],
+  "XC-1": [
+   "PROD-1",
+   "SEC-4",
+   "SEC-13"
+  ]
+ },
+ "uncovered_areas": [
+  "Backup.withoutHistory x Goals: history-less backups and safety copies (scope 1/2) drop GOAL entries, so goal money vanishes on restore (new XC-1, confirmed by test).",
+  "MoneyCalendar / CalendarView sums: Calendar.kt:40-46 counts BILLs as spent and refunds as received, Budget nets refunds and leaves BILLs out of spent; no reviewer compared the numbers.",
+  "Charts.kt: out/in totals and 'expected' never checked against monthStats/moneyInItems.",
+  "CategoriesScreen add/edit/switch flows (only UX-17, UX-7, LOG-11 touch it).",
+  "LockScreen + AppLock UI flows (PIN set/change, Forgot PIN, biometric fallback); only SEC-14 code reading and UX-13 landscape.",
+  "SetupScreen flow, including restore-from-setup (importText fromSetup) and opening saved parts.",
+  "PayCards barcode scanner / zxing rendering and PayApps launching (SEC explicitly skipped).",
+  "Help/Tour content beyond two FAQ answers; no check that FAQ-quoted labels exist.",
+  "LookPreview: previews vs real rendering.",
+  "Recognition dictionary quality (German/English words, Names.kt first-name false positives) - no dictionary tests.",
+  "Updater UI flow and Updater.newer version compare (untested, DEBT-1 mentions only).",
+  "Travel mode trip budget in a trip currency (LOG read it only).",
+  "Month rollover with the app left open (vm.today refreshes only in refreshDay on resume).",
+  "Reminders.due/overdue selection and dedupe keys (core logic, only SEC-1 PendingIntent side reviewed).",
+  "RecurringScreen form save logic (one-time branch, income split) in UI code.",
+  "Currencies/RatesScreen, Calculator, EntriesScreen search/filters, LearnedWords screen."
+ ],
+ "new_findings": [
+  {
+   "id": "XC-1",
+   "title": "Backup without history / safety copy scope 1-2 loses all money held in goals",
+   "priority": "HIGH",
+   "status": "Confirmed bug",
+   "files": [
+    "core/src/main/kotlin/app/simplewallet/core/Backup.kt:14-38",
+    "core/src/main/kotlin/app/simplewallet/core/Goals.kt:40-45"
+   ],
+   "evidence": "XCheckTest.historylessBackupLosesGoalMoney: scope=1 before total+goals=300000 after=250000 goalHeld=0"
+  }
+ ]
+}

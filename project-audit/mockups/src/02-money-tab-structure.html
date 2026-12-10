@@ -7,16 +7,16 @@
 .ar .nm { font-size: 16px; font-weight: 500; }
 .ar .sb { font-size: 13px; color: var(--muted); }
 .ar .am { font-size: 16px; font-weight: 600; white-space: nowrap; }
-.ring { width: 56px; height: 56px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; background: radial-gradient(closest-side, #fff 76%, transparent 78%), conic-gradient(var(--c) var(--p), var(--track) 0); }
+.ring { width: 56px; height: 56px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; background: radial-gradient(closest-side, var(--surface) 76%, transparent 78%), conic-gradient(var(--c) var(--p), var(--track) 0); }
 .ring.sm { width: 40px; height: 40px; font-size: 11px; }
 .sbtn { height: 32px; border-radius: 10px; padding: 0 10px; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; background: var(--surface2); }
-.sbtn.f { background: var(--acc); color: #fff; }
+.sbtn.f { background: var(--acc); color: var(--accInk); }
 .capx { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: var(--accSoft); color: var(--acc); margin-left: 6px; }
 .lc { height: 46px; border-radius: 14px 14px 0 0; color: #fff; font-size: 13px; font-weight: 600; padding: 8px 14px; margin-bottom: -10px; }
 .dash { border: 1.5px dashed var(--dash); border-radius: 14px; height: 48px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--muted); }
 .trv { background: var(--surface); border-radius: 14px; padding: 13px 14px; display: flex; justify-content: space-between; font-size: 15px; }
 .cut.tall { height: 90px; }
-.cnt { position: absolute; left: 4px; width: 18px; height: 18px; border-radius: 50%; background: #15171A; color: #fff; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.cnt { position: absolute; left: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 </style></head><body><div class="page">
 <h1>2 · A shorter, clearer Money tab</h1>
 <p class="lead">The Money tab stacks up to 11 blocks on one long page, so your accounts sit below a big summary and "where is X?" is hard to answer. Proposal: split Money into a few clear parts so you only see one at a time.</p>
@@ -57,8 +57,8 @@
    <div class="scroll">
     <div class="sec">Goals <a>+ New goal</a></div>
     <div class="card flat">
-     <div class="ar" style="align-items:flex-start"><div class="ring" style="--c:#F9A8D4;--p:80%">80%</div><div class="grow"><div class="nm">Laptop</div><div class="s14" style="font-weight:500">800,00 € of 1.000,00 €</div><div class="muted small">Tagesgeld · + 50,00 € on payday</div><div class="flex" style="gap:6px;margin-top:6px"><span class="sbtn f">+ Put in</span><span class="sbtn">Spent</span></div></div></div>
-     <div class="ar" style="align-items:flex-start"><div class="ring" style="--c:#93C5FD;--p:34%">34%</div><div class="grow"><div class="nm">Emergency <span class="capx">Auto</span></div><div class="s14" style="font-weight:500">1.700,00 € of 5.000,00 €</div><div class="flex" style="gap:6px;margin-top:6px"><span class="sbtn f">+ Put in</span><span class="sbtn">Keep</span></div></div></div>
+     <div class="ar" style="align-items:flex-start"><div class="ring" style="--c:#F472B6;--p:80%">80%</div><div class="grow"><div class="nm">Laptop</div><div class="s14" style="font-weight:500">800,00 € of 1.000,00 €</div><div class="muted small">Tagesgeld · + 50,00 € on payday</div><div class="flex" style="gap:6px;margin-top:6px"><span class="sbtn f">+ Put in</span><span class="sbtn">Spent</span></div></div></div>
+     <div class="ar" style="align-items:flex-start"><div class="ring" style="--c:#60A5FA;--p:34%">34%</div><div class="grow"><div class="nm">Emergency <span class="capx">Auto</span></div><div class="s14" style="font-weight:500">1.700,00 € of 5.000,00 €</div><div class="flex" style="gap:6px;margin-top:6px"><span class="sbtn f">+ Put in</span><span class="sbtn">Keep</span></div></div></div>
     </div>
     <div class="sec">Done goals (2) <a>Show</a></div>
     <div class="sec">Money in <a style="color:var(--pos)">+1.800,00 € a month</a></div>
@@ -110,7 +110,7 @@
     </div>
     <div class="card flat hl">
      <div class="ar"><div class="ic">🏦</div><div class="grow"><div class="nm">Accounts</div><div class="sb">4 accounts · 12.340,00 €</div></div><span class="chev">›</span></div>
-     <div class="ar"><div class="ring sm" style="--c:#F9A8D4;--p:45%">45%</div><div class="grow"><div class="nm">Goals</div><div class="sb">3 goals · 45 % of the way</div></div><span class="chev">›</span></div>
+     <div class="ar"><div class="ring sm" style="--c:#F472B6;--p:45%">45%</div><div class="grow"><div class="nm">Goals</div><div class="sb">3 goals · 45 % of the way</div></div><span class="chev">›</span></div>
      <div class="ar"><div class="ic">📅</div><div class="grow"><div class="nm">Coming up</div><div class="sb">6 things · next in 3 days</div></div><span class="chev">›</span></div>
      <div class="ar"><div class="ic round" style="background:var(--posSoft)">👤</div><div class="grow"><div class="nm">Owed to you</div><div class="sb">2 people · +75,00 €</div></div><span class="chev">›</span></div>
     </div>

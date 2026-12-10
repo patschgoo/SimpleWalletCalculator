@@ -1,0 +1,92 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>13 Correct balance</title>
+<style>
+.page { width: max-content; }
+.col { flex: none; }
+.tag { white-space: nowrap; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.keys span { height: 40px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 500; }
+.amt { text-align: center; font-size: 40px; font-weight: 600; letter-spacing: -.5px; }
+.x48 { width: 48px; height: 48px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 14px; }
+.big { height: 56px; border-radius: 16px; font-size: 16px; flex-direction: column; gap: 1px; }
+.big small { font-size: 12px; font-weight: 500; opacity: .75; }
+.eq { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; }
+.eq.tot { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 7px; font-weight: 700; }
+.ch { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); }
+.ch.on { box-shadow: inset 0 0 0 2px var(--acc); }
+.rd { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--muted); flex: none; margin-top: 1px; }
+.ch.on .rd { border-color: var(--acc); background: radial-gradient(var(--acc) 45%, transparent 50%); }
+.pp { height: 30px; font-size: 12px; padding: 0 10px; }
+.tile2 { width: 150px; flex: none; background: var(--surface); border-radius: 20px; padding: 12px; box-shadow: inset 0 0 0 1px var(--edge); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+</style></head><body><div class="page">
+<h1>13 · Correct balance knows about goals and forgotten spending</h1>
+<p class="lead">Today "Correct balance" books any difference as a neutral "Balance corrected": money in goals gets counted twice, and forgotten spending never reaches the budget. Proposal: show how the app gets to its number, goals included, and ask what a difference was.</p>
+<div class="refs">Fixes <b>PROD-8</b>, <b>PROD-1</b>, <b>RT-1</b>, <b>RT-3</b>, helps <b>RT-17</b> · Files: core Ops.kt:166-174 (setBalance), Goals.kt:40-42 (heldBy), Ledger.kt:400-430 (month stats), ui/EntrySheet.kt:351-352, 824, 873, ui/Sheets.kt:487</div>
+<div class="row">
+
+ <!-- TODAY -->
+ <div class="col"><span class="tag today">Today</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll nonav"><div class="flex" style="margin-top:6px"><div class="ic" style="width:48px;height:48px;background:var(--accSoft)">🏦</div><div><div class="b s16">Girokonto</div><div class="muted s13">Bank account</div></div></div><div style="font-size:40px;font-weight:500">700,00 €</div></div>
+   <div class="scrim"></div>
+   <div class="sheet"><div class="handle"></div>
+    <div class="flex between"><div class="b" style="font-size:18px">Correct Girokonto</div><div class="ic x48">✕</div></div>
+    <div class="amt">953,80 €</div>
+    <div class="muted s13" style="text-align:center;line-height:18px">Now 700,00 €. Type the real balance. Use ± for an overdrawn account.</div>
+    <div class="btn soft sm" style="background:var(--surface)">± Plus / minus</div>
+    <div class="keys"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>,</span><span>0</span><span>⌫</span></div>
+    <div class="btn big">Set to 953,80 €</div>
+    <div class="card s13" style="padding:10px 12px"><div class="muted" style="margin-bottom:3px">After saving (not shown in the app):</div>
+     <div class="flex between"><span>+253,80 € "Balance corrected"</span><span class="muted">not spending</span></div>
+     <div class="flex between"><span>Girokonto + New laptop goal</span><span class="neg b">1.253,80 €</span></div>
+     <div class="flex between"><span>Real money in the bank</span><span class="b">953,80 €</span></div></div>
+   </div></div>
+  <div class="caption"><b>Problem:</b> the bank shows 953,80 €. The app shows 700,00 € because 300 € were put into the "New laptop" goal. Typing the bank figure books +253,80 €: the 300 € now exist twice, and the 46,20 € the user really spent (and forgot to log) is hidden inside a correction that never counts against the month.</div></div>
+
+ <!-- A -->
+ <div class="col"><span class="tag opt rec">A · Show the sum, ask about the gap</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll nonav"><div class="flex" style="margin-top:6px"><div class="ic" style="width:48px;height:48px;background:var(--accSoft)">🏦</div><div><div class="b s16">Girokonto</div><div class="muted s13">Bank account</div></div></div></div>
+   <div class="scrim"></div>
+   <div class="sheet"><div class="handle"></div>
+    <div class="flex between"><div class="b" style="font-size:18px">Correct Girokonto</div><div class="ic x48">✕</div></div>
+    <div class="muted s13" style="text-align:center">What does your bank show?</div>
+    <div class="amt" style="margin-top:-6px">953,80 €</div>
+    <div class="card hl" style="padding:10px 14px">
+     <div class="eq"><span class="muted">In the app</span><span>700,00 €</span></div>
+     <div class="eq"><span class="muted">+ in goals (New laptop)</span><span>300,00 €</span></div>
+     <div class="eq tot"><span>= Girokonto in the app</span><span>1.000,00 €</span></div>
+     <div class="eq"><span class="muted">Your bank</span><span class="warn b">46,20 € less</span></div>
+    </div>
+    <div class="b s15 hl" style="padding:2px 4px">What was the 46,20 € difference?</div>
+    <div class="ch on"><div class="rd"></div><div class="grow"><div class="b s15">Spent it</div><div class="muted s13">Counts against December · left to spend drops to 366,10 €</div>
+     <div class="flex" style="gap:6px;flex-wrap:wrap;margin-top:8px"><span class="pill pp on">Other</span><span class="pill pp">Groceries</span><span class="pill pp">More…</span></div></div></div>
+    <div class="ch"><div class="rd"></div><div class="grow"><div class="b s15">Just correct it</div><div class="muted s13">A fee or a mistake · not spending</div></div></div>
+    <div class="btn big">Set to 953,80 €<small>−46,20 € spent · Other</small></div>
+   </div></div>
+  <div class="caption">The bank figure is compared with <b>account + goal money</b>, so goals are never counted twice. A lower figure asks once: <b>Spent it</b> (default, books an Other spend in this month, like "Count my cash" already does) or <b>Just correct it</b>. A higher figure asks "Got money / Just correct it" the same way.</div></div>
+
+ <!-- B -->
+ <div class="col"><span class="tag opt">B · Monthly "Check with your bank"</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div style="margin-top:4px"><div class="muted s13" style="font-weight:500">Total balance</div><div style="font-size:30px;font-weight:500">8.900,00 €</div><div class="small" style="color:var(--pink)">◎ 300,00 € in goals</div></div>
+    <div class="card" style="padding:14px 16px"><div class="muted s14">Left to spend in December</div><div class="flex" style="align-items:baseline;gap:8px"><span style="font-size:32px;font-weight:600">412,30 €</span><span class="muted s15">of 1.000,00 €</span></div><div class="bar" style="margin-top:8px"><span style="width:41%"></span></div></div>
+    <div class="card hl" style="padding:14px">
+     <div class="flex between"><div class="b s16">Check Girokonto</div><span class="muted s13" style="white-space:nowrap">Not now</span></div>
+     <div class="muted s13" style="margin-top:2px">Salary came 28.11. · checked 31 days ago</div>
+     <div class="flex" style="margin-top:10px;gap:8px"><div class="field grow" style="height:44px;background:var(--surface2);font-weight:600">953,80 €</div><div class="muted small" style="width:96px;line-height:1.3">Bank shows, goals included</div></div>
+     <div class="tile s13" style="margin-top:10px"><div class="flex between"><span class="muted">App 700 € + 300 € in goals</span><span style="white-space:nowrap">1.000,00 €</span></div><div class="flex between" style="margin-top:3px"><span class="b">Difference</span><span class="warn b">−46,20 €</span></div></div>
+     <div class="s14 b" style="margin:10px 0 6px">What was it?</div>
+     <div class="flex" style="gap:8px"><div class="btn sm grow">Spent it · Other</div><div class="btn soft sm grow">Just correct it</div></div>
+    </div>
+    <div class="flex" style="gap:10px">
+     <div class="tile2"><div class="muted s13">Girokonto</div><div class="b" style="font-size:18px">700,00 €</div><div class="small warn" style="margin-top:2px;white-space:nowrap;font-size:11px"><span class="dot" style="background:var(--warn)"></span> checked 31 days ago</div></div>
+     <div class="tile2"><div class="muted s13">Tagesgeld</div><div class="b" style="font-size:18px">8.200,00 €</div><div class="small pos" style="margin-top:2px;white-space:nowrap;font-size:11px"><span class="dot" style="background:var(--pos)"></span> checked 3 days ago</div></div>
+    </div>
+   </div>
+   <div class="cut"></div>
+   <div class="nav"><div class="it on"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">Once a month, a few days after payday, Home shows one card per bank account. It does the same sum as A in a single guided step and remembers <b>when each account last matched the bank</b>, shown on its tile. Builds on A; more work (stored check date, reminder timing).</div></div>
+</div></div></body></html>

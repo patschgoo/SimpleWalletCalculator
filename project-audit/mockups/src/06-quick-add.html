@@ -4,7 +4,7 @@
 .tag { white-space: nowrap; }
 .col { flex: none; }
 /* Android home screen (launcher), not the app */
-.home { position: absolute; inset: 0; background: linear-gradient(165deg, #2B3A67 0%, #5E5AA8 45%, #C98BB0 80%, #F0B79A 100%); color: #fff; }
+.home { position: absolute; inset: 0; background: linear-gradient(165deg, #070912 0%, #121733 45%, #221B38 80%, #2C1F2E 100%); color: #ECEDEF; }
 .home .status { color: #fff; }
 .clock { text-align: center; margin-top: 30px; }
 .clock .h { font-size: 64px; font-weight: 400; letter-spacing: -1px; line-height: 1; }
@@ -12,15 +12,15 @@
 .grid { position: absolute; left: 14px; right: 14px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 18px; }
 .app { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; text-shadow: 0 1px 2px rgba(0,0,0,.3); }
 .app i { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 24px; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
-.app.swapp i { background: var(--acc); color: #fff; font-weight: 700; }
+.app.swapp i { background: var(--acc); color: var(--accInk); font-weight: 700; }
 .dock { position: absolute; left: 14px; right: 14px; bottom: 74px; display: grid; grid-template-columns: repeat(4, 1fr); }
-.search { position: absolute; left: 18px; right: 18px; bottom: 18px; height: 46px; border-radius: 99px; background: rgba(255,255,255,.85); color: #61656D; display: flex; align-items: center; padding: 0 18px; font-size: 14px; }
-.finger { position: absolute; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.55); border: 2px solid #fff; }
+.search { position: absolute; left: 18px; right: 18px; bottom: 18px; height: 46px; border-radius: 99px; background: rgba(42,45,52,.95); color: #B5BAC3; display: flex; align-items: center; padding: 0 18px; font-size: 14px; }
+.finger { position: absolute; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.35); border: 2px solid #fff; }
 /* Glance widget 4x1 */
-.widget { position: absolute; left: 14px; right: 14px; top: 170px; height: 84px; border-radius: 28px; background: #F6F6F3; color: var(--text); display: flex; align-items: center; padding: 0 12px 0 18px; gap: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.18); text-shadow: none; }
-.widget .plusw { width: 56px; height: 56px; border-radius: 50%; background: var(--acc); color: #fff; font-size: 30px; display: flex; align-items: center; justify-content: center; flex: none; }
+.widget { position: absolute; left: 14px; right: 14px; top: 170px; height: 84px; border-radius: 28px; background: #17191D; border: 1px solid rgba(255,255,255,.07); color: var(--text); display: flex; align-items: center; padding: 0 12px 0 18px; gap: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.5); text-shadow: none; }
+.widget .plusw { width: 56px; height: 56px; border-radius: 50%; background: var(--acc); color: var(--accInk); font-size: 30px; display: flex; align-items: center; justify-content: center; flex: none; }
 /* Launcher shortcut popup */
-.pop { position: absolute; left: 18px; width: 230px; border-radius: 22px; background: #F6F6F3; color: var(--text); box-shadow: 0 8px 24px rgba(0,0,0,.3); padding: 6px 0; text-shadow: none; }
+.pop { position: absolute; left: 18px; width: 230px; border-radius: 22px; background: #22252B; border: 1px solid rgba(255,255,255,.07); color: var(--text); box-shadow: 0 8px 24px rgba(0,0,0,.6); padding: 6px 0; text-shadow: none; }
 .pop .it { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; font-size: 15px; font-weight: 500; }
 .pop .it .ic { width: 32px; height: 32px; border-radius: 50%; background: var(--accSoft); color: var(--acc); font-size: 15px; }
 .pop .sep { height: 1px; background: var(--line); margin: 4px 0; }
@@ -41,13 +41,13 @@
    <div class="status"><span>9:41</span><span>●●●</span></div>
    <div class="clock"><div class="h">9:41</div><div class="d">Saturday, 20 December</div></div>
    <div class="grid" style="top:430px">
-    <div class="app"><i style="background:#fff">📷</i>Camera</div>
-    <div class="app"><i style="background:#fff">🗺️</i>Maps</div>
+    <div class="app"><i style="background:#2A2D34">📷</i>Camera</div>
+    <div class="app"><i style="background:#2A2D34">🗺️</i>Maps</div>
     <div class="app swapp"><i>€</i>SimpleWallet</div>
-    <div class="app"><i style="background:#fff">📝</i>Notes</div>
+    <div class="app"><i style="background:#2A2D34">📝</i>Notes</div>
    </div>
    <div class="dock">
-    <div class="app"><i style="background:#fff">📞</i></div><div class="app"><i style="background:#fff">💬</i></div><div class="app"><i style="background:#fff">🌐</i></div><div class="app"><i style="background:#fff">✉️</i></div>
+    <div class="app"><i style="background:#2A2D34">📞</i></div><div class="app"><i style="background:#2A2D34">💬</i></div><div class="app"><i style="background:#2A2D34">🌐</i></div><div class="app"><i style="background:#2A2D34">✉️</i></div>
    </div>
    <div class="search">Search</div>
   </div></div>
@@ -66,13 +66,13 @@
     <div class="plusw">+</div>
    </div>
    <div class="grid" style="top:430px">
-    <div class="app"><i style="background:#fff">📷</i>Camera</div>
-    <div class="app"><i style="background:#fff">🗺️</i>Maps</div>
+    <div class="app"><i style="background:#2A2D34">📷</i>Camera</div>
+    <div class="app"><i style="background:#2A2D34">🗺️</i>Maps</div>
     <div class="app swapp"><i>€</i>SimpleWallet</div>
-    <div class="app"><i style="background:#fff">📝</i>Notes</div>
+    <div class="app"><i style="background:#2A2D34">📝</i>Notes</div>
    </div>
    <div class="dock">
-    <div class="app"><i style="background:#fff">📞</i></div><div class="app"><i style="background:#fff">💬</i></div><div class="app"><i style="background:#fff">🌐</i></div><div class="app"><i style="background:#fff">✉️</i></div>
+    <div class="app"><i style="background:#2A2D34">📞</i></div><div class="app"><i style="background:#2A2D34">💬</i></div><div class="app"><i style="background:#2A2D34">🌐</i></div><div class="app"><i style="background:#2A2D34">✉️</i></div>
    </div>
    <div class="search">Search</div>
   </div></div>
@@ -91,13 +91,13 @@
     <div class="it muted" style="font-size:14px"><span class="ic" style="background:var(--surface2);color:var(--muted)">i</span>App info</div>
    </div>
    <div class="grid" style="top:430px">
-    <div class="app fade"><i style="background:#fff">📷</i>Camera</div>
-    <div class="app fade"><i style="background:#fff">🗺️</i>Maps</div>
+    <div class="app fade"><i style="background:#2A2D34">📷</i>Camera</div>
+    <div class="app fade"><i style="background:#2A2D34">🗺️</i>Maps</div>
     <div class="app swapp"><i>€</i>SimpleWallet</div>
-    <div class="app fade"><i style="background:#fff">📝</i>Notes</div>
+    <div class="app fade"><i style="background:#2A2D34">📝</i>Notes</div>
    </div>
    <div class="dock fade">
-    <div class="app"><i style="background:#fff">📞</i></div><div class="app"><i style="background:#fff">💬</i></div><div class="app"><i style="background:#fff">🌐</i></div><div class="app"><i style="background:#fff">✉️</i></div>
+    <div class="app"><i style="background:#2A2D34">📞</i></div><div class="app"><i style="background:#2A2D34">💬</i></div><div class="app"><i style="background:#2A2D34">🌐</i></div><div class="app"><i style="background:#2A2D34">✉️</i></div>
    </div>
    <div class="search fade">Search</div>
   </div></div>

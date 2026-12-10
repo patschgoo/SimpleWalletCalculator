@@ -23,7 +23,7 @@ Product view: what to add, change, merge or remove. Most of this is **subjective
 
 | Priority | Feature | Why | Finding | Mockup |
 |---|---|---|---|---|
-| HIGH | Home-screen widget, app shortcuts and Quick Settings tile for logging | The data is only as good as the logging habit, and today every log starts by finding and opening the app | PROD-5 | [6](mockups/img/06-quick-add.png) |
+| MEDIUM | Home-screen widget, app shortcuts and Quick Settings tile for logging | The data is only as good as the logging habit, and today every log starts by finding and opening the app | PROD-5 | [6](mockups/img/06-quick-add.png) |
 | MEDIUM | Budget alerts at 80 % and 100 % (and category limits) | The app knows you're about to go over, but only says so when you open Budget | PROD-10 | [7](mockups/img/07-limit-alerts.png) |
 | MEDIUM | "Did your salary arrive?" confirm step | Late or different salaries make the app wrong until you find and edit the entry | PROD-9 | [8](mockups/img/08-confirm-recurring.png) |
 | MEDIUM | Recovery screen when the wallet can't be opened | Today a failed load silently shows first-run Setup | SEC-4 | [9](mockups/img/09-wallet-recovery.png) |
@@ -31,6 +31,12 @@ Product view: what to add, change, merge or remove. Most of this is **subjective
 | LOW | Remember the account per word ("Bäcker" → Bargeld) | Saves 3 taps on every cash purchase | PROD-15 | – |
 | LOW | Month-end review in 3 steps: spent vs limit, leftover into a goal or savings, "check balances with your bank" | Replaces your old monthly Notes rewrite; today Put aside only reaches the default account's saved part | PROD-17 | – |
 | LOW | Tablet and landscape layout | Nothing caps the width today | UX-13 | [11](mockups/img/11-tablet-landscape.png) |
+
+| HIGH | Refund recognition on + (the detector exists in core but is unused) | Refunds are booked as income and trigger payday goal filling | QA-1 | [14](mockups/img/14-refund-received.png) |
+| HIGH | "Correct balance" asks whether the difference was spending | Forgotten expenses fixed by correction never count as spending | PROD-8, RT-3 | [13](mockups/img/13-correct-balance.png) |
+| MEDIUM | "Check with your bank" step per account after payday | Stops slow drift between app and bank; makes the bank the truth | RT-17 | [13](mockups/img/13-correct-balance.png) B |
+| MEDIUM | Option "month starts on payday" | A salary on the 30th belongs to next month's budget and goals | RT-5 | – |
+| MEDIUM | Fuller category dictionary (Insurance, Phone & internet, Bahn, Prime…) | 16 of 106 everyday German inputs got a wrong or no guess | QA-2 | – |
 
 Checked and already present, so not recommended: search, year view, Undo, backups, app lock, reminders.
 
@@ -55,7 +61,7 @@ Checked and already present, so not recommended: search, year view, Undo, backup
 
 ## Features to consider removing or hiding
 
-These are subjective, and each was added at your request, so nothing should go without your OK.
+These are subjective. The cross-check confirmed that each was added at your request (it marked them "User decision"), so nothing should go without your OK.
 
 | Feature | Why question it | Lighter option |
 |---|---|---|

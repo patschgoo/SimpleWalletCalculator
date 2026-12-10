@@ -3,12 +3,12 @@
 .page { width: max-content; }
 .mr { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: flex-start; }
 .mr:last-child { border-bottom: 0; }
-.mr .n { width: 22px; height: 22px; border-radius: 50%; background: #15171A; color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; margin-top: 1px; }
+.mr .n { width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; margin-top: 1px; }
 .mr .w { font-size: 14px; font-weight: 600; }
 .mr .where { font-size: 12px; color: var(--muted); }
 .yn { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 99px; white-space: nowrap; display: inline-block; vertical-align: 1px; margin-left: 2px; }
 .yn.y { background: var(--posSoft); color: var(--pos); } .yn.no { background: var(--warnSoft); color: var(--warn); } .yn.m { background: var(--surface2); color: var(--muted); }
-.ring { width: 40px; height: 40px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; background: radial-gradient(closest-side, #fff 74%, transparent 76%), conic-gradient(var(--c) var(--p), var(--track) 0); }
+.ring { width: 40px; height: 40px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; background: radial-gradient(closest-side, var(--surface) 74%, transparent 76%), conic-gradient(var(--c) var(--p), var(--track) 0); }
 .two { height: 12px; border-radius: 99px; display: flex; overflow: hidden; background: var(--track); }
 .two span { display: block; height: 100%; }
 .chipi { display: flex; gap: 8px; align-items: flex-start; background: var(--accSoft); color: var(--acc); border-radius: 12px; padding: 8px 10px; font-size: 12.5px; font-weight: 500; line-height: 1.35; }
@@ -16,7 +16,7 @@
 .ar:last-child { border-bottom: 0; }
 .ar .nm { font-size: 16px; font-weight: 500; } .ar .sb { font-size: 13px; color: var(--muted); } .ar .am { font-size: 16px; font-weight: 600; white-space: nowrap; }
 .sbtn { white-space: nowrap; height: 32px; border-radius: 10px; padding: 0 10px; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; background: var(--surface2); }
-.sbtn.f { background: var(--acc); color: #fff; }
+.sbtn.f { background: var(--acc); color: var(--accInk); }
 </style></head><body><div class="page">
 <h1>3 · One simple way to set money aside</h1>
 <p class="lead">This one is a product suggestion, not a bug: today there are about 8 different ways and words for "saving", and it's hard to say where your saved money is and whether you can spend it. Proposal: one idea for everything, "money set aside" inside an account, with goals as named parts of it.</p>
@@ -49,15 +49,15 @@
   <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
    <div class="scroll nonav"><h2 class="t">Money</h2></div><div class="scrim"></div>
    <div class="sheet"><div class="handle"></div>
-    <div class="flex"><div class="ic" style="width:48px;height:48px;background:var(--accSoft);font-size:20px">🏦</div><div class="grow"><div class="b" style="font-size:18px">Girokonto</div><div class="muted s13">Everyday account</div></div><div class="ic" style="width:48px;height:48px;background:#fff;border-radius:14px">✕</div></div>
+    <div class="flex"><div class="ic" style="width:48px;height:48px;background:var(--accSoft);font-size:20px">🏦</div><div class="grow"><div class="b" style="font-size:18px">Girokonto</div><div class="muted s13">Everyday account</div></div><div class="ic" style="width:48px;height:48px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--edge);border-radius:14px">✕</div></div>
     <div style="font-size:40px;font-weight:500">3.000,00 €</div>
     <div class="seg hl"><span class="on">Everyday</span><span>Savings</span></div>
     <div class="card hl" style="padding:16px">
      <div class="two"><span style="width:17%;background:var(--acc)"></span><span style="width:83%;background:var(--pos)"></span></div>
      <div class="flex between" style="margin-top:10px"><div><div class="muted s13">Free to spend</div><div class="b" style="font-size:20px">500,00 €</div></div><div style="text-align:right"><div class="muted s13">Set aside</div><div class="b pos" style="font-size:20px">2.500,00 €</div></div></div>
      <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:4px">
-      <div class="ar"><div class="ring" style="--c:#F9A8D4;--p:80%">80%</div><div class="grow"><div class="nm">Laptop</div><div class="sb">of 1.000,00 €</div></div><div class="am">800,00 €</div></div>
-      <div class="ar"><div class="ring" style="--c:#93C5FD;--p:34%">34%</div><div class="grow"><div class="nm">Emergency</div><div class="sb">of 5.000,00 €</div></div><div class="am">1.700,00 €</div></div>
+      <div class="ar"><div class="ring" style="--c:#F472B6;--p:80%">80%</div><div class="grow"><div class="nm">Laptop</div><div class="sb">of 1.000,00 €</div></div><div class="am">800,00 €</div></div>
+      <div class="ar"><div class="ring" style="--c:#60A5FA;--p:34%">34%</div><div class="grow"><div class="nm">Emergency</div><div class="sb">of 5.000,00 €</div></div><div class="am">1.700,00 €</div></div>
       <div class="ar acc b s14">+ Name a part (new goal)</div>
      </div>
     </div>
@@ -81,7 +81,7 @@
     <div class="chipi hl"><span>ⓘ</span><span><b>Set aside</b> = still yours and in your total, just not counted as money to spend.</span></div>
     <div class="sec">Goals <a>+ New goal</a></div>
     <div class="card flat">
-     <div class="ar" style="align-items:flex-start"><div class="ring" style="--c:#F9A8D4;--p:80%;width:48px;height:48px">80%</div><div class="grow"><div class="nm">Laptop</div><div class="s14" style="font-weight:500">800,00 € of 1.000,00 €</div><div class="flex" style="gap:6px;margin-top:6px"><span class="sbtn f hl" style="border-radius:10px">+ Set aside</span><span class="sbtn hl" style="border-radius:10px">Release</span><span class="sbtn">Spent</span></div></div></div>
+     <div class="ar" style="align-items:flex-start"><div class="ring" style="--c:#F472B6;--p:80%;width:48px;height:48px">80%</div><div class="grow"><div class="nm">Laptop</div><div class="s14" style="font-weight:500">800,00 € of 1.000,00 €</div><div class="flex" style="gap:6px;margin-top:6px"><span class="sbtn f hl" style="border-radius:10px">+ Set aside</span><span class="sbtn hl" style="border-radius:10px">Release</span><span class="sbtn">Spent</span></div></div></div>
     </div>
     <div class="chipi hl"><span>ⓘ</span><span>A <b>goal</b> is money set aside for one thing.</span></div>
    </div>

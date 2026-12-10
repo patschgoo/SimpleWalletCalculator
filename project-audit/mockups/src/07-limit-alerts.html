@@ -3,18 +3,18 @@
 .page { width: max-content; }
 .tag { white-space: nowrap; }
 .col { flex: none; }
-.mpick { display: flex; align-items: center; background: #fff; border-radius: 99px; height: 40px; font-size: 13px; font-weight: 600; }
+.mpick { display: flex; align-items: center; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 99px; height: 40px; font-size: 13px; font-weight: 600; }
 .mpick span { width: 36px; text-align: center; color: var(--muted); font-size: 16px; }
 .over { background: var(--warnSoft); border: 1.5px solid var(--red); }
 .obar { height: 12px; border-radius: 99px; border: 2px solid var(--red); }
 .catic { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); display: inline-block; margin-left: 6px; vertical-align: middle; }
 /* lock screen + notifications */
-.lock { position: absolute; inset: 0; background: linear-gradient(165deg, #2B3A67 0%, #5E5AA8 50%, #C98BB0 100%); color: #fff; }
+.lock { position: absolute; inset: 0; background: linear-gradient(165deg, #070912 0%, #121733 50%, #2A1F3A 100%); color: #ECEDEF; }
 .lock .status { color: #fff; }
-.notif { background: #F6F6F3; color: var(--text); border-radius: 24px; padding: 14px 16px; margin: 0 12px; }
+.notif { background: #22252B; color: var(--text); border: 1px solid rgba(255,255,255,.07); border-radius: 24px; padding: 14px 16px; margin: 0 12px; }
 .notif .app { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
-.notif .app i { width: 20px; height: 20px; border-radius: 50%; background: var(--acc); color: #fff; font-style: normal; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.notif .app i { width: 20px; height: 20px; border-radius: 50%; background: var(--acc); color: var(--accInk); font-style: normal; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .notif .acts { display: flex; gap: 18px; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--acc); }
 /* settings */
 .fold { display: flex; align-items: center; gap: 12px; }
@@ -23,18 +23,18 @@
 .trow .l { font-size: 16px; font-weight: 500; }
 .seg.h36 span { padding: 7px 2px; font-size: 12px; }
 /* + sheet */
-.esheet { position: absolute; left: 0; right: 0; top: 36px; bottom: 0; background: var(--bg); border-radius: 28px 28px 0 0; padding: 10px 18px 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -6px 24px rgba(0,0,0,.15); }
+.esheet { position: absolute; left: 0; right: 0; top: 36px; bottom: 0; background: var(--bg); border-radius: 28px 28px 0 0; padding: 10px 18px 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -6px 24px rgba(0,0,0,.5); border-top: 1px solid var(--edge); }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.keys span { height: 52px; background: #fff; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 500; }
+.keys span { height: 52px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 500; }
 .amt { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 52px; font-weight: 600; letter-spacing: -1px; }
 .cur { font-size: 22px; background: var(--surface2); color: var(--muted); border-radius: 10px; padding: 2px 8px; letter-spacing: 0; }
-.wrow { background: #fff; border-radius: 14px; display: flex; align-items: center; gap: 10px; padding: 9px 12px; }
-.bigb { border-radius: 16px; background: var(--acc); color: #fff; text-align: center; padding: 8px 0; }
+.wrow { background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 14px; display: flex; align-items: center; gap: 10px; padding: 9px 12px; }
+.bigb { border-radius: 16px; background: var(--acc); color: var(--accInk); text-align: center; padding: 8px 0; }
 .bigb .m { font-size: 16px; font-weight: 700; } .bigb .s { font-size: 12px; opacity: .85; }
 .effect { border-radius: 14px; padding: 10px 12px; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 10px; }
-.effect.orange { background: #FCEEE6; color: #B03A0B; }
-.effect .mini { flex: 1; min-width: 40px; height: 6px; border-radius: 99px; background: rgba(176,58,11,.18); overflow: hidden; }
-.effect .mini span { display: block; height: 100%; background: #B03A0B; }
+.effect.orange { background: var(--warnSoft); color: var(--warn); }
+.effect .mini { flex: 1; min-width: 40px; height: 6px; border-radius: 99px; background: rgba(251,146,60,.22); overflow: hidden; }
+.effect .mini span { display: block; height: 100%; background: var(--warn); }
 </style></head><body><div class="page">
 <h1>7 · Warn before the monthly limit is gone</h1>
 <p class="lead">Today the app never tells you that you are close to your limit or over it; you only see it if you happen to open Budget. Proposal: a short heads-up at 80 % and 100 %, or show the effect right in the + sheet before you save.</p>
@@ -54,8 +54,8 @@
     </div>
     <div class="sec">Spending by category <a>Edit limits</a></div>
     <div class="card flat">
-     <div class="r"><div class="catic" style="background:rgba(22,163,74,.12)">🛒</div><div class="grow"><div class="s16" style="font-weight:500">Groceries<span class="dot"></span></div><div class="bar" style="height:8px;margin:6px 0 4px"><span style="width:4%;background:#16A34A"></span></div><div class="s13 muted">8,40 € left · 391,60 € of 400,00 €</div></div></div>
-     <div class="r"><div class="catic" style="background:rgba(234,88,12,.12)">☕</div><div class="grow"><div class="s16" style="font-weight:500">Eating out</div><div class="bar" style="height:8px;margin:6px 0 4px"><span style="width:0%"></span></div><div class="s13 muted">0,00 € left · 214,50 € of 200,00 €</div></div></div>
+     <div class="r"><div class="catic" style="background:rgba(74,222,128,.18)">🛒</div><div class="grow"><div class="s16" style="font-weight:500">Groceries<span class="dot"></span></div><div class="bar" style="height:8px;margin:6px 0 4px"><span style="width:4%;background:#4ADE80"></span></div><div class="s13 muted">8,40 € left · 391,60 € of 400,00 €</div></div></div>
+     <div class="r"><div class="catic" style="background:rgba(251,146,60,.18)">☕</div><div class="grow"><div class="s16" style="font-weight:500">Eating out</div><div class="bar" style="height:8px;margin:6px 0 4px"><span style="width:0%"></span></div><div class="s13 muted">0,00 € left · 214,50 € of 200,00 €</div></div></div>
     </div>
    </div>
    <div class="nav"><div class="it"><i></i>Home</div><div class="it on"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
@@ -108,10 +108,10 @@
   <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
    <div class="scrim"></div>
    <div class="esheet"><div class="handle" style="width:36px;height:4px;border-radius:4px;background:var(--track);margin:0 auto"></div>
-    <div class="flex"><div class="seg grow" style="padding:3px"><span class="on" style="padding:7px 2px;font-size:12px">Spent</span><span style="padding:7px 2px;font-size:12px">Received</span><span style="padding:7px 2px;font-size:12px">Move</span><span style="padding:7px 2px;font-size:12px">Lent</span></div><div class="ic" style="width:44px;height:44px;background:#fff">✕</div></div>
+    <div class="flex"><div class="seg grow" style="padding:3px"><span class="on" style="padding:7px 2px;font-size:12px">Spent</span><span style="padding:7px 2px;font-size:12px">Received</span><span style="padding:7px 2px;font-size:12px">Move</span><span style="padding:7px 2px;font-size:12px">Lent</span></div><div class="ic" style="width:44px;height:44px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--edge)">✕</div></div>
     <div class="amt">58,00<span class="cur">€ ▾</span></div>
     <div class="field" style="height:44px;font-size:15px">✎&nbsp;&nbsp;Rewe</div>
-    <div class="wrow"><div class="ic" style="width:34px;height:34px;background:rgba(22,163,74,.12)">🛒</div><div class="grow"><div class="b s15">Groceries</div><div class="small muted">✦ Guessed from the name</div></div><span class="acc b s14">Change</span></div>
+    <div class="wrow"><div class="ic" style="width:34px;height:34px;background:rgba(74,222,128,.18)">🛒</div><div class="grow"><div class="b s15">Groceries</div><div class="small muted">✦ Guessed from the name</div></div><span class="acc b s14">Change</span></div>
     <div class="wrow s14" style="padding:12px"><span class="grow">From Girokonto · today</span><span class="acc b">Change</span></div>
     <div class="effect orange hl"><span style="white-space:nowrap">After this: <b>38 € left</b> for 12 days</span><span class="mini"><span style="width:96%"></span></span></div>
     <div class="keys"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>,</span><span>0</span><span>⌫</span></div>
