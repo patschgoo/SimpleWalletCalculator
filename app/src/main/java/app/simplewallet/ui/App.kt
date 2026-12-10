@@ -60,7 +60,11 @@ import app.simplewallet.core.TxKind
 import java.time.YearMonth
 
 enum class Tab { HOME, BUDGET, MONEY, SETTINGS }
-enum class Page { RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC, ENTRIES, HELP, LEARNED }
+enum class Page {
+    RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC, ENTRIES, HELP, LEARNED,
+    /** Settings' own pages: the six rows of the Settings tab, and Look › Customise. */
+    SET_BUDGET, SET_ACCOUNTS, SET_CATEGORIES, SET_PRIVACY, SET_LOOK, SET_CUSTOMISE, SET_BACKUP
+}
 
 /** What the entry sheet is doing. */
 sealed class Entry {
@@ -92,7 +96,17 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
             mem?.set(Views.TAB, v.ordinal)
             if (from == Tab.BUDGET && v != Tab.BUDGET) leftBudget()
         }
-    var page by mutableStateOf<Page?>(null)
+    private var pageState by mutableStateOf<Page?>(null)
+    /** Pages opened with [openPage] under the one shown: Back (null) goes to the last of them instead of the tab. */
+    private var pageParents by mutableStateOf<List<Page>>(emptyList())
+    var page: Page?
+        get() = pageState
+        set(v) {
+            if (v == null && pageParents.isNotEmpty()) { pageState = pageParents.last(); pageParents = pageParents.dropLast(1) }
+            else { pageState = v; if (v == null) pageParents = emptyList() }
+        }
+    /** Opens [p] on top of the page shown now (Settings › Look › Customise…), so Back comes back to it. */
+    fun openPage(p: Page) { pageState?.let { if (it != p) pageParents = pageParents + it }; pageState = p }
     var entry by mutableStateOf<Entry?>(null)
     /** What the entries page shows (an account, a category in a month, or a day). */
     var entriesFilter by mutableStateOf<EntryFilter?>(null)
@@ -138,7 +152,7 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     var showHidden by mutableStateOf(false)
     var owedPeek by mutableStateOf(false)
 
-    fun go(t: Tab) { tab = t; page = null }
+    fun go(t: Tab) { tab = t; pageParents = emptyList(); page = null }
 
     /**
      * Leaving the Budget tab: it comes back on this month, and with Start fresh the views go back to their
@@ -280,6 +294,13 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.ENTRIES -> EntriesScreen(vm, ui, fmt)
                             Page.HELP -> HelpScreen(vm, ui)
                             Page.LEARNED -> LearnedScreen(vm, ui)
+                            Page.SET_BUDGET -> SettingsBudgetPage(vm, ui, fmt)
+                            Page.SET_ACCOUNTS -> SettingsAccountsPage(vm, ui, fmt)
+                            Page.SET_CATEGORIES -> SettingsCategoriesPage(vm, ui, fmt)
+                            Page.SET_PRIVACY -> SettingsPrivacyPage(vm, ui, fmt)
+                            Page.SET_LOOK -> SettingsLookPage(vm, ui, fmt)
+                            Page.SET_CUSTOMISE -> SettingsCustomisePage(vm, ui, fmt)
+                            Page.SET_BACKUP -> SettingsBackupPage(vm, ui, fmt)
                             null -> when (ui.tab) {
                                 Tab.HOME -> HomeScreen(vm, ui, fmt)
                                 Tab.BUDGET -> BudgetScreen(vm, ui, fmt)

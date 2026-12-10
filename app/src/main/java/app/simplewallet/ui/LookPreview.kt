@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import app.simplewallet.core.ComingStyle
 import app.simplewallet.core.FxStyle
 import app.simplewallet.core.HomeShows
+import app.simplewallet.core.LookStyle
 import app.simplewallet.core.MoneyListStyle
 import app.simplewallet.core.MoneySummaryStyle
 import app.simplewallet.core.PaidStyle
@@ -227,6 +228,56 @@ fun ColumnScope.DrawCalcHome(on: Boolean) {
     }
     Tile(Modifier.fillMaxWidth()) { Ln(0.5f, 4.dp); Ln(0.8f, 8.dp, p.text) }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { Tile(Modifier.weight(1f)); Tile(Modifier.weight(1f)) }
+}
+
+/** Settings › Look › Style: Home drawn small in one of the ready-made styles. */
+@Composable
+fun StyleMini(style: LookStyle) {
+    val p = P
+    val compact = style == LookStyle.COMPACT
+    val colourful = style == LookStyle.COLOURFUL
+    val dots = listOf(0xFFF59E0B, 0xFF3B82F6, 0xFF10B981)
+    Column(
+        Modifier.width(80.dp).height(132.dp).clip(RoundedCornerShape(12.dp)).background(p.bg)
+            .border(1.5.dp, p.line, RoundedCornerShape(12.dp)).padding(horizontal = 5.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 4.dp)
+    ) {
+        // The total with its budget bar.
+        Tile(Modifier.fillMaxWidth()) {
+            if (!compact) Ln(0.6f, 4.dp)
+            Ln(0.7f, if (compact) 6.dp else 7.dp, if (colourful) p.acc else p.text)
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.accSoft)) {
+                Box(Modifier.fillMaxWidth(0.6f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.acc))
+            }
+        }
+        // Coming up as two tiles (coloured in Colourful); Compact has a one-line list instead.
+        if (!compact) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            listOf(0xFFE91E63, 0xFF16A34A).forEach { c ->
+                Box(Modifier.weight(1f).height(20.dp).clip(RoundedCornerShape(4.dp)).background(if (colourful) p.cat(c) else p.surface))
+            }
+        }
+        // Recent: icon dot, name, amount.
+        Tile(Modifier.fillMaxWidth()) {
+            repeat(if (compact) 6 else 3) { i ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(if (compact) 6.dp else 8.dp).clip(CircleShape).background(if (colourful) p.cat(dots[i % 3]) else p.surface2))
+                    Box(Modifier.width(3.dp))
+                    Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.track))
+                    Box(Modifier.width(3.dp))
+                    Box(Modifier.width(14.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (!colourful) p.muted else if (i % 3 == 2) p.moneyIn else p.moneyOut))
+                }
+            }
+        }
+        if (compact) Tile(Modifier.fillMaxWidth()) {
+            repeat(3) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.track))
+                    Box(Modifier.width(3.dp))
+                    Box(Modifier.width(14.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.muted))
+                }
+            }
+        }
+    }
 }
 
 val RAINBOW = listOf(Color(0xFFF87171), Color(0xFFFBBF24), Color(0xFF4ADE80), Color(0xFF2DD4BF), Color(0xFF60A5FA), Color(0xFFA78BFA), Color(0xFFF472B6), Color(0xFFF87171))
