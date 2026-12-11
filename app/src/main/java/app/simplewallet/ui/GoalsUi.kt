@@ -179,10 +179,12 @@ private fun SmallButton(text: String, filled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun BottomForm(onClose: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val p = P
+    // Wide screens: a floating panel on the right, like every other sheet there.
+    val side = isWideLayout()
     Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().tap(onClose), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().tap(onClose).sheetArea(side), contentAlignment = if (side) Alignment.CenterEnd else Alignment.BottomCenter) {
             Column(
-                Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(p.bg)
+                Modifier.then(if (side) Modifier.sidePanel(tall = true) else Modifier.widthIn(max = 560.dp).fillMaxWidth()).clip(sheetShape(side, 24.dp)).background(p.bg)
                     .tap { }.navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp),
                 content = content
             )

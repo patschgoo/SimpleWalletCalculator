@@ -1803,5 +1803,17 @@ private val DE: Map<String, String> = hashMapOf(
     "App lock on" to "App-Sperre an",
     "Backed up today" to "Heute gesichert",
     "Backed up yesterday" to "Gestern gesichert",
-    "Backed up %1\$s days ago" to "Gesichert vor %1\$s Tagen"
+    "Backed up %1\$s days ago" to "Gesichert vor %1\$s Tagen",
+    // ---- Round 3 items 10 (setup step 3), 14 (calendar Tiles / Bars switch) ----
+    "Step %1\$s of %2\$s · optional" to "Schritt %1\$s von %2\$s · freiwillig",
+    "Money that comes and goes every month" to "Geld, das jeden Monat kommt und geht",
+    "Type it once and your numbers are right from day one. You can skip this." to "Einmal eintragen, und deine Zahlen stimmen vom ersten Tag an. Du kannst das auch überspringen.",
+    "Your pay" to "Dein Gehalt",
+    "Salary" to "Gehalt",
+    "Rent, bills, subscriptions" to "Miete, Rechnungen, Abos",
+    "Rent" to "Miete",
+    "Paid from %1\$s. Change them any time under Recurring." to "Bezahlt von %1\$s. Ändern kannst du alles jederzeit unter Wiederkehrend.",
+    "+ Add another" to "+ Noch eine Zeile",
+    "Each line needs a name, an amount and a day from 1 to 31." to "Jede Zeile braucht einen Namen, einen Betrag und einen Tag von 1 bis 31.",
+    "Bars" to "Balken"
 )
