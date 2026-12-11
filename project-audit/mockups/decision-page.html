@@ -157,9 +157,9 @@ textarea{width:100%;min-height:150px;font:16px/1.4 Inter,system-ui,sans-serif;pa
 
 /* the red marker: stroke divided by the frame zoom so it stays ~3px on screen */
 .chg{position:relative}
-.chg::after{content:"";position:absolute;inset:-6px -7px;border:calc(3px / var(--z,.5)) solid var(--red);border-radius:999px;transform:rotate(-1deg);pointer-events:none;z-index:9}
-.chg.box::after{border-radius:16px;inset:-5px -6px}
-.chg.tight::after{inset:-4px -8px}
+.chg::after{content:"";position:absolute;inset:calc(-3px - 2px / var(--z,.5)) calc(-4px - 2px / var(--z,.5));border:calc(2px / var(--z,.5)) solid var(--red);border-radius:999px;transform:rotate(-1deg);pointer-events:none;z-index:9}
+.chg.box::after{border-radius:16px;inset:calc(-3px - 2px / var(--z,.5)) calc(-3px - 2px / var(--z,.5))}
+.chg.tight::after{inset:calc(-2px - 2px / var(--z,.5)) calc(-5px - 2px / var(--z,.5))}
 .chg.fit,.chg.tight{width:fit-content;max-width:100%}
 .chg.inl{display:inline-block;width:auto}
 .f-tab .chg::after,.f-land .chg::after,.f-tri .chg::after{transform:rotate(-.35deg)}
