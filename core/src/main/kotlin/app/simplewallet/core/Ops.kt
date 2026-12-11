@@ -542,12 +542,19 @@ object Ops {
      * Replaces the starting accounts with the ones the user named, with their balances as opening balances,
      * and stores the budget choice. Only used before anything was entered.
      */
-    fun finishSetup(d: WalletData, accounts: List<SetupAccount>, mode: LimitMode, amountCents: Cents): WalletData {
+    fun finishSetup(
+        d: WalletData, accounts: List<SetupAccount>, mode: LimitMode, amountCents: Cents,
+        monthly: List<SetupMonthly> = emptyList(), today: LocalDate? = null
+    ): WalletData {
         var out = d
         val made = ArrayList<Account>()
-        for (a in accounts.filter { it.name.isNotBlank() }) {
+        // Index in [accounts] -> id of the account made from it (for [SetupMonthly.accountIndex]).
+        val idOf = HashMap<Int, String>()
+        for ((i, a) in accounts.withIndex()) {
+            if (a.name.isBlank()) continue
             val (id, d1) = out.takeId()
             out = d1
+            idOf[i] = "a$id"
             made += Account("a$id", a.name.trim(), a.kind, if (a.kind == AccountKind.DEPOT || a.kind == AccountKind.CARD) SavingsMode.NONE else a.savings, openingCents = a.balanceCents)
         }
         if (made.isEmpty()) return d
@@ -560,7 +567,38 @@ object Ops {
             monthlyLimitCents = if (mode == LimitMode.SPEND) amountCents else out.settings.monthlyLimitCents,
             keepCents = if (mode == LimitMode.KEEP) amountCents else out.settings.keepCents
         )
-        return out.copy(accounts = made, settings = s)
+        out = out.copy(accounts = made, settings = s)
+        if (today != null) for (m in monthly) out = addSetupMonthly(out, m, idOf[m.accountIndex], everyday.id, today)
+        return out
+    }
+
+    /**
+     * Setup step 3 (optional): pay, rent and subscriptions as "every month on day [day]".
+     * [accountIndex] points into the accounts given to [finishSetup] (-1 = the everyday account).
+     */
+    data class SetupMonthly(val name: String, val amountCents: Cents, val day: Int, val income: Boolean, val accountIndex: Int = -1)
+
+    /**
+     * One step-3 row as a monthly [Recurring], with the same defaults as a new one from the Recurring form
+     * (colour, category guessed from the name, "Ask me first" on for money in, off for payments).
+     * Balances were typed as they are now, so the first payment is the first one after [today].
+     */
+    private fun addSetupMonthly(d: WalletData, m: SetupMonthly, accountId: String?, everydayId: String, today: LocalDate): WalletData {
+        val name = m.name.trim()
+        if (name.isBlank() || m.amountCents <= 0) return d
+        val day = m.day.coerceIn(1, 31)
+        val acct = d.accounts.firstOrNull { it.id == accountId && it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT }?.id ?: everydayId
+        // Start in the latest month that has this day (a 31st starts in a 31-day month), so later months keep it.
+        var ym = YearMonth.from(today)
+        while (ym.lengthOfMonth() < day) ym = ym.minusMonths(1)
+        val start = ym.atDay(day)
+        val cat = if (m.income) MoneyIn.guess(d, name)?.categoryId ?: MoneyIn.incomeCats(d).firstOrNull()?.id ?: MoneyIn.SALARY
+            else Recognition.guess(name, d.learned, Cats.guessIds(d, received = false), Recognition.peopleOf(d))?.categoryId
+        val r0 = Recurring(
+            "", name, m.amountCents, 1, RepeatUnit.MONTH, start, acct,
+            if (m.income) 0xFF16A34A else 0xFFE91E63, startDate = start, income = m.income, categoryId = cat, ask = m.income
+        )
+        return addRecurring(d, r0.copy(nextDate = Recur.after(r0, today)))
     }
 
     /** Moves an account up (-1) or down (+1) in the list; Home shows accounts in this order. */

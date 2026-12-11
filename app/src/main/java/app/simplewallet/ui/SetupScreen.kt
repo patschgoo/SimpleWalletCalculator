@@ -3,10 +3,13 @@ package app.simplewallet.ui
 import app.simplewallet.core.Lang
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,6 +75,23 @@ private fun autoName(rows: List<SetupRow>, r: SetupRow): String {
     return if (same.size == 1) r.type.base else "${r.type.base} ${same.indexOf(r) + 1}"
 }
 
+/** A line in step 3: something that comes in or goes out every month on a day. */
+private class MonthlyRow(name: String = "", amount: String = "", day: String = "") {
+    var name by mutableStateOf(name)
+    var amount by mutableStateOf(amount)
+    var day by mutableStateOf(day)
+    val filled get() = name.isNotBlank() || amount.isNotBlank() || day.isNotBlank()
+    val cents get() = Money.parse(amount)?.takeIf { it > 0 }
+    val dayOfMonth get() = day.toIntOrNull()?.takeIf { it in 1..31 }
+}
+
+private val monthlySaver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<MonthlyRow>, String>(
+    save = { list -> list.map { r -> listOf(r.name, r.amount, r.day).joinToString("\u0000") } },
+    restore = { saved -> mutableStateListOf<MonthlyRow>().apply {
+        saved.forEach { line -> val x = line.split("\u0000"); if (x.size == 3) add(MonthlyRow(x[0], x[1], x[2])) }
+    } }
+)
+
 private fun SetupRow.finalName(rows: List<SetupRow>) = if (edited) name else autoName(rows, this)
 
 private fun SetupRow.cents(): Long? {
@@ -95,8 +115,13 @@ fun SetupScreen(vm: WalletViewModel) {
     )) { mutableStateListOf(SetupRow(SetupType.EVERYDAY)) }
     var mode by rememberSaveable { mutableStateOf(LimitMode.SPEND) }
     var amount by rememberSaveable { mutableStateOf("") }
+    // Step 3 (optional): pay, and rent / bills / subscriptions.
+    val pay = rememberSaveable(saver = monthlySaver) { mutableStateListOf(MonthlyRow()) }
+    val bills = rememberSaveable(saver = monthlySaver) { mutableStateListOf(MonthlyRow(), MonthlyRow(), MonthlyRow()) }
+    var payInto by rememberSaveable { mutableStateOf(-1) }
 
     if (step == 1) BackHandler { step = 0 }
+    if (step == 2) BackHandler { step = 1 }
     // Nothing is in the app yet, so a backup is restored straight away without asking.
     val restore = rememberBackupPicker(vm) { if (!vm.importText(it, fromSetup = true)) vm.showToast(tr("That file isn't a SimpleWallet backup")) }
 
@@ -107,14 +132,24 @@ fun SetupScreen(vm: WalletViewModel) {
     // What counts for spending at the start: everyday accounts and cash, minus what cards owe.
     val spendable = rows.zip(balances).filter { (r, _) -> r.type == SetupType.EVERYDAY || r.type == SetupType.CASH || r.type == SetupType.CARD }.sumOf { it.second ?: 0L }
     val amt = Money.parse(amount)
+    // Pay can go into an everyday, savings or cash account; payments come from the everyday one.
+    val payTargets = rows.indices.filter { rows[it].type != SetupType.CARD && rows[it].type != SetupType.STOCKS }
+    val payIdx = payInto.takeIf { it in payTargets } ?: payTargets.firstOrNull { rows[it].type == SetupType.EVERYDAY } ?: payTargets.firstOrNull() ?: -1
+    val billsFrom = rows.indices.firstOrNull { rows[it].type == SetupType.EVERYDAY } ?: payTargets.firstOrNull()
+    val monthlyOk = (pay + bills).filter { it.filled }.all { (it.name.isNotBlank() || it in pay) && it.cents != null && it.dayOfMonth != null }
+    fun finish(monthly: List<Ops.SetupMonthly>) {
+        val list = rows.mapIndexed { i, r -> Ops.SetupAccount(names[i], r.type.kind, r.type.savings, balances[i] ?: 0L) }
+        vm.update(undoable = false) { Ops.finishSetup(it, list, mode, amt ?: 0L, monthly, vm.today) }
+    }
 
     Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.TopCenter) {
+      Column(Modifier.widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding()) {
         Column(
-            Modifier.widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding()
+            Modifier.weight(1f).fillMaxWidth()
                 .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            EvenText(tr("Step %1\$s of 2", step + 1), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            EvenText(if (step == 2) tr("Step %1\$s of %2\$s · optional", 3, 3) else tr("Step %1\$s of %2\$s", step + 1, 3), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             if (step == 0) {
                 // Language and main currency first, so everything below is already in the right words and money.
                 val st = vm.data.settings
@@ -181,7 +216,7 @@ fun SetupScreen(vm: WalletViewModel) {
                 EvenText(tr("All together: %1\$s", Money.format(total)), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
                 if (rows.all { it.type == SetupType.CARD }) EvenText(tr("Add the account that pays your card too."), color = p.warn, fontSize = 13.sp)
                 BigButton(trAs("btn.next", "Next"), rowsOk) { step = 1 }
-            } else {
+            } else if (step == 1) {
                 EvenText(tr("How do you want to budget?"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
                 EvenText(tr("Pick one. You can switch any time in Settings."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
                 ModeCard(
@@ -207,13 +242,59 @@ fun SetupScreen(vm: WalletViewModel) {
                 val ok = amt != null && (amt > 0 || (mode == LimitMode.KEEP && amt == 0L))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SoftButton(tr("Back"), Modifier.weight(1f), height = 56.dp) { step = 0 }
-                    BigButton(tr("Start"), ok, Modifier.weight(1f)) {
-                        val list = rows.mapIndexed { i, r -> Ops.SetupAccount(names[i], r.type.kind, r.type.savings, balances[i] ?: 0L) }
-                        vm.update(undoable = false) { Ops.finishSetup(it, list, mode, amt ?: 0L) }
+                    BigButton(trAs("btn.next", "Next"), ok, Modifier.weight(1f)) { step = 2 }
+                }
+            } else {
+                EvenText(tr("Money that comes and goes every month"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, lineHeight = 30.sp)
+                EvenText(tr("Type it once and your numbers are right from day one. You can skip this."), color = p.muted, fontSize = 14.sp, lineHeight = 20.sp)
+                Card {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        EvenText(tr("Your pay"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        MonthlyLine(pay[0], tr("Salary"))
+                        if (payTargets.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            payTargets.forEach { i ->
+                                Pill(if (i == payIdx) tr("Into %1\$s", names[i]) else names[i], i == payIdx, rows[i].type.icon) { payInto = i }
+                            }
+                        }
                     }
                 }
+                Card {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        EvenText(tr("Rent, bills, subscriptions"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(2.dp))
+                        bills.forEachIndexed { i, r -> MonthlyLine(r, when (i) { 0 -> tr("Rent"); 1 -> "Netflix"; 2 -> "Spotify"; else -> tr("Name") }) }
+                        if (billsFrom != null) EvenText(tr("Paid from %1\$s. Change them any time under Recurring.", names[billsFrom]), color = p.muted, fontSize = 12.sp)
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            TextButtonSmall(tr("+ Add another")) { if (bills.size < 20) bills.add(MonthlyRow()) }
+                        }
+                    }
+                }
+                if (!monthlyOk) EvenText(tr("Each line needs a name, an amount and a day from 1 to 31."), color = p.warn, fontSize = 13.sp)
             }
         }
+        // Step 3 is optional: Skip and Start stay in view however many lines there are.
+        if (step == 2) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SoftButton(tr("Skip"), Modifier.weight(1f), height = 56.dp) { finish(emptyList()) }
+            BigButton(tr("Start"), monthlyOk, Modifier.weight(1f)) {
+                val p0 = pay[0]
+                val monthly = buildList {
+                    if (p0.filled) add(Ops.SetupMonthly(p0.name.ifBlank { tr("Salary") }, p0.cents ?: 0L, p0.dayOfMonth ?: 1, income = true, accountIndex = payIdx))
+                    bills.filter { it.filled }.forEach { add(Ops.SetupMonthly(it.name, it.cents ?: 0L, it.dayOfMonth ?: 1, income = false, accountIndex = billsFrom ?: -1)) }
+                }
+                finish(monthly)
+            }
+        }
+      }
+    }
+}
+
+/** One step-3 line: name, amount and day of the month, side by side. */
+@Composable
+private fun MonthlyLine(r: MonthlyRow, namePlaceholder: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InputFieldOn(r.name, { r.name = it }, namePlaceholder, modifier = Modifier.weight(1.3f))
+        InputFieldOn(r.amount, { v -> r.amount = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("Amount"), numeric = true, modifier = Modifier.weight(1f))
+        InputFieldOn(r.day, { v -> r.day = v.filter { it.isDigit() }.take(2) }, tr("Day"), numeric = true, modifier = Modifier.weight(0.8f))
     }
 }
 
@@ -236,6 +317,6 @@ private fun ModeCard(title: String, sub: String, on: Boolean, onClick: () -> Uni
 
 /** Input field on a card: uses the darker fill so it stands out from the card. */
 @Composable
-private fun InputFieldOn(value: String, onChange: (String) -> Unit, placeholder: String, numeric: Boolean = false) {
-    InputField(value, onChange, placeholder, numeric = numeric, bg = P.surface2)
+private fun InputFieldOn(value: String, onChange: (String) -> Unit, placeholder: String, numeric: Boolean = false, modifier: Modifier = Modifier) {
+    InputField(value, onChange, placeholder, modifier, numeric = numeric, bg = P.surface2)
 }
