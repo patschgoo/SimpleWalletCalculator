@@ -202,95 +202,21 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 }
 
 /**
- * Money › Coming up: everything ahead in one date list (as on the Coming up page), then planned payments and
- * money owed to you with their Paid / Got it buttons. Each has its own "+ Add" (the big + always logs spending).
+ * Money › Coming up: one list of everything ahead (as on the Coming up page) with All / To pay / To get pills;
+ * planned payments and money owed carry their Paid / Got it button there. One "+ Add" in the header (the big +
+ * always logs spending).
  */
 @Composable
 private fun MoneyComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val d = vm.data
-    val l = vm.ledger
-    val today = vm.today
-    val month = YearMonth.from(today)
     val showOwed = d.settings.showOwed || ui.owedPeek
     SectionLabel(tr("Coming up")) { ComingUpAdd(vm, ui) }
     ComingUpBody(vm, ui, fmt, showOwed)
-
-        // ---- planned ----
-        val planned = d.planned.filter { !it.done || (it.done && d.txs.any { t -> t.sourceId == it.id && YearMonth.from(t.date) == month }) }
-        val plannedShown = planned.filter { ui.showHidden || "p:${it.id}" !in d.hidden }
-        val plannedHidden = planned.count { "p:${it.id}" in d.hidden }
-        SectionLabel(tr("Planned one-time payments")) { TextButtonSmall(tr("+ Add")) { ui.itemForm = ItemForm.new(d.settings.defaultAccountId) } }
-        Card(padding = 0.dp) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                if (plannedShown.isEmpty()) EvenText(if (plannedHidden > 0) tr("All hidden.") else tr("Nothing planned. Add something you'll buy or pay later."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
-                plannedShown.forEachIndexed { i, pl ->
-                    if (i > 0) Divider()
-                    val hidden = "p:${pl.id}" in d.hidden
-                    ItemRow(
-                        icon = "gift", chipBg = p.surface2, chipFg = p.muted, name = pl.name,
-                        sub = (if (hidden) tr("Hidden · ") else "") + when {
-                            pl.done -> tr("Paid from %1\$s", l.account(pl.accountId)?.name ?: "")
-                            pl.date != null -> tr("Planned for ") + dayLabel(pl.date!!, today)
-                            else -> tr("Planned · from %1\$s", l.account(pl.accountId)?.name ?: "")
-                        },
-                        amount = "−" + fmt.small(pl.amountCents), amountColor = p.moneyOut, faded = pl.done || hidden, tick = d.settings.moneyListStyle == MoneyListStyle.TICK,
-                        button = if (pl.done) tr("Undo") else tr("Paid"), hidden = hidden,
-                        onHide = { vm.update(if (hidden) tr("Showing %1\$s again", pl.name) else tr("%1\$s hidden · still counted", pl.name)) { Ops.toggleHidden(it, "p:${pl.id}") } },
-                        onButton = {
-                            if (pl.done) vm.update(tr("Marked as not paid")) { Ops.unpayPlanned(it, pl.id) }
-                            else vm.update(tr("Paid −%1\$s · %2\$s", fmt.plain(pl.amountCents), l.account(pl.accountId)?.name)) { Ops.payPlanned(it, pl.id, today) }
-                        },
-                        onOpen = { ui.itemForm = ItemForm.edit(pl) }
-                    )
-                }
-                if (plannedHidden > 0) HiddenToggle(plannedHidden, ui)
-            }
-        }
-
-        // ---- owed ----
-        val owed = d.owed.filter { !it.done || (it.done && d.txs.any { t -> t.sourceId == it.id && YearMonth.from(t.date) == month }) }
-        if (!showOwed) {
-            val n = d.owed.count { !it.done }
-            SoftButton(tr("Show money owed to you (%1\$s)", n), Modifier.fillMaxWidth(), fg = p.muted) { ui.owedPeek = true }
-        } else {
-            val owedShown = owed.filter { ui.showHidden || "o:${it.id}" !in d.hidden }
-            val owedHidden = owed.count { "o:${it.id}" in d.hidden }
-            SectionLabel(tr("Money coming to you")) { TextButtonSmall(tr("+ Add")) { ui.itemForm = ItemForm.new(d.settings.defaultAccountId).copy(owed = true) } }
-            Card(padding = 0.dp) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    if (owedShown.isEmpty()) EvenText(if (owedHidden > 0) tr("All hidden.") else tr("Nobody owes you anything. Use “Lent” when you lend money."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
-                    owedShown.forEachIndexed { i, o ->
-                        if (i > 0) Divider()
-                        val hidden = "o:${o.id}" in d.hidden
-                        val acct = l.account(o.accountId)?.name ?: ""
-                        val back = l.owedPaid(o)
-                        val left = l.owedLeft(o)
-                        ItemRow(
-                            icon = if (o.lent) "user" else "receipt", chipBg = p.posSoft, chipFg = p.pos,
-                            name = if (o.lent) tr("%1\$s owes you", o.name) else o.name,
-                            sub = (if (hidden) tr("Hidden · ") else "") + when {
-                                o.done -> tr("Received on %1\$s", acct)
-                                back > 0 -> tr("%1\$s of %2\$s back · tap to add more", fmt.small(back), fmt.small(o.amountCents))
-                                // Their part of a shared payment (Spotify Family): the payment's name and day.
-                                o.lent && o.note.isNotBlank() -> tr("Their part of %1\$s · %2\$s", o.note, dateText(o.since, today))
-                                o.lent -> tr("Lent %1\$s from %2\$s", dateText(o.since, today), acct)
-                                else -> (o.expected?.let { tr("Expected ") + dateText(it, today) + " · " } ?: "") + o.note.ifBlank { tr("Into %1\$s", acct) }
-                            },
-                            amount = "+" + fmt.small(if (o.done) o.amountCents else left), amountColor = p.moneyIn, faded = o.done || hidden, tick = d.settings.moneyListStyle == MoneyListStyle.TICK,
-                            button = if (o.done) tr("Undo") else trAs("btn.gotit", "Got it"), hidden = hidden,
-                            onHide = { vm.update(if (hidden) tr("Showing %1\$s again", o.name) else tr("%1\$s hidden · still counted", o.name)) { Ops.toggleHidden(it, "o:${o.id}") } },
-                            onButton = {
-                                if (o.done) vm.update(tr("Marked as not received")) { Ops.unsettleOwed(it, o.id) }
-                                else vm.update(tr("Got +%1\$s · %2\$s", fmt.plain(left), acct)) { Ops.settleOwed(it, o.id, today) }
-                            },
-                            onOpen = { ui.itemForm = ItemForm.edit(o) }
-                        )
-                    }
-                    if (owedHidden > 0) HiddenToggle(owedHidden, ui)
-                }
-            }
-        }
+    if (!showOwed) {
+        val n = d.owed.count { !it.done }
+        if (n > 0) SoftButton(tr("Show money owed to you (%1\$s)", n), Modifier.fillMaxWidth(), fg = p.muted) { ui.owedPeek = true }
+    }
 }
 
 fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
@@ -311,69 +237,12 @@ fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
 }
 
 @Composable
-private fun HiddenToggle(n: Int, ui: Ui) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        TextButtonSmall(if (ui.showHidden) tr("Hide the %1\$s again", n) else tr("%1\$s hidden · Show", n), color = P.muted) { ui.showHidden = !ui.showHidden }
-    }
-}
-
-@Composable
 private fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(P.surface2).padding(horizontal = 12.dp, vertical = 10.dp)) {
         WholeWordText(label, color = P.muted, fontSize = 12.sp)
         FitLine(value, num(16.sp, FontWeight.SemiBold, color))
     }
 }
-
-/** A planned payment or money owed. Two looks, chosen in Settings: buttons under the text, or a tick on the left. */
-@Composable
-private fun ItemRow(
-    icon: String, chipBg: Color, chipFg: Color, name: String, sub: String, amount: String, amountColor: Color,
-    faded: Boolean, button: String, hidden: Boolean, onHide: () -> Unit, onButton: () -> Unit, onOpen: () -> Unit, tick: Boolean = false
-) {
-    val p = P
-    val done = button == tr("Undo")
-    val eye = @Composable {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).tap(onHide).semanticsLabel(if (hidden) tr("Unhide %1\$s", name) else tr("Hide %1\$s", name)), contentAlignment = Alignment.Center) {
-            LineIcon(if (hidden) "eye" else "eyeOff", p.muted, 18.dp)
-        }
-    }
-    val text = @Composable { m: Modifier ->
-        Column(m.alpha(if (faded) 0.55f else 1f).tap(onOpen), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text(sub, color = p.muted, fontSize = 13.sp)
-            if (tick) Text(amount, style = num(15.sp, FontWeight.SemiBold, amountColor))
-        }
-    }
-    if (tick) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(48.dp).clip(CircleShape).tap(onButton).semanticsLabel(if (done) tr("Mark %1\$s as not done", name) else "${button}: ${name}"), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.size(26.dp).clip(CircleShape).background(if (done) p.acc else Color.Transparent)
-                        .then(if (done) Modifier else Modifier.border(2.dp, if (p.dark) p.dash else Color(0xFF9AA1AD), CircleShape)),
-                    contentAlignment = Alignment.Center
-                ) { if (done) LineIcon("check", p.accInk, 16.dp) }
-            }
-            text(Modifier.weight(1f))
-            eye()
-        }
-    } else {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.alpha(if (faded) 0.55f else 1f)) { Chip(icon, chipBg, chipFg) }
-            Column(Modifier.weight(1f)) {
-                text(Modifier.fillMaxWidth())
-                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(amount, style = num(16.sp, FontWeight.SemiBold, amountColor), maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).alpha(if (faded) 0.55f else 1f))
-                    eye()
-                    Box(Modifier.touch48().height(40.dp).clip(CircleShape).background(p.accSoft).tap(onButton).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                        Text(button, color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
-    }
-}
-
 
 /** Starting a trip asks first, since it makes savings spendable. */
 private fun askStartTrip(vm: WalletViewModel) {

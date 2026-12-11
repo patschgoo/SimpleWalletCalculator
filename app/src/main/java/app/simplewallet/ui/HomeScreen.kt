@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.luminance
 import app.simplewallet.core.ComingStyle
+import app.simplewallet.core.Coming
+import app.simplewallet.core.UpcomingKind
+import app.simplewallet.core.upcoming
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -422,28 +425,35 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         day == today -> tr("Today · tap to mark done")
         else -> inDays(l.daysUntil(day, today)).replaceFirstChar { it.uppercase() }
     }
-    // Entries you dated in the future wait here until their day.
-    l.scheduled.filter { "t:${it.id}" !in d.hidden }.forEach { t ->
-        val plus = t.kind == TxKind.IN || t.kind == TxKind.REPAY
-        val cat = l.category(t.categoryId)
-        rows.add(Row3(t.title.ifBlank { cat?.name ?: tr("Entry") }, inDays(l.daysUntil(t.date, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(t.accountId)?.name ?: ""),
-            cat?.icon ?: "calendar", null, if (cat != null) p.cat(cat.color).copy(alpha = 0.15f) else p.surface2, if (cat != null) p.cat(cat.color) else p.muted,
-            (if (plus) "+" else "−") + fmt.small(t.amountCents), if (plus) p.moneyIn else p.moneyOut) { ui.entry = Entry.Edit(t.id) }.on(t.date, l.account(t.accountId)?.name))
-    }
-    d.recurring.sortedBy { it.nextDate }.forEach { r ->
-        val c = Color(r.color)
-        rows.add(Row3(r.name, inDays(l.daysUntil(r.nextDate, today)).replaceFirstChar { it.uppercase() } + " · " + (l.account(r.accountId)?.name ?: ""), null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + recAmount(r, fmt), if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(r.nextDate, l.account(r.accountId)?.name).copy(tile = c))
-    }
-    l.openPlanned.filter { "p:${it.id}" !in d.hidden }.forEach { pl ->
-        rows.add(Row3(pl.name, whenText(pl.date, tr("No date yet")) + " · " + (l.account(pl.accountId)?.name ?: ""), "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.moneyOut) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date, l.account(pl.accountId)?.name))
-    }
-    if (d.settings.showOwed) l.openOwed.filter { "o:${it.id}" !in d.hidden }.forEach { o ->
-        rows.add(Row3(if (o.lent) tr("%1\$s owes you", o.name) else o.name, if (o.lent) tr("Lent ") + dateText(o.since, today) else whenText(o.expected, tr("No date yet")) + " · " + (l.account(o.accountId)?.name ?: ""), if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(l.owedLeft(o)), p.moneyIn) { ui.itemForm = ItemForm.edit(o) }.on(o.expected, if (o.lent) tr("Lent") else l.account(o.accountId)?.name))
+    // The same list as the Coming up page (ARC-08), so "See all N" counts what that page shows.
+    val items = l.upcoming(Coming.until(today), d.settings.showOwed)
+    items.take(6).forEach { u ->
+        val acct = l.account(u.accountId)?.name ?: ""
+        when (u.kind) {
+            // Entries you dated in the future wait here until their day.
+            UpcomingKind.ENTRY -> {
+                val cat = l.category(u.categoryId)
+                val sign = if (!u.counts) "" else if (u.income) "+" else "−"
+                val tone = if (!u.counts) p.muted else if (u.income) p.moneyIn else p.moneyOut
+                rows.add(Row3(u.name.ifBlank { cat?.name ?: tr("Entry") }, inDays(l.daysUntil(u.date ?: today, today)).replaceFirstChar { it.uppercase() } + " · " + acct,
+                    cat?.icon ?: "calendar", null, if (cat != null) p.cat(cat.color).copy(alpha = 0.15f) else p.surface2, if (cat != null) p.cat(cat.color) else p.muted,
+                    sign + fmt.small(u.cents), tone) { u.id.toLongOrNull()?.let { ui.entry = Entry.Edit(it) } }.on(u.date, acct))
+            }
+            UpcomingKind.RECURRING -> d.recurring.firstOrNull { it.id == u.id }?.let { r ->
+                val c = Color(r.color)
+                val day = u.date ?: r.nextDate
+                rows.add(Row3(r.name, inDays(l.daysUntil(day, today)).replaceFirstChar { it.uppercase() } + " · " + acct, null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + recAmount(r, fmt), if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(day, acct).copy(tile = c))
+            }
+            UpcomingKind.PLANNED -> d.planned.firstOrNull { it.id == u.id }?.let { pl ->
+                rows.add(Row3(pl.name, whenText(pl.date, tr("No date yet")) + " · " + acct, "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.moneyOut) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date, acct))
+            }
+            UpcomingKind.OWED, UpcomingKind.EXPECTED -> d.owed.firstOrNull { it.id == u.id }?.let { o ->
+                rows.add(Row3(if (o.lent) tr("%1\$s owes you", o.name) else o.name, if (o.lent) tr("Lent ") + dateText(o.since, today) else whenText(o.expected, tr("No date yet")) + " · " + acct, if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(u.cents), p.moneyIn) { ui.itemForm = ItemForm.edit(o) }.on(o.expected, if (o.lent) tr("Lent") else acct))
+            }
+        }
     }
     // Soonest first; things without a date at the end. The full list is on the Coming up page.
-    val sorted = rows.sortedBy { it.date ?: today.plusYears(50) }
-    val total = sorted.size
-    rows.clear(); rows.addAll(sorted.take(6))
+    val total = items.size
     fun short(day: java.time.LocalDate?) = when {
         day == null -> tr("No date")
         day.isBefore(today) -> tr("Due")
