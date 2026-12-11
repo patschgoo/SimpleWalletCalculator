@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +51,8 @@ fun EntriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val d = vm.data
     val l = vm.ledger
     val list = sortedTxs(l, ui.showHidden).filter { f.matches(it) && !it.date.isAfter(vm.today) }
+    // A goal entry opens its goal sheet with "This entry … · Undo it" (decision 8 A).
+    var goalEntry by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Tx?>(null) }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
@@ -70,9 +74,10 @@ fun EntriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val newDay = i == 0 || list[i - 1].date != t.date
                     if (newDay && f.from != f.to) Text(dayLabel(t.date, vm.today), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = if (i == 0) 12.dp else 10.dp, bottom = 2.dp))
                     else if (i > 0) Divider()
-                    TxRowCompact(t, l, fmt, vm.today, "t:${t.id}" in d.hidden, f.accountId == null && d.settings.recentAccount) { if (t.kind != TxKind.GOAL) ui.entry = Entry.Edit(t.id) }
+                    TxRowCompact(t, l, fmt, vm.today, "t:${t.id}" in d.hidden, f.accountId == null && d.settings.recentAccount) { if (t.kind != TxKind.GOAL) { ui.entry = Entry.Edit(t.id) } else { goalEntry = t } }
                 }
             }
         }
     }
+    goalEntry?.let { t -> t.sourceId?.let { gid -> GoalSheet(vm, fmt, gid, entryId = t.id) { goalEntry = null } } }
 }

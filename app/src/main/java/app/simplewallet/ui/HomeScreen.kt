@@ -78,6 +78,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val today = vm.today
     val s = d.settings
     val wrap = Ops.pendingWrapUp(d, today)
+    // A goal entry in Recent opens its goal sheet with "This entry … · Undo it" (decision 8 A).
+    var goalEntry by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Tx?>(null) }
     val all = sortedTxs(l, ui.showHidden)
     val q = ui.query.trim().lowercase()
     // Spending without a category counts as Other, like in Budget.
@@ -202,7 +204,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     if (newDay) Text(dayLabel(t.date, today), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(top = if (i == 0) 12.dp else 10.dp, bottom = 2.dp))
                     else Divider()
-                    TxRowCompact(t, l, fmt, today, "t:${t.id}" in d.hidden, s.recentAccount) { if (t.kind != TxKind.GOAL) ui.entry = Entry.Edit(t.id) }
+                    TxRowCompact(t, l, fmt, today, "t:${t.id}" in d.hidden, s.recentAccount) { if (t.kind != TxKind.GOAL) { ui.entry = Entry.Edit(t.id) } else { goalEntry = t } }
                 }
             }
         }
@@ -251,6 +253,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             nextPane(this)
         }
     }
+    goalEntry?.let { t -> t.sourceId?.let { gid -> GoalSheet(vm, fmt, gid, entryId = t.id) { goalEntry = null } } }
 }
 
 /** A list item with the usual 16 dp gap above it. */

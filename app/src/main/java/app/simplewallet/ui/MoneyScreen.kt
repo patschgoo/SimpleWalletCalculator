@@ -41,6 +41,7 @@ import app.simplewallet.core.Ledger
 import app.simplewallet.core.Money
 import app.simplewallet.core.Ops
 import app.simplewallet.core.SavingsMode
+import app.simplewallet.core.Trip
 import java.time.YearMonth
 
 @Composable
@@ -49,6 +50,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val d = vm.data
     val l = vm.ledger
     val today = vm.today
+    if (startTripOpen) StartTripDialog(vm, fmt) { startTripOpen = false }
 
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
@@ -375,12 +377,66 @@ private fun ItemRow(
 }
 
 
-/** Starting a trip asks first, since it makes savings spendable. */
-private fun askStartTrip(vm: WalletViewModel) {
-    vm.ask(tr("Start a trip?"), tr("Savings become spendable until you end it. Trip spending starts at 0."), tr("Start trip")) {
-        val (next, _) = Ops.setTravel(vm.data, true, vm.today)
-        vm.update(tr("Travel mode on · your savings count as spendable")) { next }
-    }
+/** The Start a trip dialog is open (Money › Trip). */
+private var startTripOpen by androidx.compose.runtime.mutableStateOf(false)
+
+/** Starting a trip asks first, and which set-aside money the trip may use (decision 12 A). */
+@Suppress("UNUSED_PARAMETER")
+private fun askStartTrip(vm: WalletViewModel) { startTripOpen = true }
+
+/**
+ * "Start a trip?": tick the set-aside money the trip uses (each goal with money, and set-aside money not in a
+ * goal). Ticked money counts as spendable and becomes the trip budget; the rest stays protected. A goal named
+ * like a trip is ticked to start with ([Trip.defaultOn]).
+ */
+@Composable
+private fun StartTripDialog(vm: WalletViewModel, fmt: Fmt, onClose: () -> Unit) {
+    val p = P
+    val l = vm.ledger
+    val sources = Trip.sources(l)
+    var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(sources.filter { Trip.defaultOn(it) }.map { it.key }.toSet()) }
+    val chosen = sources.filter { it.key in picked }
+    val sum = chosen.sumOf { it.cents }
+    fun label(s: Trip.Source): String = s.goal?.let { goalName(it) } ?: tr("Set aside, not in a goal")
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { EvenText(tr("Start a trip?")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                EvenText(if (sources.isEmpty()) tr("Trip spending starts at 0. Your free money counts as usual.") else tr("Trip spending starts at 0. Use money set aside for:"), color = p.muted, fontSize = 14.sp, lineHeight = 20.sp)
+                sources.forEach { s ->
+                    val on = s.key in picked
+                    val names = s.accountIds.mapNotNull { id -> l.account(id)?.name }.joinToString(", ")
+                    val sub = when {
+                        on -> tr("%1\$s · spends down as you go", fmt.main(s.cents))
+                        s.goal == null -> tr("%1\$s in %2\$s", fmt.main(s.cents), names)
+                        else -> tr("%1\$s · stays protected", fmt.main(s.cents))
+                    }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tap { picked = if (on) picked - s.key else picked + s.key }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).then(if (on) Modifier.background(p.acc) else Modifier.border(2.dp, p.dash, RoundedCornerShape(6.dp))), contentAlignment = Alignment.Center) {
+                            if (on) LineIcon("check", p.accInk, 16.dp)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(label(s), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(sub, color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
+                        }
+                    }
+                }
+                if (sum > 0) EvenText(tr("Trip budget: %1\$s (from %2\$s)", fmt.main(sum), chosen.joinToString(", ") { label(it) }), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                else if (sources.isNotEmpty()) EvenText(tr("Nothing ticked: only free money counts, set-aside money stays protected."), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+        },
+        confirmButton = {
+            TextButtonSmall(tr("Start trip"), p.acc) {
+                val keys = picked
+                onClose()
+                vm.update(if (sum > 0) tr("Travel mode on · trip budget %1\$s", fmt.main(sum)) else tr("Travel mode on")) { Trip.start(it, keys, vm.today) }
+            }
+        },
+        dismissButton = { TextButtonSmall(tr("Cancel"), p.muted) { onClose() } },
+        containerColor = p.surface
+    )
 }
 
 /** Travel mode switch: savings and locked accounts count as spendable while it is on. */
@@ -405,7 +461,10 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
             Chip("plane", if (on) TRAVEL.copy(alpha = 0.18f) else p.surface2, if (on) TRAVEL else p.muted)
             Column(Modifier.weight(1f)) {
                 EvenText(tr("Travel mode"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                EvenText(if (on) tr("On · savings and locked accounts count as spendable") else tr("Make your savings spendable for a while"), color = p.muted, fontSize = 13.sp, lineHeight = 17.sp)
+                EvenText(if (!on) tr("Make your savings spendable for a while")
+                    else if (vm.data.settings.tripUses == null) tr("On · savings and locked accounts count as spendable")
+                    else Trip.used(l).map { s -> s.goal?.let { goalName(it) } ?: tr("Set aside, not in a goal") }.takeIf { it.isNotEmpty() }?.let { tr("On · the trip uses %1\$s", it.joinToString(", ")) }
+                        ?: tr("On · only free money counts, set-aside money stays protected"), color = p.muted, fontSize = 13.sp, lineHeight = 17.sp)
             }
             Switch(on)
         }
@@ -534,12 +593,17 @@ internal fun DialogChoice(label: String, modifier: Modifier, bg: androidx.compos
 
 /** Ending a trip asks first (like starting one), with what the trip used. */
 internal fun askEndTrip(vm: WalletViewModel, fmt: Fmt) {
-    val spent = Ledger(vm.data, vm.today).tripSpent
-    val used = Ops.setTravel(vm.data, false, vm.today).second
+    val l0 = Ledger(vm.data, vm.today)
+    val spent = l0.tripSpent
+    val used = Trip.end(vm.data, vm.today).second
+    // A trip that picked its set-aside money (12 A) says which money it used; an older trip talks about savings.
+    val picked = vm.data.settings.tripUses != null
+    val names = Trip.used(l0).joinToString(", ") { s -> s.goal?.let { goalName(it) } ?: tr("Set aside, not in a goal") }
     vm.ask(tr("End trip?"),
-        tr("Trip so far %1\$s", fmt.plain(spent)) + (if (used > 0) tr(" · %1\$s of it from savings", fmt.plain(used)) else "") + ". " + tr("Savings are locked again afterwards."),
+        tr("Trip so far %1\$s", fmt.plain(spent)) + (if (used > 0) (if (picked) tr(" · %1\$s of it from %2\$s", fmt.plain(used), names) else tr(" · %1\$s of it from savings", fmt.plain(used))) else "") + ". " +
+            (if (picked) tr("Set-aside money is protected again afterwards.") else tr("Savings are locked again afterwards.")),
         tr("End trip")) {
-        val (next, u) = Ops.setTravel(vm.data, false, vm.today)
-        vm.update(tr("Travel mode off · trip spending %1\$s", fmt.plain(spent)) + (if (u > 0) tr(" · used %1\$s of savings", fmt.plain(u)) else tr(" · savings locked again"))) { next }
+        val (next, u) = Trip.end(vm.data, vm.today)
+        vm.update(tr("Travel mode off · trip spending %1\$s", fmt.plain(spent)) + (if (u > 0) (if (picked) tr(" · %1\$s from %2\$s", fmt.plain(u), names) else tr(" · used %1\$s of savings", fmt.plain(u))) else if (picked) "" else tr(" · savings locked again"))) { next }
     }
 }

@@ -364,7 +364,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     val hint: String? = when (e) {
         is Entry.SetBalance -> if (l.account(e.accountId)?.kind == AccountKind.DEPOT) tr("Cash in the depot now: %1\$s. Stocks keep their own prices.", fm(l.nativeCash(e.accountId)))
             else tr("Now %1\$s. Type the real balance. Use ± for an overdrawn account.", fm(l.nativeBalance(e.accountId)))
-        is Entry.Aside -> { val (room, saved) = Ops.asideRoom(d, e.accountId); if (e.takeOut) tr("%1\$s set aside here, not in a goal", fm(saved)) else tr("%1\$s free to set aside", fm(room)) }
+        is Entry.Aside -> { val (room, saved) = Ops.asideRoom(d, e.accountId); if (e.takeOut) tr("%1\$s set aside here, not in a goal", fm(saved)) + (l.nativeGoalIn(e.accountId).takeIf { it > 0 }?.let { " · " + tr("%1\$s is in goals: tap a goal in the account to release it", fm(it)) } ?: "") else tr("%1\$s free to set aside", fm(room)) }
         Entry.Limit -> if (f.limitMode == LimitMode.KEEP) {
             val keep = amt ?: d.settings.keepCents
             val room = Ledger(d.copy(settings = d.settings.copy(keepCents = keep))).keepRoom()

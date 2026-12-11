@@ -61,7 +61,7 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
     val p = P
     val d = vm.data
     val l = vm.ledger
-    var edit by remember { mutableStateOf<Goal?>(null) }
+    var sheet by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
     var money by remember { mutableStateOf<Pair<Goal, Boolean>?>(null) }
     var spending by remember { mutableStateOf<Goal?>(null) }
@@ -78,7 +78,7 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
             open.forEachIndexed { i, g ->
                 if (i > 0) Divider()
-                GoalRow(vm, fmt, l, g, onEdit = { edit = g }, onMoney = { money = g to it }, onSpend = { spending = g })
+                GoalRow(vm, fmt, l, g, onOpen = { sheet = g.id }, onMoney = { money = g to it }, onSpend = { spending = g })
             }
         }
     }
@@ -104,7 +104,7 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
         }
     }
     if (creating) GoalDialog(vm, null) { creating = false }
-    edit?.let { g -> GoalDialog(vm, g, onTakeOut = { edit = null; money = g to false }) { edit = null } }
+    sheet?.let { id -> GoalSheet(vm, fmt, id) { sheet = null } }
     money?.let { (g, inn) -> GoalMoneyDialog(vm, fmt, g, inn, null) { money = null } }
     spending?.let { g -> GoalSpendDialog(vm, fmt, g) { spending = null } }
 }
@@ -112,7 +112,7 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
 /** One goal: ring, name (+ Reached), "X of Y", its account and its buttons. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onEdit: () -> Unit, onMoney: (Boolean) -> Unit, onSpend: () -> Unit) {
+private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onOpen: () -> Unit, onMoney: (Boolean) -> Unit, onSpend: () -> Unit) {
     val p = P
     val cur = Goals.currencyOf(l, g)
     val have = Goals.shown(l, g)
@@ -121,7 +121,7 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onEdit: (
     val frac = if (target > 0) (have.toFloat() / target).coerceIn(0f, 1f) else 0f
     val held = Goals.held(l, g)
     val col = p.cat(g.color)
-    Row(Modifier.fillMaxWidth().tap(onEdit).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().tap(onOpen).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
             val track = p.surface2
             Canvas(Modifier.size(56.dp)) {
@@ -193,17 +193,19 @@ private fun BottomForm(onClose: () -> Unit, content: @Composable androidx.compos
 /** New goal, or edit / delete one. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun GoalDialog(vm: WalletViewModel, g: Goal?, onTakeOut: () -> Unit = {}, onCreated: (String) -> Unit = {}, onClose: () -> Unit) {
+private fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null, onCreated: (String) -> Unit = {}, onClose: () -> Unit) {
     val p = P
     val d = vm.data
     var name by remember { mutableStateOf(g?.let { goalName(it) } ?: "") }
     var target by remember { mutableStateOf(g?.let { Money.toInput(it.targetCents) } ?: "") }
     var by by remember { mutableStateOf(g?.by) }
-    // 0 something to buy, 1 savings account, 2 every month
-    var mode by remember { mutableStateOf(if (g?.monthly == true) 2 else if (g?.accountId != null) 1 else 0) }
-    val linked = mode == 1
     val savers = d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && (it.savings != SavingsMode.NONE || it.kind == AccountKind.DEPOT) }.ifEmpty { d.accounts.filter { it.kind != AccountKind.CARD } }
-    var acct by remember { mutableStateOf(g?.accountId?.takeIf { g.monthly != true } ?: savers.firstOrNull()?.id) }
+    // "+ New goal in this account" from a savings account (or depot) starts as that account's savings account goal.
+    val fromSaver = inAccount?.takeIf { id -> g == null && savers.any { it.id == id && (it.savings == SavingsMode.WHOLE || it.kind == AccountKind.DEPOT) } }
+    // 0 something to buy, 1 savings account, 2 every month
+    var mode by remember { mutableStateOf(if (g?.monthly == true) 2 else if (g?.accountId != null || fromSaver != null) 1 else 0) }
+    val linked = mode == 1
+    var acct by remember { mutableStateOf(g?.accountId?.takeIf { g.monthly != true } ?: fromSaver ?: savers.firstOrNull()?.id) }
     // Every month: where the money is kept (null = the accounts it came from).
     val monthAccts = d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT }
     var macct by remember { mutableStateOf(g?.accountId?.takeIf { g.monthly }) }
@@ -217,6 +219,8 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onTakeOut: () -> Unit = {}
     val autoKeep = autoKeepSet ?: (mode == 1)
     val incomes = d.recurring.filter { it.income }
     var pickDate by remember { mutableStateOf(false) }
+    // Payday amount and colour sit under "More options" (open when the goal already fills on payday).
+    var more by remember { mutableStateOf((g?.payCents ?: 0L) > 0L) }
     BottomForm(onClose) {
         run {
             SheetHeader(if (g == null) tr("New goal") else goalName(g), onClose = onClose)
@@ -261,13 +265,20 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onTakeOut: () -> Unit = {}
                 Gap(10.dp)
                 Row(Modifier.fillMaxWidth().tap { autoKeepSet = !autoKeep }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
-                        EvenText(tr("Keep it set aside when it's full"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        EvenText(if (mode == 1) tr("Moves to Done goals by itself once it's full.") else tr("Stays set aside by itself once it's full."), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
+                        EvenText(if (mode == 1) tr("Finish by itself when reached") else tr("Keep it by itself when full"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        EvenText(if (mode == 1) tr("Moves to Done goals once it's full. Off: it waits for your Finish.") else tr("Stays set aside by itself once it's full."), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
                     }
                     Switch(autoKeep)
                 }
             }
-            Gap(12.dp)
+            Gap(8.dp)
+            Row(Modifier.fillMaxWidth().tap { more = !more }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("More options"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(tr("payday amount, colour"), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                LineIcon(if (more) "down" else "chevron", p.muted, 16.dp)
+            }
+            if (more) {
+            Gap(4.dp)
             EvenText(tr("On payday, set aside"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
             InputField(pay, { v -> pay = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("Amount (optional)"), numeric = true, bg = p.surface)
@@ -293,6 +304,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onTakeOut: () -> Unit = {}
                     Box(Modifier.size(32.dp).clip(CircleShape).background(p.cat(c)).then(if (c == color) Modifier.padding(3.dp).clip(CircleShape).background(p.bg).padding(3.dp).clip(CircleShape).background(p.cat(c)) else Modifier).tap { color = c })
                 }
             }
+            }
             Gap(16.dp)
             val amount = Money.parse(target)
             val ok = name.isNotBlank() && amount != null && amount > 0 && (!linked || acct != null)
@@ -311,11 +323,6 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onTakeOut: () -> Unit = {}
                     else vm.update { extras(Goals.update(it, g.copy(name = saveName.trim(), targetCents = amount!!, by = if (monthly) null else by, accountId = a, color = color, monthly = monthly, protect = false), vm.today), g.id) }
                     onClose()
                 }
-                if (g != null) {
-                    val gl = vm.ledger
-                    val canTake = (Goals.held(gl, g) > 0 || (Goals.isAccount(g) && Goals.shown(gl, g) > 0)) && (!Goals.isAccount(g) || gl.account(g.accountId) != null)
-                    if (canTake) { Gap(8.dp); SoftButton(tr("Release"), Modifier.fillMaxWidth()) { onTakeOut() } }
-                }
                 if (g != null) { Gap(8.dp); SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) { vm.ask(tr("Delete %1\$s?", goalName(g)), if (Goals.held(vm.ledger, g) > 0) tr("Its money becomes free again in its accounts.") else tr("Money stays where it is; only the goal goes."), tr("Delete")) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id, vm.today) }; onClose() } } }
             }
         }
@@ -323,13 +330,126 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, onTakeOut: () -> Unit = {}
     if (pickDate) DatePickDialog(by ?: vm.today.plusMonths(6), { by = it }) { pickDate = false }
 }
 
-/** Set aside into the goal from an account of your choice (mockups 03 A / 05 A), from the account sheet. */
+/** "+ New goal in this account": the new goal form ([inAccount]: the account sheet it came from); [onCreated] gets the new goal's id. */
 @Composable
-internal fun GoalSetAsideDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, from: String?, onClose: () -> Unit) = GoalMoneyDialog(vm, fmt, g, true, from, onClose)
+internal fun NewGoalDialog(vm: WalletViewModel, inAccount: String?, onCreated: (String) -> Unit, onClose: () -> Unit) = GoalDialog(vm, null, inAccount = inAccount, onCreated = onCreated, onClose = onClose)
 
-/** "+ Name a part (new goal)": the new goal form; [onCreated] gets the new goal's id. */
+/**
+ * The goal sheet (decision 1 A), the same from every goal row (account sheet, Money › Goals) and from the goal's
+ * entries in Recent and Entries (8 A): how far it is, where its money is, Set aside / Release / Spent (Keep for
+ * Every month, Finish for a reached savings account goal) as one row of equal buttons, and Edit goal.
+ * [from]: the account sheet it was opened from (Set aside takes from there). [entryId]: the entry it was opened
+ * from ("This entry … · Undo it").
+ */
 @Composable
-internal fun NewGoalDialog(vm: WalletViewModel, onCreated: (String) -> Unit, onClose: () -> Unit) = GoalDialog(vm, null, onCreated = onCreated, onClose = onClose)
+internal fun GoalSheet(vm: WalletViewModel, fmt: Fmt, goalId: String, from: String? = null, entryId: Long? = null, onClose: () -> Unit) {
+    val p = P
+    val d = vm.data
+    val l = vm.ledger
+    val g = d.goals.firstOrNull { it.id == goalId }
+    if (g == null) { androidx.compose.runtime.LaunchedEffect(goalId) { onClose() }; return }
+    var money by remember { mutableStateOf<Boolean?>(null) }
+    var spending by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    val cur = Goals.currencyOf(l, g)
+    val have = Goals.shown(l, g)
+    val reached = Goals.reached(l, g)
+    val target = if (reached) g.targetCents else Goals.shownTarget(l, g)
+    val frac = if (target > 0) (have.toFloat() / target).coerceIn(0f, 1f) else 0f
+    val held = Goals.held(l, g)
+    val col = p.cat(g.color)
+    BottomForm(onClose) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                val track = p.surface2
+                Canvas(Modifier.size(56.dp)) {
+                    val w = 6.dp.toPx()
+                    val arc = Size(size.width - w, size.height - w)
+                    drawArc(track, 0f, 360f, false, Offset(w / 2, w / 2), arc, style = Stroke(w))
+                    if (frac > 0) drawArc(col, -90f, 360f * frac, false, Offset(w / 2, w / 2), arc, style = Stroke(w, cap = StrokeCap.Round))
+                }
+                Text(pct(Math.round(frac * 100)), style = num(12.sp, FontWeight.SemiBold, p.text))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(goalName(g), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(tr("%1\$s of %2\$s", fmt.inCur(have, cur), fmt.inCur(target, cur)), style = num(14.sp, FontWeight.Medium, p.text))
+            }
+            IconButtonBox("close", tr("Close"), onClick = onClose)
+        }
+        Gap(10.dp)
+        // Where the money is: "In Girokonto 500 € · Tagesgeld 300 €".
+        val parts = if (Goals.holdsMoney(g)) Goals.heldBy(d, g).mapNotNull { (id, c) -> l.account(id)?.let { it.name + " " + fmt.main(c) } } +
+            (if (Goals.isBuy(g) && g.potCents > 0) listOf(tr("older savings %1\$s", fmt.main(g.potCents))) else emptyList())
+        else listOfNotNull(l.account(g.accountId)?.let { a -> Goals.maxTakeOut(l, g).takeIf { it > 0 }?.let { a.name + " " + fmt.inCur(it, cur) } })
+        EvenText(if (parts.isEmpty()) tr("Nothing set aside for it yet") else tr("In %1\$s", parts.joinToString(" · ")), color = p.muted, fontSize = 13.sp, lineHeight = 17.sp)
+        Gap(2.dp)
+        val kind = when { g.monthly -> tr("Every month"); Goals.isAccount(g) -> tr("Savings account"); else -> tr("Something to buy") }
+        val kept = Goals.keptThisMonth(l, g)
+        val keptLine = if (g.monthly && kept > 0) tr("%1\$s set aside · %2\$s again next month", fmt.main(kept), fmt.main(g.targetCents)) else null
+        val byLine = g.by?.takeIf { !g.monthly }?.let { tr("by %1\$s", shortDate(it, withYear = true)) }
+        val pace = Goals.perMonth(l, g)?.let { tr("≈ %1\$s a month", fmt.inCur(it, cur)) }
+        val payday = g.payCents.takeIf { it > 0 }?.let { tr("+ %1\$s on payday", fmt.main(it)) }
+        EvenText(listOfNotNull(kind, keptLine, byLine, pace, payday).joinToString(" · "), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
+        // Opened from one of its entries: what that entry did, and a way to take it back.
+        val entry = entryId?.let { id -> d.txs.firstOrNull { it.id == id && Goals.ofEntry(d, it)?.id == g.id } }
+        if (entry != null) {
+            Gap(12.dp)
+            val amt = fmt.main(kotlin.math.abs(entry.amountCents))
+            val today = entry.date == vm.today
+            val what = if (entry.amountCents >= 0) { if (today) tr("This entry: %1\$s set aside today", amt) else tr("This entry: %1\$s set aside on %2\$s", amt, dateText(entry.date, vm.today)) }
+                else { if (today) tr("This entry: %1\$s released today", amt) else tr("This entry: %1\$s released on %2\$s", amt, dateText(entry.date, vm.today)) }
+            val acctName = l.account(entry.accountId)?.name ?: ""
+            val canUndo = Goals.canUndo(d, entry, vm.today)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LineIcon("flag", col, 18.dp)
+                Column(Modifier.weight(1f)) {
+                    EvenText(what, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    EvenText(if (canUndo) (if (entry.amountCents >= 0) tr("from %1\$s", acctName) else tr("free again in %1\$s", acctName))
+                        else tr("Can't be undone now: the money has moved on since."), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
+                }
+                if (canUndo) TextButtonSmall(tr("Undo it")) {
+                    vm.update(tr("Entry undone")) { Goals.undo(it, entry.id, vm.today) }
+                }
+            }
+        }
+        // Set aside / Release / Spent (or Keep, Finish): one row, equal buttons, only those that can do something.
+        val accountOk = !Goals.isAccount(g) || l.account(g.accountId) != null
+        val canPut = !g.done && accountOk && Goals.room(l, g) > 0
+        val canRelease = !g.done && accountOk && Goals.maxTakeOut(l, g) > 0
+        // The third button fits the goal's kind: Spent (something to buy), Keep (every month), Finish (savings account, reached).
+        val third: String? = when {
+            g.done -> null
+            Goals.isBuy(g) && held > 0 -> tr("Spent")
+            g.monthly && held > 0 -> tr("Keep")
+            Goals.isAccount(g) && reached -> tr("Finish")
+            else -> null
+        }
+        fun onThird() {
+            when {
+                Goals.isBuy(g) -> { spending = true }
+                g.monthly -> {
+                    val inAcct = g.accountId?.let { id -> l.account(id)?.name }
+                    vm.update(if (inAcct != null) tr("%1\$s kept in %2\$s", fmt.main(held), inAcct) else tr("%1\$s kept set aside", fmt.main(held))) { Goals.keep(it, g.id, vm.today) }
+                }
+                else -> { vm.update(tr("Goal finished")) { Goals.finish(it, g.id) }; onClose() }
+            }
+        }
+        if (canPut || canRelease || third != null) {
+            Gap(14.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (canPut) DialogChoice(tr("Set aside"), Modifier.weight(1f), p.acc, p.accInk) { money = true }
+                if (canRelease) DialogChoice(tr("Release"), Modifier.weight(1f), p.surface2, p.text) { money = false }
+                if (third != null) DialogChoice(third, Modifier.weight(1f), p.surface2, p.text) { onThird() }
+            }
+        }
+        Gap(6.dp)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButtonSmall(tr("Edit goal")) { editing = true } }
+    }
+    money?.let { inn -> GoalMoneyDialog(vm, fmt, g, inn, if (inn) from else null) { money = null } }
+    if (spending) GoalSpendDialog(vm, fmt, g) { spending = false; if (vm.data.goals.firstOrNull { it.id == goalId }?.done != false) onClose() }
+    if (editing) GoalDialog(vm, g) { editing = false }
+}
 
 /** What a source account can give to a goal: "500,00 € free · 2.500,00 € set aside" (mockup 05 A). */
 private fun sourceSub(l: Ledger, fmt: Fmt, accountId: String, cur: String?): String {

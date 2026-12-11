@@ -100,7 +100,7 @@ private val FAQ = listOf(
     "I lent someone money. How do I add that?" to "Tap +, pick “Lent” and type the name. It isn't spending: you see it in Money until you get it back. If they pay back part, tap the row and add what came back.",
     "Where is my data? Who can see it?" to "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”.",
     "What's the difference between planned and recurring?" to "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”.",
-    "How does saving inside an account work?" to "Every account has two parts: free (to spend) and set aside. Set-aside money stays yours and in your total, it just isn't counted as money to spend. A goal is a named part of what is set aside. A savings account is set aside as a whole.",
+    "How does saving inside an account work?" to "Every account has two parts: free (to spend) and set aside. Set-aside money stays yours and in your total, it just isn't counted as money to spend. A goal is a named part of what is set aside. A savings account is set aside as a whole. Tap a goal to see where its money is and to set aside, release or spend it.",
     "How do I use another currency?" to "On +, tap the € sign next to the amount and pick a currency (“More…” shows all). The line under the amount shows what it comes to in your main currency: tap it to change the rate. Settings › “Currency” › “New entries start in” sets where + starts (main, shown, last used or one you choose); holding the sign on + makes a currency the default. Cash accounts always use their own currency, and a move is typed in the currency of the From account.",
     "How do I back up my data?" to "Settings › “Backup” › “Back up” saves a file, usually to Downloads. The app also makes safety copies on the phone by itself.",
     "How do I count my cash?" to "In Money, tap your cash and then “Count my cash”. Saving the count sets your cash to what you counted.",
@@ -108,7 +108,7 @@ private val FAQ = listOf(
     "How do I move to a new phone?" to "Settings › “Backup” › “Back up”, and put the file on the new phone. There, tap “Restore from a backup” on the first screen.",
     "How do I save a fixed amount each month in one account?" to "Money › “+ New goal”, pick “Every month” and the account to keep it in. Set money aside for it; once it's full, “Keep set aside” keeps it set aside in the account and the goal starts again next month.",
     "How do I see or change what the app learned?" to "Settings › “Adding entries” › “Learned words” lists each word under its category. Tap a word to give it another category or forget it. “Forget all learned words” asks first.",
-    "What is travel mode?" to "A switch in Money. While it's on, your savings count as spendable, with an optional trip budget in the trip's currency. If there is no rate for that currency yet, the app asks: “Later”, “Type it in” or “Load online”. Turning it off asks first and says how much savings you used."
+    "What is travel mode?" to "A switch in Money (Trip). When you start a trip, you tick which set-aside money it may use, like a “Japan trip” goal: that money counts as spendable and becomes the trip budget, the rest stays protected. The trip budget is in the trip's currency. If there is no rate for that currency yet, the app asks: “Later”, “Type it in” or “Load online”. Ending the trip asks first; its spending then comes out of the money it used."
 )
 
 @Composable

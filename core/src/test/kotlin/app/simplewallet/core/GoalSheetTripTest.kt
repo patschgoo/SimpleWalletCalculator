@@ -152,6 +152,7 @@ class GoalSheetTripTest {
     @Test fun oldTripKeepsOldRule() {
         val d = Ops.setTravel(tripData(), true, day).first
         assertNull(d.settings.tripUses)
+        assertNull(WalletJson.read(WalletJson.write(d), day).settings.tripUses)
         // All savings count, goal money stays: 3.000 € + 8.200 € − 800 € in Japan trip.
         assertEquals(1_040_000L, Ledger(d, day).travelSpendable)
     }
