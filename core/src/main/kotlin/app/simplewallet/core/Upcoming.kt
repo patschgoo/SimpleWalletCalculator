@@ -28,6 +28,9 @@ data class Upcoming(
     val counts: Boolean get() = txKind == null || txKind in listOf(TxKind.OUT, TxKind.BILL, TxKind.LEND, TxKind.IN, TxKind.REPAY)
 }
 
+/** The filter pills over a Coming up list: everything, only money going out, only money coming in. */
+enum class UpcomingFilter { ALL, PAY, GET }
+
 /** The headings a Coming up list is split into, in this order. */
 sealed class UpcomingGroup {
     /** Its day has passed and it is not done yet. */
@@ -76,6 +79,19 @@ fun Ledger.upcoming(until: LocalDate, owed: Boolean = data.settings.showOwed, sh
 }
 
 object Coming {
+    /** How far ahead Coming up lists go (Home's card, the page, Money): recurring payments repeat up to this day. */
+    fun until(today: LocalDate): LocalDate = today.plusMonths(2)
+
+    /** [items] under one filter pill. Moves and savings dated later are neither in nor out, so only All shows them. */
+    fun filter(items: List<Upcoming>, f: UpcomingFilter): List<Upcoming> = when (f) {
+        UpcomingFilter.ALL -> items
+        UpcomingFilter.PAY -> items.filter { it.counts && !it.income }
+        UpcomingFilter.GET -> items.filter { it.counts && it.income }
+    }
+
+    /** Rows with their own button: a planned payment (Paid), money owed or expected (Got it). */
+    fun settles(u: Upcoming): Boolean = u.kind == UpcomingKind.PLANNED || u.kind == UpcomingKind.OWED || u.kind == UpcomingKind.EXPECTED
+
     /** The heading [date] goes under, seen from [today]. The week ends on Sunday. */
     fun group(date: LocalDate?, today: LocalDate): UpcomingGroup = when {
         date == null -> UpcomingGroup.NoDate

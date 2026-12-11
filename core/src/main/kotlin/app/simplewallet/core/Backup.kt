@@ -60,3 +60,33 @@ object Backup {
         else -> !last.plusDays(everyDays.toLong()).isAfter(today)
     }
 }
+
+/**
+ * "Back up by itself": once a week a backup file (the same as Back up makes) goes into a folder you picked, and
+ * only the newest [KEEP] of these files stay there. The Android side writes the file; this says when and which.
+ */
+object AutoBackup {
+    const val EVERY_DAYS = 7
+    const val KEEP = 5
+    const val PREFIX = "simplewallet-auto-"
+
+    /**
+     * Is a backup due? After a good one on [lastOk], every [EVERY_DAYS] days; never tried yet: now. A failed try
+     * is not repeated on the same day ([lastTry]) by itself.
+     */
+    fun due(lastOk: LocalDate?, lastTry: LocalDate?, today: LocalDate): Boolean {
+        if (lastTry != null && !lastTry.isBefore(today) && (lastOk == null || lastOk.isBefore(lastTry))) return false
+        return lastOk == null || !lastOk.plusDays(EVERY_DAYS.toLong()).isAfter(today)
+    }
+
+    /** The file name for a backup made at [at]: names sort by time. */
+    fun fileName(at: java.time.LocalDateTime): String =
+        PREFIX + at.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss", java.util.Locale.ROOT)) + ".json"
+
+    /** Of the files in the folder, the automatic backups to delete so only the newest [keep] stay. Other files are never touched. */
+    fun toDelete(names: List<String>, keep: Int = KEEP): List<String> =
+        names.filter { it.startsWith(PREFIX) && it.endsWith(".json") }.sortedDescending().drop(keep.coerceAtLeast(1))
+
+    /** When the next one is due, after a good one on [lastOk] (null: as soon as possible). */
+    fun next(lastOk: LocalDate?): LocalDate? = lastOk?.plusDays(EVERY_DAYS.toLong())
+}
