@@ -195,6 +195,15 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** What the cards paid from this account owe right now (0 or negative). */
     fun cardDebtOf(accountId: String): Cents = cardsOf(accountId).sumOf { balance(it.id) }
 
+    /** [cardDebtOf] in the account's own currency (0 or negative). */
+    fun nativeCardDebtOf(accountId: String): Cents = cardDebtOf(accountId).let { if (it == 0L) 0 else fromMain(it, curOf(account(accountId))) }
+
+    /**
+     * What is free in an account after the cards paid from it ([free] plus [cardDebtOf]): the money that is
+     * neither set aside nor already owed on a card. Main currency; may be negative.
+     */
+    fun freeAfterCards(accountId: String): Cents = free(accountId) + cardDebtOf(accountId)
+
     /**
      * The balance to show: for an account that pays a card, the card debt is already taken off,
      * because that money is as good as gone. The total stays [total] (cards count once).

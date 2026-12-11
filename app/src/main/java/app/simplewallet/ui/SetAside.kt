@@ -1,6 +1,13 @@
 package app.simplewallet.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,11 +74,15 @@ fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
         if (parts) {
             val nb = l.nativeBalance(a.id)
             val aside = if (savings) max(0L, nb) else max(0L, min(l.nativeSavedPart(a.id), nb)) + l.nativeGoalIn(a.id)
-            val free = nb - aside
+            // What the cards paid from here owe is as good as gone: it comes off Free to spend (decision 11 A).
+            val owed = -l.nativeCardDebtOf(a.id)
+            val owing = l.cardsOf(a.id).filter { l.balance(it.id) < 0 }
+            val free = nb - aside - owed
             Row {
                 Column(Modifier.weight(1f)) {
                     EvenText(tr("Free to spend"), color = p.muted, fontSize = 13.sp)
                     Text(own(free), style = num(20.sp, color = if (free < 0) p.warn else p.text))
+                    if (owed > 0) EvenText(tr("after %1\$s for %2\$s", own(owed), owing.joinToString(", ") { it.name }), color = p.muted, fontSize = 12.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     EvenText(tr("Set aside"), color = p.muted, fontSize = 13.sp)
@@ -79,7 +90,17 @@ fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
                 }
             }
             Gap(10.dp)
-            ProgressBar(if (nb > 0) aside.toFloat() / nb else 0f, p.pos, p.surface2, height = 12.dp)
+            if (owed > 0) {
+                CardPartBar(if (nb > 0) aside.toFloat() / nb else 0f, if (nb > 0) owed.toFloat() / nb else 1f)
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.End)) {
+                    owing.forEach { c ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(p.warn))
+                            Text(c.name + " " + own(-l.fromMain(l.balance(c.id), code)), color = p.muted, fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
+                }
+            } else ProgressBar(if (nb > 0) aside.toFloat() / nb else 0f, p.pos, p.surface2, height = 12.dp)
             if (free < 0) { Gap(6.dp); EvenText(tr("%1\$s more was spent than is free here: it came out of what you set aside.", own(-free)), color = p.warn, fontSize = 12.sp, lineHeight = 16.sp) }
         }
         goals.forEachIndexed { i, g ->
@@ -130,4 +151,17 @@ fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
     }
     if (newGoal) NewGoalDialog(vm, a.id, onCreated = { id -> openGoal = id }) { newGoal = false }
     openGoal?.let { id -> GoalSheet(vm, fmt, id, from = a.id) { openGoal = null } }
+}
+
+/** Free vs. set aside bar with the card part: set aside in green from the left, what cards owe in orange from the right. */
+@Composable
+private fun CardPartBar(aside: Float, owed: Float) {
+    val p = P
+    val a = aside.coerceIn(0f, 1f)
+    val o = owed.coerceIn(0f, 1f - a)
+    Row(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(p.surface2)) {
+        if (a > 0f) Box(Modifier.weight(a).fillMaxHeight().background(p.pos))
+        if (1f - a - o > 0f) Spacer(Modifier.weight(1f - a - o))
+        if (o > 0f) Box(Modifier.weight(o).fillMaxHeight().background(p.warn))
+    }
 }
