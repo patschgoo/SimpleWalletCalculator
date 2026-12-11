@@ -108,8 +108,10 @@ object Ops {
      * Books money owed to you as received: a repayment (not income) for lent money, income otherwise.
      * With [amount] below what is left, it is a partial payback and the rest stays open.
      */
-    fun settleOwed(d: WalletData, owedId: String, date: LocalDate, amount: Cents? = null): WalletData {
-        val o = d.owed.firstOrNull { it.id == owedId } ?: return d
+    fun settleOwed(d: WalletData, owedId: String, date: LocalDate, amount: Cents? = null, intoAccount: String? = null): WalletData {
+        val o0 = d.owed.firstOrNull { it.id == owedId } ?: return d
+        // Paid back on + into another account than the one it was lent from: booked where the money arrived.
+        val o = intoAccount?.takeIf { id -> d.accounts.any { it.id == id } }?.let { o0.copy(accountId = it) } ?: o0
         if (o.done) return d
         val left = Ledger(d, date).owedLeft(o)
         val pay = amount?.coerceIn(0, left) ?: left
@@ -123,6 +125,34 @@ object Ops {
             categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guessReceived(d, o.name)?.categoryId ?: MoneyIn.SALARY, sourceId = o.id)
         val d2 = if (pay > 0) addTx(d, tx).first else d
         return if (part) d2 else d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
+    }
+
+    /**
+     * The open "owes you" item whose person is named in what you typed for money received on + (PROD-103):
+     * "Lena", "Lena paid back" or "von lena" all find Lena. Whole words only; the oldest one when several match.
+     */
+    fun owedFor(d: WalletData, text: String, today: LocalDate): Owed? {
+        val words = text.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return null
+        val l = Ledger(d, today)
+        return l.openOwed.filter { o ->
+            val name = o.name.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+            name.isNotEmpty() && name.joinToString(" ").length >= 2 && words.windowed(name.size).any { it == name } && l.owedLeft(o) > 0
+        }.minByOrNull { it.since }
+    }
+
+    /**
+     * Money received on + that pays back [owedId]: up to what is still owed closes (or partly pays) the item,
+     * anything above it is booked as ordinary money received ([receive], with its savings part).
+     */
+    fun receivePayback(d: WalletData, owedId: String, t: Tx, saveCents: Cents = 0, saveTo: String? = null): WalletData {
+        val o = d.owed.firstOrNull { it.id == owedId } ?: return receive(d, t, saveCents, saveTo)
+        val left = Ledger(d, t.date).owedLeft(o)
+        val back = min(left, t.amountCents)
+        if (back <= 0) return receive(d, t, saveCents, saveTo)
+        val d1 = settleOwed(d, owedId, t.date, back, intoAccount = t.accountId)
+        val rest = t.amountCents - back
+        return if (rest > 0) receive(d1, t.copy(amountCents = rest), min(saveCents, rest), saveTo) else d1
     }
 
     /** Undoes the last payment of an item (earlier part payments stay) and opens it again. */

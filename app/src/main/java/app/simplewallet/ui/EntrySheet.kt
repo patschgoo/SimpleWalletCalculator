@@ -112,6 +112,8 @@ internal class Form {
     /** Part of received money that goes to savings, typed like an amount. */
     var save by mutableStateOf("")
     var saveTo by mutableStateOf<String?>(null)
+    /** Received money from someone who owes you: counts as paid back (on by default, PROD-103). */
+    var payback by mutableStateOf(true)
     /** The number pad can be folded away to see every option at once. */
     var keypad by mutableStateOf(true)
     /** "Later, no date": goes to Coming up without a day. */
@@ -222,7 +224,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.setInCat(d, MoneyIn.SALARY); f.inCatTouched = false
         f.cat = d.categories.firstOrNull { it.id == "other" && !it.isIncome }?.id ?: d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def && !it.archived }?.id ?: def
-        f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
+        f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.payback = true; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
             is Entry.New -> {
                 f.kind = if (e.fromPlus && d.settings.plusRemembers) d.settings.lastKind else e.kind
@@ -764,6 +766,16 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             else -> tr("Money in, not income")
         }
         MoneyInChips(d, MoneyIn.receivedCats(d, f.inCat), f.inCat, hint, off = app.simplewallet.core.Cats.receivedOff(d, f.inCat)) { id -> f.setInCat(d, id); f.inCatTouched = true; f.guess = null }
+        // Typed the name of someone who owes you: count it as paid back, so it stops being expected (PROD-103).
+        val owes = if (e is Entry.New && f.foreign == null && !f.noDate && !f.date.isAfter(vm.today)) Ops.owedFor(d, f.note, vm.today) else null
+        if (owes != null) {
+            val left = l.owedLeft(owes)
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(horizontal = 14.dp)) {
+                ToggleRow(tr("%1\$s owes you %2\$s · count as paid back", owes.name, Money.format(left)),
+                    if (f.payback) tr("Closes it in Coming up (part of it if less arrives)") else tr("Booked as money in; %1\$s still owes you", owes.name),
+                    f.payback, { f.payback = !f.payback })
+            }
+        }
     }
 
     // ---- account and date: one summary line, tap for a sheet ----
@@ -1091,13 +1103,17 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     val d00 = vm.data
                     // Exactly the target the sheet highlights.
                     val saveTo = if (saveAmt > 0) Ops.saveTargetFor(d00, f.acct, f.saveTo) else null
+                    // Money from someone who owes you closes (or partly pays) that item.
+                    val payback = if (f.kind == TxKind.IN && e is Entry.New && f.payback && fx == null && !f.date.isAfter(today)) Ops.owedFor(d00, title, today) else null
+                    fun received(d0: app.simplewallet.core.WalletData, save: Long, to: String?) =
+                        if (payback != null) Ops.receivePayback(d0, payback.id, tx, save, to) else Ops.receive(d0, tx, save, to)
                     if (saveAmt > 0 && saveTo != null) {
-                        vm.update(tr("Added +%1\$s · %2\$s to savings", Money.format(amt), Money.format(saveAmt)) + if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else "") { Ops.receive(it, tx, saveAmt, saveTo) }
+                        vm.update(tr("Added +%1\$s · %2\$s to savings", Money.format(amt), Money.format(saveAmt)) + if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else "") { received(it, saveAmt, saveTo) }
                         ui.entry = null
                         return
                     }
-                    vm.update(msg) { d0 ->
-                        var d1 = if (f.kind == TxKind.IN && e is Entry.New) Ops.receive(d0, tx, 0, null) else Ops.addTx(d0, tx).first
+                    vm.update(if (payback != null) msg + " · " + tr("%1\$s paid back", payback.name) else msg) { d0 ->
+                        var d1 = if (f.kind == TxKind.IN && e is Entry.New) received(d0, 0, null) else Ops.addTx(d0, tx).first
                         if (f.kind == TxKind.OUT && f.note.isNotBlank() && f.catTouched) d1 = Ops.learn(d1, f.note.trim(), f.cat)
                         if (f.kind == TxKind.IN && f.note.isNotBlank() && f.inCatTouched) d1 = Ops.learn(d1, f.note.trim(), f.inCat)
                         d1

@@ -875,7 +875,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         val n = f.name.removePrefix("copy-").removeSuffix(".json")
                         val day = runCatching { java.time.LocalDate.parse(n.take(10)) }.getOrNull()
                         val time = n.drop(11).take(4).let { if (it.length == 4) it.take(2) + ":" + it.drop(2) else "" }
-                        val tag = when { n.contains("_before-restore") -> tr(" · before a restore"); n.contains("_before-delete") -> tr(" · before Delete all data"); else -> "" }
+                        val tag = when { n.contains("_before-restore") -> tr(" · before a restore"); n.contains("_before-delete") -> tr(" · before Delete all data"); n.contains("_before-update") -> tr(" · before an update"); else -> "" }
                         Row(Modifier.fillMaxWidth().tap {
                             safetyList = false
                             vm.ask(tr("Restore this copy?"), tr("Replaces what's in the app now. A copy of it is kept first."), tr("Restore")) {
