@@ -294,6 +294,11 @@ data class Settings(
     /** Travel mode › Trip budget switch (off by default). */
     val tripBudgetOn: Boolean = false,
     val travelStartDate: java.time.LocalDate? = null,
+    /**
+     * The set-aside money this trip uses ([Trip.sources] keys, picked when the trip starts). Null = a trip started
+     * before this choice existed: all savings count, goal money stays (the old rule).
+     */
+    val tripUses: List<String>? = null,
     /** The last split of received money, offered again next time. */
     val lastSaveCents: Cents = 0,
     val lastSaveTo: String? = null,
