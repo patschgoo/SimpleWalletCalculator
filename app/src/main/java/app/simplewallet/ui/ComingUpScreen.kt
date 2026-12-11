@@ -147,6 +147,8 @@ fun ComingUpBody(vm: WalletViewModel, ui: Ui, fmt: Fmt, owed: Boolean) {
         }
     }
     if (hiddenN > 0) ComingHiddenToggle(hiddenN, ui)
+    // Hiding used to be an eye on each row; it is now a long press, so say so once under the list.
+    else if (items.any { it.kind != UpcomingKind.RECURRING }) Text(tr("Hold a row to hide it. It still counts."), color = p.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp))
 }
 
 @Composable
@@ -222,7 +224,7 @@ private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Modifier.fillMaxWidth().heightIn(min = 56.dp)
             .combinedClickable(
                 onClick = { openIt() },
-                onLongClick = hideKey?.let { k -> { vm.update(if (hidden) tr("Showing %1\$s again", name) else tr("%1\$s hidden · still counted", name)) { Ops.toggleHidden(it, k) } } }
+                onLongClick = hideKey?.let { k -> { val n = u.name.ifBlank { tr("Entry") }; vm.update(if (hidden) tr("Showing %1\$s again", n) else tr("%1\$s hidden · still counted", n)) { Ops.toggleHidden(it, k) } } }
             )
             .padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)

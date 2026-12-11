@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.luminance
 import app.simplewallet.core.ComingStyle
 import app.simplewallet.core.Coming
+import app.simplewallet.core.Health
 import app.simplewallet.core.UpcomingKind
 import app.simplewallet.core.upcoming
 import androidx.compose.foundation.layout.size
@@ -93,6 +94,10 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val shown = if (ui.showAllRecent) filtered else filtered.take(5)
     val hiddenTx = d.txs.count { "t:${it.id}" in d.hidden }
 
+    // "Check my data": a card only when something in the data looks off.
+    val health = rememberHealth(vm)
+    val healthShown = Health.quiet(health, s.healthIgnored).isNotEmpty()
+
     // What you have: balance, notices, limit, accounts, Recent.
     val wide = isWideLayout()
     val havePane: LazyListScope.() -> Unit = {
@@ -137,6 +142,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 EvenText(tr("Set rates"), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
+        if (healthShown) block { HealthHomeCard(vm, ui, fmt, health) }
         block { HeroCard(vm, ui, fmt) }
         if (s.homeShows != HomeShows.TOTAL) {
             val accts = d.accounts.filter { it.showOnHome && !it.archived }

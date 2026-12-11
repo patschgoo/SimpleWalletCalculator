@@ -28,7 +28,8 @@ import java.time.ZoneId
 
 /**
  * Payment reminders: once a day around 9:00 the app looks at your wallet file (nothing leaves the phone)
- * and posts a note for each payment due in the chosen number of days.
+ * and posts a note for each payment due in the chosen number of days. The same daily check makes the weekly
+ * "Back up by itself" file when it is due, so it runs while either is on.
  */
 object PaymentReminders {
     const val CHANNEL = "payments"
@@ -176,7 +177,8 @@ class ReminderReceiver : BroadcastReceiver() {
             PaymentReminders.ACTION_CHECK -> {
                 val r = goAsync()
                 // The home-screen widget's days left move on once a day too.
-                Thread { try { try { Widget.updateFromFile(ctx) } catch (e: Exception) { }; PaymentReminders.check(ctx) } finally { r.finish() } }.start()
+                // "Back up by itself" runs from here too when a weekly backup is due (AutoBackupFolder.kt).
+                Thread { try { try { Widget.updateFromFile(ctx) } catch (e: Exception) { }; try { AutoBackupFolder.fromFile(ctx) } catch (e: Exception) { }; PaymentReminders.check(ctx) } finally { r.finish() } }.start()
             }
             StockPrices.ACTION_FETCH -> {
                 val r = goAsync()
@@ -190,7 +192,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     val f = File(ctx.filesDir, "wallet.json")
                     !f.exists() || org.json.JSONObject(f.readText()).optJSONObject("settings")?.optBoolean("remindOn", true) != false
                 } catch (e: Exception) { true }
-                PaymentReminders.schedule(ctx, on)
+                PaymentReminders.schedule(ctx, on || AutoBackupFolder.wantedFromFile(ctx))
                 StockPrices.schedule(ctx, StockPrices.wantedFromFile(ctx))
             }
         }
