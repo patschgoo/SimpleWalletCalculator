@@ -108,6 +108,93 @@ Start a trip and pick which set-aside money it may use. You get a trip budget in
 - An app lock with a 4-digit PIN, fingerprint or face
 - "Check my data", which points out entries that look wrong
 
+## Every feature, in one list
+
+**Logging**
+- Spent, Received, Move between accounts, and Lent, all from one **+** sheet with a big number pad
+- Category guessed from the name in English and German; learns from your corrections; a Learned words page to move or forget words
+- Entries for a later day or with no date yet wait under Coming up
+- Received money can be split between spending and savings, and the app remembers your last split
+- Refunds lower the spending of the category they belong to instead of counting as income
+- Money-in categories such as income, side job, tax back, gifts and things you sold
+- Search and category filters in Recent; edit or hide any entry
+- **+** can open on the type you used last
+
+**Budget**
+- "Spend up to" a monthly amount, or "Keep at least" an amount of all your money
+- Daily pace, days left, and what stays free after bills still due
+- A limit for any category, with a warning dot near the limit and a clear over-budget state
+- Choose whether recurring payments count toward your limit
+- List, Chart and Calendar views; past months stay readable
+- Month-to-month comparison for money out and money in
+- When a month ends, a wrap-up card offers to set the leftover aside
+
+**Accounts and money**
+- Everyday, savings, cash, stock depot and credit card accounts, as many as you need
+- Net worth, savings total, stocks total, and the total after planned payments and money owed
+- Set money aside inside an account; lock accounts so they don't count as spendable
+- Cash counted by notes and coins, in two pockets (to spend and set aside); cash in other currencies
+- Stocks with depot cash and each position on its own, prices refreshed online
+- Credit cards: debt comes off the paying account at once, Pay off, and an optional monthly pay day
+- Correct a balance to the real figure and say what the difference was
+- Choose which accounts show on Home, and sort or archive them
+
+**Goals**
+- Something to buy, a fixed amount every month, or a savings account target
+- Set aside by hand or fill automatically on payday
+- Buying from a goal is tagged "from goal" and stays out of the monthly budget
+- Done goals are kept in their own list
+
+**Recurring, planned and owed**
+- Payments and income every N weeks, months or years, booked on their day
+- "Ask me first": the app asks whether your pay arrived before booking it, and takes a different amount if needed
+- Totals per month and per year, days until the next payment, sort by date or price
+- Share a payment with others so only your part counts
+- Planned one-off payments, money you expect, and money people owe you
+- Coming up list with All / To pay / To get filters and the next 30 days at a glance
+
+**Travel and currencies**
+- Travel mode with its own trip budget and a choice of which set-aside money the trip may use
+- A trip currency: **+** opens in it, and amounts show in both currencies
+- Pay in any listed currency, with an optional bank fee in percent
+- Exchange rates loaded online or typed by hand; favourite currencies on **+**
+- "Show amounts in" another currency across the app
+- Currency calculator, with optional buttons on Home and on the Travel card
+
+**Look and language**
+- Light, dark, or follow the phone
+- Four accent colours or your own
+- Ready-made looks (Calm, Compact, Colourful) or customise each part
+- Display styles for Coming up, the money summary and the recurring total
+- Colours for money in, money out, over budget and minus balances
+- Coloured or plain account and category icons
+- Round everyday amounts and big totals separately; hide all amounts with one tap
+- Date style of your choice; English or Deutsch
+- Two-column layout on tablets and in landscape
+- Can remember which screen and view you were on
+
+**Reminders, lock and privacy**
+- Payment reminders some days ahead, also for money you expect
+- Budget warnings at 80 % and 100 %, for category limits too if you want
+- App lock with a 4-digit PIN, fingerprint or face, and a chosen delay before it locks again
+- Hide the app's content in the recent apps view; hide amounts in lock-screen reminders
+- Hide single accounts, entries or people; hidden things still count
+
+**Backup and safety**
+- Back up to a file, save it elsewhere, or send it
+- "Back up by itself" once a week into a folder you pick
+- Safety copies on the phone, and "Restore an earlier copy"
+- A recovery screen if the wallet file can't be opened
+- "Check my data" with one-tap repairs
+- Switch off all online access for rates and prices if you prefer
+- Delete all data
+
+**Around the app**
+- Home screen widget, Quick Settings tile and app shortcuts
+- Optional Pay & cards: buttons that open your pay apps, and loyalty cards shown as barcodes
+- Update from inside the app
+- A short tour after setup and a Help page with questions and answers
+
 ## Your data stays yours
 
 - Everything is stored in one wallet file on your phone. There is no account and no server.
