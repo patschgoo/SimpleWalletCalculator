@@ -205,7 +205,7 @@ fun SetupScreen(vm: WalletViewModel) {
                 }
                 if (hint != null) Text(hint, color = if (amt == null && amount.isNotBlank()) p.warn else p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp))
                 val ok = amt != null && (amt > 0 || (mode == LimitMode.KEEP && amt == 0L))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ButtonRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SoftButton(tr("Back"), Modifier.weight(1f), height = 56.dp) { step = 0 }
                     BigButton(tr("Start"), ok, Modifier.weight(1f)) {
                         val list = rows.mapIndexed { i, r -> Ops.SetupAccount(names[i], r.type.kind, r.type.savings, balances[i] ?: 0L) }

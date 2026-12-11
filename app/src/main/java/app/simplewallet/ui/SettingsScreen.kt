@@ -105,14 +105,15 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val missing = if (s.multiCurrency || d.accounts.any { it.currency != null } || d.recurring.any { it.currency != null }) Ops.missingRates(d) else emptyList()
         val accountsSum = (if (missing.isNotEmpty()) "⚠ " else "") + listOf(
             tr("%1\$s accounts", d.accounts.size), s.currency, if (s.liveRates) tr("live rates on") else tr("live rates off")).joinToString(" · ")
-        val remindSum = (if (s.remindOn) when (s.remindDays) { 0 -> tr("Same day"); 3 -> tr("3 days before"); else -> tr("1 day before") } else tr("Reminders off")) + (if (!s.budgetWarnOn) "" else " · " + when (s.budgetWarnAt) { 80 -> "80\u00A0%"; 100 -> "100\u00A0%"; else -> "80\u00A0% / 100\u00A0%" })
-        val lockSum = if (vm.lock.on) tr("app lock on") else tr("app lock off")
+        val remindSum = (if (s.remindOn) when (s.remindDays) { 0 -> tr("Same day"); 3 -> tr("3 days before"); else -> tr("1 day before") } else tr("Reminders off")) + (if (!s.budgetWarnOn) "" else " · " + when (s.budgetWarnAt) { 80 -> "80\u00A0%"; 100 -> "100\u00A0%"; else -> "80/100\u00A0%" })
+        // Most important first, short enough for one line: the lock state, then reminders.
+        val lockSum = if (vm.lock.on) tr("App lock on") else tr("App lock off")
         val themeSum = when (s.theme) { ThemeMode.SYSTEM -> tr("System theme"); ThemeMode.LIGHT -> tr("Light theme"); ThemeMode.DARK -> tr("Dark theme") }
         val langSum = if (s.language == Lang.DE) "Deutsch" else "English"
         val version = appVersion(ctx)
         val upd = vm.updater.state
         val backupSum = lastBackupShort(s, vm.today) + " · " +
-            (if (upd is app.simplewallet.UpdateState.Available) tr("%1\$s is ready", upd.version) else tr("version %1\$s", version))
+            (if (upd is app.simplewallet.UpdateState.Available) tr("%1\$s is ready", upd.version) else tr("Version %1\$s", version))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 GroupRow("nav_budget", tr("Budget"), budgetSum) { ui.openPage(Page.SET_BUDGET) }
@@ -121,7 +122,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Divider()
                 GroupRow("grid", tr("Categories"), tr("%1\$s · pictures, colours, limits, words", d.categories.size)) { ui.openPage(Page.SET_CATEGORIES) }
                 Divider()
-                GroupRow("calendar", tr("Reminders & lock"), "$remindSum · $lockSum") { ui.openPage(Page.SET_PRIVACY) }
+                GroupRow("calendar", tr("Reminders & lock"), "$lockSum · $remindSum") { ui.openPage(Page.SET_PRIVACY) }
                 Divider()
                 GroupRow("sparkle", tr("Look"), listOf(styleName(LookStyles.current(s)), themeSum, langSum).joinToString(" · ")) { ui.openPage(Page.SET_LOOK) }
                 Divider()
@@ -181,7 +182,7 @@ private fun lastBackupDay(s: Settings): java.time.LocalDate? =
 private fun lastBackupShort(s: Settings, today: java.time.LocalDate): String {
     val day = lastBackupDay(s) ?: return tr("No backup yet")
     val n = java.time.temporal.ChronoUnit.DAYS.between(day, today)
-    return if (n <= 0) tr("Last backup today") else if (n == 1L) tr("Last backup yesterday") else tr("Last backup %1\$s days ago", n)
+    return if (n <= 0) tr("Backed up today") else if (n == 1L) tr("Backed up yesterday") else tr("Backed up %1\$s days ago", n)
 }
 
 /** Settings › Budget: the monthly budget, whether recurring payments count in it, and how amounts are rounded. */

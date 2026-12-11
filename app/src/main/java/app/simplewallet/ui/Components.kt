@@ -254,7 +254,7 @@ fun Pill(text: String, on: Boolean, icon: String? = null, iconColor: Color? = nu
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (icon != null) LineIcon(icon, iconColor ?: if (on) p.acc else p.muted, 16.dp)
-        Text(text, color = if (on) p.acc else p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitLabel(text, if (on) p.acc else p.muted, 13.sp, FontWeight.SemiBold, extra = 0.dp)
     }
 }
 
@@ -266,19 +266,73 @@ fun BigButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifi
         modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp))
             .background(if (enabled) bg else p.surface2)
             .then(if (enabled) Modifier.tap(onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)
     ) {
-        Text(text, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitLabel(text, ink, 16.sp, FontWeight.Bold)
         if (sub != null) Text(sub, color = ink.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 fun SoftButton(text: String, modifier: Modifier = Modifier, bg: Color = P.surface2, fg: Color = P.text, height: Dp = 48.dp, onClick: () -> Unit) {
-    Box(modifier.touch48().height(height).clip(RoundedCornerShape(12.dp)).background(bg).tap(onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(modifier.touch48().height(height).clip(RoundedCornerShape(12.dp)).background(bg).tap(onClick).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        FitLabel(text, fg, 14.sp, FontWeight.SemiBold)
     }
+}
+
+/** The labels of the buttons in one [ButtonRow]: each says how small it must get, the row uses the smallest for all. */
+class FitGroup {
+    internal val need = androidx.compose.runtime.mutableStateMapOf<Any, Float>()
+    val scale: Float get() = need.values.minOrNull() ?: 1f
+}
+
+val LocalFitGroup = androidx.compose.runtime.staticCompositionLocalOf<FitGroup?> { null }
+
+/**
+ * Buttons side by side (a [Row] with the same parameters). When one label is too long for its button, every
+ * label in the row gets the same smaller size, so the buttons keep equal widths and one text size.
+ */
+@Composable
+fun ButtonRow(
+    modifier: Modifier = Modifier,
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
+    verticalAlignment: Alignment.Vertical = Alignment.Top,
+    content: @Composable RowScope.() -> Unit
+) {
+    val group = remember { FitGroup() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalFitGroup provides group) {
+        Row(modifier, horizontalArrangement, verticalAlignment, content)
+    }
+}
+
+/**
+ * A one-line button label that is never cut with "…": too long for the button, it first uses less side padding
+ * ([extra] each side goes), then gets smaller (to about 80 %, further only if it still wouldn't fit).
+ * Inside a [ButtonRow] all labels share the smallest size.
+ */
+@Composable
+fun FitLabel(text: String, color: Color, fontSize: TextUnit, fontWeight: FontWeight, extra: Dp = 6.dp) {
+    val group = LocalFitGroup.current
+    val key = remember { Any() }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = fontSize, fontWeight = fontWeight, letterSpacing = 0.sp))
+    var need by remember(text, fontSize) { mutableFloatStateOf(1f) }
+    var roomy by remember(text, fontSize) { androidx.compose.runtime.mutableStateOf(true) }
+    if (group != null) androidx.compose.runtime.DisposableEffect(group, key) { onDispose { group.need.remove(key) } }
+    val scale = minOf(need, group?.scale ?: 1f)
+    Text(text, Modifier.padding(horizontal = if (roomy) extra else 0.dp), color = color, style = style, fontSize = fontSize * scale,
+        textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, onTextLayout = { r ->
+            val padPx = with(density) { (extra * 2).toPx() }
+            val room = r.layoutInput.constraints.maxWidth.toFloat() + if (roomy) padPx else 0f
+            val full = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width.toFloat() + 1f
+            val nowRoomy = full + padPx <= room
+            val nowNeed = if (full <= room) 1f else (room / full * 0.98f).coerceIn(0.6f, 1f)
+            if (nowRoomy != roomy) roomy = nowRoomy
+            if (nowNeed != need) need = nowNeed
+            if (group != null && group.need[key] != nowNeed) group.need[key] = nowNeed
+        })
 }
 
 @Composable

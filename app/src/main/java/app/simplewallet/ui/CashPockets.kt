@@ -35,6 +35,18 @@ import app.simplewallet.core.Account
 import app.simplewallet.core.Cash
 import app.simplewallet.core.Ledger
 import app.simplewallet.core.Money
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 
 private val PIECE_COLORS = mapOf(
     500 to 0xFF64748BL, 1000 to 0xFFDC2626L, 2000 to 0xFF2563EBL, 5000 to 0xFFEA580CL,
@@ -169,13 +181,14 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
             EvenText(if (pocketSaved) tr("Count: set aside") else tr("Count: to spend"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.widthIn(max = 170.dp)) { Segmented(listOf(false to tr("Bills"), true to tr("Coins")), coins, { coinsView = if (it) 1 else 0 }) }
         }
+        EvenText(tr("Tap a number to type it, or use − and +."), color = p.muted, fontSize = 13.sp)
         val list = if (coins) cc.coins else cc.bills
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
                 list.forEach { v ->
                     val n = m[v] ?: 0
                     PieceRow(v, if (n > 0) maskAmounts("= ${cf(v.toLong() * n)}", vm.data.settings.hideAmounts) else "–", n, { set(v, n - 1) }, { set(v, n + 1) }, cc,
-                        chg = if (wasCounted) deltaText(n - (last[v] ?: 0)) else null)
+                        chg = if (wasCounted) deltaText(n - (last[v] ?: 0)) else null, onSet = { set(v, it) })
                 }
             }
         }
@@ -251,7 +264,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
             }
         }
         val sum = Cash.total(picked)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             SoftButton(tr("Cancel"), Modifier.weight(1f), height = 56.dp) { moving = false; picked = emptyMap() }
             BigButton(if (sum > 0) trAs("Move (button)", "Move") else tr("Pick something"), sum > 0, Modifier.weight(1f), sub = if (sum > 0) maskAmounts(cf(sum), vm.data.settings.hideAmounts) else null) {
                 vm.update(if (toSaved) tr("%1\$s cash set aside", cf(sum)) else tr("%1\$s cash released", cf(sum))) { Cash.move(it, a.id, picked, toSaved, vm.today) }
@@ -265,7 +278,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
 private fun deltaText(d: Int): String? = when { d > 0 -> "+$d"; d < 0 -> "−${-d}"; else -> null }
 
 @Composable
-private fun PieceRow(v: Int, sub: String, n: Int, dec: () -> Unit, inc: () -> Unit, c: app.simplewallet.core.CurrencyInfo = Money.currency, chg: String? = null) {
+private fun PieceRow(v: Int, sub: String, n: Int, dec: () -> Unit, inc: () -> Unit, c: app.simplewallet.core.CurrencyInfo = Money.currency, chg: String? = null, onSet: ((Int) -> Unit)? = null) {
     val p = P
     val col = p.cat(PIECE_COLORS[v] ?: 0xFF64748BL)
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -278,7 +291,45 @@ private fun PieceRow(v: Int, sub: String, n: Int, dec: () -> Unit, inc: () -> Un
             if (chg != null) Text(chg, color = p.acc, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         IconButtonBox("minus", tr("One less"), bg = p.surface2, size = 40.dp, onClick = dec)
-        Text("${n}", style = num(16.sp, color = p.text), modifier = Modifier.widthIn(min = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, softWrap = false)
+        if (onSet != null) CountField(n, tr("Number of %1\$s", pieceLabel(v, c)), onSet)
+        else Text("${n}", style = num(16.sp, color = p.text), modifier = Modifier.widthIn(min = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, softWrap = false)
         IconButtonBox("plus", tr("One more"), bg = p.surface2, size = 40.dp, onClick = inc)
     }
+}
+
+/** The count of one bill or coin: tap it to type the number (all of it selected, so typing replaces it); − / + still work. */
+@Composable
+private fun CountField(n: Int, label: String, onSet: (Int) -> Unit) {
+    val p = P
+    val focus = LocalFocusManager.current
+    var tf by remember { mutableStateOf(TextFieldValue(n.toString())) }
+    var focused by remember { mutableStateOf(false) }
+    // − / + (or another pocket) changed the number: show it, unless it's what is being typed.
+    LaunchedEffect(n) { if ((tf.text.toIntOrNull() ?: 0) != n) tf = TextFieldValue(n.toString()) }
+    BasicTextField(
+        value = tf,
+        onValueChange = { nv ->
+            val digits = nv.text.filter { it.isDigit() }.take(4)
+            tf = if (digits == nv.text) nv else TextFieldValue(digits, TextRange(digits.length))
+            onSet(digits.toIntOrNull() ?: 0)
+        },
+        singleLine = true,
+        textStyle = num(if (focused) 18.sp else 16.sp, color = p.text).copy(textAlign = TextAlign.Center),
+        cursorBrush = SolidColor(p.acc),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        modifier = Modifier.width(64.dp).height(40.dp).clip(RoundedCornerShape(10.dp)).background(if (focused) p.accSoft else p.surface2)
+            .onFocusChanged { st ->
+                if (st.isFocused && !focused) tf = tf.copy(selection = TextRange(0, tf.text.length))
+                if (!st.isFocused && tf.text.isEmpty()) tf = TextFieldValue("0")
+                focused = st.isFocused
+            }
+            .semanticsLabel(label),
+        decorationBox = { inner ->
+            Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
+                inner()
+                if (focused) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(p.acc))
+            }
+        }
+    )
 }

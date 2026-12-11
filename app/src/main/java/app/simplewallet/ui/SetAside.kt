@@ -114,7 +114,7 @@ fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
         }
         if (parts && !savings) {
             Gap(4.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton(tr("Set aside"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { ui.entry = Entry.Aside(a.id, false) }
                 SoftButton(tr("Release"), Modifier.weight(1f)) { ui.entry = Entry.Aside(a.id, true) }
             }
