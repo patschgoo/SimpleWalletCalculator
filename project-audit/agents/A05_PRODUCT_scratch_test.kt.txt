@@ -1,0 +1,64 @@
+package app.simplewallet.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+/** A05 (product) scratch checks: how the saving model reaches the headline number, and the payback path. */
+class A05ProductTest {
+    private val day = LocalDate.of(2026, 12, 10)
+
+    private fun setUp(mode: LimitMode, amount: Cents): WalletData = Ops.finishSetup(
+        WalletData.fresh(day),
+        listOf(
+            Ops.SetupAccount("Konto 1", AccountKind.BANK, SavingsMode.PART, 300_000),
+            Ops.SetupAccount("Tagesgeld", AccountKind.BANK, SavingsMode.WHOLE, 820_000)
+        ),
+        mode, amount
+    )
+
+    private fun left(d: WalletData) = Ledger(d, day).monthStats(java.time.YearMonth.from(day)).leftCents
+
+    @Test fun spendModeIgnoresSetAsideAndGoals() {
+        var d = setUp(LimitMode.SPEND, 100_000)
+        val giro = d.accounts[0].id
+        val before = left(d)
+        d = Ops.putAside(d, giro, 150_000, day)
+        d = Goals.add(d, "Urlaub", 100_000, null, null, 0)
+        d = Goals.putIn(d, d.goals[0].id, 100_000, giro, day)
+        val l = Ledger(d, day)
+        println("A05 SPEND: left before=$before after=${left(d)} free(giro)=${l.free(giro)} spendable=${l.spendable}")
+        assertEquals(before, left(d))          // headline unchanged
+        assertEquals(50_000L, l.free(giro))     // only the account's Free figure moves
+    }
+
+    @Test fun keepModeFeelsSetAside() {
+        var d = setUp(LimitMode.KEEP, 0)
+        val giro = d.accounts[0].id
+        val before = left(d)
+        d = Ops.putAside(d, giro, 150_000, day)
+        println("A05 KEEP: left before=$before after=${left(d)}")
+        assertEquals(before - 150_000, left(d))
+    }
+
+    @Test fun receivedFromPersonWhoOwesDoesNotSettle() {
+        var d = setUp(LimitMode.SPEND, 100_000)
+        val giro = d.accounts[0].id
+        d = Ops.lend(d, "Lena", 4_000, giro, day.minusDays(5))
+        val tx = Tx(0, TxKind.IN, 4_000, "Lena", giro, day, categoryId = MoneyIn.guessReceived(d, "Lena")?.categoryId)
+        d = Ops.receive(d, tx, 0, null)
+        val l = Ledger(d, day)
+        println("A05 payback via +: openOwed=${l.openOwed.map { it.name to l.owedLeft(it) }} cat=${tx.categoryId} balance=${l.balance(giro)}")
+        assertEquals(1, l.openOwed.size)        // Lena still "owes you" 40 €
+        assertEquals(300_000L, l.balance(giro)) // money counted once in the balance; Coming up still expects +40 €
+    }
+
+    @Test fun wrapUpOffersNothingInKeepModeAndOnlyDefaultAccount() {
+        var d = setUp(LimitMode.KEEP, 0)
+        d = d.copy(lastSeenMonth = MonthKey.of(day.minusMonths(1)))
+        val w = Ops.pendingWrapUp(d, day)
+        println("A05 wrap-up KEEP: canPutAside=${w?.canPutAside}")
+        assertTrue(w != null && w.canPutAside == 0L)
+    }
+}

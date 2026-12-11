@@ -469,7 +469,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (a.kind == AccountKind.BANK || a.kind == AccountKind.DEPOT) SetAsidePart(vm, ui, fmt, a)
         if (a.kind == AccountKind.CASH) CashPockets(vm, a, l, fmt)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(tr("Correct balance"), Modifier.weight(1f)) { ui.entry = Entry.SetBalance(a.id) }
             SoftButton(tr("Move money"), Modifier.weight(1f)) { ui.entry = Entry.New(app.simplewallet.core.TxKind.MOVE, a.id, d.accounts.firstOrNull { it.id != a.id && !it.archived }?.id) }
         }
@@ -560,14 +560,14 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         var name by remember(a.id) { mutableStateOf(a.name) }
                         Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             InputField(name, { name = it }, tr("Account name"), bg = p.surface2)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SoftButton(tr("Cancel"), Modifier.weight(1f)) { renaming = null }
                                 SoftButton(tr("Save name"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
                                     if (name.isNotBlank()) vm.update { Ops.updateAccount(it, a.copy(name = name.trim())) }
                                     renaming = null
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (a.id != d.settings.defaultAccountId) SoftButton(tr("Make default"), Modifier.weight(1f)) {
                                     vm.update(tr("New entries use %1\$s", a.name)) { it.copy(settings = it.settings.copy(defaultAccountId = a.id)) }; renaming = null
                                 }

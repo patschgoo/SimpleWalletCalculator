@@ -1,0 +1,702 @@
+{
+  "audit_version": 5,
+  "baseline_commit": "9f591de",
+  "findings": [
+    {
+      "id": "UX-001",
+      "agent": "A04",
+      "title": "Goal money actions are split over three surfaces that behave differently; Release for a goal is hidden in its edit form",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/SetAside.kt",
+          "symbol": "SetAsidePart goal rows",
+          "lines": "85-108, 123-124"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+          "symbol": "GoalRow / GoalDialog",
+          "lines": "112-167, 314-318"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+          "symbol": "GoalRow where-line",
+          "lines": "143-149"
+        }
+      ],
+      "evidence": "From source. Account sheet: tapping a goal row opens GoalSetAsideDialog (SetAside.kt:91 `tap { putInto = g.id }`, :124). Money > Goals: tapping the same goal opens GoalDialog, the edit form (GoalsUi.kt:124 `tap(onEdit)`). GoalRow shows only '+ Set aside', 'Keep', 'Spent', 'Finish' (GoalsUi.kt:155 comment 'Release lives in the goal sheet (tap the goal)'); the only Release button is at the bottom of the edit form below name, target, date, three fill choices, payday fields and colour swatches (GoalsUi.kt:317). From the account sheet there is no way to release goal money at all. For a 'Something to buy' goal the row's where-line is null (GoalsUi.kt:148), so Money > Goals never says which account(s) hold the goal's money, although PR 59's whole idea is 'a goal is a named part of an account'.",
+      "problem": "The same object (a goal) does different things on tap depending on where you are, and its reverse action (Release) needs 'tap goal > scroll edit form > Release'. Users who set money aside by mistake, or need it back for a bill, will look on the goal row or in the account where they see the goal, and find nothing. The Goals list also hides where the money is, so the two halves of the new model (accounts, goals) don't point at each other.",
+      "root_cause": "PR 59 added the account view of goals (mockup 03 A) next to the older Goals tab without unifying the row component and its actions.",
+      "recommendation": "Give the goal one row component and one tap result everywhere: a small goal sheet (ring, 'X of Y', where it is held per account, and Set aside / Release / Keep|Spent as equal buttons, 'Edit goal' as a secondary link). Show 'in Girokonto · Tagesgeld' on buy-goal rows. Simplest alternative: keep both screens, but add Release to the GoalRow button row when held > 0 and make the account-sheet goal tap open the same edit form.",
+      "expected_benefit": "One mental model for goals; undo of a set-aside becomes findable in one tap; less hunting for where money is.",
+      "effort": "M",
+      "regression_risk": "Goal sheet replaces two dialogs; all goal kinds (buy/monthly/savings account) and Done goals must be retested.",
+      "verification": "Static: compare SetAside.kt:91 and GoalsUi.kt:124 tap targets; count taps to Release (today 3+ incl. scroll; target 2). On device: from an account with a goal, try to release goal money.",
+      "related": [
+        "UX-002",
+        "UX-011"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-002",
+      "agent": "A04",
+      "title": "Account 'Release' ignores goal money although the card's 'Set aside' total includes it",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/SetAside.kt",
+          "symbol": "SetAsidePart",
+          "lines": "66-121"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "Entry.Aside hint/save",
+          "lines": "367, 993-998"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "asideRoom",
+          "lines": "218-227"
+        }
+      ],
+      "evidence": "SetAsidePart shows 'Set aside' = plain part + goal money (SetAside.kt:69 `... + l.nativeGoalIn(a.id)`) with Set aside / Release buttons directly under it (:117-119). Release opens Entry.Aside(takeOut=true), whose room is only the plain part: Ops.asideRoom returns `saved = min(nativeSavedPart, bal)` with goals excluded (Ops.kt:218-227; doc 'goals not included'). Hint: '%1$s set aside here, not in a goal' (EntrySheet.kt:367). If all set-aside money is in goals, the user types an amount, taps 'Release X' and gets the toast 'Nothing set aside here to release' (EntrySheet.kt:996).",
+      "problem": "The card says e.g. 'Set aside 800 €' and offers Release right under it, but Release can only reach the unnamed 300 € and never the 500 € in goals. The app has two kinds of set-aside money (named = goals, unnamed = plain part) and the UI shows them as one number with one Release button.",
+      "root_cause": "The plain set-aside part and goal money are separate ledgers (Ledger.savedParts vs goalMoney) but the account card merges them visually.",
+      "recommendation": "Show the split in the card: 'Set aside 800 € = Japan 500 € + not in a goal 300 €' (goal rows already listed; add one 'Not in a goal' row with its own Release), or make Release ask 'From: Not in a goal / Japan / Car' with each part's maximum. Simplest: rename the account button to 'Release unnamed' is NOT recommended (jargon); instead disable Release when the plain part is 0 and show 'All set-aside money here is in goals: tap a goal to release it'.",
+      "expected_benefit": "Users can always get set-aside money back from where they see it; no dead-end toast.",
+      "effort": "S",
+      "regression_risk": "Entry.Aside sheet copy and enabled state; Ops untouched in the simplest fix.",
+      "verification": "Scenario: everyday account 2.000 €, goal Japan with 500 € in it, plain part 0. Account sheet shows Set aside 500 € and Release; Release + 100 → toast 'Nothing set aside here to release'.",
+      "related": [
+        "UX-001",
+        "UX-003"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-003",
+      "agent": "A04",
+      "title": "Account Set aside / Release silently books less than the button says",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "save() Entry.Aside",
+          "lines": "993-998"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "saveLabel",
+          "lines": "922"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+          "symbol": "GoalMoneyDialog cap note",
+          "lines": "419-433"
+        }
+      ],
+      "evidence": "Button label uses the typed amount: `tr(\"Set aside %1$s\", fm(amt))` / `Release %1$s` (EntrySheet.kt:922). Save books `minOf(amt, room)` / `-minOf(amt, saved)` (EntrySheet.kt:995) and only the success toast shows the smaller amount. The goal dialog does the opposite: it caps visibly, explains why ('You typed X. Y can give Z without touching what you set aside', GoalsUi.kt:424-431) and puts the capped amount on the button (GoalsUi.kt:435); goal Release blocks with 'Only X possible · use X' (GoalsUi.kt:460).",
+      "problem": "A money app that books a different amount than the confirm button shows breaks trust, and the three set-aside flows use three different rules for the same situation (silent cap / visible cap / block).",
+      "root_cause": "Entry.Aside was added to the generic + sheet keypad flow, which has no 'over the maximum' state.",
+      "recommendation": "Use the goal dialog's pattern in Entry.Aside: when amt > room show the accent note and label the button with the capped amount (or a 'Max X' chip next to the hint), never book silently less. Simplest: disable Save and show 'Only X free here · use X' (tap fills it).",
+      "expected_benefit": "What you tap is what is booked; one rule for all set-aside flows.",
+      "effort": "S",
+      "regression_risk": "Only the Aside branch of the sheet; check Rounding/currency formatting of the capped value.",
+      "verification": "Code read: compare EntrySheet.kt:922 with :995. On device: account with 300 € free, Set aside, type 500 → button reads 'Set aside 500 €', toast says 300 €.",
+      "related": [
+        "UX-002"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-004",
+      "agent": "A04",
+      "title": "German: the 'Set aside' amount label reads as the verb 'Zurücklegen' (an instruction), next to a button with the same word",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/SetAside.kt",
+          "symbol": "SetAsidePart",
+          "lines": "77, 118"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Tr.kt",
+          "symbol": "DE map",
+          "lines": "1610"
+        }
+      ],
+      "evidence": "SetAside.kt:77 labels the amount with tr(\"Set aside\") and :118 uses the same key for the button. Tr.kt:1610 `\"Set aside\" to \"Zurücklegen\"` (infinitive). So the German card reads 'Frei zum Ausgeben 1.200 € | Zurücklegen 800 €' with a button 'Zurücklegen' below. Elsewhere the state is correctly 'zurückgelegt' (Tr.kt:1604, 1628 'Zurückgelegt %2$s').",
+      "problem": "On the owner's German phone the headline number of the new saving model is labelled with an imperative, identical to the action button; it is not clear which is the state and which the action.",
+      "root_cause": "One English string serves as noun-ish label and verb; trAs() exists for exactly this case but wasn't used.",
+      "recommendation": "Use trAs(\"aside.label\", \"Set aside\") → 'Zurückgelegt' for the label (same pattern as acct.everyday). Consider English 'Set aside' (label) vs 'Set aside…' (button) too.",
+      "expected_benefit": "Correct German; label and action distinguishable.",
+      "effort": "S",
+      "regression_risk": "None (text only); GermanTextTest will require the new key.",
+      "verification": "Switch app to Deutsch, open an everyday account: label above the right amount.",
+      "related": [
+        "UX-005"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-005",
+      "agent": "A04",
+      "title": "Two vocabularies for the same money: 'Savings / to savings / Saved' vs the new 'Set aside / Free'",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "income split",
+          "lines": "806-834"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/MoneyScreen.kt",
+          "symbol": "net worth tile",
+          "lines": "85"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Rows.kt",
+          "symbol": "kindName",
+          "lines": "178"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/BudgetScreen.kt",
+          "symbol": "closed month / Saved this month",
+          "lines": "95, 158"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/RecurringScreen.kt",
+          "symbol": "save each time",
+          "lines": "240, 395-403"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/MoneyScreen.kt",
+          "symbol": "TravelCard",
+          "lines": "408, 540-543"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/HomeScreen.kt",
+          "symbol": "WrapUpCard / hero",
+          "lines": "292, 336-337"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/CashPockets.kt",
+          "symbol": "This cash is for",
+          "lines": "91-92"
+        }
+      ],
+      "evidence": "PR 59 defines one model: every account has Free and Set aside (SetAside.kt, Help FAQ 'How does saving inside an account work?'). But the + sheet's Received split still says 'How much goes to savings?', 'To spend' / 'To savings', 'Savings in %1$s' (EntrySheet.kt:806-834) for exactly a set-aside in the same account (Ops.saveTargets includes the own PART account, Ops.kt:348-351). Money's tile shows l.savingsTotal (= everything set aside, Ledger.kt:253) labelled 'Savings' (MoneyScreen.kt:85). SAVE entries are named 'Savings' (Rows.kt:178). Budget uses 'Saved' and 'Saved this month' (BudgetScreen.kt:95,158). Recurring: 'To savings each time', '...set it to “Both” under Money' — 'Both' only exists for cash now (RecurringScreen.kt:395-396; CashPockets.kt:91). Travel: 'savings and locked accounts', 'savings unlocked' (MoneyScreen.kt:408; HomeScreen.kt:336-337) — 'locked' is now just a mirror of Savings (Saving.kt:7-19). German: 'Auto' chip on goals (GoalsUi.kt:138) is translated 'Auto' (Tr.kt:1477), the same word as the Car category (Tr.kt:65). grep of user texts: 30+ tr() strings still use 'savings'.",
+      "problem": "The user learns 'Free / Set aside' on the account sheet and meets 'Savings', 'To savings', 'Saved', 'locked', 'Both' for the same thing elsewhere; it is unclear whether these are different pots. This undermines the main PR 59 simplification.",
+      "root_cause": "PR 59 changed the model and the account/goal screens but not older surfaces' copy.",
+      "recommendation": "Adopt one glossary (Free, Set aside, Savings account = an account that is all set aside, Release, Keep) and rewrite the listed strings: + Received 'Set aside part of it?' with 'Free / Set aside' columns; Money tile 'Set aside'; SAVE entry name 'Set aside'; Budget 'Set aside this month'; recurring 'Set aside each time'; travel 'Set-aside money counts as spendable'. Drop user-facing 'locked'. Rename the goal chip to 'Auto-keep' / 'Automatisch'. Add a glossary test (forbidden words list) next to GermanTextTest.",
+      "expected_benefit": "Consistent mental model; fewer 'is this a different pot?' questions; easier German.",
+      "effort": "M",
+      "regression_risk": "Text-only for most; Tr.kt entries; help texts; GermanTextTest coverage.",
+      "verification": "grep -rhoE 'tr(As)?\\(\"[^\"]*[Ss]avings' app/src/main/java | grep -v Tr.kt (30+ hits today; target: only 'Savings account').",
+      "related": [
+        "UX-004",
+        "UX-012"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-006",
+      "agent": "A04",
+      "title": "Money › Coming up lists planned payments and owed money twice, with two different '+ Add' patterns",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/MoneyScreen.kt",
+          "symbol": "MoneyComingUp",
+          "lines": "204-295"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/ComingUpScreen.kt",
+          "symbol": "ComingUpBody / ComingUpAdd",
+          "lines": "40-130"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Upcoming.kt",
+          "symbol": "Ledger.upcoming",
+          "lines": "46-80"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/HomeScreen.kt",
+          "symbol": "ComingUp empty state",
+          "lines": "460"
+        }
+      ],
+      "evidence": "MoneyComingUp first renders ComingUpBody (MoneyScreen.kt:217), which includes every open planned payment and (when shown) money owed/expected (Upcoming.kt: `for (p in openPlanned)`, `if (owed) for (o in openOwed)`). It then renders 'Planned one-time payments' and 'Money coming to you' cards (MoneyScreen.kt:223, 259) with the same items again, now with Paid / Got it buttons. Header has a filled '+ Add' Pill with a 4-way dropdown (ComingUpScreen.kt:28-50) and each section has its own text '+ Add' (MoneyScreen.kt:223, 259). Empty states disagree: Home says 'Pick a later day or “Later, no date” when you add something with +' (HomeScreen.kt:460), the page says 'Use + Add…' (ComingUpScreen.kt:99).",
+      "problem": "The same 'Dentist 80 €' appears twice on one screen, once tappable to edit and once with a Paid button; users can't tell if it is counted twice. Three '+ Add' entry points on one page with different looks.",
+      "root_cause": "PR 59 added the date-ordered list on top of the old sections instead of replacing them.",
+      "recommendation": "Option A: one date list, each planned/owed row gets its Paid / Got it action inline (swipe or trailing button), sections removed. Option B: keep the sections, drop planned/owed from the date list (list shows recurring + later-dated entries only) and label it 'Recurring and dated entries'. Option C: segmented filter 'All | To pay | To get' over one list. Keep one '+ Add' (the header menu).",
+      "expected_benefit": "Each item appears once; shorter page; one way to add.",
+      "effort": "M",
+      "regression_risk": "Coming up page and Home preview share ComingUpBody; the Paid/Got it/Undo flows must keep working.",
+      "verification": "Data with one planned payment: it appears in 'This week' (or 'No date') and again under 'Planned one-time payments'.",
+      "related": [],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-007",
+      "agent": "A04",
+      "title": "Goal colours fail contrast on the light theme (rings, dots, and goal amounts in the Colourful style)",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+          "symbol": "GOAL_COLORS",
+          "lines": "55"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Theme.kt",
+          "symbol": "Palette.cat",
+          "lines": "52-57"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Rows.kt",
+          "symbol": "txLookMain goal amounts",
+          "lines": "79-90"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/LookStyle.kt",
+          "symbol": "COLOURFUL preset",
+          "lines": "43"
+        }
+      ],
+      "evidence": "GOAL_COLORS are the dark-mode shades (0xFFF472B6, 60A5FA, 4ADE80, FBBF24, A78BFA, 2DD4BF; GoalsUi.kt:55). Palette.cat returns them unchanged in light mode (Theme.kt:55) because only the deep shades are keys of DARK_CAT. Measured WCAG ratio on white (script in report appendix): 1.67 (FBBF24), 1.74 (4ADE80), 1.86 (2DD4BF), 2.54, 2.65, 2.72 — all below 3:1 for graphics and 4.5:1 for text. With the Colourful style (goalAmountsColored = true, LookStyle.kt:43) the amounts of goal entries are drawn in these colours as text (Rows.kt:84). In dark mode they are fine (8.5–11.9:1). Ring track surface2 on white is 1.16:1, so a goal at 0–10 % shows almost nothing. Previous finding UX-8 (round 2) is still open.",
+      "problem": "In light mode yellow/green/teal goals are nearly invisible rings and unreadable amounts; colour is the only thing that links an entry to its goal.",
+      "root_cause": "Goal colours are stored as one hex and treated like category colours, but they were picked from the dark palette.",
+      "recommendation": "Store goal colours as the deep shades (16A34A, 0284C7, DB2777, A16207, 7C3AED, 0D9488) so Palette.cat lightens them in dark mode like categories; migrate existing goal colours with a map. Simplest: map the six pastel values to deep ones in Palette.cat when !dark.",
+      "expected_benefit": "Readable goal colours in light mode; meets WCAG 1.4.11/1.4.3.",
+      "effort": "S",
+      "regression_risk": "Existing goals change colour slightly in light mode only.",
+      "verification": "Run the contrast script in the appendix; after the fix every light-mode goal colour on white should be ≥3:1 (≥4.5:1 where used as text).",
+      "related": [
+        "UX-008"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-008",
+      "agent": "A04",
+      "title": "TalkBack: several switches announce no on/off state, the bottom bar announces no selected tab, goal colour swatches are unlabeled 32 dp targets",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/MoneyScreen.kt",
+          "symbol": "TravelCard",
+          "lines": "404-411"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+          "symbol": "GoalDialog auto-keep row / colour swatches",
+          "lines": "262-268, 291-295"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+          "symbol": "QuickSwitch",
+          "lines": "906-912"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/App.kt",
+          "symbol": "NavItem",
+          "lines": "454-462"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+          "symbol": "style picker / accent picker",
+          "lines": "543-575"
+        }
+      ],
+      "evidence": "Components.Switch is a plain Box with no semantics (Components.kt:196-203). ToggleRow adds role=Switch + toggleableState (Components.kt:216), but three places use Switch inside a bare `.tap{}` Row: Travel mode (MoneyScreen.kt:404-410), 'Keep it set aside when it's full' (GoalsUi.kt:262-267), Customise QuickSwitch (SettingsScreen.kt:908-910). TalkBack reads them as plain buttons with no state. Bottom NavItem (App.kt NavItem) is a Column.tap with no selected/role semantics, while the tablet rail uses NavigationRailItem (which has them). Goal colour swatches: Box(size 32.dp).tap with no label or selected state (GoalsUi.kt:293). Style tiles announce '✓ Calm' via contentDescription instead of selected=true (SettingsScreen.kt:549); accent tiles have no selected state. Round 2 UX-7 partly fixed (SourceRow, FillChoice, Segmented, Pill have semantics now).",
+      "problem": "A blind or low-vision user can't tell whether travel mode (which changes the budget) is on, which tab is active, or which goal colour is picked.",
+      "root_cause": "Custom components without a shared toggle/selectable wrapper.",
+      "recommendation": "Make Switch take the semantics itself or replace these three Rows with ToggleRow; add Modifier.selectable(selected, role = Role.Tab) to NavItem; give swatches contentDescription (colour name) + selected and wrap with touch48(); use selected semantics instead of '✓' text.",
+      "expected_benefit": "Screen-reader users get state for the most consequential toggles.",
+      "effort": "S",
+      "regression_risk": "Visual unchanged; check that merged semantics don't double-announce.",
+      "verification": "Static: grep ' Switch(' outside ToggleRow. On device: TalkBack over Money > Travel mode and the bottom bar.",
+      "related": [
+        "UX-007"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-009",
+      "agent": "A04",
+      "title": "Lock screen and PIN dialogs don't fit a phone in landscape (no scroll), so the last key rows and 'Forgot PIN?' are cut off",
+      "type": "SUSPECTED_DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/LockScreen.kt",
+          "symbol": "PinPad / LockScreen / PinSetupDialog / PinCheckDialog",
+          "lines": "78-115, 121-150, 161, 181"
+        },
+        {
+          "path": "app/src/main/AndroidManifest.xml",
+          "symbol": "MainActivity configChanges",
+          "lines": "40"
+        }
+      ],
+      "evidence": "MainActivity is not orientation-locked (Manifest:40 handles orientation changes). LockScreen is a non-scrolling Column (LockScreen.kt:133). PinPad caps at 380 dp; keys are weight(1f).aspectRatio(1.25f) with 24 dp side padding and 18 dp gaps → (380−48−36)/3 ≈ 98.7 dp wide, ≈79 dp tall, ×4 rows + 12 dp row padding ≈ 364 dp, plus logo 56, gaps ~16+18, title ~22, dots 14, error row 28 and 'Forgot PIN?' 48 ≈ 566 dp of content. A 360 dp phone in landscape has ~300–330 dp of height after system bars. Phone landscape stays on the phone layout (isWideLayout needs ≥840 dp, App.kt:404). Round 2 UX-13 (lock screen in landscape) is still open.",
+      "problem": "A user who opens the app in landscape without fingerprint may not reach '0', delete or 'Forgot PIN?' until they rotate the phone; the same for setting a PIN.",
+      "root_cause": "Fixed-aspect keys and no scroll or landscape layout.",
+      "recommendation": "In landscape put logo/title/dots on the left and the pad on the right (Row when maxHeight < ~480 dp), or let the key height follow available height (weight per row instead of aspectRatio) and make the Column scroll as a fallback.",
+      "expected_benefit": "Lock screen usable in any orientation; also covers split-screen.",
+      "effort": "S",
+      "regression_risk": "Lock screen visuals in portrait must stay the same.",
+      "verification": "Needs a device/emulator: rotate a 360×800 dp phone to landscape with app lock on and biometrics off; check the bottom row and 'Forgot PIN?'.",
+      "related": [],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-010",
+      "agent": "A04",
+      "title": "Tablet/landscape: bottom sheets span the full window and cover the side rail, while goal forms are capped at 560 dp",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Components.kt",
+          "symbol": "Sheet",
+          "lines": "355-386"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/App.kt",
+          "symbol": "sheet placement / CappedWidth",
+          "lines": "344-352, 408-414"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+          "symbol": "BottomForm",
+          "lines": "180-191"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/RecoveryScreen.kt",
+          "symbol": "root Column widthIn(560)",
+          "lines": "64"
+        }
+      ],
+      "evidence": "Pages are capped at 840 dp on wide screens (CappedWidth, App.kt), but Sheet() is fillMaxWidth with no widthIn (Components.kt:369-371) and is drawn at the root Box, outside CappedWidth and over the SideRail. On a 1194 dp landscape tablet the account sheet's 'Free to spend' and 'Set aside' numbers sit ~1100 dp apart and Set aside / Release become ~570 dp wide buttons; the + sheet (full=true) becomes a full-screen keypad with ~370 dp keys. Goal forms (BottomForm) and the recovery screen cap at 560 dp, so two sheet widths exist side by side.",
+      "problem": "On the new tablet layout the most used sheets look stretched and inconsistent with the goal forms; the rail disappears under a scrim.",
+      "root_cause": "Sheet predates the PR 59 wide layout; only BottomForm got a width cap.",
+      "recommendation": "Cap Sheet at 560–640 dp and centre it (same as BottomForm); on ≥840 dp consider showing the account sheet as a right-side panel next to the page. Simplest: add .widthIn(max = 560.dp) in Sheet like BottomForm.",
+      "expected_benefit": "Consistent, readable sheets on tablets and phones in landscape.",
+      "effort": "S",
+      "regression_risk": "Sheet is shared by ~9 sheets; check that full=true + keypad still fits.",
+      "verification": "Static from source; on a tablet emulator open an account and the + sheet.",
+      "related": [],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-011",
+      "agent": "A04",
+      "title": "Goal entries ('Set aside for Japan') in Recent and Entries look tappable but do nothing — now created by every set-aside",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/HomeScreen.kt",
+          "symbol": "Recent list",
+          "lines": "205"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntriesScreen.kt",
+          "symbol": "entries list",
+          "lines": "73"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Rows.kt",
+          "symbol": "TxRowCompact / txName",
+          "lines": "118-130, 170-175"
+        }
+      ],
+      "evidence": "Both lists call TxRowCompact with `{ if (t.kind != TxKind.GOAL) ui.entry = Entry.Edit(t.id) }` (HomeScreen.kt:205, EntriesScreen.kt:73). TxRowCompact always applies .tap() (clickable: ripple, TalkBack 'double tap to activate'). Since PR 59 every goal Set aside / Release books a GOAL entry shown as 'Set aside for %1$s' / 'Released from %1$s' (Rows.kt txName). Round 2 UX-15 is still open and more frequent now.",
+      "problem": "The most natural undo path ('I set aside the wrong amount – tap the entry') is a dead tap with feedback that suggests it worked.",
+      "root_cause": "GOAL entries are not editable in the + sheet and no alternative target was wired.",
+      "recommendation": "Tap opens the goal sheet (UX-001) pre-set to Release that amount, or a small read-only entry sheet with 'Release this' and 'Open goal'. At minimum pass a null onClick so the row is not clickable.",
+      "expected_benefit": "Every visible entry responds; a direct way back from a mistaken set-aside.",
+      "effort": "S",
+      "regression_risk": "None beyond the target sheet.",
+      "verification": "Set aside 50 € for a goal, tap the new Recent row: nothing opens.",
+      "related": [
+        "UX-001"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-012",
+      "agent": "A04",
+      "title": "Help, hints and toasts point to Settings paths and button names that no longer exist after the Settings rewrite",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Help.kt",
+          "symbol": "FAQ",
+          "lines": "92-113"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+          "symbol": "forgot-PIN toast",
+          "lines": "30"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/MoneyScreen.kt",
+          "symbol": "rate toasts",
+          "lines": "472, 479, 519"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+          "symbol": "stock / archive hints",
+          "lines": "347, 483"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "Limit sheet note",
+          "lines": "387"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/BudgetScreen.kt",
+          "symbol": "recurring note",
+          "lines": "167"
+        }
+      ],
+      "evidence": "Settings now has 6 rows: Budget, Accounts & currency, Categories, Reminders & lock, Look, Backup & about (SettingsScreen.kt:121-133). Texts still say: 'Settings › “Privacy”' (Help.kt FAQ; MainActivity.kt:30 toast) — now Reminders & lock › App lock; 'Settings › “Currency” › “New entries start in”' and 'Settings › Currency › Exchange rates' (Help; MoneyScreen.kt:472/479/519) — now Accounts & currency; 'Settings › “Adding entries” › “Learned words”' — now Categories; 'Settings › Live data' (Sheets.kt:347); 'Settings › Accounts' (Sheets.kt:483); 'Settings › Backup' (Help, Recovery). Help 'Every month' answer names a '“Keep set aside”' button; the button is 'Keep' (GoalsUi.kt:158). Limit sheet always says 'Recurring payments are not counted.' under Spend up to (EntrySheet.kt:387) even when the switch is on (round 2 UX-4 partly open). Budget 'Recurring … not counted · change in Settings' is not tappable (BudgetScreen.kt:167).",
+      "problem": "Help is where a confused user goes; wrong paths send them to rows that don't exist, especially in German ('Optionen › Privatsphäre').",
+      "root_cause": "Paths are hand-written in many strings; the Settings rewrite didn't update them and nothing tests them.",
+      "recommendation": "Write paths from the real row titles (a helper path(Page.SET_PRIVACY, \"App lock\")), fix the listed strings, make the Budget note a link to Settings › Budget, and make the Limit sheet note follow limitCountsRecurring. Add a unit test that every 'Settings › X' in tr() strings names one of the six rows.",
+      "expected_benefit": "Help that matches the app; fewer dead ends.",
+      "effort": "S",
+      "regression_risk": "Text only; GermanTextTest requires the German entries.",
+      "verification": "grep -rn 'Settings ›' app/src/main/java --include=*.kt | grep -v Tr.kt and compare with the six GroupRow titles.",
+      "related": [
+        "UX-005"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-013",
+      "agent": "A04",
+      "title": "Goal form copy contradicts itself and uses jargon ('Keep it set aside when it's full' = 'moves to Done goals'; '+ Name a part')",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+          "symbol": "GoalDialog",
+          "lines": "237-269"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/SetAside.kt",
+          "symbol": "SetAsidePart",
+          "lines": "111-113"
+        }
+      ],
+      "evidence": "For the 'Savings account' kind the switch title is 'Keep it set aside when it's full' but its subtitle says 'Moves to Done goals by itself once it's full.' (GoalsUi.kt:264-265); in a savings account everything is set aside anyway, so the title describes nothing the user controls. Fill choice 2 explains 'Progress is what is set aside in that account. Set aside moves money there.' (GoalsUi.kt:239). The account sheet's entry point is '+ Name a part (new goal)' (SetAside.kt:112), German '+ Teil benennen (neues Ziel)'. The form shows target, date, three kinds, account pills, auto-keep, payday amount, income, source account and colours in one scroll before Save.",
+      "problem": "Users can't predict what the switch does; 'Name a part' is model jargon; the long form makes the simple case (name + amount) feel heavy.",
+      "root_cause": "Copy written from the data model's point of view.",
+      "recommendation": "Switch title per kind: Every month → 'Keep it by itself when full'; Savings account → 'Finish by itself when reached'. Entry point '+ New goal in this account'. Collapse payday + colour under 'More options' (like the + sheet does).",
+      "expected_benefit": "Faster goal creation, predictable switch.",
+      "effort": "S",
+      "regression_risk": "Text and layout only.",
+      "verification": "Read GoalsUi.kt:262-268 with mode = 1.",
+      "related": [
+        "UX-001",
+        "UX-005"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-014",
+      "agent": "A04",
+      "title": "Settings tab: German one-line summaries are cut, hiding the app-lock state",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+          "symbol": "GroupRow / summaries",
+          "lines": "100-150"
+        }
+      ],
+      "evidence": "GroupRow summary: 12 sp, maxLines 1, ellipsis (SettingsScreen.kt:144). On a 360 dp phone the text gets 216 dp (360 − 2×16 page − 2×16 card − 40 chip − 2×12 gaps − 16 chevron). Measured with the bundled Inter (Playwright, appendix): '1 Tag vorher · 80 % / 100 % · App-Sperre aus' = 220.6 dp (cut, the lock state is the part lost); 'Letzte Sicherung vor 12 Tagen · Version 1.59' = 218.0 dp (cut). English versions fit (203, 188 dp).",
+      "problem": "The summary is there to show state at a glance; in German the most important part (lock on/off) is the one hidden.",
+      "root_cause": "Summary concatenates three facts with no priority.",
+      "recommendation": "Put the most important fact first ('App-Sperre aus · 1 Tag vorher · …') or allow 2 lines; shorten '80 % / 100 %' to '80/100 %'.",
+      "expected_benefit": "State readable at a glance in both languages.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Re-run measure.js from the appendix.",
+      "related": [],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-015",
+      "agent": "A04",
+      "title": "Widget: German locked state ('Entsperren zum Ansehen') pushes the days-left text out of a 4×1 widget",
+      "type": "SUSPECTED_DEFECT",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/res/layout/widget_left.xml",
+          "symbol": "widget_amount / widget_days",
+          "lines": "37-64"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/Widget.kt",
+          "symbol": "draw",
+          "lines": "62-96"
+        }
+      ],
+      "evidence": "When app lock is on the 22 sp bold amount view shows tr(\"Unlock to see\") = 'Entsperren zum Ansehen'. Measured with Inter as a stand-in for the system font: 236.7 dp; plus '· 12 Tage' 52.4 dp = 289 dp. A 4-cell widget on a 360 dp phone leaves ≈254 dp for the text column (paddings 18+10 and the 48 dp +); minResizeWidth is 180 dp. widget_amount has maxLines=1 but no ellipsize; widget_days ellipsizes to nothing.",
+      "problem": "On the owner's German phone with app lock, the widget loses the days line and may clip the text when resized.",
+      "root_cause": "Long German string in a 22 sp slot meant for an amount.",
+      "recommendation": "Use a short lock text ('Gesperrt' / 'Locked') or a lock icon + '••••' in the amount slot.",
+      "expected_benefit": "Widget stays legible in every state.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Needs a device: place the widget, turn on app lock, set language Deutsch.",
+      "related": [],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-016",
+      "agent": "A04",
+      "title": "Budget warning notification: the vague 'Turn off' action disables all budget warnings, and warnings share the 'Payment reminders' channel",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/BudgetAlerts.kt",
+          "symbol": "post",
+          "lines": "35-70"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/QuickAdd.kt",
+          "symbol": "WARN_OFF",
+          "lines": "36, 66"
+        }
+      ],
+      "evidence": "BudgetAlerts.post adds actions 'Open Budget' and 'Turn off' (BudgetAlerts.kt:59-60). 'Turn off' opens the app and sets budgetWarnOn = false with the toast 'Budget warnings are off' (QuickAdd.kt:66); the notification label itself doesn't say what will be turned off. Notifications use PaymentReminders.CHANNEL ('Payment reminders'), so Android's per-channel settings can't silence budget warnings without silencing payment reminders.",
+      "problem": "Easy to lose a feature by accident; system-level control mixes two different kinds of notes.",
+      "root_cause": "Reuse of the existing channel and short action text.",
+      "recommendation": "Label 'Stop budget warnings'; give budget warnings their own channel 'Budget warnings'.",
+      "expected_benefit": "Clear consequences; proper Android notification control.",
+      "effort": "S",
+      "regression_risk": "New channel id: existing users get a new channel entry.",
+      "verification": "Code read; on device trigger an 80 % warning.",
+      "related": [],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-017",
+      "agent": "A04",
+      "title": "Budget › Calendar: up to three stacked selectors, 'Chart' means two different things, and amounts at 9.5 sp",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/BudgetScreen.kt",
+          "symbol": "view selector",
+          "lines": "78"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/CalendarView.kt",
+          "symbol": "mode selector / year view / day cells",
+          "lines": "58, 167, 248"
+        }
+      ],
+      "evidence": "Budget's List|Chart|Calendar (BudgetScreen.kt:78), then Day|Month|Year (CalendarView.kt:58), then in Year mode Tiles|Chart (CalendarView.kt:248). 'Chart' is both the Budget donut and the Year bar chart. Day cells draw amounts at 9.5 sp (CalendarView.kt:167). Round 2 UX-12 and UX-14 are partly open (not re-verified at large font sizes; runtime blocked).",
+      "problem": "Three rows of pills before any content on a 360 dp phone; ambiguous naming; tiny numbers.",
+      "root_cause": "Views added one at a time.",
+      "recommendation": "Rename Year 'Chart' to 'Bars'; move Tiles|Bars into the year header as an icon toggle; raise cell amounts to ≥11 sp with compact formatting (1,2k).",
+      "expected_benefit": "Less chrome, clearer names, readable amounts.",
+      "effort": "S",
+      "regression_risk": "Calendar layout at large font scale needs a device check.",
+      "verification": "Code read; device check with font scale 1.3.",
+      "related": [],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    }
+  ],
+  "clusters": []
+}

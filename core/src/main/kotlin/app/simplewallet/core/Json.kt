@@ -66,7 +66,7 @@ object WalletJson {
             .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
             .put("plusRemembers2", s.plusRemembers).put("plusFollowsPage", s.plusFollowsPage).put("recurringInBudget", s.recurringInBudget)
             .put("views", JSONObject().put("remember", s.views.remember).put("pins", JSONArray(s.views.pins.sorted())).put("defaults", JSONObject(s.views.defaults))).put("lastKind", s.lastKind.name)
-            .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("tripBudget", s.travelBudgetCents).put("tripBudgetOn", s.tripBudgetOn).putOpt("tripStart", s.travelStartDate?.toString()).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
+            .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("tripBudget", s.travelBudgetCents).put("tripBudgetOn", s.tripBudgetOn).putOpt("tripStart", s.travelStartDate?.toString()).putOpt("tripUses", s.tripUses?.let { JSONArray(it) }).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
             .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId)
             .put("comingStyle", s.comingStyle.name).put("recTotal", s.recurringTotalStyle.name).put("moneySummary", s.moneySummaryStyle.name)
             .put("moneyList", s.moneyListStyle.name).put("recentAccount", s.recentAccount).put("colorAcctIcons", s.colorAcctIcons).put("colorCatIcons", s.colorCatIcons).put("inColor", s.inColor.name).put("outColor", s.outColor.name)
@@ -79,7 +79,8 @@ object WalletJson {
             .putOpt("showIn", s.showIn).put("plusFollowsShown", s.plusFollowsShown).put("plusMoreOpen", s.plusMoreOpen).put("tourSeen", s.tourSeen).putOpt("dateStyle", s.dateStyle).put("calcTravel", s.calcTravel).put("calcHome", s.calcHome).put("calcList", s.calcList).putOpt("calcFrom", s.calcFrom).putOpt("calcTo", s.calcTo)
             .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("payCards", s.payCards).put("moneyIn", true).put("moneyIn2", true).put("cats3", true)
             .put("payApps", JSONArray(s.payApps)).put("look", s.lookStyle.name)
-            .put("warnOn", s.budgetWarnOn).put("warnAt", s.budgetWarnAt).put("warnCats", s.budgetWarnCats))
+            .put("warnOn", s.budgetWarnOn).put("warnAt", s.budgetWarnAt).put("warnCats", s.budgetWarnCats)
+            .put("abOn", s.autoBackupOn).putOpt("abUri", s.autoBackupUri).putOpt("abName", s.autoBackupFolder).put("healthNot", JSONArray(s.healthIgnored.sorted())))
         o.put("hidden", JSONArray(d.hidden.toList()))
         o.put("learned", JSONObject(d.learned as Map<*, *>))
         o.put("inSorted", JSONObject(d.inSorted as Map<*, *>))
@@ -232,10 +233,13 @@ object WalletJson {
             remindOn = so.optBoolean("remindOn", true), remindDays = so.optInt("remindDays", 1).takeIf { it in listOf(0, 1, 3) } ?: 1, remindIncome = so.optBoolean("remindIncome", false), payCards = so.optBoolean("payCards", false),
             payApps = so.optJSONArray("payApps")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.distinct() } ?: emptyList(),
             budgetWarnOn = so.optBoolean("warnOn", true), budgetWarnAt = so.optInt("warnAt", 0).takeIf { it in listOf(0, 80, 100) } ?: 0, budgetWarnCats = so.optBoolean("warnCats", false),
+            autoBackupOn = so.optBoolean("abOn", false), autoBackupUri = so.str("abUri"), autoBackupFolder = so.str("abName"),
+            healthIgnored = so.optJSONArray("healthNot")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet() } ?: emptySet(),
             tripCurrency = so.str("tripCurrency")?.takeIf { Currency.known(it) }, fxStyle = enumOr(so.str("fxStyle"), def.fxStyle),
             currencies = so.optJSONArray("currencies")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet() } ?: emptySet(),
             travelMode = so.optBoolean("travel", false), travelSavingsStart = so.optLong("travelStart"),
             travelBudgetCents = so.optLong("tripBudget").coerceAtLeast(0), tripBudgetOn = so.optBoolean("tripBudgetOn", so.optLong("tripBudget") > 0), travelStartDate = so.str("tripStart")?.let { runCatching { day(it) }.getOrNull() },
+            tripUses = so.optJSONArray("tripUses")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } } },
             lastSaveCents = so.optLong("lastSave"), lastSaveTo = so.str("lastSaveTo"), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),
             defaultAccountId = so.optString("defaultAcct", def.defaultAccountId).takeIf { id -> accounts.any { it.id == id } } ?: accounts.first().id
         ).let { st ->

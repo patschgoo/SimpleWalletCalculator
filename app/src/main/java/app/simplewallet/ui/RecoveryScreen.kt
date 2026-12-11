@@ -105,7 +105,7 @@ fun RecoveryScreen(vm: WalletViewModel, rec: Recovery) {
                 sub = tr("Without the %1\$s entries that couldn't be read", rec.skipped), chevron = true) { vm.recoverOpenAnyway() }
             RecoveryOption("repeat", p.surface2, p.warn, title = { RecoveryTitle(trAs("recover.fresh", "Start fresh"), p.warn) },
                 sub = tr("Asks again before it does anything. The broken file is kept.")) { freshAsk = true }
-            if (copyWhen != null) EvenText(tr("Changes after %1\$s may be missing. They are in the broken file, kept under Settings › Backup.", copyWhen),
+            if (copyWhen != null) EvenText(tr("Changes after %1\$s may be missing. They are in the broken file, kept under Settings › Backup & about.", copyWhen),
                 color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
     }

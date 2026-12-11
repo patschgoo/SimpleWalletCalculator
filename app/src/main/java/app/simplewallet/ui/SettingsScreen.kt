@@ -105,14 +105,15 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val missing = if (s.multiCurrency || d.accounts.any { it.currency != null } || d.recurring.any { it.currency != null }) Ops.missingRates(d) else emptyList()
         val accountsSum = (if (missing.isNotEmpty()) "⚠ " else "") + listOf(
             tr("%1\$s accounts", d.accounts.size), s.currency, if (s.liveRates) tr("live rates on") else tr("live rates off")).joinToString(" · ")
-        val remindSum = (if (s.remindOn) when (s.remindDays) { 0 -> tr("Same day"); 3 -> tr("3 days before"); else -> tr("1 day before") } else tr("Reminders off")) + (if (!s.budgetWarnOn) "" else " · " + when (s.budgetWarnAt) { 80 -> "80\u00A0%"; 100 -> "100\u00A0%"; else -> "80\u00A0% / 100\u00A0%" })
-        val lockSum = if (vm.lock.on) tr("app lock on") else tr("app lock off")
+        val remindSum = (if (s.remindOn) when (s.remindDays) { 0 -> tr("Same day"); 3 -> tr("3 days before"); else -> tr("1 day before") } else tr("Reminders off")) + (if (!s.budgetWarnOn) "" else " · " + when (s.budgetWarnAt) { 80 -> "80\u00A0%"; 100 -> "100\u00A0%"; else -> "80/100\u00A0%" })
+        // Most important first, short enough for one line: the lock state, then reminders.
+        val lockSum = if (vm.lock.on) tr("App lock on") else tr("App lock off")
         val themeSum = when (s.theme) { ThemeMode.SYSTEM -> tr("System theme"); ThemeMode.LIGHT -> tr("Light theme"); ThemeMode.DARK -> tr("Dark theme") }
         val langSum = if (s.language == Lang.DE) "Deutsch" else "English"
         val version = appVersion(ctx)
         val upd = vm.updater.state
         val backupSum = lastBackupShort(s, vm.today) + " · " +
-            (if (upd is app.simplewallet.UpdateState.Available) tr("%1\$s is ready", upd.version) else tr("version %1\$s", version))
+            (if (upd is app.simplewallet.UpdateState.Available) tr("%1\$s is ready", upd.version) else tr("Version %1\$s", version))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 GroupRow("nav_budget", tr("Budget"), budgetSum) { ui.openPage(Page.SET_BUDGET) }
@@ -121,7 +122,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Divider()
                 GroupRow("grid", tr("Categories"), tr("%1\$s · pictures, colours, limits, words", d.categories.size)) { ui.openPage(Page.SET_CATEGORIES) }
                 Divider()
-                GroupRow("calendar", tr("Reminders & lock"), "$remindSum · $lockSum") { ui.openPage(Page.SET_PRIVACY) }
+                GroupRow("calendar", tr("Reminders & lock"), "$lockSum · $remindSum") { ui.openPage(Page.SET_PRIVACY) }
                 Divider()
                 GroupRow("sparkle", tr("Look"), listOf(styleName(LookStyles.current(s)), themeSum, langSum).joinToString(" · ")) { ui.openPage(Page.SET_LOOK) }
                 Divider()
@@ -177,11 +178,24 @@ private fun appVersion(ctx: android.content.Context): String =
 private fun lastBackupDay(s: Settings): java.time.LocalDate? =
     s.lastBackupAt?.let { runCatching { java.time.LocalDateTime.parse(it).toLocalDate() }.getOrNull() }
 
+/** "Back up by itself": when the last one went into the folder and when the next is due, or that it didn't work. */
+private fun autoBackupLine(st: app.simplewallet.AutoBackupFolder.Status, today: java.time.LocalDate): String {
+    fun at(t: java.time.LocalDateTime): String {
+        val wd = t.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, appLocale()).removeSuffix(".")
+        return "$wd " + dateText(t.toLocalDate(), today) + ", " + t.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+    }
+    val fail = st.failedAt
+    if (fail != null) return tr("Didn't work on %1\$s. Is the folder still there? Pick it again with Change.", at(fail))
+    val ok = st.lastOk ?: return tr("The first backup is made now")
+    val next = app.simplewallet.core.AutoBackup.next(ok.toLocalDate())
+    return tr("Last: %1\$s · next: %2\$s", at(ok), next?.let { n -> n.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, appLocale()).removeSuffix(".") + " " + dateText(n, today) } ?: "")
+}
+
 /** "Last backup 3 days ago", for the Settings tab. */
 private fun lastBackupShort(s: Settings, today: java.time.LocalDate): String {
     val day = lastBackupDay(s) ?: return tr("No backup yet")
     val n = java.time.temporal.ChronoUnit.DAYS.between(day, today)
-    return if (n <= 0) tr("Last backup today") else if (n == 1L) tr("Last backup yesterday") else tr("Last backup %1\$s days ago", n)
+    return if (n <= 0) tr("Backed up today") else if (n == 1L) tr("Backed up yesterday") else tr("Backed up %1\$s days ago", n)
 }
 
 /** Settings › Budget: the monthly budget, whether recurring payments count in it, and how amounts are rounded. */
@@ -455,7 +469,7 @@ fun SettingsPrivacyPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card {
             ToggleRow(tr("Payment reminders"), if (s.remindOn) tr("A note before each planned or recurring payment, around 9:00.") else tr("Off: no notes about payments."), s.remindOn, {
                 set { it.copy(remindOn = !it.remindOn) }
-                (ctx as? app.simplewallet.MainActivity)?.let { a -> if (vm.data.settings.remindOn) a.askNotifyNow() else app.simplewallet.PaymentReminders.schedule(a, false) }
+                (ctx as? app.simplewallet.MainActivity)?.let { a -> if (vm.data.settings.remindOn) a.askNotifyNow() else app.simplewallet.PaymentReminders.schedule(a, vm.data.settings.autoBackupOn) }
             })
             if (s.remindOn) {
                 if (!app.simplewallet.PaymentReminders.canNotify(ctx)) EvenText(tr("Notifications are off for SimpleWallet. Allow them in Android's settings to get reminders."), color = p.warn, fontSize = 12.sp)
@@ -735,10 +749,51 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.showToast(if (vm.saveTo(uri)) tr("Backup saved") else tr("Couldn't save the backup"))
     }
+    // "Back up by itself": Android's folder picker; the app keeps the right to write there.
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) { vm.useBackupFolder(uri); (ctx as? app.simplewallet.MainActivity)?.reminders() }
+    }
+    fun pickFolder() { vm.lock.openingOwnScreen(); folderPicker.launch(null) }
     SettingsPage(tr("Backup & about"), ui) {
+        // "Check my data": what looks off in the money, each with a one-tap repair (the same list as Home's card).
+        HealthSettingsCard(vm, ui, fmt)
         // 0 = everything, 1 = balances + this month's entries, 2 = balances only.
         val scope = if (s.backupHistory) 0 else if (s.backupMonth) 1 else 2
         SectionLabel(tr("Backup"))
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                ToggleRow(tr("Back up by itself"), tr("Weekly, to a folder you pick. Pick a synced folder (Nextcloud, Drive) and it leaves the phone."), s.autoBackupOn, {
+                    when {
+                        s.autoBackupOn -> vm.stopAutoBackup()
+                        app.simplewallet.AutoBackupFolder.canWrite(ctx, s.autoBackupUri) -> {
+                            set { it.copy(autoBackupOn = true) }
+                            (ctx as? app.simplewallet.MainActivity)?.reminders()
+                            if (app.simplewallet.AutoBackupFolder.due(ctx, vm.data, vm.today)) vm.runAutoBackup(showResult = false)
+                        }
+                        else -> pickFolder()
+                    }
+                })
+                if (s.autoBackupOn && s.autoBackupUri != null) {
+                    val st = vm.autoBackup
+                    Divider()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LineIcon(if (st.failed) "close" else "check", if (st.failed) p.warn else p.pos, 18.dp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(s.autoBackupFolder?.takeIf { it.isNotBlank() } ?: tr("Picked folder"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            EvenText(autoBackupLine(st, vm.today), color = if (st.failed) p.warn else p.muted, fontSize = 12.sp)
+                        }
+                        TextButtonSmall(tr("Change")) { pickFolder() }
+                    }
+                }
+                Divider()
+                // Android's own backup: the app allows it; whether it is on can only be read on older Android.
+                EvenText(when (app.simplewallet.AutoBackupFolder.androidBackupOn(ctx)) {
+                    true -> tr("Android backup is on: Google also keeps a copy of wallet.json.")
+                    false -> tr("Android backup is off on this phone: only your own backup files keep your data.")
+                    null -> tr("Android backup: the app can't see if it's on. When it is (Android settings › Google › Backup), Google also keeps a copy of wallet.json.")
+                }, color = p.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(vertical = 12.dp))
+            }
+        }
         Card {
             EvenText(tr("Backups include"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
@@ -860,7 +915,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val version = appVersion(ctx)
         SectionLabel(tr("About"))
         Card {
-            EvenText(tr("Kept only in this app on your phone. Android's backup to your Google account copies it too (encrypted with your screen lock), so a new phone can get it back. Your PIN is never in it."), color = p.muted, fontSize = 13.sp)
+            EvenText(tr("Kept in this app on your phone and in the backup files you make. Android's backup to your Google account can copy it too (encrypted with your screen lock). Your PIN is never in it."), color = p.muted, fontSize = 13.sp)
             Gap(10.dp)
             Divider()
             Gap(4.dp)
@@ -898,7 +953,7 @@ private val SETTINGS_ICONS get() = mapOf(
     tr("Recurring") to "repeat", tr("Hide amounts") to "eyeOff",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",
     tr("Recognise category from text") to "sparkle", tr("Learned words") to "book", tr("Coloured account icons") to "card", tr("Coloured category icons") to "grid", tr("Show hidden items") to "eye",
-    tr("Include history in backups") to "eye", tr("Remember where I was") to "undo", tr("Customise…") to "adjust", tr("Help") to "book", tr("Back up") to "down", tr("Save backup elsewhere") to "move", tr("Send a backup") to "share", tr("Restore a backup") to "up"
+    tr("Include history in backups") to "eye", tr("Back up by itself") to "repeat", tr("Remember where I was") to "undo", tr("Customise…") to "adjust", tr("Help") to "book", tr("Back up") to "down", tr("Save backup elsewhere") to "move", tr("Send a backup") to "share", tr("Restore a backup") to "up"
 )
 
 /** One choice of the money in/out colour: the sample amount in that colour. */

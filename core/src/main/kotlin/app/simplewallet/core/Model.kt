@@ -294,6 +294,11 @@ data class Settings(
     /** Travel mode › Trip budget switch (off by default). */
     val tripBudgetOn: Boolean = false,
     val travelStartDate: java.time.LocalDate? = null,
+    /**
+     * The set-aside money this trip uses ([Trip.sources] keys, picked when the trip starts). Null = a trip started
+     * before this choice existed: all savings count, goal money stays (the old rule).
+     */
+    val tripUses: List<String>? = null,
     /** The last split of received money, offered again next time. */
     val lastSaveCents: Cents = 0,
     val lastSaveTo: String? = null,
@@ -354,6 +359,15 @@ data class Settings(
     val backupRemind: Int = 30,
     /** When a backup file was last made, as local date-time. */
     val lastBackupAt: String? = null,
+    /**
+     * "Back up by itself": a backup file once a week into a folder you picked ([autoBackupUri], a document tree
+     * the app may write to; [autoBackupFolder] its name to show). How it went is kept on the phone, not here.
+     */
+    val autoBackupOn: Boolean = false,
+    val autoBackupUri: String? = null,
+    val autoBackupFolder: String? = null,
+    /** "Check my data": problems (see [HealthIssue.key]) put off with "Not now" on Home. */
+    val healthIgnored: Set<String> = emptySet(),
     /** Other currencies also for recurring payments, money lent and moves (each can be turned off). */
     val fxRecurring: Boolean = false,
     val fxLent: Boolean = false,

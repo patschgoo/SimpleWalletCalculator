@@ -287,7 +287,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             dismissButton = { TextButtonSmall(tr("Cancel"), p.muted) { pausing = false } },
             containerColor = p.surface
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(trAs("rec.endYes", "End"), Modifier.weight(1f), fg = p.warn) {
                 vm.ask(tr("End %1\$s?", r.name), tr("No more payments from today. Past payments stay in your history."), trAs("rec.endYes", "End")) {
                     vm.update(tr("%1\$s ended · past payments stay", r.name)) { Ops.deleteRecurring(it, r.id) }

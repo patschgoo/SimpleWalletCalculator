@@ -1,0 +1,665 @@
+{
+ "audit_version": 5,
+ "baseline_commit": "9f591de",
+ "findings": [
+  {
+   "id": "INV3-01",
+   "agent": "A14",
+   "title": "A category's new name is lost if you leave the Categories page (or tap another tile) within 0.7 s of typing",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/CategoriesScreen.kt",
+     "symbol": "CategoriesScreen name field",
+     "lines": "79-85"
+    }
+   ],
+   "evidence": "CategoriesScreen.kt:79-84: `var name by remember(c.id)`; `LaunchedEffect(c.id, name) { delay(700); ... vm.update { Ops.updateCategory(...) } }`. Leaving composition (Back, system Back) or changing c.id (another tile, the Spending/Money in tab, New) cancels the effect before it saves. There is no save on dispose.",
+   "problem": "Typed category names vanish without a message on the most natural path (type the name, tap Back).",
+   "root_cause": "Debounced save that runs only inside a cancellable effect.",
+   "recommendation": "Save the pending name in a DisposableEffect onDispose and before the selection changes, or save on each change (updateCategory is cheap).",
+   "expected_benefit": "Renames always stick.",
+   "effort": "S",
+   "regression_risk": "Low: more saves; no Undo toast is involved.",
+   "verification": "From source: type a name and press Back within 0.7 s; the tile shows the old name. After the fix, the new name is kept.",
+   "related": [],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-02",
+   "agent": "A14",
+   "title": "With 'Go online for rates and prices' off, tapping a Main-currency or 'Show amounts in' chip still fetches rates online",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "switchMain, setShow",
+     "lines": "251-265"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "updateRatesNow",
+     "lines": "251-268"
+    }
+   ],
+   "evidence": "switchMain/setShow call vm.updateRatesNow(code) when no rate is saved. updateRatesNow has no liveRates check (its doc says 'also with Live rates off') and opens a connection to api.frankfurter.dev/app. The switch's off text says: 'Off: you type rates and stock prices yourself; they're remembered.'",
+   "problem": "The user's explicit offline choice is overridden by a tap that does not look like a network action. Only currency codes and the IP address leave the phone, so the impact is small.",
+   "root_cause": "updateRatesNow is meant for explicit buttons but is reused for implicit flows.",
+   "recommendation": "When liveRates is off, open the RateDialog directly (it already has 'Get today's rate').",
+   "expected_benefit": "The offline switch means what it says.",
+   "effort": "S",
+   "regression_risk": "None beyond these two flows.",
+   "verification": "From source: with Live data off, tap a currency without a rate. No request should be made; the RateDialog opens.",
+   "related": [
+    "PERF-14"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-03",
+   "agent": "A14",
+   "title": "Currency lists you edit reorder rows while you tap + Add / − Remove",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Currencies.kt",
+     "symbol": "CurrencyListDialog",
+     "lines": "93-95"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "'quick' and 'fav' dialogs",
+     "lines": "278-283"
+    }
+   ],
+   "evidence": "ordered = all.filter{in first} + rest, computed on every recomposition. The callers pass first = s.quickCurrencies.sorted() / s.currencies.sorted(), which change with each toggle, so the toggled row jumps between the top block and the alphabetical block.",
+   "problem": "Rows jump under the finger, and a quick second tap can toggle a different currency.",
+   "root_cause": "The 'first' list is derived from live state instead of being fixed when the dialog opens.",
+   "recommendation": "remember(first) when the dialog opens (or pass a snapshot).",
+   "expected_benefit": "A stable list while editing.",
+   "effort": "S",
+   "regression_risk": "None.",
+   "verification": "From source: open Settings › Accounts & currency › Edit and add CZK; the row should stay where it is.",
+   "related": [],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-04",
+   "agent": "A14",
+   "title": "After 'Delete all data', the automatic safety copy can only be restored after doing setup again",
+   "type": "DESIGN_ISSUE",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "deleteAll",
+     "lines": "452-459"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "Delete all dialog",
+     "lines": "840-858"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SetupScreen.kt",
+     "symbol": "restore",
+     "lines": "101"
+    }
+   ],
+   "evidence": "deleteAll makes copy-<stamp>_before-delete.json in files/safety and sets setupDone=false. SetupScreen offers only rememberBackupPicker (a system file picker, which cannot see app-private files). 'Restore an earlier copy' exists only in Settings › Backup & about. The dialog text says the copies 'are not deleted, so you can restore them'.",
+   "problem": "The undo path for the most destructive action is hidden behind redoing setup. A user who regrets it in the first minute has no visible way back.",
+   "root_cause": "The safety-copy restore UI exists only in Settings.",
+   "recommendation": "On Setup, when a _before-delete (or any) safety copy exists, show 'Restore the copy from before Delete all data' (calls restoreSafety). Alternative: an Undo toast after deleteAll.",
+   "expected_benefit": "A mistaken Delete all can be reversed in one tap.",
+   "effort": "S",
+   "regression_risk": "Setup flow; make sure restoring from Setup also sets setupDone (importText does take setupDone from the copy).",
+   "verification": "From source: Delete all → Setup shows no restore-copy option. After the fix, the option is there and restores everything.",
+   "related": [
+    "PERF-10",
+    "SYN-01"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-05",
+   "agent": "A14",
+   "title": "Restoring an in-app safety copy marks the wallet as 'backed up today' and silences the backup reminder",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "restoreSafety / importText",
+     "lines": "427-430, 606-618"
+    }
+   ],
+   "evidence": "importText always sets lastBackupAt = nowText() (line 617, 'counts as backed up now'); restoreSafety calls importText(keepCopy=false). The Settings tab then shows 'Last backup today', and remindBackup() returns early.",
+   "problem": "A restore from a copy inside the app (lost with the phone) suppresses the only reminder to make an outside backup.",
+   "root_cause": "A single restore path is used for files and in-app copies.",
+   "recommendation": "Only file restores set lastBackupAt (parameter), or keep the value stored in the restored data.",
+   "expected_benefit": "Backup status stays honest.",
+   "effort": "S",
+   "regression_risk": "None.",
+   "verification": "From source: restore an earlier copy; Settings should keep the previous 'Last backup' date.",
+   "related": [
+    "PROD-104"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-06",
+   "agent": "A14",
+   "title": "A category's own colour is not the colour the picker previewed",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/CategoriesScreen.kt",
+     "symbol": "ownPicker",
+     "lines": "124-129"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/LookPreview.kt",
+     "symbol": "AccentPicker",
+     "lines": "287-313"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Theme.kt",
+     "symbol": "customAccent, Palette.cat",
+     "lines": "53-57, 67-72"
+    }
+   ],
+   "evidence": "Preview colour = customAccent(h,b): light hsl(h,.72,.22+.22b), dark hsl(h,.85,.55+.22b). Saved category colour = hsl(h,.72,.32+.2b), lightened 25 % toward white in dark mode by Palette.cat. contrast.py: hue 60, b .5 previews rgb(145,145,24) and saves rgb(184,184,30); hue 120, b 1 previews (31,193,31) and saves (44,221,44). Reopening maps brightness back through HSV value (hsv[2]-0.45)*2, not HSL. The note 'Light and dark mode each get a matching shade' describes accents, not categories.",
+   "problem": "What you pick is not what you get, so users retry colours.",
+   "root_cause": "The accent picker is reused without its colour function.",
+   "recommendation": "Give AccentPicker a colourOf(h,b) parameter (and an inverse) and use the category formula for preview and save; drop the light/dark note there.",
+   "expected_benefit": "The preview matches the result.",
+   "effort": "S",
+   "regression_risk": "Accent picker unchanged by default.",
+   "verification": "From source: compare the preview RGB with the stored colour for a few hue/brightness pairs.",
+   "related": [
+    "UX-007"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-07",
+   "agent": "A14",
+   "title": "A custom accent colour can make filled buttons and accent text unreadable (down to 1.9:1)",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Theme.kt",
+     "symbol": "customAccent, palette",
+     "lines": "67-99"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/LookPreview.kt",
+     "symbol": "AccentPicker",
+     "lines": "287-313"
+    }
+   ],
+   "evidence": "/tmp/A14-run/contrast.py (WCAG 2.x) over 72 hues × 5 brightness steps: light mode, white accInk on the accent is below 4.5:1 in 98/360 combinations, worst 1.92:1 (hue 60, bright 1); accent on the light bg is down to 1.78:1. Dark mode, ink #0E0F12 on the accent is down to 2.44:1 (hue 240, bright 0). The four presets pass (white ink 6.26-7.88:1, dark ink 7.24-11.48:1). Theme.kt:67 claims 'white text stays readable'.",
+   "problem": "Main buttons (BigButton, Install, Save) and accent links can become hard to read after the user picks their own colour; the picker gives no warning.",
+   "root_cause": "Lightness range is fixed per mode, not per hue.",
+   "recommendation": "Clamp lightness per hue so that accInk reaches 4.5:1 (light) and the accent reaches 4.5:1 on bg (dark), or choose ink by contrast.",
+   "expected_benefit": "Every accent stays readable.",
+   "effort": "S",
+   "regression_risk": "Some custom colours shift slightly.",
+   "verification": "Re-run contrast.py with the clamp; the minimum must be ≥4.5.",
+   "related": [
+    "UX-007"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-08",
+   "agent": "A14",
+   "title": "The 'Recognise category from text' switch is ignored when creating recurring payments",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/MoneyInUi.kt",
+     "symbol": "recurringCategory, RecurringCategoryRow",
+     "lines": "83-102"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/RecurringScreen.kt",
+     "symbol": "form",
+     "lines": "423-424"
+    }
+   ],
+   "evidence": "recurringCategory calls MoneyIn.guess / Recognition.guess unconditionally. The + sheet and received money check d.settings.recognise (EntrySheet.kt:668, MoneyInUi.kt:28). RecurringCategoryRow shows 'Category · guessed from the name'.",
+   "problem": "A user who turned recognition off still gets guessed categories on recurring payments, and these drive Budget categories.",
+   "root_cause": "The setting is checked per call site, not in one place.",
+   "recommendation": "Return the picked category only (null; Salary for income) when recognise is false; better, move the check into Recognition/MoneyIn.guess.",
+   "expected_benefit": "One switch, one behaviour.",
+   "effort": "S",
+   "regression_risk": "None.",
+   "verification": "From source: recognition off, new recurring 'Netflix' → no category guessed.",
+   "related": [],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-09",
+   "agent": "A14",
+   "title": "Two switches that loosen App lock skip the PIN check the other loosening switches require",
+   "type": "RISK",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "SettingsPrivacyPage",
+     "lines": "449, 488-502"
+    }
+   ],
+   "evidence": "Rule in code (449): loosening asks for the current PIN. Lock off (489), a longer wait (496), amounts on the lock screen (499) and Mark paid without unlocking (500) follow it. Fingerprint or face ON (492: lock.changeBio(!useBio)) and Hide content in recent apps OFF (501) don't.",
+   "problem": "Someone with brief access to the unlocked app can enable biometric unlock (weak class, PERF-13) or allow screenshots and recents previews without the PIN.",
+   "root_cause": "Inconsistent application of the rule.",
+   "recommendation": "Wrap both changes in pinCheck = { ... } like their siblings.",
+   "expected_benefit": "A consistent lock model.",
+   "effort": "S",
+   "regression_risk": "One extra PIN prompt.",
+   "verification": "From source: toggle both; a PIN prompt should appear.",
+   "related": [
+    "PERF-13"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-10",
+   "agent": "A14",
+   "title": "'Change PIN' ends with the toast 'App lock is on'",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "pinSetup callback, Change PIN",
+     "lines": "452, 502"
+    }
+   ],
+   "evidence": "Change PIN sets pinSetup = true; the shared callback calls lock.setPin(pin) and vm.showToast(tr(\"App lock is on\")).",
+   "problem": "Confusing confirmation after a PIN change.",
+   "root_cause": "The setup dialog is reused without its context.",
+   "recommendation": "Track 'changing' and show 'PIN changed' (needs a German entry).",
+   "expected_benefit": "Clear feedback.",
+   "effort": "S",
+   "regression_risk": "None.",
+   "verification": "From source.",
+   "related": [],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-11",
+   "agent": "A14",
+   "title": "The card scanner and the installer settings screen make the app ask for the PIN again",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/PayCards.kt",
+     "symbol": "scan",
+     "lines": "258-266"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/Updater.kt",
+     "symbol": "install",
+     "lines": "84-100"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/AppLock.kt",
+     "symbol": "left/openingOwnScreen",
+     "lines": "96-107"
+    }
+   ],
+   "evidence": "Other outside screens call vm.lock.openingOwnScreen() (SettingsScreen.kt:757, 761, 769, 941; MainActivity.kt:140). scan() (GmsBarcodeScanning.startScan) and Updater's ACTION_MANAGE_UNKNOWN_APP_SOURCES don't. With afterSec = 0, AppLock.left() sets graceSec = 0, so cameBack() locks.",
+   "problem": "With 'Lock after: Right away', every scan or install-permission trip ends at the lock screen. Nothing is lost.",
+   "root_cause": "No central launcher wrapper for the app's own outside screens.",
+   "recommendation": "Call vm.lock.openingOwnScreen() before startScan() and before the settings intent (the Updater needs a hook).",
+   "expected_benefit": "Fewer needless PIN prompts.",
+   "effort": "S",
+   "regression_risk": "None.",
+   "verification": "On a device: lock Right away, scan a card; no PIN prompt should appear.",
+   "related": [],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-12",
+   "agent": "A14",
+   "title": "Text fields have no accessible name: the placeholder is not part of the field's semantics",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Components.kt",
+     "symbol": "InputField",
+     "lines": "295-320"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/LookPreview.kt",
+     "symbol": "GradientSlider labels",
+     "lines": "298-302"
+    }
+   ],
+   "evidence": "InputField draws `if (value.isEmpty()) Text(placeholder)` as a sibling of BasicTextField and sets no contentDescription or label. There are 38 call sites (e.g. Card number, Rate, category Name, Type DELETE). Once filled, TalkBack reads the value and 'edit box' with no name. The AccentPicker sliders have separate Text labels.",
+   "problem": "Screen-reader users can't tell fields apart once they contain text.",
+   "root_cause": "Custom text field without semantics.",
+   "recommendation": "Add Modifier.semantics { contentDescription = placeholder } (or a label) to the BasicTextField, or use a decorationBox that keeps the placeholder in semantics.",
+   "expected_benefit": "Fields are named everywhere at once.",
+   "effort": "S",
+   "regression_risk": "None visible.",
+   "verification": "TalkBack on a device; or a Compose UI test asserting the contentDescription.",
+   "related": [
+    "UX-008"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-13",
+   "agent": "A14",
+   "title": "Selection and disabled states are not announced in Customise colours, look previews, category editor, loyalty colours and Recent (beyond UX-008)",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "ColourChoice",
+     "lines": "915-923"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/LookPreview.kt",
+     "symbol": "LookPreviewDialog, TitleInfo",
+     "lines": "43-86"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/CategoriesScreen.kt",
+     "symbol": "picture/colour/category tiles",
+     "lines": "91-123, 175-178"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/PayCards.kt",
+     "symbol": "colour swatches",
+     "lines": "307-314"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Components.kt",
+     "symbol": "BigButton",
+     "lines": "261-275"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Rows.kt",
+     "symbol": "TxRowCompact",
+     "lines": "183-202"
+    }
+   ],
+   "evidence": "ColourChoice: semanticsLabel(name), no selected. LookPreviewDialog tiles: semanticsLabel(name), no selected. Category colour swatches: all labelled 'Colour'. Category picture tiles: no label. Category tiles: no selected. Loyalty colours: Role.RadioButton + selected, no name. Every TitleInfo (i) is labelled 'Show what each option looks like'. BigButton(enabled=false) only drops clickable, with no disabled() semantics; muted Delete/Save dialog buttons stay clickable no-ops. TxRowCompact's hidden state is only an eyeOff icon with contentDescription null.",
+   "problem": "TalkBack users can't tell what is picked, which colour or picture a swatch is, which (i) belongs to which setting, or why a button does nothing.",
+   "root_cause": "Custom controls without semantics.",
+   "recommendation": "Add selected / stateDescription / disabled() semantics and descriptive labels (colour name, picture name, '(i) <setting>', 'hidden').",
+   "expected_benefit": "Accessible pickers across Settings and Categories.",
+   "effort": "S",
+   "regression_risk": "None visible.",
+   "verification": "Compose semantics tests or TalkBack on a device.",
+   "related": [
+    "UX-008"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-14",
+   "agent": "A14",
+   "title": "Touch targets below 48 dp remain in Settings, Categories, Learned words and Pay & cards (round 2 UX-6 partly open)",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/LookPreview.kt",
+     "symbol": "TitleInfo",
+     "lines": "47"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Components.kt",
+     "symbol": "RoundIcon, Segmented",
+     "lines": "142, 344"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/ViewsUi.kt",
+     "symbol": "ViewDefaults",
+     "lines": "80"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/CategoriesScreen.kt",
+     "symbol": "tiles, swatches, switch cells",
+     "lines": "96, 116, 214"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/LearnedWords.kt",
+     "symbol": "word chip",
+     "lines": "71"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/PayApps.kt",
+     "symbol": "remove ×, add bar",
+     "lines": "234, 269"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/PayCards.kt",
+     "symbol": "SlimAdd, colour",
+     "lines": "121, 310"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "start-in row, safety rows",
+     "lines": "352, 829"
+    }
+   ],
+   "evidence": "Sizes from source: (i) 40 dp; RoundIcon 40 dp without touch48; Segmented 44 dp (40 dp in ViewDefaults); picture tiles 44 dp; colour swatches 40 dp; On + switch cells about 40 dp; learned chips 40 dp; pay-app remove 32 dp; loyalty colour 32 dp; SlimAdd / Add pay app 44 dp; drop-down row about 42 dp; safety-copy rows about 44 dp.",
+   "problem": "Below Android's 48 dp guidance: mis-taps on the owner's 360 dp phone and for motor-impaired users. Compose's pointer expansion helps only where nothing else is close.",
+   "root_cause": "Sizes set by look, without touch48.",
+   "recommendation": "Add Modifier.touch48() / heightIn(min = 48.dp); the drawn size can stay.",
+   "expected_benefit": "Fewer mis-taps.",
+   "effort": "S",
+   "regression_risk": "Small layout shifts in dense rows.",
+   "verification": "Layout inspector or semantics bounds test.",
+   "related": [
+    "UX-008",
+    "ADD-03"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-15",
+   "agent": "A14",
+   "title": "Deleting an 'other money in' category (Tax back, Gift, Sold…) turns its entries into Income, and the delete itself can fill payday goals",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "deleteCategory",
+     "lines": "624-636"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "isIncome, automatic",
+     "lines": "348-388"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/CategoriesScreen.kt",
+     "symbol": "Delete category",
+     "lines": "145-153"
+    }
+   ],
+   "evidence": "deleteCategory moves txs of a deleted money-in category to MoneyIn.SALARY (asIncome = true). Scratch test A14InventoryTest (appendix A14_INVENTORY_SETTINGS_REST_test.kt.txt; full core suite 220 tests, 0 failures): 50 € 'Tax back' with a payday goal of 200 €. Before the delete, automatic → msgs=[]. After deleteCategory, automatic → msgs=[payday|1|20000] and a new SAVE entry of 20000 cents. vm.update runs Goals.automatic in the same step, so this happens when the user taps Delete (Undo reverts it). The function's own comment on owed says that a refund must never become income.",
+   "problem": "Money that wasn't income starts counting as income (payday filling, income vs other money in), and a category delete unexpectedly sets money aside.",
+   "root_cause": "Single fallback target for all money-in categories.",
+   "recommendation": "Move non-income money-in entries to another non-income category, or to a null category shown as 'Other money in'; only asIncome categories fall back to Income. Update the confirm text.",
+   "expected_benefit": "Income stays income-only; no surprise set-aside.",
+   "effort": "S",
+   "regression_risk": "Check Budget money-in grouping for null categories (MoneyIn.inKey treats unknown as SALARY; adjust).",
+   "verification": "Run A14InventoryTest; after the fix, msgs stays empty and the tx stays non-income.",
+   "related": [
+    "LOGIC-015",
+    "LOGIC-006",
+    "LOGIC-007"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-16",
+   "agent": "A14",
+   "title": "Backup page wording left over from the old switches ('On:'/'Off:', 'without your history', 'Keep 3/7/14/30' without a unit)",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "SettingsBackupPage",
+     "lines": "745-754, 795-797"
+    }
+   ],
+   "evidence": "Scope texts: 'On: every entry in Recent…' / 'Off: the backup keeps balances…' (DE 'An:'/'Aus:') under a 3-way Segmented. The Back up subtitle uses backupHistory only, so 'This month' reads 'Saves a file without your history' although this month's entries are included. Safety 'Keep' 3/7/14/30 is a count of copies (makeSafetyCopy drops regular copies past safetyKeep), so Weekly + 30 means about 30 weeks; nothing says so.",
+   "problem": "The owner picks terms carefully, and these texts describe the old control or are ambiguous.",
+   "root_cause": "Texts not updated with the control change.",
+   "recommendation": "Reword: 'Every entry.', 'Balances, open items and this month's entries.', 'Balances, accounts and settings only.'; 'Keep the last N copies'.",
+   "expected_benefit": "Clear backup choices.",
+   "effort": "S",
+   "regression_risk": "German entries needed.",
+   "verification": "Read the page in EN/DE.",
+   "related": [
+    "ADD-08"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-17",
+   "agent": "A14",
+   "title": "Categories page: the editor sits above the tiles, so tapping a lower tile changes an editor that is off-screen (round 2 UX-17 still open)",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/CategoriesScreen.kt",
+     "symbol": "CategoriesScreen",
+     "lines": "62-189"
+    }
+   ],
+   "evidence": "Editor Card (72-156) comes before the tile grid (157-189) in a verticalScroll Column; tile tap only sets sel (178); no scroll state is used.",
+   "problem": "With 20+ categories the user scrolls down, taps, and sees nothing change.",
+   "root_cause": "Layout order unchanged since round 2.",
+   "recommendation": "Scroll to the top on selection (rememberScrollState().animateScrollTo(0)), or open the editor as a sheet.",
+   "expected_benefit": "Visible feedback on tap.",
+   "effort": "S",
+   "regression_risk": "None.",
+   "verification": "On a device with many categories.",
+   "related": [],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "INV3-18",
+   "agent": "A14",
+   "title": "Backup files are plain JSON and pile up in public Downloads (round 2 SEC-13 still open)",
+   "type": "RISK",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "saveToDownloads, exportFile",
+     "lines": "562-599"
+    }
+   ],
+   "evidence": "saveToDownloads writes a new simplewallet-backup-<yyyy-MM-dd_HHmm>.json to MediaStore Downloads on every Back up, unencrypted, with full history in the default scope; old files are never cleaned. Send shares the same plain file to chats.",
+   "problem": "Any app or person with file access sees every entry; stale copies accumulate.",
+   "root_cause": "No encryption or rotation for backup files.",
+   "recommendation": "Simplest: one fixed file name that replaces the previous one (MediaStore update). Better: an optional password.",
+   "expected_benefit": "Less exposed financial history.",
+   "effort": "M",
+   "regression_risk": "Restore must handle encrypted files.",
+   "verification": "Check Downloads after several backups.",
+   "related": [
+    "PERF-8",
+    "PROD-104"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  }
+ ],
+ "clusters": []
+}

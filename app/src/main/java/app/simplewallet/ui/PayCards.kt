@@ -98,7 +98,7 @@ fun PayCardsSection(vm: WalletViewModel, ui: Ui) {
             Gap(4.dp)
             EvenText(tr("Open your pay app in one tap, and show loyalty cards as a barcode at the till."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp)
             Gap(4.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton(tr("+ Pay app"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { ui.payAdd = 1 }
                 SoftButton(tr("+ Loyalty card"), Modifier.weight(1f)) { ui.cardForm = CardForm() }
             }
@@ -327,7 +327,7 @@ fun CardFormSheet(vm: WalletViewModel, ui: Ui) {
         if (f.editId != null) {
             val id = f.editId
             val i = vm.data.cards.indexOfFirst { it.id == id }
-            if (vm.data.cards.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (vm.data.cards.size > 1) ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton(tr("Move up"), Modifier.weight(1f), fg = if (i > 0) p.text else p.muted) { if (i > 0) vm.remember { Cards.move(it, id, -1) } }
                 SoftButton(tr("Move down"), Modifier.weight(1f), fg = if (i < vm.data.cards.size - 1) p.text else p.muted) { if (i < vm.data.cards.size - 1) vm.remember { Cards.move(it, id, 1) } }
             }

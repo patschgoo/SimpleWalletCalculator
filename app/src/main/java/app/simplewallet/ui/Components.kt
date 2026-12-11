@@ -11,7 +11,9 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,6 +39,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -254,7 +258,7 @@ fun Pill(text: String, on: Boolean, icon: String? = null, iconColor: Color? = nu
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (icon != null) LineIcon(icon, iconColor ?: if (on) p.acc else p.muted, 16.dp)
-        Text(text, color = if (on) p.acc else p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitLabel(text, if (on) p.acc else p.muted, 13.sp, FontWeight.SemiBold, extra = 0.dp)
     }
 }
 
@@ -266,19 +270,73 @@ fun BigButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifi
         modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp))
             .background(if (enabled) bg else p.surface2)
             .then(if (enabled) Modifier.tap(onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)
     ) {
-        Text(text, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitLabel(text, ink, 16.sp, FontWeight.Bold)
         if (sub != null) Text(sub, color = ink.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 fun SoftButton(text: String, modifier: Modifier = Modifier, bg: Color = P.surface2, fg: Color = P.text, height: Dp = 48.dp, onClick: () -> Unit) {
-    Box(modifier.touch48().height(height).clip(RoundedCornerShape(12.dp)).background(bg).tap(onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(modifier.touch48().height(height).clip(RoundedCornerShape(12.dp)).background(bg).tap(onClick).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        FitLabel(text, fg, 14.sp, FontWeight.SemiBold)
     }
+}
+
+/** The labels of the buttons in one [ButtonRow]: each says how small it must get, the row uses the smallest for all. */
+class FitGroup {
+    internal val need = androidx.compose.runtime.mutableStateMapOf<Any, Float>()
+    val scale: Float get() = need.values.minOrNull() ?: 1f
+}
+
+val LocalFitGroup = androidx.compose.runtime.staticCompositionLocalOf<FitGroup?> { null }
+
+/**
+ * Buttons side by side (a [Row] with the same parameters). When one label is too long for its button, every
+ * label in the row gets the same smaller size, so the buttons keep equal widths and one text size.
+ */
+@Composable
+fun ButtonRow(
+    modifier: Modifier = Modifier,
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
+    verticalAlignment: Alignment.Vertical = Alignment.Top,
+    content: @Composable RowScope.() -> Unit
+) {
+    val group = remember { FitGroup() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalFitGroup provides group) {
+        Row(modifier, horizontalArrangement, verticalAlignment, content)
+    }
+}
+
+/**
+ * A one-line button label that is never cut with "…": too long for the button, it first uses less side padding
+ * ([extra] each side goes), then gets smaller (to about 80 %, further only if it still wouldn't fit).
+ * Inside a [ButtonRow] all labels share the smallest size.
+ */
+@Composable
+fun FitLabel(text: String, color: Color, fontSize: TextUnit, fontWeight: FontWeight, extra: Dp = 6.dp) {
+    val group = LocalFitGroup.current
+    val key = remember { Any() }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = fontSize, fontWeight = fontWeight, letterSpacing = 0.sp))
+    var need by remember(text, fontSize) { mutableFloatStateOf(1f) }
+    var roomy by remember(text, fontSize) { androidx.compose.runtime.mutableStateOf(true) }
+    if (group != null) androidx.compose.runtime.DisposableEffect(group, key) { onDispose { group.need.remove(key) } }
+    val scale = minOf(need, group?.scale ?: 1f)
+    Text(text, Modifier.padding(horizontal = if (roomy) extra else 0.dp), color = color, style = style, fontSize = fontSize * scale,
+        textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, onTextLayout = { r ->
+            val padPx = with(density) { (extra * 2).toPx() }
+            val room = r.layoutInput.constraints.maxWidth.toFloat() + if (roomy) padPx else 0f
+            val full = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width.toFloat() + 1f
+            val nowRoomy = full + padPx <= room
+            val nowNeed = if (full <= room) 1f else (room / full * 0.98f).coerceIn(0.6f, 1f)
+            if (nowRoomy != roomy) roomy = nowRoomy
+            if (nowNeed != need) need = nowNeed
+            if (group != null && group.need[key] != nowNeed) group.need[key] = nowNeed
+        })
 }
 
 @Composable
@@ -346,14 +404,33 @@ fun RoundIcon(symbol: String, label: String, color: Color = P.text, onClick: () 
     }
 }
 
+/** Width of a sheet shown as a floating panel on the right on wide screens ([isWideLayout], 840 dp and wider). */
+internal val SIDE_PANEL_WIDTH = 430.dp
+
+/**
+ * On wide screens sheets don't cover the side rail from the bottom: they float as a panel on the right,
+ * [tall] = full height, else as high as their content at the bottom right. On phones: full width, as before.
+ */
+internal fun Modifier.sidePanel(tall: Boolean): Modifier =
+    this.width(SIDE_PANEL_WIDTH).then(if (tall) Modifier.fillMaxHeight() else Modifier).shadow(16.dp, RoundedCornerShape(28.dp))
+
+/** Rounded on top for a bottom sheet, all round for a side panel. */
+internal fun sheetShape(side: Boolean, corner: Dp = 28.dp): RoundedCornerShape =
+    if (side) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = corner, topEnd = corner)
+
+/** The box a sheet sits in: bottom centre on phones; on wide screens on the right, clear of the screen edges. */
+internal fun Modifier.sheetArea(side: Boolean): Modifier = if (side) this.padding(12.dp) else this
+
 /**
  * A sheet that slides up from the bottom over a dimmed screen.
  * [full] makes it reach almost to the top (used for the entry keypad).
  * [dim] darkens the screen behind it; off when it opens on top of another sheet.
+ * On wide screens it slides in from the right as a floating side panel instead.
  */
 @Composable
 fun Sheet(visible: Boolean, onClose: () -> Unit, full: Boolean = false, dim: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val p = P
+    val side = isWideLayout()
     if (visible) BackHandler(onBack = onClose)
     AnimatedVisibility(visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
         // [dim] is off when another sheet is already open below, so the screen isn't darkened twice.
@@ -361,23 +438,30 @@ fun Sheet(visible: Boolean, onClose: () -> Unit, full: Boolean = false, dim: Boo
     }
     AnimatedVisibility(
         visible,
-        enter = slideInVertically(tween(260)) { it },
-        exit = slideOutVertically(tween(200)) { it }
+        enter = if (side) slideInHorizontally(tween(260)) { it } else slideInVertically(tween(260)) { it },
+        exit = if (side) slideOutHorizontally(tween(200)) { it } else slideOutVertically(tween(200)) { it }
     ) {
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.BottomCenter) {
-            val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        Box(
+            Modifier.fillMaxSize().windowInsetsPadding(if (side) WindowInsets.systemBars else WindowInsets.statusBars).sheetArea(side),
+            contentAlignment = if (side) Alignment.CenterEnd else Alignment.BottomCenter
+        ) {
+            val shape = sheetShape(side)
             Column(
-                Modifier.fillMaxWidth()
-                    .then(if (full) Modifier.padding(top = 12.dp).fillMaxSize() else Modifier.padding(top = 24.dp))
+                Modifier
+                    .then(
+                        if (side) Modifier.sidePanel(tall = true)
+                        else Modifier.fillMaxWidth().then(if (full) Modifier.padding(top = 12.dp).fillMaxSize() else Modifier.padding(top = 24.dp))
+                    )
                     .clip(shape).background(p.bg)
                     .clickable(interactionSource = MutableInteractionSource(), indication = null) { }
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .imePadding()
                     .then(if (full) Modifier else Modifier.verticalScroll(rememberScrollState()))
-                    .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = if (side) 16.dp else 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
+                // The grab line belongs to a sheet from the bottom, not to the side panel.
+                if (!side) Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
                 content()
             }
         }
@@ -534,10 +618,11 @@ private fun loneLastWord(r: androidx.compose.ui.text.TextLayoutResult): Boolean 
 @Composable
 fun BottomChoices(title: String, choices: List<Pair<String, Boolean>>, onPick: (Int) -> Unit, onClose: () -> Unit) {
     val p = P
+    val side = isWideLayout()
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().clickable(interactionSource = MutableInteractionSource(), indication = null, onClick = onClose), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().clickable(interactionSource = MutableInteractionSource(), indication = null, onClick = onClose).sheetArea(side), contentAlignment = if (side) Alignment.BottomEnd else Alignment.BottomCenter) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(p.bg)
+                Modifier.then(if (side) Modifier.sidePanel(tall = false) else Modifier.fillMaxWidth()).clip(sheetShape(side)).background(p.bg)
                     .clickable(interactionSource = MutableInteractionSource(), indication = null) { }
                     .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)

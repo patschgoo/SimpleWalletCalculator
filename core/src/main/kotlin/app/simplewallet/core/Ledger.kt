@@ -225,10 +225,11 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     val spendable: Cents get() = data.accounts.sumOf { spendablePart(it) } + cardsTotal
 
     /**
-     * In travel mode everything counts: savings, locked accounts and depot cash (stocks are not money you can
-     * spend). Goal money stays for its goals.
+     * In travel mode free money counts, plus the set-aside money the trip uses ([Trip.spendable], picked when it
+     * started). A trip from before that choice: everything counts (savings, locked accounts and depot cash; stocks
+     * are not money you can spend) and goal money stays for its goals.
      */
-    val travelSpendable: Cents get() = data.accounts.sumOf {
+    val travelSpendable: Cents get() = data.settings.tripUses?.let { Trip.spendable(this, it) } ?: data.accounts.sumOf {
         when (it.kind) { AccountKind.CARD -> 0L; AccountKind.DEPOT -> cashBalance(it.id) - goalIn(it.id); else -> balance(it.id) - goalIn(it.id) }
     } + cardsTotal
 

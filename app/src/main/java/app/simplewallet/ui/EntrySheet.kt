@@ -137,6 +137,8 @@ internal class Form {
     var gapEntry by mutableStateOf(true)
     /** Correct balance: the category the difference goes to (null: Other, or Income for money in). */
     var gapCat by mutableStateOf<String?>(null)
+    /** Correct balance: the difference question was answered by hand (a card owing less has no answer picked first). */
+    var gapPicked by mutableStateOf(false)
 }
 
 /** Whether this entry can be typed in another currency (tap the currency sign by the amount). */
@@ -246,7 +248,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     f.cat = t.categoryId ?: "other"; f.catTouched = true
                 }
             }
-            is Entry.SetBalance -> { f.acct = e.accountId; f.kind = TxKind.ADJ; f.gapEntry = true; f.gapCat = null }
+            is Entry.SetBalance -> { f.acct = e.accountId; f.kind = TxKind.ADJ; f.gapEntry = true; f.gapCat = null; f.gapPicked = false }
             is Entry.Aside -> { f.acct = e.accountId; f.kind = TxKind.SAVE }
             Entry.Limit -> { f.kind = TxKind.OUT; f.limitMode = d.settings.limitMode }
             Entry.Goal -> f.kind = TxKind.OUT
@@ -284,7 +286,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     // Kinds you can switch between. Special entries (lend, bill…) keep their kind when edited.
     val switchable = e is Entry.New || (editTx != null && editTx.kind in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE))
     LaunchedEffect(f.acct, f.to, f.kind) { if (e is Entry.New) f.autoCur(vm.data) }
-    val amt = if (isNewOrEdit) f.mainAmount(e, d) else Money.parse(f.amount)
+    // A credit card's Correct balance asks what you owe (no sign): the app makes it minus.
+    val owedMode = e is Entry.SetBalance && Ops.asksOwed(d, e.accountId)
+    val amt = if (isNewOrEdit) f.mainAmount(e, d) else Money.parse(f.amount)?.let { if (owedMode) Ops.owedToBalance(it) else it }
     val foreignCur = f.foreignCur(e, d)
     val start = f.startCur(e, d)
     val locked = start?.locked == true
@@ -315,6 +319,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     // Correct balance: the bank figure minus the app's (in the account's currency). Not for a depot's cash.
     val gap: Long? = if (e is Entry.SetBalance && amt != null && Ops.asksAboutGap(d, e.accountId)) Ops.balanceGap(d, e.accountId, amt)?.takeIf { it != 0L } else null
     val gapSpent = gap != null && gap < 0
+    // A card owing less: nothing is picked first, so nothing is booked as money in by mistake.
+    val gapNeedsPick = owedMode && gap != null && gap > 0 && !f.gapPicked
     // The picked category belongs to one side: a new sign starts again from Other / Income.
     LaunchedEffect(gap?.let { it < 0 }) { if (gap != null && f.gapCat != null) f.gapCat = null }
     val gapCatShown = d.categories.firstOrNull { it.id == f.gapCat }
@@ -363,8 +369,10 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     // ---- amount ----
     val hint: String? = when (e) {
         is Entry.SetBalance -> if (l.account(e.accountId)?.kind == AccountKind.DEPOT) tr("Cash in the depot now: %1\$s. Stocks keep their own prices.", fm(l.nativeCash(e.accountId)))
+            else if (owedMode) (if (l.nativeBalance(e.accountId) <= 0) tr("You owe %1\$s now. Type what your statement says you owe.", fm(l.nativeBalance(e.accountId)))
+                else tr("The card holds %1\$s for you now. Type what your statement says you owe.", fm(l.nativeBalance(e.accountId))))
             else tr("Now %1\$s. Type the real balance. Use ± for an overdrawn account.", fm(l.nativeBalance(e.accountId)))
-        is Entry.Aside -> { val (room, saved) = Ops.asideRoom(d, e.accountId); if (e.takeOut) tr("%1\$s set aside here, not in a goal", fm(saved)) else tr("%1\$s free to set aside", fm(room)) }
+        is Entry.Aside -> { val (room, saved) = Ops.asideRoom(d, e.accountId); if (e.takeOut) tr("%1\$s set aside here, not in a goal", fm(saved)) + (l.nativeGoalIn(e.accountId).takeIf { it > 0 }?.let { " · " + tr("%1\$s is in goals: tap a goal in the account to release it", fm(it)) } ?: "") else tr("%1\$s free to set aside", fm(room)) }
         Entry.Limit -> if (f.limitMode == LimitMode.KEEP) {
             val keep = amt ?: d.settings.keepCents
             val room = Ledger(d.copy(settings = d.settings.copy(keepCents = keep))).keepRoom()
@@ -411,9 +419,10 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             FitLine(shownAmount, num(bigSize, FontWeight.SemiBold, if (f.kind == TxKind.IN) p.moneyIn else p.text), Modifier.alignByBaseline())
             // Always after the amount (also for $ or ¥), so the tappable sign stays in one place.
             Text(symText, style = num((bigSize.value / 2).sp, FontWeight.Medium, symColor), modifier = Modifier.alignByBaseline().then(symMod))
+            if (owedMode) Text(tr("owed"), color = p.muted, fontSize = (bigSize.value * 0.4f).sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.alignByBaseline())
         }
         if (hint != null) Text(hint, color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
-        if (e is Entry.SetBalance || (editTx != null && (editTx.kind == TxKind.ADJ || editTx.kind == TxKind.SAVE))) {
+        if ((e is Entry.SetBalance && !owedMode) || (editTx != null && (editTx.kind == TxKind.ADJ || editTx.kind == TxKind.SAVE))) {
             Gap(6.dp)
             SoftButton(tr("± Plus / minus"), bg = p.surface) { f.amount = Money.press(f.amount, '-') }
         }
@@ -426,7 +435,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         Card(padding = 14.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EvenText(tr("In the app"), color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Text((if (l.nativeBalance(e.accountId) < 0) "−" else "") + fm(l.nativeBalance(e.accountId)), style = num(14.sp, FontWeight.SemiBold, p.text))
+                val now = l.nativeBalance(e.accountId)
+                Text(if (owedMode && now <= 0) tr("%1\$s owed", fm(now)) else (if (now < 0) "−" else "") + fm(now), style = num(14.sp, FontWeight.SemiBold, p.text))
             }
             // Goal money is set aside inside the account, so it is already in this number (never counted twice).
             val inGoals = l.nativeGoalIn(e.accountId)
@@ -436,8 +446,14 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             }
             Gap(8.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                EvenText(tr("Your bank"), color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Text(if (gapSpent) tr("%1\$s less", fm(absGap)) else tr("%1\$s more", fm(absGap)), style = num(14.sp, FontWeight.SemiBold, if (gapSpent) p.warn else p.pos))
+                EvenText(if (owedMode) tr("Your statement") else tr("Your bank"), color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                val diffText = when {
+                    owedMode && gapSpent -> tr("%1\$s more owed", fm(absGap))
+                    owedMode -> tr("%1\$s less owed", fm(absGap))
+                    gapSpent -> tr("%1\$s less", fm(absGap))
+                    else -> tr("%1\$s more", fm(absGap))
+                }
+                Text(diffText, style = num(14.sp, FontWeight.SemiBold, if (gapSpent) p.warn else p.pos))
             }
         }
         EvenText(tr("What was the %1\$s difference?", fm(absGap)), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -453,8 +469,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             else -> tr("Counts against %1\$s · left to spend drops to %2\$s", monthName(month), fmt.plain(leftAfter))
         }
         var gapPick by remember { mutableStateOf(false) }
-        GapChoice(if (gapSpent) tr("Spent it") else tr("Got money"), entrySub, f.gapEntry) { f.gapEntry = true }
-        if (f.gapEntry) {
+        GapChoice(if (gapSpent) tr("Spent it") else tr("Got money"), entrySub, f.gapEntry && !gapNeedsPick) { f.gapEntry = true; f.gapPicked = true }
+        if (f.gapEntry && !gapNeedsPick) {
             // Two quick picks (Other, Groceries / Income, Gift), the one picked, then "More…" for every category.
             val quick = (if (gapSpent) listOf("other", "groc") else listOf(MoneyIn.SALARY, "in_gift"))
                 .mapNotNull { id -> d.categories.firstOrNull { it.id == id && (if (gapSpent) !it.isIncome else app.simplewallet.core.Cats.canReceive(it)) } }
@@ -470,9 +486,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         if (gapPick) {
             val cats = if (gapSpent) app.simplewallet.core.Cats.spent(d, f.gapCat) else app.simplewallet.core.Cats.received(d, f.gapCat)
             val off = if (gapSpent) app.simplewallet.core.Cats.spentOff(d, f.gapCat) else app.simplewallet.core.Cats.receivedOff(d, f.gapCat)
-            CategoryPicker(cats, gapCatShown?.id ?: "", off = off, onPick = { id -> f.gapCat = id; f.gapEntry = true; gapPick = false }, onClose = { gapPick = false })
+            CategoryPicker(cats, gapCatShown?.id ?: "", off = off, onPick = { id -> f.gapCat = id; f.gapEntry = true; f.gapPicked = true; gapPick = false }, onClose = { gapPick = false })
         }
-        GapChoice(tr("Just correct it"), if (gapSpent) tr("A fee or a mistake · not spending") else tr("A mistake · not money in"), !f.gapEntry) { f.gapEntry = false }
+        GapChoice(tr("Just correct it"), if (gapSpent) tr("A fee or a mistake · not spending") else tr("A mistake · not money in"), !f.gapEntry && !gapNeedsPick) { f.gapEntry = false; f.gapPicked = true }
     }
 
     // ---- another currency: picked with the currency sign, booked in the main currency ----
@@ -858,7 +874,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
 
     if (editTx != null) {
         val key = "t:${editTx.id}"
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(if (key in d.hidden) tr("Unhide") else tr("Hide from lists"), Modifier.weight(1f), bg = p.surface) {
                 vm.update(if (key in d.hidden) tr("Showing it again") else tr("Hidden · still counted")) { Ops.toggleHidden(it, key) }
                 ui.entry = null
@@ -906,7 +922,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
 
     // ---- save ----
     val ok = when (e) {
-        is Entry.SetBalance -> amt != null
+        is Entry.SetBalance -> amt != null && !gapNeedsPick
         Entry.Goal -> true
         Entry.Limit, is Entry.Aside, is Entry.PayCard -> amt != null && amt > 0
         is Entry.CategoryLimit -> amt != null && amt >= 0
@@ -918,6 +934,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     val typedAbs = Money.parse(f.amount)?.let { kotlin.math.abs(it) }
     fun shownAmt(x: Long): String = if (typedShown && sv != null && typedAbs != null) Money.format(typedAbs, c = sv) else Money.format(x)
     val label = when {
+        e is Entry.SetBalance && owedMode -> if (amt == null) tr("Type what you owe") else if (gapNeedsPick) tr("Pick what the difference was") else tr("Set to %1\$s owed", fm(amt))
         e is Entry.SetBalance -> if (amt != null) tr("Set to %1\$s", fm(amt)) else tr("Type the real balance")
         e is Entry.Aside -> if (amt != null && amt > 0) (if (e.takeOut) tr("Release %1\$s", fm(amt)) else tr("Set aside %1\$s", fm(amt))) else tr("Enter an amount")
         e is Entry.Limit && f.limitMode == LimitMode.KEEP -> if (amt != null && amt > 0) tr("Keep at least %1\$s", Money.format(amt)) else tr("Enter what you want to keep")
@@ -942,7 +959,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         else -> null
     }
     // Correct balance: what saving does with the difference.
-    val gapSub: String? = if (e !is Entry.SetBalance || gap == null) null else {
+    val gapSub: String? = if (e !is Entry.SetBalance || gap == null || gapNeedsPick) null else {
         val signed = (if (gap < 0) "−" else "+") + fm(kotlin.math.abs(gap))
         when {
             !f.gapEntry -> tr("%1\$s just corrected", signed)
@@ -982,7 +999,8 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
             // "What was the difference?": spent it / got money books an entry in this month; "Just correct it" doesn't.
             val gap = Ops.balanceGap(vm.data, e.accountId, amt) ?: 0L
             val asEntry = f.gapEntry && gap != 0L && Ops.asksAboutGap(vm.data, e.accountId)
-            val set = tr("%1\$s set to %2\$s", acctName(vm.data, e.accountId), acctFm(e.accountId, amt))
+            val set = if (Ops.asksOwed(vm.data, e.accountId)) tr("%1\$s set to %2\$s owed", acctName(vm.data, e.accountId), acctFm(e.accountId, amt))
+                else tr("%1\$s set to %2\$s", acctName(vm.data, e.accountId), acctFm(e.accountId, amt))
             val msg = when {
                 !asEntry -> set
                 gap < 0 -> set + " · " + tr("%1\$s spent", acctFm(e.accountId, -gap))
@@ -1110,10 +1128,12 @@ private fun order0(main: String, acct: List<String>, last: String?, favs: Set<St
 @Composable
 private fun BottomPanel(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val p = P
+    // Wide screens: over the + panel on the right, as wide as it.
+    val side = isWideLayout()
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClose), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClose).sheetArea(side), contentAlignment = if (side) Alignment.BottomEnd else Alignment.BottomCenter) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(p.bg)
+                Modifier.then(if (side) Modifier.sidePanel(tall = false) else Modifier.fillMaxWidth()).clip(sheetShape(side)).background(p.bg)
                     .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { }
                     .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)
                     .verticalScroll(rememberScrollState())

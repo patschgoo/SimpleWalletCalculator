@@ -54,16 +54,19 @@ object Goals {
     /** What the goal asks for now: an Every month goal only the rest after what was kept this month. */
     fun shownTarget(l: Ledger, g: Goal): Cents = if (g.monthly) max(0, g.targetCents - keptThisMonth(l, g)) else g.targetCents
 
-    /** A savings account goal's account savings (everything set aside there), in its own currency. */
+    /**
+     * A savings account goal's money: what is set aside in its account outside other goals, in the account's own
+     * currency. Money other goals already hold there is theirs, so the same euros never count in two goals
+     * (the same rule as [maxTakeOut]).
+     */
     private fun accountSavings(l: Ledger, g: Goal): Cents {
         val id = g.accountId ?: return 0
         val a = l.account(id) ?: return 0
-        if (l.curOf(a) == null) return l.savingsOf(id)
         val bal = l.nativeBalance(id)
-        return when (a.savings) {
-            SavingsMode.WHOLE -> max(0, bal)
-            SavingsMode.PART -> max(0, min(l.nativeSavedPart(id), bal)) + l.nativeGoalIn(id)
-            SavingsMode.NONE -> l.nativeGoalIn(id)
+        return when {
+            a.kind == AccountKind.DEPOT || a.savings == SavingsMode.NONE -> max(0, l.nativeCash(id) - l.nativeGoalIn(id))
+            a.savings == SavingsMode.WHOLE -> max(0, bal - l.nativeGoalIn(id))
+            else -> max(0, min(l.nativeSavedPart(id), bal))
         }
     }
 
@@ -244,6 +247,36 @@ object Goals {
         if (acct.savings == SavingsMode.PART && acct.kind != AccountKind.DEPOT) out = Ops.putAside(out, linked, -a, date)
         if (toId != null && toId != linked) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, a, g.name, linked, date).copy(toAccountId = toId, sourceId = g.id)).first
         return out
+    }
+
+    /**
+     * A trip used up to [amount] of a goal's money (travel mode, [Trip.end]): its slice shrinks without a new entry
+     * in Recent, since the trip's spending is already there. Returns the data.
+     */
+    fun useUp(d: WalletData, goalId: String, amount: Cents, date: LocalDate): WalletData {
+        val g = d.goals.firstOrNull { it.id == goalId }?.takeIf { holdsMoney(it) } ?: return d
+        return if (amount <= 0) d else giveBack(d, g, amount, date, internal = true)
+    }
+
+    /** The goal of a Set aside / Released entry shown in Recent and Entries (null: not one, or the goal is gone). */
+    fun ofEntry(d: WalletData, t: Tx): Goal? =
+        if (t.kind != TxKind.GOAL || t.title == INTERNAL) null else d.goals.firstOrNull { it.id == t.sourceId }
+
+    /**
+     * Whether "Undo it" can take back a goal entry now: a Set aside only while the goal still holds that money in
+     * that account; a Release only while the account can give it again and the goal has room for it.
+     */
+    fun canUndo(d: WalletData, t: Tx, date: LocalDate): Boolean {
+        val g = ofEntry(d, t)?.takeIf { !it.done && holdsMoney(it) } ?: return false
+        if (t.amountCents > 0) return (heldBy(d, g)[t.accountId] ?: 0L) >= t.amountCents
+        val l = Ledger(d, date)
+        return t.amountCents < 0 && canGive(l, t.accountId) >= -t.amountCents && room(l, g) >= -t.amountCents
+    }
+
+    /** "Undo it" on a goal entry: the entry goes, as if it had never been made ([canUndo] first). */
+    fun undo(d: WalletData, txId: Long, date: LocalDate): WalletData {
+        val t = d.txs.firstOrNull { it.id == txId } ?: return d
+        return if (canUndo(d, t, date)) Ops.deleteTx(d, txId) else d
     }
 
     /** Hands up to [amount] of a goal's money back to its accounts; returns the data. A pot's older share goes first. */

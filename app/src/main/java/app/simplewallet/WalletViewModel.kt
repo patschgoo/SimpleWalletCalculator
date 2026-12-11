@@ -72,6 +72,12 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     var toast: Toast? by mutableStateOf(null)
         private set
 
+    /** "Back up by itself": how the last weekly backup into the picked folder went (Settings › Backup & about). Before init, which reads it. */
+    var autoBackup: AutoBackupFolder.Status by mutableStateOf(AutoBackupFolder.status(app))
+        private set
+    /** A backup into the folder is being written right now. */
+    private var autoRunning = false
+
     private var cachedLedger: app.simplewallet.core.Ledger? = null
 
     /** One Ledger per saved version of the data (and day), shared by every screen instead of rebuilt on each redraw. */
@@ -142,7 +148,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Keeps a copy of a file that couldn't be (fully) read: next to the wallet, and among the safety copies so it
-     * shows under Settings › Backup. Returns the kept copy (null if even that failed).
+     * shows under Settings › Backup & about. Returns the kept copy (null if even that failed).
      */
     private fun keepBroken(src: File, tag: String): File? = try {
         // Opening again before anything was picked: the copy kept last time is used, not made again.
@@ -390,6 +396,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (next != data) set(next)
         goalMsg?.let { showToast(it) }
         makeSafetyCopy()
+        autoBackupIfDue()
         remindBackup()
     }
 
@@ -431,16 +438,92 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     private var remindedToday: LocalDate? = null
 
-    /** A gentle note when no backup file was made for a while (Settings › Backup › Remind me). */
+    /**
+     * A gentle note when no backup file was made for a while, with "Back up now". With "Back up by itself" on,
+     * it only comes when that didn't work.
+     */
     private fun remindBackup() {
         val s = data.settings
-        if (!s.setupDone || s.backupRemind <= 0 || remindedToday == today) return
+        if (!s.setupDone || remindedToday == today || autoRunning) return
+        if (s.autoBackupOn && s.autoBackupUri != null) {
+            if (!autoBackup.failed) return
+            remindedToday = today
+            showToast(tr("Automatic backup didn't work"), action = tr("Back up now") to { backupNow() })
+            return
+        }
+        if (s.backupRemind <= 0) return
         val last = s.lastBackupAt?.let { runCatching { java.time.LocalDateTime.parse(it).toLocalDate() }.getOrNull() }
         if (last != null && last.plusDays(s.backupRemind.toLong()).isAfter(today)) return
         remindedToday = today
-        showToast(if (last == null) app.simplewallet.ui.tr("No backup yet · Settings › Backup › Back up")
-            else java.time.temporal.ChronoUnit.DAYS.between(last, today).let { n -> if (n == 1L) app.simplewallet.ui.tr("Last backup yesterday · Settings › Backup") else app.simplewallet.ui.tr("Last backup %1\$s days ago · Settings › Backup", n) })
+        showToast(if (last == null) tr("No backup yet")
+            else java.time.temporal.ChronoUnit.DAYS.between(last, today).let { n -> if (n == 1L) tr("Last backup yesterday") else tr("Last backup %1\$s days ago", n) },
+            action = tr("Back up now") to { backupNow() })
     }
+
+    /** "Back up now" on the reminder: into the picked folder when "Back up by itself" has one, else to Downloads. */
+    fun backupNow() {
+        val s = data.settings
+        if (s.autoBackupOn && AutoBackupFolder.canWrite(getApplication(), s.autoBackupUri)) { runAutoBackup(showResult = true); return }
+        val name = saveToDownloads()
+        showToast(if (name != null) tr("Saved to Downloads · %1\$s", name) else tr("Couldn't save the backup"))
+    }
+
+    /** Makes the weekly backup into the picked folder when one is due (on start and coming back to the app). */
+    private fun autoBackupIfDue() {
+        val app = getApplication<Application>()
+        autoBackup = AutoBackupFolder.status(app)
+        // A backup made by the morning check counts as backed up (it can't write the wallet file itself).
+        autoBackup.lastOk?.withSecond(0)?.withNano(0)?.let { ok ->
+            val known = data.settings.lastBackupAt?.let { runCatching { java.time.LocalDateTime.parse(it) }.getOrNull() }
+            if (recovery == null && (known == null || known.isBefore(ok))) remember { it.copy(settings = it.settings.copy(lastBackupAt = ok.toString())) }
+        }
+        if (recovery == null && AutoBackupFolder.due(app, data, today)) runAutoBackup(showResult = false)
+    }
+
+    /**
+     * Writes a backup into the picked folder now. [showResult]: says how it went (tapped by the user); if the folder
+     * didn't work, the file goes to Downloads instead. Run by itself, only a failure is said.
+     */
+    fun runAutoBackup(showResult: Boolean) {
+        if (autoRunning) return
+        autoRunning = true
+        val d = data
+        val day = today
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = try { AutoBackupFolder.write(app, d, day) } catch (e: Exception) { false }
+            withContext(Dispatchers.Main) {
+                autoRunning = false
+                autoBackup = AutoBackupFolder.status(app)
+                if (ok) markBackedUp()
+                when {
+                    ok && showResult -> showToast(tr("Backup saved to %1\$s", d.settings.autoBackupFolder ?: ""))
+                    ok -> Unit
+                    showResult -> {
+                        val name = saveToDownloads()
+                        showToast(if (name != null) tr("The folder didn't work · saved to Downloads · %1\$s", name) else tr("Couldn't save the backup"))
+                    }
+                    else -> { remindedToday = today; showToast(tr("Automatic backup didn't work"), action = tr("Back up now") to { backupNow() }) }
+                }
+            }
+        }
+    }
+
+    /** A folder was picked for "Back up by itself": keeps the right to write there, turns it on and backs up now. */
+    fun useBackupFolder(uri: android.net.Uri) {
+        val app = getApplication<Application>()
+        if (!AutoBackupFolder.keep(app, uri)) { showToast(tr("Couldn't use that folder")); return }
+        val old = data.settings.autoBackupUri
+        if (old != null && old != uri.toString()) AutoBackupFolder.release(app, old)
+        AutoBackupFolder.clearFailure(app)
+        val name = AutoBackupFolder.folderName(app, uri)
+        remember { it.copy(settings = it.settings.copy(autoBackupOn = true, autoBackupUri = uri.toString(), autoBackupFolder = name)) }
+        autoBackup = AutoBackupFolder.status(app)
+        runAutoBackup(showResult = true)
+    }
+
+    /** Turns "Back up by itself" off (the folder is remembered for turning it on again). */
+    fun stopAutoBackup() = remember { it.copy(settings = it.settings.copy(autoBackupOn = false)) }
 
     /** Notes that a backup file was just made. */
     fun markBackedUp() = remember { it.copy(settings = it.settings.copy(lastBackupAt = nowText())) }

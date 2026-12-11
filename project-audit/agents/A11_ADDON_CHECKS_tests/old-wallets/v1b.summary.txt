@@ -1,0 +1,1 @@
+bankReal=112004 k1=112004 total=1666618 goalsHeld=88000 total+goals=1754618

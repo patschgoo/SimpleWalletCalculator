@@ -1,0 +1,782 @@
+{
+ "audit_version": 5,
+ "baseline_commit": "9f591de",
+ "findings": [
+  {
+   "id": "LOGIC-001",
+   "agent": "A03",
+   "title": "Keep-at-least: setting money aside today rewrites the limits of past months",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "spendableOn",
+     "lines": "243-252"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "limitFor",
+     "lines": "466-473"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "effect",
+     "lines": "22-24"
+    }
+   ],
+   "evidence": "Scratch test A03ScratchTest.settingAsideTodayDoesNotRewriteLastMonthsKeepLimit: KEEP mode, keep 1.000 EUR, 100 EUR spent on 15 Nov. November's limit is 2.200 EUR. After Goals.putIn of 1.500 EUR on 10 Dec, November's limit becomes 700 EUR (expected:<220000> but was:<70000>). spendableOn(date) subtracts goalIn(accountId) and savedPart(accountId) as they are TODAY (lines 249-250). Before PR 59 a GOAL entry had a dated balance effect (old Ledger.effect: TxKind.GOAL -> -amount), so balanceOn(30 Nov) did not see a December put-in; since 5510a11 GOAL has no balance effect and the subtraction is undated.",
+   "problem": "Every Set aside (goal or plain) lowers the limit, and so the Left, of every past month shown in Budget. A big enough set-aside turns past months 'over'. Past months change without anything happening in them, so the Budget history can't be trusted. This is round-2 LOG-16 made worse: before PR 59 goal money did not shift history, now it does.",
+   "root_cause": "spendableOn uses today's goal money and plain set-aside part instead of their values at the end of the month.",
+   "recommendation": "Compute set-aside parts as of the date: walk the GOAL and SAVE entries up to `date` (savedParts already walks history in date order; give it an `upTo` date) and subtract those. Simplest alternative: cache each month's limit when the month closes (wrap-up) and show the stored value for past months.",
+   "expected_benefit": "Past months keep the numbers they had. The owner can trust the month history and the wrap-up.",
+   "effort": "M",
+   "regression_risk": "Keep mode current month uses keepRoomSigned, so it is not affected. Re-run KeepModeTest.pastMonthUsesItsEndBalance.",
+   "verification": "Run the scratch test (fails today; must pass after the fix), plus KeepModeTest.",
+   "related": [
+    "LOG-16",
+    "LOGIC-011"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-002",
+   "agent": "A03",
+   "title": "Migration un-locks a cash account the user had locked, so spendable money jumps after the update",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Saving.kt",
+     "symbol": "migrate",
+     "lines": "38-41"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+     "symbol": "account sheet (pre-PR 59: 'Counts for spending' toggle)",
+     "lines": "git show 5510a11~1, lines 513-514"
+    }
+   ],
+   "evidence": "Scratch test A03ScratchTest.migrationKeepsALockedCashAccountOutOfSpendable: cash account 'Both pockets' (PART) with locked = true (set by the old 'Counts for spending' switch, which existed for every non-card account). After WalletJson write -> read: Ledger.spendable goes from 3.000 to 3.200 EUR (expected:<300000> but was:<320000>). Saving.migrate sets cash locked = (savings == WHOLE). For bank accounts the same migration says 'the lock decided what you could spend, so it wins' (Saving.kt:24-25, 34-35). The toggle no longer exists in the app (grep 'Counts for spending' finds only Tr.kt), so the user can't lock it again except by making it savings-only.",
+   "problem": "A user who kept an emergency cash envelope out of spending sees more 'Left' and a bigger keep-at-least room after updating, with no message. Same switch flipped the other way: a savings-only cash that counted for spending becomes locked.",
+   "root_cause": "Different rules for bank (lock wins) and cash (pockets win) inside one migration.",
+   "recommendation": "Apply the bank rule to cash too: locked PART cash -> WHOLE (savings-only, counts move into the saved pocket via Cash.setUse logic) or keep the lock as is. Simplest: skip cash in migrate when locked != (savings == WHOLE) and show a one-time note.",
+   "expected_benefit": "No silent change of what you can spend on update.",
+   "effort": "S",
+   "regression_risk": "Cash pockets; re-run CashTest, SetAsideTest.",
+   "verification": "Scratch test must pass; add a case to SetAsideTest.oldGoalMoneyComesBackIntoItsAccountAsSetAside for cash.",
+   "related": [
+    "LOGIC-021"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-003",
+   "agent": "A03",
+   "title": "Budget warning never fires when you are well below your keep-at-least amount",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/BudgetAlerts.kt",
+     "symbol": "due/check",
+     "lines": "51-53"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "limitFor",
+     "lines": "472"
+    }
+   ],
+   "evidence": "Scratch test A03ScratchTest.budgetWarningFiresWhenFarBelowKeepAmount: KEEP mode, keep 4.000 EUR, spendable 3.200 EUR, 50 EUR spent. monthStats: limit 0 (max(0, spent + keepRoomSigned)), over = true. BudgetAlerts.due returns no alerts (Result(alerts=[], marks=[])) because check() returns early on `limit <= 0`.",
+   "problem": "The warning exists to tell you that you went over; in keep mode it stays silent exactly in the worst case (already below the floor, or a big payment pushes you far below it). A small overrun warns, a large one does not.",
+   "root_cause": "The keep-mode limit is clamped to 0 and check() treats limit 0 as 'no limit set'.",
+   "recommendation": "In keep mode compare keepRoomSigned instead: warn 100 % when keepRoomSigned <= 0 (and 80 % when spent >= 0.8*(spent+room)). Or pass a flag 'has limit' separate from the value.",
+   "expected_benefit": "Warnings work in keep mode when they matter most.",
+   "effort": "S",
+   "regression_risk": "Spend-mode warnings unchanged; re-run BudgetAlertsTest.",
+   "verification": "Scratch test must pass; add keep-mode cases to BudgetAlertsTest.",
+   "related": [],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-004",
+   "agent": "A03",
+   "title": "Switching the main currency still breaks goals: no account can fill them, and some amounts are not converted",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "switchMainCurrency",
+     "lines": "436-497 (goals: 480, recurring: 471-477)"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "sources",
+     "lines": "123-128"
+    }
+   ],
+   "evidence": "Scratch tests: A03ScratchTest.afterMainCurrencySwitchGoalsCanStillBeFilled -> Goals.sources() is empty after EUR->USD ('no account can give to a buy goal after the switch: []'), so Set aside and payday filling stop for every buy and Every-month goal. A03ScratchTest.switchMainCurrencyConvertsEveryMonthGoalAndPayday -> an Every month goal with a keep account keeps targetCents 100 instead of 200 (line 480 converts only goals with accountId == null), and payCents is never converted. Recurring shares (Share.amountCents) are not converted either (471-477).",
+   "problem": "After the switch every former main-currency account is 'kept in EUR', and sources() only accepts main-currency accounts. Goals become read-only; payday filling silently does nothing; targets show in the wrong currency for one goal kind.",
+   "root_cause": "switchMainCurrency converts a hand-picked list of fields; holds-money goals assume main-currency accounts.",
+   "recommendation": "Convert every main-currency amount on goals (target, kept, pot, pay) for every goal kind and shares on recurring; let holds-money goals use any account (GOAL entries already get fx via withFx) or convert the goal's GOAL entries' accounts. Add a reflective test like A03JsonRoundTripTest that lists Cents fields and fails when a new one is not converted.",
+   "expected_benefit": "Goals keep working after a currency change (travel/move abroad).",
+   "effort": "M",
+   "regression_risk": "Goal money per account in another currency; ForeignTest and GoalsTest.goalOnAYenAccountCountsInYen.",
+   "verification": "Both scratch tests must pass.",
+   "related": [
+    "LOG-3",
+    "LOG-4"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-005",
+   "agent": "A03",
+   "title": "The same euros count in two goals: a savings-account goal includes money already set aside for another goal",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "accountSavings",
+     "lines": "58-68"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "shown/progress/room/reached",
+     "lines": "88-110"
+    }
+   ],
+   "evidence": "Scratch test A03Scratch2Test.goalsNeverShowMoreThanIsSetAside: Tagesgeld (Savings, 8.200 EUR) with goal 'Emergency fund 10.000' (savings account goal) and buy goal 'Car' with 3.000 EUR set aside from Tagesgeld. Goals show 11.200 EUR in total, only 8.200 EUR exists (goals show 1120000 but only 820000 is set aside). accountSavings = whole balance for WHOLE, savedPart + goalIn for PART, so other goals' slices count again.",
+   "problem": "Goal progress is overstated; a savings-account goal can reach 'Finish' / autoFinish with money that is earmarked for another goal; spending the Car money then silently drops the Emergency fund. Contradicts the new model ('goals are named slices of set-aside money').",
+   "root_cause": "Savings-account goals measure 'everything set aside in the account', other goals are slices of the same money.",
+   "recommendation": "Measure a savings-account goal as the account's set-aside money minus nativeGoalIn (slices of other goals), i.e. maxTakeOut's formula; or forbid buy/monthly slices in an account that has a savings-account goal.",
+   "expected_benefit": "Goal totals never exceed real money; no false 'reached'.",
+   "effort": "S",
+   "regression_risk": "Goal progress numbers change for users with both goal kinds on one account; GoalsTest savings-account cases.",
+   "verification": "Scratch test must pass; sum of Goals.shown over goals of an account <= savingsOf(account).",
+   "related": [],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-006",
+   "agent": "A03",
+   "title": "Payday filling depends on unrelated goals: the app throws away Goals.automatic's result whenever it has no message",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "protectGoals",
+     "lines": "517-519"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "automatic",
+     "lines": "359-395"
+    }
+   ],
+   "evidence": "protectGoals: `if (msgs.isEmpty()) return d to null` returns the data BEFORE automatic(), dropping its paySince advance when no goal was filled. Scratch test A03Scratch2Test.paydayRetryDoesNotDependOnOtherGoals replays exactly that logic: goal Phone (payday 200 EUR from Giro, Giro has 0 free) gets 200 EUR later the same day when free money arrives (retry) if it is the only payday goal, but 0 EUR if another payday goal was filled in the same run (expected:<20000> but was:<0>). Core alone (A03ScratchTest.paydayFromCashIncomeIsNotSilentlyLost): income into cash/foreign account fills nothing, gives no message and moves paySince past it (LOG-13 still open in core).",
+   "problem": "Whether a payday amount is set aside, and when (dated back to the old income), depends on whether some other goal happened to produce a message. Users get either a late surprise set-aside or nothing, without explanation.",
+   "root_cause": "Two layers disagree on who owns paySince; the app uses 'no message' as 'no change'.",
+   "recommendation": "Always keep `out` from automatic() (show a message only when msgs is non-empty). Decide one rule for a payday that can't be filled: skip with a message ('Couldn't set aside for Phone: no free money in Giro') or retry; implement it in core and test it.",
+   "expected_benefit": "Predictable payday filling; LOG-13 closed with a message.",
+   "effort": "S",
+   "regression_risk": "Undo snapshot; message texts (Tr.kt German).",
+   "verification": "Scratch tests must pass after deciding the rule.",
+   "related": [
+    "LOG-13"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-007",
+   "agent": "A03",
+   "title": "Correcting or deleting an income leaves its payday goal money set aside: free money goes negative",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "updateTx/deleteTx",
+     "lines": "31,60-75"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "save (edit)",
+     "lines": "1027-1051"
+    }
+   ],
+   "evidence": "Scratch test A03ScratchTest.editingPaydayIncomeDownKeepsFreeNonNegative: Giro 0 free, payday 500 EUR, income 2.000 EUR booked -> 500 EUR set aside. Income corrected to 200 EUR -> free = -300 EUR (free is -30000). Payday GOAL entries are not linked to their income (sourceId = goal id), so edits/deletes of the income don't follow, unlike the income's savings part (followReceivedPart).",
+   "problem": "A typo in a salary amount, once fixed, leaves a set-aside that never existed; the account sheet then says money 'came out of what you set aside'.",
+   "root_cause": "Payday GOAL entries carry no link to the income that caused them.",
+   "recommendation": "Tag payday GOAL entries (e.g. a second field or title 'pay:<txId>') and cap them in followReceivedPart / deleteTx like the savings part. Simplest: on income edit/delete, cap that goal's slice in that account to what is free.",
+   "expected_benefit": "Fixing an entry doesn't leave hidden negative money.",
+   "effort": "S",
+   "regression_risk": "Backup slices (Backup.withoutHistory groups by goal+account).",
+   "verification": "Scratch test must pass.",
+   "related": [
+    "LOGIC-006"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-008",
+   "agent": "A03",
+   "title": "Every month goal kept into a cash account creates cash that isn't there; the next cash count books it as spending",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+     "symbol": "GoalDialog monthAccts",
+     "lines": "208"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "keep",
+     "lines": "273-288"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Cash.kt",
+     "symbol": "setCounts/saveCount",
+     "lines": "32-70"
+    }
+   ],
+   "evidence": "Scratch test A03ScratchTest.keepIntoCashSurvivesACashCount: Every month goal 'keep in' Cash; 100 EUR set aside from Giro and kept -> MOVE Giro->Cash + SAVE in Cash (cash balance 300, counted bills 200). Count my cash with the unchanged bills and 'log the difference' -> 100 EUR 'Cash spent' in December's spending (expected:<0> but was:<10000>). Goals.sources() refuses cash for the same reason ('its counted bills would no longer match', Goals.kt:124), but monthAccts offers cash as a keep destination.",
+   "problem": "Phantom spending appears in the budget, and the kept money silently disappears from set-aside.",
+   "root_cause": "keep() destinations are not filtered like sources().",
+   "recommendation": "Leave CASH out of monthAccts (and reject it in keep), like sources(). Alternative: book the move only when the user confirms they took the cash out.",
+   "expected_benefit": "No fake 'Cash spent' entries.",
+   "effort": "S",
+   "regression_risk": "None significant.",
+   "verification": "Scratch test must pass.",
+   "related": [],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-009",
+   "agent": "A03",
+   "title": "Keep counts the whole goal slice as kept even when part of it was already spent",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "keep",
+     "lines": "273-288"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "savedParts SAVE clamp",
+     "lines": "146-147"
+    }
+   ],
+   "evidence": "Scratch test A03Scratch2Test.keepNeverCountsMoreThanReallyStaysSetAside: 500 EUR in an Every month goal, then 2.800 EUR spent from Giro (balance 200). Keep: the SAVE of 500 is clamped by savedParts to 200, but keptCents = 500 and the goal shows 'set aside this month' in full (kept 50000, set aside 20000).",
+   "problem": "The goal says the month's saving is done while only 40 % of it is actually set aside.",
+   "root_cause": "keep() adds `total` (goal entries) to keptCents, not what the SAVE could really set aside.",
+   "recommendation": "Use min(total, what is still there: balance - other set-asides) for the SAVE amount and keptCents; or show a note when the slice was partly spent.",
+   "expected_benefit": "Honest monthly-goal progress.",
+   "effort": "S",
+   "regression_risk": "Small; GoalsTest monthly cases.",
+   "verification": "Scratch test must pass.",
+   "related": [],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-010",
+   "agent": "A03",
+   "title": "A salary confirmed late with 'Ask me first' fills last month's Every month goal, which is closed at once",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/AskFirst.kt",
+     "symbol": "confirm",
+     "lines": "33-40"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "automatic (payday putIn dated t.date)",
+     "lines": "367-379"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "monthEnd",
+     "lines": "294-308"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Json.kt",
+     "symbol": "ask default for old income",
+     "lines": "176"
+    }
+   ],
+   "evidence": "Scratch test A03Scratch2Test.lateConfirmedPaydayCountsForTheMonthItWasSetAside: salary due 30 Nov with Ask me first, confirmed 2 Dec. Payday GOAL entry is dated 30 Nov (the income's date), the next update's monthEnd keeps it for 2026-11; December's goal progress = 0 (December progress 0 (kept 30000 for 2026-11)). Old recurring income gets ask = true on load (Json.kt:176), and end-of-month salaries are common in Germany.",
+   "problem": "The user sets money aside in December and sees December's goal at 0; a 'Month over · … stays set aside' toast appears on an unrelated action. It's arguable that the money belongs to November (the income is dated 30 Nov); the owner should decide.",
+   "root_cause": "Payday entries are dated with the income date, and monthEnd keys on that date.",
+   "recommendation": "Date payday GOAL entries max(income date, first day of the current month) or the confirmation day; or make monthEnd ignore entries created today. Owner decision on which month it should count for.",
+   "expected_benefit": "Monthly goal shows what was set aside this month.",
+   "effort": "S",
+   "regression_risk": "Goal history dates; GoalsTest payday cases.",
+   "verification": "Scratch test passes once a rule is chosen.",
+   "related": [
+    "LOGIC-006"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-011",
+   "agent": "A03",
+   "title": "Budget 'Saved' still ignores money set aside for goals, although goals are now set-aside money",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "savedIn",
+     "lines": "476-489"
+    }
+   ],
+   "evidence": "Scratch test A03ScratchTest.budgetSavedCountsMoneySetAsideForGoals: 400 EUR set aside for a buy goal from Giro in December -> monthStats(Dec).savedCents = 0 (expected:<40000> but was:<0>). savedIn counts SAVE in PART accounts and moves into savings accounts only, no GOAL.",
+   "problem": "With PR 59 the account sheet shows goal money as 'Set aside', but Budget's 'Saved' for the month doesn't count it; Every month goals only count when kept (as SAVE, in the month kept). Two screens disagree about how much was saved.",
+   "root_cause": "savedIn predates the one saving model.",
+   "recommendation": "Count GOAL entries (put in minus released, not the INTERNAL hand-backs of keep/spend) in savedIn; keep() then must not count twice (its SAVE replaces a GOAL).",
+   "expected_benefit": "One meaning of 'saved' across screens.",
+   "effort": "S",
+   "regression_risk": "Month stats; wrap-up text.",
+   "verification": "Scratch test must pass.",
+   "related": [
+    "LOG-10"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-012",
+   "agent": "A03",
+   "title": "Deleting a goal purchase still leaves the goal Done and empty",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "deleteTx",
+     "lines": "60-75"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "spend",
+     "lines": "315-328"
+    }
+   ],
+   "evidence": "Scratch test A03ScratchTest.deletingGoalPurchaseReopensGoal: buy goal filled with 500 EUR, Spent, then the 'from goal' OUT deleted from Recent -> goal done=true, held=0. deleteTx has no case for sourceId 'goal:<id>'.",
+   "problem": "Deleting a mistaken purchase frees the money as plain free money and the goal stays under Done goals with 0; the user has to set aside again by hand.",
+   "root_cause": "deleteTx doesn't know goal purchases.",
+   "recommendation": "In deleteTx, for an OUT with sourceId goal:<id>: re-add a GOAL entry of the same amount in that account and set done = false.",
+   "expected_benefit": "Mistakes can be undone without losing the goal.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "Scratch test must pass.",
+   "related": [
+    "LOG-14"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-013",
+   "agent": "A03",
+   "title": "Deleting a booked shared payment still leaves the friends' 'owes you' entries",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "deleteTx",
+     "lines": "60-75"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "addShareOwed",
+     "lines": "274-279"
+    }
+   ],
+   "evidence": "Scratch test A03Scratch2Test.deletingSharedBillRemovesShares: Netflix 18 EUR shared with Lena 6 EUR, booked by processRecurring, BILL deleted -> 1 open owed entry remains (expected:<0> but was:<1>).",
+   "problem": "Money owed to you that no longer exists stays in 'owed to you' totals, Coming up and reminders.",
+   "root_cause": "Share owed entries have no link to their BILL.",
+   "recommendation": "Give share Owed entries a link to the BILL (e.g. note or a source field) and remove/close them in deleteTx.",
+   "expected_benefit": "Correct owed totals.",
+   "effort": "S",
+   "regression_risk": "Owed list; Backup keeps open owed.",
+   "verification": "Scratch test must pass.",
+   "related": [
+    "LOG-5"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-014",
+   "agent": "A03",
+   "title": "Deleting a paid planned payment still turns its payment into a 'recurring payment' in Budget",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "recurringOut",
+     "lines": "400-406"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "deletePlanned",
+     "lines": "160-161"
+    }
+   ],
+   "evidence": "Scratch test A03Scratch2Test.deletedPaidPlannedIsNotRecurring: planned 'Dentist' 120 EUR paid then deleted -> monthStats.recurringCents = 12000 (expected:<0>).",
+   "problem": "Budget's recurring list and (with 'count recurring in limit') the limit include a one-off payment.",
+   "root_cause": "recurringOut classifies BILLs by 'sourceId not a planned id'.",
+   "recommendation": "Classify by 'sourceId is a recurring id' (data.recurring ids, plus 'r' prefix for deleted recurring) instead of 'not planned'.",
+   "expected_benefit": "Correct recurring totals.",
+   "effort": "S",
+   "regression_risk": "Deleted recurring payments' old BILLs must still count; test both.",
+   "verification": "Scratch test must pass.",
+   "related": [
+    "LOG-7"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-015",
+   "agent": "A03",
+   "title": "Deleting 'Family & friends' still turns money received from family into refunds that lower spending",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "deleteCategory",
+     "lines": "624-637"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/MoneyIn.kt",
+     "symbol": "isBack",
+     "lines": "56-57"
+    }
+   ],
+   "evidence": "Scratch test A03Scratch2Test.deletingFamilyKeepsReceivedMoneyAsMoneyIn: 200 EUR spent, 100 EUR received from Oma (family), category deleted -> spent shows 100 EUR (expected:<20000> but was:<10000>).",
+   "problem": "Gifts from family silently reduce the month's spending after a category clean-up.",
+   "root_cause": "deleteCategory maps every entry of a spending category to 'other', including received ones.",
+   "recommendation": "Map IN entries of a deleted IN_SPENDING category to MoneyIn.SALARY or an 'other money in' category.",
+   "expected_benefit": "Spending totals stay right.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "Scratch test must pass.",
+   "related": [
+    "LOG-11"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-016",
+   "agent": "A03",
+   "title": "A paused recurring payment is still missing from Budget in the month the pause ends",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "comingIn",
+     "lines": "383-397"
+    }
+   ],
+   "evidence": "Scratch test A03Scratch2Test.pausedRecurringShowsInMonthPauseEnds: Gym due 20 Dec paused 1 month -> nextDate 20 Jan; recurringOut(Jan 2027) is empty (expected:<1> but was:<0>) because pausedNext != null hides it until processRecurring books it.",
+   "problem": "January's recurring list, 'count recurring in limit' and keep mode don't plan for a payment that will be booked.",
+   "root_cause": "pausedNext is used as 'paused now' instead of 'resumes at nextDate'.",
+   "recommendation": "In comingIn ignore pausedNext (nextDate is already past the pause); stillDueThisMonth does the same.",
+   "expected_benefit": "Budget plans correctly after a pause.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "Scratch test must pass.",
+   "related": [
+    "LOG-6"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-017",
+   "agent": "A03",
+   "title": "The month's spent total and the category bars still disagree after a refund in a category without spending",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "computeMonthStats",
+     "lines": "436-446"
+    }
+   ],
+   "evidence": "Scratch test A03Scratch3Test.spentTotalMatchesCategoryBars: 300 EUR groceries + 80 EUR refund for eating out (no eating-out spending this month): spentCents = 220 EUR, sum of category bars = 300 EUR.",
+   "problem": "Two numbers on one screen don't add up.",
+   "root_cause": "Per-category values are clamped at 0, the total subtracts all refunds.",
+   "recommendation": "Pick one rule: clamp the total the same way (sum of clamped categories), or show the leftover refund as its own row.",
+   "expected_benefit": "Consistent Budget screen.",
+   "effort": "S",
+   "regression_risk": "Month totals change slightly.",
+   "verification": "Scratch test must pass.",
+   "related": [
+    "LOG-12"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-018",
+   "agent": "A03",
+   "title": "'Count recurring payments in the limit' still counts savings plans from locked accounts and friends' shares",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "recurringOut / computeMonthStats",
+     "lines": "400-406, 456-458"
+    }
+   ],
+   "evidence": "Scratch test A03Scratch3Test.countRecurringInLimitUsesYourPartOnly: 200 EUR ETF plan from Tagesgeld (savings) + Netflix 18 EUR with 12 EUR shared -> countedCents 218 EUR, expected 6 EUR. stillDueThisMonth (keep mode) already skips locked accounts, spend mode doesn't.",
+   "problem": "Spend-mode users with the switch on see a much smaller 'Left' than real.",
+   "root_cause": "recurringOut has no account or share filter.",
+   "recommendation": "Filter by counts(accountId) like stillDueThisMonth and use yourPart(r).",
+   "expected_benefit": "Correct Left.",
+   "effort": "S",
+   "regression_risk": "Budget recurring list display (should still list all, only the counted sum changes).",
+   "verification": "Scratch test must pass.",
+   "related": [
+    "LOG-8"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-019",
+   "agent": "A03",
+   "title": "Expected money with a date is still missing from Budget's money still coming",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "moneyInItems",
+     "lines": "409-417"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "save (later-dated IN -> addOwed)",
+     "lines": "1052-1058"
+    }
+   ],
+   "evidence": "Scratch test A03Scratch3Test.datedExpectedMoneyShowsAsComing: Ops.addOwed 'Tax refund' expected in 10 days -> moneyInItems(Dec) has no coming item (expected:<1> but was:<0>). + stores a later-dated money-in as Owed, which moneyInItems never reads.",
+   "problem": "Money in you typed with a later date shows in Coming up but not in Budget.",
+   "root_cause": "Two representations of 'money expected' (scheduled IN vs Owed).",
+   "recommendation": "Add open non-lent Owed with expected in month m to moneyInItems coming.",
+   "expected_benefit": "Budget and Coming up agree.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "Scratch test must pass.",
+   "related": [
+    "LOG-15"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-020",
+   "agent": "A03",
+   "title": "Spending a buy goal still counts the whole saved amount against this month's spending limit",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "spend",
+     "lines": "315-328"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "computeMonthStats",
+     "lines": "431, 445"
+    }
+   ],
+   "evidence": "Code unchanged since round 2: Goals.spend books a normal OUT (sourceId goal:<id>), computeMonthStats sums every OUT. Not re-run as a separate test; Goals.spend path exercised in A03ScratchTest.deletingGoalPurchaseReopensGoal.",
+   "problem": "In 'Spend up to' mode a 1.500 EUR laptop saved over months puts the month far over the limit and fires budget warnings, which punishes saving with goals.",
+   "root_cause": "Goal purchases are treated like everyday spending.",
+   "recommendation": "Leave isGoalSpend entries out of spentCents/countedCents (still list them, marked 'from goal'), or owner decision to count them.",
+   "expected_benefit": "Budget reflects everyday spending.",
+   "effort": "S",
+   "regression_risk": "Month totals; BudgetAlerts.",
+   "verification": "Unit test: spend a goal in SPEND mode, leftCents unchanged.",
+   "related": [
+    "LOG-9"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-021",
+   "agent": "A03",
+   "title": "Migration can count goal money twice for users who corrected their balance in the old model",
+   "type": "RISK",
+   "severity": "MEDIUM",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Saving.kt",
+     "symbol": "migrate (comment lines 27-28)",
+     "lines": "27-28"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "balanceGap (pre-PR 59)",
+     "lines": "git show 5510a11~1, lines 182-188"
+    }
+   ],
+   "evidence": "Old model: Put in lowered the account balance (old Ledger.effect GOAL -> -amount), so the app showed bank balance minus goal money. Old balanceGap compared the bank figure with that lower balance, so 'Correct balance' to the real bank figure booked ADJ +goal money. New model: GOAL has no effect, so after the update such an account shows bank + goal money. Example: bank 3.000, 500 in a goal, user corrected -> old 3.000 shown; after update 3.500 shown. Arithmetic from code; no real user data available to see how often it happened.",
+   "problem": "Some users' totals and free money are too high after the update with no hint why.",
+   "root_cause": "The migration cannot tell 'money moved out of the bank' from 'money still in the bank'.",
+   "recommendation": "After the update, for accounts that hold goal money and have an ADJ entry dated after a GOAL entry, show a one-time 'Check this balance' prompt (Correct balance pre-filled). Simplest: a one-time note on Home after migration asking to check balances of accounts with goals.",
+   "expected_benefit": "Users notice and fix doubled money.",
+   "effort": "S",
+   "regression_risk": "None (UI note only).",
+   "verification": "Build old data with GOAL then ADJ, read it, check the account is flagged.",
+   "related": [
+    "LOGIC-002"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "LOGIC-022",
+   "agent": "A03",
+   "title": "Test gaps: the riskiest money logic has no tests (UI-layer maths, Goals.update/delete, migration of cash/depot, keep-mode warnings, currency switch × goals)",
+   "type": "DESIGN_ISSUE",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "save",
+     "lines": "974-1092"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+     "symbol": "GoalDialog/GoalMoneyDialog",
+     "lines": "193-470"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "protectGoals",
+     "lines": "517-535"
+    },
+    {
+     "path": "core/src/test/kotlin/app/simplewallet/core/",
+     "symbol": "(all)",
+     "lines": ""
+    }
+   ],
+   "evidence": "219 core tests pass at baseline; app/ has 0 tests. Core functions with no test reference (grep): Goals.update, Goals.canProtect, Goals.migrateMonthly, Ledger.spendableOn, Ledger.keepRoom, Ledger.pace, Ledger.afterAll, Ops.followReceivedPart, Ops.saveTargetFor, Ops.deleteAccount/Owed/Planned/Recurring, Ops.updateRecurring, MoneyIn.simplify. Saving.migrate is tested for bank only (not cash/depot). 21 of 24 A03 scratch tests fail, i.e. 21 reproduced defects that no existing test catches. A reflective write->read test (A03JsonRoundTripTest) passes: every field of Settings, Account, Tx, Recurring, Planned, Owed, Goal, Category, LoyaltyCard survives (by design except savingsGoalCents, lastKind, lookStyle).",
+   "problem": "Money maths in the UI (EntrySheet.save: correct balance, aside caps, currency conversion, edit follow-ups; protectGoals) can't be tested here and isn't tested anywhere; regressions like LOGIC-001 and LOGIC-006 slip through.",
+   "root_cause": "Logic lives in composables/ViewModel; tests are written per feature, not per invariant.",
+   "recommendation": "1) Move EntrySheet.save decisions into a pure core function (Ops.saveEntry(form-like data)) and protectGoals into core; 2) add the A03 scratch tests (fixed) to core; 3) add invariant tests run over random operation sequences: total == sum(balances); for each account sum of goal slices + plain part <= max(0,balance) unless spent; free(PART) == balance - savingsOf; JSON round trip equality; migrate idempotent; 4) keep A03JsonRoundTripTest permanently.",
+   "expected_benefit": "Catch money regressions before release.",
+   "effort": "M",
+   "regression_risk": "None (tests only).",
+   "verification": "CI runs :core:test; new tests fail on today's code for the open defects.",
+   "related": [
+    "LOGIC-001",
+    "LOGIC-006"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  }
+ ],
+ "clusters": []
+}

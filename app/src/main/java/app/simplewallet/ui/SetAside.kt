@@ -34,8 +34,8 @@ import kotlin.math.min
 
 /**
  * Account sheet, "Free vs. set aside" (mockup 03 A): the one switch Everyday | Savings, what is free to spend and
- * what is set aside, the goals inside this account (named parts of what is set aside), "+ Name a part (new goal)"
- * and Set aside / Release. Shown for bank accounts; a depot shows only its goals.
+ * what is set aside, the goals inside this account (named parts of what is set aside; a tap opens the goal sheet),
+ * "+ New goal in this account" and Set aside / Release. Shown for bank accounts; a depot shows only its goals.
  */
 @Composable
 fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
@@ -46,7 +46,7 @@ fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
     fun own(x: Long): String = code?.let { fmt.inCur(x, it) } ?: fmt.big(x)
     val savings = Saving.isSavings(a)
     var newGoal by remember(a.id) { mutableStateOf(false) }
-    var putInto by remember(a.id) { mutableStateOf<String?>(null) }
+    var openGoal by remember(a.id) { mutableStateOf<String?>(null) }
 
     if (a.kind == AccountKind.BANK) {
         Segmented(listOf(false to trAs("acct.everyday", "Everyday"), true to trAs("acct.savings", "Savings")), savings, { s ->
@@ -88,7 +88,7 @@ fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
             val here = if (Goals.isAccount(g)) Goals.shown(l, g) else Goals.heldBy(d, g)[a.id] ?: 0L
             val frac = if (g.targetCents > 0) (Goals.progress(l, g).toFloat() / g.targetCents).coerceIn(0f, 1f) else 0f
             val col = p.cat(g.color)
-            Row(Modifier.fillMaxWidth().tap { putInto = g.id }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().tap { openGoal = g.id }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                     val track = p.surface2
                     Canvas(Modifier.size(40.dp)) {
@@ -109,17 +109,25 @@ fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
         if (canGoal) {
             if (parts || goals.isNotEmpty()) Divider()
             Box(Modifier.fillMaxWidth().tap { newGoal = true }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                EvenText(tr("+ Name a part (new goal)"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                EvenText(tr("+ New goal in this account"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         if (parts && !savings) {
             Gap(4.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton(tr("Set aside"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { ui.entry = Entry.Aside(a.id, false) }
-                SoftButton(tr("Release"), Modifier.weight(1f)) { ui.entry = Entry.Aside(a.id, true) }
+                SoftButton(tr("Release"), Modifier.weight(1f)) {
+                    // Release here frees the set-aside money not in a goal. When all of it is in goals, say where it
+                    // is: one goal opens its sheet (Release is there), several ask you to pick one.
+                    val plain = app.simplewallet.core.Ops.asideRoom(vm.data, a.id).second
+                    val withMoney = goals.filter { g -> Goals.holdsMoney(g) && (Goals.heldBy(d, g)[a.id] ?: 0L) > 0L }
+                    if (plain > 0L || withMoney.isEmpty()) { ui.entry = Entry.Aside(a.id, true) }
+                    else if (withMoney.size == 1) { openGoal = withMoney[0].id }
+                    else { vm.showToast(tr("All set-aside money here is in goals: tap a goal to release it.")) }
+                }
             }
         }
     }
-    if (newGoal) NewGoalDialog(vm, onCreated = { id -> putInto = id }) { newGoal = false }
-    putInto?.let { id -> d.goals.firstOrNull { it.id == id }?.let { g -> GoalSetAsideDialog(vm, fmt, g, a.id) { putInto = null } } }
+    if (newGoal) NewGoalDialog(vm, a.id, onCreated = { id -> openGoal = id }) { newGoal = false }
+    openGoal?.let { id -> GoalSheet(vm, fmt, id, from = a.id) { openGoal = null } }
 }
