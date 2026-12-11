@@ -11,7 +11,9 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,6 +39,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -346,14 +350,33 @@ fun RoundIcon(symbol: String, label: String, color: Color = P.text, onClick: () 
     }
 }
 
+/** Width of a sheet shown as a floating panel on the right on wide screens ([isWideLayout], 840 dp and wider). */
+internal val SIDE_PANEL_WIDTH = 430.dp
+
+/**
+ * On wide screens sheets don't cover the side rail from the bottom: they float as a panel on the right,
+ * [tall] = full height, else as high as their content at the bottom right. On phones: full width, as before.
+ */
+internal fun Modifier.sidePanel(tall: Boolean): Modifier =
+    this.width(SIDE_PANEL_WIDTH).then(if (tall) Modifier.fillMaxHeight() else Modifier).shadow(16.dp, RoundedCornerShape(28.dp))
+
+/** Rounded on top for a bottom sheet, all round for a side panel. */
+internal fun sheetShape(side: Boolean, corner: Dp = 28.dp): RoundedCornerShape =
+    if (side) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = corner, topEnd = corner)
+
+/** The box a sheet sits in: bottom centre on phones; on wide screens on the right, clear of the screen edges. */
+internal fun Modifier.sheetArea(side: Boolean): Modifier = if (side) this.padding(12.dp) else this
+
 /**
  * A sheet that slides up from the bottom over a dimmed screen.
  * [full] makes it reach almost to the top (used for the entry keypad).
  * [dim] darkens the screen behind it; off when it opens on top of another sheet.
+ * On wide screens it slides in from the right as a floating side panel instead.
  */
 @Composable
 fun Sheet(visible: Boolean, onClose: () -> Unit, full: Boolean = false, dim: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val p = P
+    val side = isWideLayout()
     if (visible) BackHandler(onBack = onClose)
     AnimatedVisibility(visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
         // [dim] is off when another sheet is already open below, so the screen isn't darkened twice.
@@ -361,23 +384,30 @@ fun Sheet(visible: Boolean, onClose: () -> Unit, full: Boolean = false, dim: Boo
     }
     AnimatedVisibility(
         visible,
-        enter = slideInVertically(tween(260)) { it },
-        exit = slideOutVertically(tween(200)) { it }
+        enter = if (side) slideInHorizontally(tween(260)) { it } else slideInVertically(tween(260)) { it },
+        exit = if (side) slideOutHorizontally(tween(200)) { it } else slideOutVertically(tween(200)) { it }
     ) {
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.BottomCenter) {
-            val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        Box(
+            Modifier.fillMaxSize().windowInsetsPadding(if (side) WindowInsets.systemBars else WindowInsets.statusBars).sheetArea(side),
+            contentAlignment = if (side) Alignment.CenterEnd else Alignment.BottomCenter
+        ) {
+            val shape = sheetShape(side)
             Column(
-                Modifier.fillMaxWidth()
-                    .then(if (full) Modifier.padding(top = 12.dp).fillMaxSize() else Modifier.padding(top = 24.dp))
+                Modifier
+                    .then(
+                        if (side) Modifier.sidePanel(tall = true)
+                        else Modifier.fillMaxWidth().then(if (full) Modifier.padding(top = 12.dp).fillMaxSize() else Modifier.padding(top = 24.dp))
+                    )
                     .clip(shape).background(p.bg)
                     .clickable(interactionSource = MutableInteractionSource(), indication = null) { }
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .imePadding()
                     .then(if (full) Modifier else Modifier.verticalScroll(rememberScrollState()))
-                    .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = if (side) 16.dp else 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
+                // The grab line belongs to a sheet from the bottom, not to the side panel.
+                if (!side) Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
                 content()
             }
         }
@@ -534,10 +564,11 @@ private fun loneLastWord(r: androidx.compose.ui.text.TextLayoutResult): Boolean 
 @Composable
 fun BottomChoices(title: String, choices: List<Pair<String, Boolean>>, onPick: (Int) -> Unit, onClose: () -> Unit) {
     val p = P
+    val side = isWideLayout()
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().clickable(interactionSource = MutableInteractionSource(), indication = null, onClick = onClose), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().clickable(interactionSource = MutableInteractionSource(), indication = null, onClick = onClose).sheetArea(side), contentAlignment = if (side) Alignment.BottomEnd else Alignment.BottomCenter) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(p.bg)
+                Modifier.then(if (side) Modifier.sidePanel(tall = false) else Modifier.fillMaxWidth()).clip(sheetShape(side)).background(p.bg)
                     .clickable(interactionSource = MutableInteractionSource(), indication = null) { }
                     .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
