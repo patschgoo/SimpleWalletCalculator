@@ -59,9 +59,9 @@ It replaces the notes app, the spreadsheet and the mental arithmetic. You log wh
 
 Tap a topic to open it. The tiles above jump to their topic.
 
-<a name="logging"></a>
 <details>
 <summary><b>✏️&nbsp; Logging</b></summary>
+<a name="logging"></a>
 <br>
 
 Tap **+**, type the amount and what it was for. The category is guessed from the name (Lidl is groceries, Shell is fuel) and the app learns from your corrections.
@@ -77,9 +77,9 @@ Tap **+**, type the amount and what it was for. The category is guessed from the
 
 </details>
 
-<a name="budget"></a>
 <details>
 <summary><b>🎯&nbsp; Budget</b></summary>
+<a name="budget"></a>
 <br>
 
 Home opens on what is left of your month, with a bar that drains as you spend and a marker for where you should be today. Any category can have its own limit.
@@ -94,9 +94,9 @@ Home opens on what is left of your month, with a bar that drains as you spend an
 
 </details>
 
-<a name="accounts"></a>
 <details>
 <summary><b>🏦&nbsp; Accounts and net worth</b></summary>
+<a name="accounts"></a>
 <br>
 
 Every account you have adds up to one net worth, and SimpleWallet keeps apart what is free to spend and what is set aside.
@@ -112,9 +112,9 @@ Every account you have adds up to one net worth, and SimpleWallet keeps apart wh
 
 </details>
 
-<a name="goals"></a>
 <details>
 <summary><b>🚩&nbsp; Goals</b></summary>
+<a name="goals"></a>
 <br>
 
 Save for something you want to buy, for a fixed amount every month, or grow a savings account to a target.
@@ -126,9 +126,9 @@ Save for something you want to buy, for a fixed amount every month, or grow a sa
 
 </details>
 
-<a name="recurring"></a>
 <details>
 <summary><b>🔁&nbsp; Recurring, planned and owed</b></summary>
+<a name="recurring"></a>
 <br>
 
 Subscriptions, rent and your salary are booked on their day by themselves. Everything still ahead sits in one Coming up list.
@@ -142,9 +142,9 @@ Subscriptions, rent and your salary are booked on their day by themselves. Every
 
 </details>
 
-<a name="travel"></a>
 <details>
 <summary><b>✈️&nbsp; Travel mode and currencies</b></summary>
+<a name="travel"></a>
 <br>
 
 Start a trip and get a budget in the local currency, with every amount shown in your own currency next to it. Your monthly budget comes back when the trip ends.
@@ -158,9 +158,9 @@ Start a trip and get a budget in the local currency, with every amount shown in 
 
 </details>
 
-<a name="look"></a>
 <details>
 <summary><b>🎨&nbsp; Look and language</b></summary>
+<a name="look"></a>
 <br>
 
 Light or dark, your accent colour, and a choice of display styles for the main lists and totals.
@@ -178,9 +178,9 @@ Light or dark, your accent colour, and a choice of display styles for the main l
 
 </details>
 
-<a name="reminders"></a>
 <details>
 <summary><b>🔔&nbsp; Reminders and app lock</b></summary>
+<a name="reminders"></a>
 <br>
 
 Know about a payment before it is due, and keep the app behind a PIN, fingerprint or face.
@@ -193,9 +193,9 @@ Know about a payment before it is due, and keep the app behind a PIN, fingerprin
 
 </details>
 
-<a name="backup"></a>
 <details>
 <summary><b>💾&nbsp; Backup and safety</b></summary>
+<a name="backup"></a>
 <br>
 
 Your wallet is one file. Back it up by hand or let the app do it every week.
@@ -210,9 +210,9 @@ Your wallet is one file. Back it up by hand or let the app do it every week.
 
 </details>
 
-<a name="extras"></a>
 <details>
 <summary><b>📱&nbsp; Widget, shortcuts and extras</b></summary>
+<a name="extras"></a>
 <br>
 
 Small things that make daily use quicker.
