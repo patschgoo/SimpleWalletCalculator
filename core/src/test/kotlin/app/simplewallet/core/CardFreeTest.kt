@@ -45,4 +45,11 @@ class CardFreeTest {
         val d = setUp(300_000)
         assertEquals(0L to 0L, Ops.asideRoom(d, d.accounts[0].id))
     }
+
+    @Test fun freeAfterBillsIsSpendableAfterCards() {
+        val d = setUp(50_000)
+        val l = Ledger(d, day)
+        assertEquals(l.spendable - l.stillDueThisMonth(), l.freeAfterBills())
+        assertEquals(154_000L - l.stillDueThisMonth(), l.freeAfterBills())
+    }
 }

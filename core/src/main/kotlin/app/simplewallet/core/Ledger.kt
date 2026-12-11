@@ -316,6 +316,12 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
      */
     fun keepRoom(): Cents = max(0, keepRoomSigned())
 
+    /**
+     * Home's grey line in "Spend up to" mode (decision 3 A): your spendable money (free, after cards) minus the
+     * payments still due this month. May be negative.
+     */
+    fun freeAfterBills(): Cents = spendable - stillDueThisMonth()
+
     /** Like [keepRoom], but negative when you are already below the amount you keep. */
     private fun keepRoomSigned(): Cents =
         if (data.settings.travelMode) travelSpendable - stillDueThisMonth()
