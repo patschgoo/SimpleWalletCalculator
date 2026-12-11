@@ -1607,6 +1607,8 @@ private val DE: Map<String, String> = hashMapOf(
     "All of it is set aside: in your total, not for spending (travel mode still uses it)." to "Alles ist zurückgelegt: zählt zu deinem Geld, aber nicht zum Ausgeben (der Reisemodus nutzt es trotzdem).",
     "Free money counts for spending. Set-aside money stays yours and in your total, just not to spend." to "Freies Geld zählt zum Ausgeben. Zurückgelegtes bleibt deins und zählt zu deinem Geld, nur nicht zum Ausgeben.",
     "Free to spend" to "Frei zum Ausgeben",
+    "Free after bills still due:" to "Frei nach noch fälligen Rechnungen:",
+    "after %1\$s for %2\$s" to "abzüglich %1\$s für %2\$s",
     "Set aside" to "Zurücklegen",
     "Release" to "Freigeben",
     "Released" to "Freigegeben",

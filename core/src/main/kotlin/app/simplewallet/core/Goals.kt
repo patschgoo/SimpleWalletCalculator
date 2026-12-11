@@ -76,6 +76,13 @@ object Goals {
      */
     fun canGive(l: Ledger, accountId: String): Cents {
         val a = l.account(accountId) ?: return 0
+        // Card debt paid from this account is as good as gone (RED-01).
+        val owed = l.nativeCardDebtOf(accountId)
+        return if (a.kind == AccountKind.CARD) 0 else max(0, canGiveBeforeCards(l, a) + owed)
+    }
+
+    private fun canGiveBeforeCards(l: Ledger, a: Account): Cents {
+        val accountId = a.id
         return when {
             a.kind == AccountKind.CARD -> 0
             a.kind == AccountKind.DEPOT || a.savings == SavingsMode.NONE -> max(0, l.nativeCash(accountId) - l.nativeGoalIn(accountId))

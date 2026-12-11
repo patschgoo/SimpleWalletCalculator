@@ -408,6 +408,15 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
+        // "Spend up to" mode: the real money behind the limit, after bills still due (decision 3 A).
+        if (!trip && !travel && vm.data.settings.limitMode == LimitMode.SPEND) {
+            val fab = l.freeAfterBills()
+            Gap(10.dp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tr("Free after bills still due:"), color = p.muted, fontSize = 12.sp)
+                Text(fmt.plain(fab), style = num(12.sp, FontWeight.SemiBold, if (fab < 0) p.over else p.text))
+            }
+        }
         val note = when {
             trip || travel -> paceText.takeIf { trip && over }
             vm.data.settings.limitMode == LimitMode.KEEP -> tr("Only free money counts") + (if (vm.data.settings.keepCents > 0) tr(" · keep at least %1\$s", fmt.plain(vm.data.settings.keepCents)) else "")

@@ -230,7 +230,8 @@ object Ops {
         val l = Ledger(d)
         val bal = l.nativeBalance(accountId)
         val saved = max(0, min(l.nativeSavedPart(accountId), bal))
-        return max(0, bal - saved - l.nativeGoalIn(accountId)) to saved
+        // Money a card paid from here owes is as good as gone, so it can't be set aside (RED-01).
+        return max(0, bal - saved - l.nativeGoalIn(accountId) + l.nativeCardDebtOf(accountId)) to saved
     }
 
     /**
