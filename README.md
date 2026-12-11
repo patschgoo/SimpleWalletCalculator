@@ -20,8 +20,8 @@
 <br>
 
 <p align="center">
-  <a href="docs/store/simplewallet-preview.mp4"><img src="docs/store/preview.gif" alt="A one-minute tour of SimpleWallet" width="820"></a><br>
-  <sub>A one-minute tour. <a href="docs/store/simplewallet-preview.mp4">Open the full-quality video.</a></sub>
+  <a href="docs/store/simplewallet-preview.mp4"><img src="docs/store/preview.gif" alt="A short tour of SimpleWallet" width="820"></a><br>
+  <sub>A short tour. <a href="docs/store/simplewallet-preview.mp4">Watch the full two-minute video.</a></sub>
 </p>
 
 ## Why SimpleWallet
@@ -64,6 +64,8 @@ Tap a topic to open it. The tiles above jump to their topic.
 <a name="logging"></a>
 <br>
 
+<p align="center"><img src="docs/store/topic-logging.png" alt="" width="760"></p>
+
 Tap **+**, type the amount and what it was for. The category is guessed from the name (Lidl is groceries, Shell is fuel) and the app learns from your corrections.
 
 - Spent, Received, Move between accounts, and Lent, all from one **+** sheet with a big number pad
@@ -82,6 +84,8 @@ Tap **+**, type the amount and what it was for. The category is guessed from the
 <a name="budget"></a>
 <br>
 
+<p align="center"><img src="docs/store/topic-budget.png" alt="" width="760"></p>
+
 Home opens on what is left of your month, with a bar that drains as you spend and a marker for where you should be today. Any category can have its own limit.
 
 - "Spend up to" a monthly amount, or "Keep at least" an amount of all your money
@@ -98,6 +102,8 @@ Home opens on what is left of your month, with a bar that drains as you spend an
 <summary><b>🏦&nbsp; Accounts and net worth</b></summary>
 <a name="accounts"></a>
 <br>
+
+<p align="center"><img src="docs/store/topic-accounts.png" alt="" width="760"></p>
 
 Every account you have adds up to one net worth, and SimpleWallet keeps apart what is free to spend and what is set aside.
 
@@ -117,6 +123,8 @@ Every account you have adds up to one net worth, and SimpleWallet keeps apart wh
 <a name="goals"></a>
 <br>
 
+<p align="center"><img src="docs/store/topic-goals.png" alt="" width="760"></p>
+
 Save for something you want to buy, for a fixed amount every month, or grow a savings account to a target.
 
 - Something to buy, a fixed amount every month, or a savings account target
@@ -130,6 +138,8 @@ Save for something you want to buy, for a fixed amount every month, or grow a sa
 <summary><b>🔁&nbsp; Recurring, planned and owed</b></summary>
 <a name="recurring"></a>
 <br>
+
+<p align="center"><img src="docs/store/topic-recurring.png" alt="" width="760"></p>
 
 Subscriptions, rent and your salary are booked on their day by themselves. Everything still ahead sits in one Coming up list.
 
@@ -147,6 +157,8 @@ Subscriptions, rent and your salary are booked on their day by themselves. Every
 <a name="travel"></a>
 <br>
 
+<p align="center"><img src="docs/store/topic-travel.png" alt="" width="760"></p>
+
 Start a trip and get a budget in the local currency, with every amount shown in your own currency next to it. Your monthly budget comes back when the trip ends.
 
 - Travel mode with its own trip budget and a choice of which set-aside money the trip may use
@@ -162,6 +174,8 @@ Start a trip and get a budget in the local currency, with every amount shown in 
 <summary><b>🎨&nbsp; Look and language</b></summary>
 <a name="look"></a>
 <br>
+
+<p align="center"><img src="docs/store/topic-look.png" alt="" width="760"></p>
 
 Light or dark, your accent colour, and a choice of display styles for the main lists and totals.
 
@@ -183,6 +197,8 @@ Light or dark, your accent colour, and a choice of display styles for the main l
 <a name="reminders"></a>
 <br>
 
+<p align="center"><img src="docs/store/topic-reminders.png" alt="" width="760"></p>
+
 Know about a payment before it is due, and keep the app behind a PIN, fingerprint or face.
 
 - Payment reminders some days ahead, also for money you expect
@@ -197,6 +213,8 @@ Know about a payment before it is due, and keep the app behind a PIN, fingerprin
 <summary><b>💾&nbsp; Backup and safety</b></summary>
 <a name="backup"></a>
 <br>
+
+<p align="center"><img src="docs/store/topic-backup.png" alt="" width="760"></p>
 
 Your wallet is one file. Back it up by hand or let the app do it every week.
 
@@ -214,6 +232,8 @@ Your wallet is one file. Back it up by hand or let the app do it every week.
 <summary><b>📱&nbsp; Widget, shortcuts and extras</b></summary>
 <a name="extras"></a>
 <br>
+
+<p align="center"><img src="docs/store/topic-extras.png" alt="" width="760"></p>
 
 Small things that make daily use quicker.
 
