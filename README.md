@@ -30,19 +30,19 @@ It replaces the notes app, the spreadsheet and the mental arithmetic. You log wh
 
 <table>
   <tr>
-    <td width="33%" valign="top"><a href="#budget"><b>🎯 One number</b></a><br><sub>What is left of your month, with a fair amount per day.</sub></td>
-    <td width="33%" valign="top"><a href="#logging"><b>✏️ Seconds to log</b></a><br><sub>Type a name and the category is picked for you.</sub></td>
-    <td width="33%" valign="top"><a href="#accounts"><b>🏦 All your money</b></a><br><sub>Accounts, savings, cash and stocks in one net worth.</sub></td>
+    <td width="33%" valign="top"><a href="#user-content-budget"><b>🎯 One number</b></a><br><sub>What is left of your month, with a fair amount per day.</sub></td>
+    <td width="33%" valign="top"><a href="#user-content-logging"><b>✏️ Seconds to log</b></a><br><sub>Type a name and the category is picked for you.</sub></td>
+    <td width="33%" valign="top"><a href="#user-content-accounts"><b>🏦 All your money</b></a><br><sub>Accounts, savings, cash and stocks in one net worth.</sub></td>
   </tr>
   <tr>
-    <td valign="top"><a href="#goals"><b>🚩 Goals</b></a><br><sub>Set money aside and fill goals on payday.</sub></td>
-    <td valign="top"><a href="#recurring"><b>🔁 Bills on autopilot</b></a><br><sub>Subscriptions, rent and salary booked on their day.</sub></td>
-    <td valign="top"><a href="#travel"><b>✈️ Travel mode</b></a><br><sub>A trip budget in the local currency.</sub></td>
+    <td valign="top"><a href="#user-content-goals"><b>🚩 Goals</b></a><br><sub>Set money aside and fill goals on payday.</sub></td>
+    <td valign="top"><a href="#user-content-recurring"><b>🔁 Bills on autopilot</b></a><br><sub>Subscriptions, rent and salary booked on their day.</sub></td>
+    <td valign="top"><a href="#user-content-travel"><b>✈️ Travel mode</b></a><br><sub>A trip budget in the local currency.</sub></td>
   </tr>
   <tr>
-    <td valign="top"><a href="#look"><b>🎨 Yours</b></a><br><sub>Light or dark, accent colours and display styles.</sub></td>
+    <td valign="top"><a href="#user-content-look"><b>🎨 Yours</b></a><br><sub>Light or dark, accent colours and display styles.</sub></td>
     <td valign="top"><a href="#your-data-stays-yours"><b>🔒 Private</b></a><br><sub>One file on your phone. No sign-up, no bank login.</sub></td>
-    <td valign="top"><a href="#look"><b>🌍 Two languages</b></a><br><sub>English and Deutsch, switchable any time.</sub></td>
+    <td valign="top"><a href="#user-content-look"><b>🌍 Two languages</b></a><br><sub>English and Deutsch, switchable any time.</sub></td>
   </tr>
 </table>
 
