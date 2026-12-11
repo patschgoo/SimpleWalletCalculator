@@ -1785,5 +1785,23 @@ private val DE: Map<String, String> = hashMapOf(
     "Count again" to "Neu zählen",
     "Released %1\$s in %2\$s" to "%1\$s freigegeben auf %2\$s",
     "%1\$s follows your count" to "%1\$s folgt deiner Zählung",
-    "Closed · %1\$s" to "Geschlossen · %1\$s"
+    "Closed · %1\$s" to "Geschlossen · %1\$s",
+    // ---- Round 3 items 22 (card owed), 19 (typed cash count), 16 (Settings summaries) ----
+    "owed" to "geschuldet",
+    "%1\$s owed" to "%1\$s geschuldet",
+    "%1\$s more owed" to "%1\$s mehr geschuldet",
+    "%1\$s less owed" to "%1\$s weniger geschuldet",
+    "Your statement" to "Deine Abrechnung",
+    "You owe %1\$s now. Type what your statement says you owe." to "Du schuldest jetzt %1\$s. Gib ein, was laut Abrechnung offen ist.",
+    "The card holds %1\$s for you now. Type what your statement says you owe." to "Auf der Karte sind gerade %1\$s Guthaben. Gib ein, was laut Abrechnung offen ist.",
+    "Type what you owe" to "Gib ein, was du schuldest",
+    "Set to %1\$s owed" to "Schulden auf %1\$s setzen",
+    "%1\$s set to %2\$s owed" to "%1\$s: Schulden jetzt %2\$s",
+    "Pick what the difference was" to "Wähle, was der Unterschied war",
+    "Tap a number to type it, or use − and +." to "Tipp auf eine Zahl, um sie einzugeben, oder nimm − und +.",
+    "Number of %1\$s" to "Anzahl %1\$s",
+    "App lock on" to "App-Sperre an",
+    "Backed up today" to "Heute gesichert",
+    "Backed up yesterday" to "Gestern gesichert",
+    "Backed up %1\$s days ago" to "Gesichert vor %1\$s Tagen"
 )

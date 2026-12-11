@@ -69,7 +69,7 @@ private fun AskCard(vm: WalletViewModel, w: AskFirst.Waiting, fmt: Fmt, onOther:
             vm.update(tr("%1\$s booked", r.name)) { AskFirst.confirm(it, r.id, vm.today) }
         }
         Gap(8.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(tr("Different amount"), Modifier.weight(1f), onClick = onOther)
             SoftButton(tr("Not yet"), Modifier.weight(1f)) {
                 vm.update(tr("I'll ask again tomorrow")) { AskFirst.notYet(it, r.id, vm.today) }

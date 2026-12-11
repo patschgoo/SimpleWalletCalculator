@@ -281,7 +281,7 @@ private fun InSortedCard(vm: WalletViewModel, ui: Ui) {
         EvenText(tr("%1\$s received entries got one from their names, like Kirchensteuer → Tax back or Pizza Lena → Eating out (money back).", n),
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
         Gap(12.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(tr("Undo"), Modifier.weight(1f)) { vm.update(tr("Put back as before")) { app.simplewallet.core.MoneyIn.undo(it) } }
             if (n > 0) SoftButton(tr("See them"), Modifier.weight(1f)) {
                 ui.showEntries(EntryFilter(tr("Sorted received money"), txIds = d.inSorted.keys.mapNotNull { it.toLongOrNull() }.toSet()))
@@ -303,13 +303,13 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         Text(line, color = p.muted, fontSize = 14.sp, lineHeight = 20.sp)
         EvenText(tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
         Gap(12.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (w.canPutAside > 0 && acct != null) {
                 // Equal buttons; the amount sits small under "Set aside".
                 Column(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(p.posSoft).tap {
                     vm.update(tr("%1\$s set aside in %2\$s", fmt.plain(w.canPutAside), acct.name)) { d -> Ops.applyWrapUp(d, w, vm.today) }
                 }.padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(tr("Set aside"), color = p.pos, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    FitLabel(tr("Set aside"), p.pos, 14.sp, FontWeight.SemiBold, extra = 0.dp)
                     Text(fmt.plain(w.canPutAside), color = p.pos, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }

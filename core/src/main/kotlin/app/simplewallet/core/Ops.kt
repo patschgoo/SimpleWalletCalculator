@@ -192,6 +192,13 @@ object Ops {
     fun asksAboutGap(d: WalletData, accountId: String): Boolean =
         d.accounts.any { it.id == accountId && it.kind != AccountKind.DEPOT }
 
+    /** Whether Correct balance asks what you owe (a plain number, no sign) instead of a signed balance: credit cards. */
+    fun asksOwed(d: WalletData, accountId: String): Boolean =
+        d.accounts.any { it.id == accountId && it.kind == AccountKind.CARD }
+
+    /** What is owed on a card, as its balance: always minus (typing 280 owed sets the card to −280). */
+    fun owedToBalance(owedCents: Cents): Cents = -kotlin.math.abs(owedCents)
+
     /**
      * Correct balance with an answer to "What was the difference?". [asEntry] true: a lower balance becomes
      * spending in [categoryId] (else Other) and a higher one money in (else Income), dated [date], so the month's
