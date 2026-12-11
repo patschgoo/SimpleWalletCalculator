@@ -30,19 +30,19 @@ It replaces the notes app, the spreadsheet and the mental arithmetic. You log wh
 
 <table>
   <tr>
-    <td width="33%" valign="top"><b>🎯 One number</b><br><sub>What is left of your month, with a fair amount per day.</sub></td>
-    <td width="33%" valign="top"><b>✏️ Seconds to log</b><br><sub>Type a name and the category is picked for you.</sub></td>
-    <td width="33%" valign="top"><b>🏦 All your money</b><br><sub>Accounts, savings, cash and stocks in one net worth.</sub></td>
+    <td width="33%" valign="top"><a href="#budget"><b>🎯 One number</b></a><br><sub>What is left of your month, with a fair amount per day.</sub></td>
+    <td width="33%" valign="top"><a href="#logging"><b>✏️ Seconds to log</b></a><br><sub>Type a name and the category is picked for you.</sub></td>
+    <td width="33%" valign="top"><a href="#accounts"><b>🏦 All your money</b></a><br><sub>Accounts, savings, cash and stocks in one net worth.</sub></td>
   </tr>
   <tr>
-    <td valign="top"><b>🚩 Goals</b><br><sub>Set money aside and fill goals on payday.</sub></td>
-    <td valign="top"><b>🔁 Bills on autopilot</b><br><sub>Subscriptions, rent and salary booked on their day.</sub></td>
-    <td valign="top"><b>✈️ Travel mode</b><br><sub>A trip budget in the local currency.</sub></td>
+    <td valign="top"><a href="#goals"><b>🚩 Goals</b></a><br><sub>Set money aside and fill goals on payday.</sub></td>
+    <td valign="top"><a href="#recurring"><b>🔁 Bills on autopilot</b></a><br><sub>Subscriptions, rent and salary booked on their day.</sub></td>
+    <td valign="top"><a href="#travel"><b>✈️ Travel mode</b></a><br><sub>A trip budget in the local currency.</sub></td>
   </tr>
   <tr>
-    <td valign="top"><b>🎨 Yours</b><br><sub>Light or dark, accent colours and display styles.</sub></td>
-    <td valign="top"><b>🔒 Private</b><br><sub>One file on your phone. No sign-up, no bank login.</sub></td>
-    <td valign="top"><b>🌍 Two languages</b><br><sub>English and Deutsch, switchable any time.</sub></td>
+    <td valign="top"><a href="#look"><b>🎨 Yours</b></a><br><sub>Light or dark, accent colours and display styles.</sub></td>
+    <td valign="top"><a href="#your-data-stays-yours"><b>🔒 Private</b></a><br><sub>One file on your phone. No sign-up, no bank login.</sub></td>
+    <td valign="top"><a href="#look"><b>🌍 Two languages</b></a><br><sub>English and Deutsch, switchable any time.</sub></td>
   </tr>
 </table>
 
@@ -57,8 +57,9 @@ It replaces the notes app, the spreadsheet and the mental arithmetic. You log wh
 
 ## Everything it can do
 
-Tap a topic to open it.
+Tap a topic to open it. The tiles above jump to their topic.
 
+<a name="logging"></a>
 <details>
 <summary><b>✏️&nbsp; Logging</b></summary>
 <br>
@@ -76,6 +77,7 @@ Tap **+**, type the amount and what it was for. The category is guessed from the
 
 </details>
 
+<a name="budget"></a>
 <details>
 <summary><b>🎯&nbsp; Budget</b></summary>
 <br>
@@ -92,6 +94,7 @@ Home opens on what is left of your month, with a bar that drains as you spend an
 
 </details>
 
+<a name="accounts"></a>
 <details>
 <summary><b>🏦&nbsp; Accounts and net worth</b></summary>
 <br>
@@ -109,6 +112,7 @@ Every account you have adds up to one net worth, and SimpleWallet keeps apart wh
 
 </details>
 
+<a name="goals"></a>
 <details>
 <summary><b>🚩&nbsp; Goals</b></summary>
 <br>
@@ -122,6 +126,7 @@ Save for something you want to buy, for a fixed amount every month, or grow a sa
 
 </details>
 
+<a name="recurring"></a>
 <details>
 <summary><b>🔁&nbsp; Recurring, planned and owed</b></summary>
 <br>
@@ -137,6 +142,7 @@ Subscriptions, rent and your salary are booked on their day by themselves. Every
 
 </details>
 
+<a name="travel"></a>
 <details>
 <summary><b>✈️&nbsp; Travel mode and currencies</b></summary>
 <br>
@@ -152,6 +158,7 @@ Start a trip and get a budget in the local currency, with every amount shown in 
 
 </details>
 
+<a name="look"></a>
 <details>
 <summary><b>🎨&nbsp; Look and language</b></summary>
 <br>
@@ -171,6 +178,7 @@ Light or dark, your accent colour, and a choice of display styles for the main l
 
 </details>
 
+<a name="reminders"></a>
 <details>
 <summary><b>🔔&nbsp; Reminders and app lock</b></summary>
 <br>
@@ -185,6 +193,7 @@ Know about a payment before it is due, and keep the app behind a PIN, fingerprin
 
 </details>
 
+<a name="backup"></a>
 <details>
 <summary><b>💾&nbsp; Backup and safety</b></summary>
 <br>
@@ -201,6 +210,7 @@ Your wallet is one file. Back it up by hand or let the app do it every week.
 
 </details>
 
+<a name="extras"></a>
 <details>
 <summary><b>📱&nbsp; Widget, shortcuts and extras</b></summary>
 <br>
