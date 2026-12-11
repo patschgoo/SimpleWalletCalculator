@@ -359,6 +359,15 @@ data class Settings(
     val backupRemind: Int = 30,
     /** When a backup file was last made, as local date-time. */
     val lastBackupAt: String? = null,
+    /**
+     * "Back up by itself": a backup file once a week into a folder you picked ([autoBackupUri], a document tree
+     * the app may write to; [autoBackupFolder] its name to show). How it went is kept on the phone, not here.
+     */
+    val autoBackupOn: Boolean = false,
+    val autoBackupUri: String? = null,
+    val autoBackupFolder: String? = null,
+    /** "Check my data": problems (see [HealthIssue.key]) put off with "Not now" on Home. */
+    val healthIgnored: Set<String> = emptySet(),
     /** Other currencies also for recurring payments, money lent and moves (each can be turned off). */
     val fxRecurring: Boolean = false,
     val fxLent: Boolean = false,
