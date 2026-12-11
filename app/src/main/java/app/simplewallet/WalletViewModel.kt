@@ -115,6 +115,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun load(): WalletData {
         val now = LocalDate.now()
+        copyBeforeUpdate()
         // The last good version is kept as a backup in case the main file was cut off mid-write.
         if (!file.exists() || file.length() == 0L) {
             if (backup.exists()) {
@@ -402,6 +403,27 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- safety copies (kept inside the app, never removed by Delete all data) ----------
 
+    /**
+     * The first start after an app update keeps the file exactly as the older version wrote it, before this version
+     * reads and changes it (SYN-01). Stays 90 days, shown with the other safety copies.
+     */
+    private fun copyBeforeUpdate() {
+        try {
+            val ctx = getApplication<Application>()
+            val prefs = ctx.getSharedPreferences("app", android.content.Context.MODE_PRIVATE)
+            @Suppress("DEPRECATION")
+            val now = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
+            val last = prefs.getLong("lastVersion", -1L)
+            if (last == now) return
+            if (last != -1L && file.exists() && file.length() > 0) {
+                safetyDir.mkdirs()
+                val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss"))
+                file.copyTo(File(safetyDir, "copy-${stamp}_before-update-$last.json"), overwrite = true)
+            }
+            prefs.edit().putLong("lastVersion", now).apply()
+        } catch (_: Exception) {}
+    }
+
     private val safetyDir get() = File(getApplication<Application>().filesDir, "safety")
 
     /** Safety copies, newest first. */
@@ -425,7 +447,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 val regular = safetyCopies().filter { !it.name.contains("_before-") }
                 regular.drop(s.safetyKeep.coerceAtLeast(1)).forEach { it.delete() }
                 val cutoff = System.currentTimeMillis() - 30L * 24 * 3600 * 1000
-                safetyCopies().filter { it.name.contains("_before-") && it.lastModified() < cutoff }.forEach { it.delete() }
+                val updateCutoff = System.currentTimeMillis() - 90L * 24 * 3600 * 1000
+                safetyCopies().filter { it.name.contains("_before-") && it.lastModified() < (if (it.name.contains("_before-update")) updateCutoff else cutoff) }.forEach { it.delete() }
             } catch (_: Exception) {}
         }
     }
@@ -555,7 +578,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private fun save(d: WalletData) {
         if (pending.getAndSet(d) != null) return
         val day = today
-        viewModelScope.launch(io) {
+        // ATOMIC: the save starts even when the screen closes while it still waits behind another write; NonCancellable
+        // then carries it to the end (PERF-2: a queued save was dropped when the scope was cancelled before it started).
+        viewModelScope.launch(io, start = kotlinx.coroutines.CoroutineStart.ATOMIC) {
             // Finishes even if the screen closes, and is flushed to disk before it replaces the old file.
             withContext(NonCancellable) {
                 saveLock.withLock {
