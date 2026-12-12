@@ -149,7 +149,9 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onOpen: (
             }
             val pace = Goals.perMonth(l, g)?.let { tr("≈ %1\$s a month", fmt.inCur(it, cur)) }
             val payday = g.payCents.takeIf { it > 0 }?.let { tr("+ %1\$s on payday", fmt.main(it)) }
-            listOfNotNull(where, pace, payday).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { EvenText(it, color = p.muted, fontSize = 12.sp) }
+            // Goal money kept in cash shows where it is (pick 1B), e.g. "Bargeld 40 €".
+            val inCash = if (Goals.holdsMoney(g)) Goals.heldBy(l.data, g).mapNotNull { (id, c) -> l.account(id)?.takeIf { it.kind == AccountKind.CASH }?.let { it.name + " " + fmt.main(c) } }.joinToString(" · ").takeIf { it.isNotEmpty() } else null
+            listOfNotNull(where, inCash, pace, payday).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { EvenText(it, color = p.muted, fontSize = 12.sp) }
             val room = Goals.room(l, g)
             val accountOk = !Goals.isAccount(g) || l.account(g.accountId) != null
             // Only the main buttons; Release lives in the goal sheet (tap the goal).
@@ -507,6 +509,7 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
         putIn || !holds -> others.firstOrNull()?.id
         else -> null
     }) }
+    var pieces by remember(other) { mutableStateOf(mapOf<Int, Int>()) }
     BottomForm(onClose) {
         run {
             SheetHeader((if (putIn) tr("Set aside") else tr("Release")) + " · " + goalName(g), onClose = onClose)
@@ -531,8 +534,39 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
                         SourceRow(tr("Already in %1\$s", acctName), sourceSub(l, fmt, linkedAcct.id, cur), on, if (on && max > 0) tr("Max %1\$s", fmt.inCur(max, cur)) else null, { amount = Money.toInput(max) }) { other = null }
                     }
                 }
+                // Cash (pick 1B): pick the bills, so the counted pockets keep matching. From cash they leave To spend
+                // (and land in Set aside when the goal keeps them there); into a cash goal account they are the bills you got.
+                val cashAcct = when {
+                    other != null && l.account(other)?.kind == AccountKind.CASH -> l.account(other)
+                    other == null && canStay && linkedAcct?.kind == AccountKind.CASH -> linkedAcct
+                    other != null && !holds && linkedAcct?.kind == AccountKind.CASH -> linkedAcct
+                    else -> null
+                }?.takeIf { it.cashCounted }
+                val incoming = cashAcct != null && other != null && cashAcct.id == g.accountId
+                if (cashAcct != null) {
+                    val cc = app.simplewallet.core.Cash.currencyOf(cashAcct)
+                    val have = cashAcct.cashSpend
+                    val list = if (incoming) cc.bills.sortedDescending() else (cc.bills + cc.coins).filter { (have[it] ?: 0) > 0 }.sortedDescending()
+                    Gap(10.dp)
+                    EvenText(if (incoming) tr("Which bills did you get?") else tr("Which bills go in?"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Gap(6.dp)
+                    Card(padding = 0.dp) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                            if (list.isEmpty()) EvenText(tr("Nothing in To spend. Count your cash first."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+                            list.forEach { v ->
+                                val k = pieces[v] ?: 0
+                                val most = if (incoming) 999 else have[v] ?: 0
+                                fun set(x: Int) { pieces = (pieces + (v to x.coerceIn(0, most))).filterValues { it > 0 }; amount = Money.toInput(app.simplewallet.core.Cash.total(pieces)) }
+                                PieceRow(v, if (incoming) "" else tr("of %1\$s", most), k, { set(k - 1) }, { set(k + 1) }, cc)
+                            }
+                        }
+                    }
+                }
                 Gap(6.dp)
                 Text(when {
+                    cashAcct != null && incoming -> tr("They go into the Set aside pocket of %1\$s, so your count stays right.", cashAcct.name)
+                    cashAcct != null && (holds || other == null) -> tr("The bills move from To spend to Set aside, so your count stays right.")
+                    cashAcct != null -> tr("The bills leave To spend in %1\$s.", cashAcct.name)
                     holds -> tr("Stays in the account and in your total, set aside for this goal: no longer free to spend.")
                     other == null -> tr("Sets aside free money already in %1\$s.", acctName)
                     else -> tr("Saved as a move to %1\$s, like moving money yourself.", acctName)
@@ -557,7 +591,8 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
                 BigButton(if (ok) tr("Set aside %1\$s", fmt.inCur(capped!!, cur)) else tr("Set aside"), ok) {
                     val c = capped ?: return@BigButton
                     if (!ok) return@BigButton
-                    vm.update(tr("Set aside %1\$s", fmt.inCur(c, cur))) { Goals.putIn(it, g.id, c, other, vm.today) }
+                    val ps = pieces.takeIf { app.simplewallet.core.Cash.total(it) == c }
+                    vm.update(tr("Set aside %1\$s", fmt.inCur(c, cur))) { Goals.putIn(it, g.id, c, other, vm.today, ps) }
                     onClose()
                 }
             } else {

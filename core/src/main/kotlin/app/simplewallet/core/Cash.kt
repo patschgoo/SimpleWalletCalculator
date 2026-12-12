@@ -2,6 +2,8 @@ package app.simplewallet.core
 
 import org.json.JSONObject
 import java.time.LocalDate
+import kotlin.math.max
+import kotlin.math.min
 
 /** Bills and coins of the main currency, counted per pocket. Values are in cents. */
 object Cash {
@@ -38,7 +40,10 @@ object Cash {
         var out = Ops.updateAccount(d, a.copy(cashSpend = sp, cashSaved = sv, cashCountedOn = date))
         out = Ops.setBalance(out, accountId, total(sp) + total(sv), date)
         if (a.savings != SavingsMode.PART) return out
-        val diff = total(sv) - Ledger(out, date).nativeSavedPart(accountId)
+        // Goal money in this cash sits in the Set aside pocket too: only the rest is the plain saved part (pick 1B),
+        // so a count never takes money out of a goal ([goalShort] asks first).
+        val l = Ledger(out, date)
+        val diff = max(0, total(sv) - l.nativeGoalIn(accountId)) - l.nativeSavedPart(accountId)
         if (diff != 0L) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.SAVE, diff, if (diff > 0) "Cash put aside" else "Cash taken from savings", accountId, date)).first
         return out
     }
@@ -87,6 +92,84 @@ object Cash {
         val all = clean((a.cashSpend.keys + a.cashSaved.keys).associateWith { (a.cashSpend[it] ?: 0) + (a.cashSaved[it] ?: 0) })
         val now = out.accounts.first { it.id == accountId }
         return Ops.updateAccount(out, if (mode == SavingsMode.WHOLE) now.copy(cashSpend = emptyMap(), cashSaved = all) else now.copy(cashSpend = all, cashSaved = emptyMap()))
+    }
+
+    /** Where bills are: the To spend pocket, the Set aside pocket, or outside this cash (a bank, a shop). */
+    enum class Pocket { SPEND, SAVED }
+
+    /**
+     * Pieces from [from] that add up to exactly [amount], fewest big bills first; null when it can't be done.
+     * [from] null = any bills and coins of the account's currency, as many as needed (money coming in).
+     */
+    fun pick(a: Account, from: Map<Int, Int>?, amount: Cents): Map<Int, Int>? {
+        if (amount <= 0) return emptyMap()
+        val cc = currencyOf(a)
+        if (from == null) {
+            var left = amount
+            val out = HashMap<Int, Int>()
+            for (v in (cc.bills + cc.coins).sortedDescending()) { val k = (left / v).toInt(); if (k > 0) { out[v] = k; left -= v.toLong() * k } }
+            return if (left == 0L) out else null
+        }
+        val vals = from.filter { it.value > 0 }.keys.sortedDescending()
+        val out = HashMap<Int, Int>()
+        var steps = 0
+        fun go(i: Int, left: Long): Boolean {
+            if (left == 0L) return true
+            if (i >= vals.size || ++steps > 20_000) return false
+            val v = vals[i]
+            for (k in minOf(from[v] ?: 0, (left / v).toInt()) downTo 0) {
+                if (k > 0) out[v] = k else out.remove(v)
+                if (go(i + 1, left - v.toLong() * k)) return true
+            }
+            out.remove(v)
+            return false
+        }
+        return if (go(0, amount)) out.filterValues { it > 0 } else null
+    }
+
+    /** The counts of one pocket; a cash account with one pocket keeps everything in it. */
+    private fun pocketOf(a: Account, p: Pocket): Map<Int, Int> = when (a.savings) {
+        SavingsMode.PART -> if (p == Pocket.SAVED) a.cashSaved else a.cashSpend
+        SavingsMode.WHOLE -> a.cashSaved
+        SavingsMode.NONE -> a.cashSpend
+    }
+
+    private fun withPocket(a: Account, p: Pocket, m: Map<Int, Int>): Account = when (a.savings) {
+        SavingsMode.PART -> if (p == Pocket.SAVED) a.copy(cashSaved = clean(m)) else a.copy(cashSpend = clean(m))
+        SavingsMode.WHOLE -> a.copy(cashSaved = clean(m))
+        SavingsMode.NONE -> a.copy(cashSpend = clean(m))
+    }
+
+    /**
+     * Goal money moved [amount] in, out of or inside a cash account: its bill counts follow, so they keep matching
+     * (pick 1B, "bills follow the goal"). [from]/[to] null = outside this cash. [pieces]: the bills the person picked;
+     * none = the app picks them (fewest pieces). Counts only change once the cash was counted, and only when the
+     * bills are really there; otherwise nothing changes and the next count sorts it out. No entries are made.
+     */
+    fun follow(d: WalletData, accountId: String, amount: Cents, from: Pocket?, to: Pocket?, pieces: Map<Int, Int>? = null): WalletData {
+        var a = d.accounts.firstOrNull { it.id == accountId && it.kind == AccountKind.CASH } ?: return d
+        if (amount <= 0 || !a.cashCounted || from == to) return d
+        // One pocket only: moving between "pockets" changes nothing.
+        if (a.savings != SavingsMode.PART && from != null && to != null) return d
+        val src = from?.let { pocketOf(a, it) }
+        val ps = pieces?.let { clean(it) }?.takeIf { total(it) == amount && (src == null || it.all { (v, k) -> (src[v] ?: 0) >= k }) }
+            ?: pick(a, src, amount) ?: return d
+        if (from != null) a = withPocket(a, from, pocketOf(a, from).toMutableMap().also { m -> ps.forEach { (v, k) -> m[v] = (m[v] ?: 0) - k } })
+        if (to != null) a = withPocket(a, to, pocketOf(a, to).toMutableMap().also { m -> ps.forEach { (v, k) -> m[v] = (m[v] ?: 0) + k } })
+        return Ops.updateAccount(d, a)
+    }
+
+    /**
+     * Goal money that a count of the Set aside pocket ([saved]) leaves out: what goals hold in this cash (their
+     * set-aside slices, and the saved part of a savings account goal kept here) minus what was counted there.
+     * Above 0, the app asks which goal it came out of before saving the count. 0 when nothing is missing.
+     */
+    fun goalShort(d: WalletData, accountId: String, saved: Map<Int, Int>, date: LocalDate): Cents {
+        val a = d.accounts.firstOrNull { it.id == accountId && it.kind == AccountKind.CASH && it.savings == SavingsMode.PART } ?: return 0
+        val l = Ledger(d, date)
+        val linked = d.goals.any { !it.done && Goals.isAccount(it) && it.accountId == a.id }
+        val inGoals = l.nativeGoalIn(a.id) + if (linked) max(0, min(l.nativeSavedPart(a.id), l.nativeBalance(a.id))) else 0
+        return max(0, inGoals - total(clean(saved)))
     }
 
     /** Moves picked bills and coins from one pocket to the other. Only what is there can move. */
