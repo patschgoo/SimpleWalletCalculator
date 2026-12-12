@@ -110,6 +110,11 @@ object Cash {
             for (v in (cc.bills + cc.coins).sortedDescending()) { val k = (left / v).toInt(); if (k > 0) { out[v] = k; left -= v.toLong() * k } }
             return if (left == 0L) out else null
         }
+        return pickFrom(from, amount)
+    }
+
+    /** Pieces from [from] that add up to exactly [amount] (fewest big bills first); null when it can't be done. */
+    private fun pickFrom(from: Map<Int, Int>, amount: Cents): Map<Int, Int>? {
         val vals = from.filter { it.value > 0 }.keys.sortedDescending()
         val out = HashMap<Int, Int>()
         var steps = 0
@@ -187,5 +192,128 @@ object Cash {
         val sum = total(moved)
         out = Ops.addTx(out, Ops.nativeTx(out, TxKind.SAVE, if (toSaved) sum else -sum, if (toSaved) "Cash put aside" else "Cash taken from savings", accountId, date)).first
         return out
+    }
+
+    // ---------- bills on every cash entry (12 Dec picks: 1-6 A, 7 C) ----------
+
+    /** Which cash accounts an entry touches and which way: +1 money comes in, -1 it goes out. */
+    fun sides(d: WalletData, t: Tx): List<Pair<Account, Int>> {
+        fun cash(id: String?) = d.accounts.firstOrNull { it.id == id && it.kind == AccountKind.CASH }
+        return when (t.kind) {
+            TxKind.OUT, TxKind.LEND, TxKind.BILL -> listOfNotNull(cash(t.accountId)?.let { it to -1 })
+            TxKind.IN, TxKind.REPAY -> listOfNotNull(cash(t.accountId)?.let { it to 1 })
+            TxKind.MOVE -> listOfNotNull(cash(t.accountId)?.let { it to -1 }, cash(t.toAccountId)?.let { it to 1 })
+            else -> emptyList()
+        }
+    }
+
+    /** The cash account an entry's bills are picked for: where money comes in, else where it goes out. */
+    fun sideOf(d: WalletData, t: Tx): Pair<Account, Int>? = sides(d, t).let { s -> s.firstOrNull { it.second > 0 } ?: s.firstOrNull() }
+
+    /** What the entry is worth in [a]'s own currency (its bills are in that currency). */
+    fun nativeAmount(d: WalletData, t: Tx, a: Account): Cents {
+        val cur = a.currency?.takeIf { it != d.settings.currency } ?: return kotlin.math.abs(t.amountCents)
+        return kotlin.math.abs(listOfNotNull(t.fx, t.toFx).firstOrNull { it.code == cur }?.cents ?: t.amountCents)
+    }
+
+    /**
+     * The entry's bills go into (or out of) the counted cash: [sign] +1 when it is booked, -1 when it goes away
+     * (deleted, or replaced by an edit). Bills land in and leave the To spend pocket. Counts never go below 0.
+     */
+    fun applyBills(d: WalletData, t: Tx, sign: Int): WalletData {
+        val b = t.bills ?: return d
+        if (b.paid.isEmpty() && b.change.isEmpty()) return d
+        var out = d
+        for ((a0, dir) in sides(d, t)) {
+            val a = out.accounts.first { it.id == a0.id }
+            val m = pocketOf(a, Pocket.SPEND).toMutableMap()
+            b.paid.forEach { (v, k) -> m[v] = max(0, (m[v] ?: 0) + k * dir * sign) }
+            b.change.forEach { (v, k) -> m[v] = max(0, (m[v] ?: 0) - k * dir * sign) }
+            out = Ops.updateAccount(out, withPocket(a, Pocket.SPEND, m))
+        }
+        return out
+    }
+
+    /**
+     * The bills the app expects for [amount] going [dir] (+1 in, -1 out) in cash [a]: money in comes in the fewest
+     * pieces; money out is paid exactly from To spend when it can be, else with the smallest set of pieces that
+     * covers it and the change back in the fewest coins. Null when To spend can't pay it.
+     */
+    fun guess(a: Account, amount: Cents, dir: Int): CashBills? {
+        if (amount <= 0) return CashBills()
+        if (dir > 0) return pick(a, null, amount)?.let { CashBills(paid = it) }
+        val have = pocketOf(a, Pocket.SPEND)
+        pick(a, have, amount)?.let { return CashBills(paid = it) }
+        if (total(have) < amount) return null
+        // Cover it with as little extra as possible (the till gives the rest back), fewest pieces for that sum.
+        val paid = cover(have, amount) ?: return null
+        val over = total(paid) - amount
+        val change = pick(a, null, over) ?: return null
+        return CashBills(paid = clean(paid), change = change)
+    }
+
+    /** The pieces from [have] whose sum is the smallest one at or above [amount]. */
+    private fun cover(have: Map<Int, Int>, amount: Cents): Map<Int, Int>? {
+        val vals = have.filter { it.value > 0 }.keys
+        if (vals.isEmpty()) return null
+        val limit = amount + vals.max()
+        val units = vals.sumOf { v -> min(have[v]!!.toLong(), amount / v + 1) }
+        if (limit > 2_000_000 || limit * units > 60_000_000) return greedyCover(have, amount)
+        val reach = BooleanArray((limit + 1).toInt()); reach[0] = true
+        for (v in vals) repeat(min(have[v]!!.toLong(), amount / v + 1).toInt()) {
+            for (x in limit.toInt() downTo v) if (!reach[x] && reach[x - v]) reach[x] = true
+        }
+        val best = (amount..limit).firstOrNull { reach[it.toInt()] } ?: return greedyCover(have, amount)
+        return pickFrom(have, best) ?: greedyCover(have, amount)
+    }
+
+    private fun greedyCover(have: Map<Int, Int>, amount: Cents): Map<Int, Int>? {
+        val left = have.toMutableMap()
+        val paid = HashMap<Int, Int>()
+        var rest = amount
+        while (rest > 0) {
+            val avail = left.filter { it.value > 0 }.keys
+            val v = avail.filter { it >= rest }.minOrNull() ?: avail.maxOrNull() ?: return null
+            paid[v] = (paid[v] ?: 0) + 1; left[v] = left[v]!! - 1; rest -= v
+        }
+        for (v in paid.keys.sorted()) while ((paid[v] ?: 0) > 0 && total(paid) - v >= amount) paid[v] = paid[v]!! - 1
+        return clean(paid)
+    }
+
+    /** The app's guess for an entry that was booked without anyone there (recurring, Coming up), to check on Home. */
+    fun guessFor(d: WalletData, t: Tx): CashBills? {
+        val (a, dir) = sideOf(d, t) ?: return null
+        if (!a.cashCounted) return null
+        return guess(a, nativeAmount(d, t, a), dir)?.copy(mark = BillsMark.GUESS) ?: CashBills(mark = BillsMark.NONE)
+    }
+
+    /** Entries in this cash that still need their bills: none picked yet, or guessed and not checked. */
+    fun unsure(d: WalletData, accountId: String? = null): List<Tx> = d.txs.filter { t ->
+        t.bills?.missing == true && sides(d, t).any { accountId == null || it.first.id == accountId }
+    }.sortedByDescending { it.id }
+
+    /**
+     * Goal money moving [amount] between pockets (or out) with the bills the person picked, even when they add up
+     * to more: the extra comes back the other way (a 50 € bill out of Set aside for 30 € brings a 20 € back from
+     * To spend; paid with too much, the change lands in [changeTo]). Falls back to [follow] when nothing was picked.
+     */
+    fun followPicked(d: WalletData, accountId: String, amount: Cents, from: Pocket?, to: Pocket?, pieces: Map<Int, Int>?, changeTo: Pocket? = from): WalletData {
+        val ps = pieces?.let { clean(it) }?.takeIf { it.isNotEmpty() } ?: return follow(d, accountId, amount, from, to)
+        val sum = total(ps)
+        if (sum == amount) return follow(d, accountId, amount, from, to, ps)
+        var a = d.accounts.firstOrNull { it.id == accountId && it.kind == AccountKind.CASH } ?: return d
+        if (sum < amount || from == null) return follow(d, accountId, amount, from, to)
+        val src = pocketOf(a, from)
+        if (ps.any { (v, k) -> (src[v] ?: 0) < k }) return follow(d, accountId, amount, from, to)
+        a = withPocket(a, from, src.toMutableMap().also { m -> ps.forEach { (v, k) -> m[v] = (m[v] ?: 0) - k } })
+        if (to != null) a = withPocket(a, to, pocketOf(a, to).toMutableMap().also { m -> ps.forEach { (v, k) -> m[v] = (m[v] ?: 0) + k } })
+        val over = sum - amount
+        val back = if (to != null) pick(a, pocketOf(a, to), over) else pick(a, null, over)
+        if (back != null) {
+            if (to != null) a = withPocket(a, to, pocketOf(a, to).toMutableMap().also { m -> back.forEach { (v, k) -> m[v] = (m[v] ?: 0) - k } })
+            val dest = if (to != null) from else changeTo
+            if (dest != null) a = withPocket(a, dest, pocketOf(a, dest).toMutableMap().also { m -> back.forEach { (v, k) -> m[v] = (m[v] ?: 0) + k } })
+        }
+        return Ops.updateAccount(d, a)
     }
 }

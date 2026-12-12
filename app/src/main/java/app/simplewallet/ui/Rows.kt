@@ -132,6 +132,12 @@ fun TxRow(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, onClick
                 look.badge?.let { CurBadge(it) }
             }
             Text((if (hidden) tr("Hidden · ") else "") + look.meta, color = P.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Cash: the bills and coins it moved, or that they are still missing.
+            t.bills?.let { b ->
+                val side = app.simplewallet.core.Cash.sideOf(l.data, t)
+                if (side != null && b.paid.isNotEmpty()) BillChips(b, side.first, side.second, Modifier.padding(top = 2.dp))
+                else if (side != null && b.mark == app.simplewallet.core.BillsMark.NONE) Text(tr("No bills yet"), color = P.warn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
         AmountColumn(look, 16.sp)
     }

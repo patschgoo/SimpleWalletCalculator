@@ -59,6 +59,8 @@ import app.simplewallet.core.MoneyIn
 import app.simplewallet.core.Recognition
 import app.simplewallet.core.SavingsMode
 import app.simplewallet.core.Tx
+import app.simplewallet.core.CashBills
+import app.simplewallet.core.BillsMark
 import app.simplewallet.core.TxKind
 import app.simplewallet.core.WalletData
 import java.time.LocalDate
@@ -885,6 +887,20 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         SoftButton(tr("Done"), Modifier.fillMaxWidth(), bg = p.surface) { moreOpen = false }
     }
 
+    // A cash entry shows its bills; Change (or Pick) fixes them without touching the rest of the entry.
+    val billsSide = editTx?.let { app.simplewallet.core.Cash.sideOf(d, it) }
+    if (editTx?.bills != null && billsSide != null) {
+        var billsOpen by remember(editTx.id) { mutableStateOf(false) }
+        val b = editTx.bills
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                EvenText(when { b == null -> ""; b.mark == BillsMark.NONE -> tr("No bills yet"); b.mark == BillsMark.GUESS -> tr("Bills (guessed)"); else -> tr("Bills") }, color = p.muted, fontSize = 12.sp)
+                if (b != null && b.paid.isNotEmpty()) BillChips(b, billsSide.first, billsSide.second, Modifier.padding(top = 4.dp))
+            }
+            TextButtonSmall(if (b?.paid?.isNotEmpty() == true) tr("Change") else tr("Pick")) { billsOpen = true }
+        }
+        if (billsOpen) TxBillsDialog(vm, editTx.id) { billsOpen = false }
+    }
     if (editTx != null) {
         val key = "t:${editTx.id}"
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -894,7 +910,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             }
             SoftButton(tr("Delete"), Modifier.weight(1f), bg = p.surface, fg = p.warn) {
                 vm.ask(tr("Delete this entry?"), sysTitle(editTx.title).ifBlank { null }, tr("Delete")) {
-                    vm.update(tr("Deleted")) { Ops.deleteTx(it, editTx.id) }
+                    vm.update(if (editTx.bills?.paid?.isNotEmpty() == true) tr("Deleted · its bills are back in your count") else tr("Deleted")) { Ops.deleteTx(it, editTx.id) }
                     ui.entry = null
                 }
             }
@@ -993,7 +1009,22 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     // New spending or income for a later day (or no day yet) goes to Coming up, like on the Money tab.
     val toComingUp = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && (f.noDate || f.date.isAfter(vm.today))
     val laterEdit = editTx != null && f.date.isAfter(vm.today)
-    BigButton(if (toComingUp && amt != null && amt > 0) tr("Add to Coming up · ") + (if (f.kind == TxKind.IN) "+" else "−") + shownAmt(amt) else label, ok, sub = if (toComingUp) approx else (gapSub ?: labelSub)) { save(vm, ui, e, f, editTx, amt ?: 0) }
+    // Cash (12 Dec picks): which bills and coins moved, asked right after Add so the count never drifts.
+    val billsAsk = if (toComingUp || amt == null || amt <= 0) null else cashBillsAsk(vm, e, f, editTx, amt)
+    var asking by remember(e) { mutableStateOf(false) }
+    BigButton(if (toComingUp && amt != null && amt > 0) tr("Add to Coming up · ") + (if (f.kind == TxKind.IN) "+" else "−") + shownAmt(amt) else label, ok, sub = if (toComingUp) approx else (gapSub ?: labelSub)) {
+        if (billsAsk != null) asking = true else save(vm, ui, e, f, editTx, amt ?: 0)
+    }
+    if (asking && billsAsk != null) {
+        val (ca, native, dir) = billsAsk
+        val sub = (if (dir > 0) tr("%1\$s into %2\$s", Money.format(native, c = app.simplewallet.core.Cash.currencyOf(ca)), ca.name) else tr("%1\$s from %2\$s", Money.format(native, c = app.simplewallet.core.Cash.currencyOf(ca)), ca.name)) +
+            (f.note.trim().takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "")
+        CashBillsDialog(ca, native, dir, f.kind, sub, label, editTx?.bills,
+            onDone = { b -> asking = false; save(vm, ui, e, f, editTx, amt ?: 0, b, asked = true) },
+            onSkip = { asking = false; save(vm, ui, e, f, editTx, amt ?: 0, if (ca.cashCounted) CashBills(mark = BillsMark.NONE) else null, asked = true) },
+            onCount = { asking = false; save(vm, ui, e, f, editTx, amt ?: 0, null, asked = true); ui.accountOpen = ca.id },
+            onClose = { asking = false })
+    }
     if (toComingUp) EvenText(
         (if (f.noDate) tr("No date yet.") else tr("Due %1\$s.", dateText(f.date, vm.today))) + tr(" It waits under Coming up and doesn't touch your balance until you mark it ") + (if (f.kind == TxKind.IN) tr("received.") else tr("paid.")),
         color = p.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
@@ -1001,7 +1032,24 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     if (laterEdit) EvenText(tr("Counts on %1\$s. Until then it waits under Coming up.", dateText(f.date, vm.today)), color = p.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
 }
 
-private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, amt: Long) {
+/**
+ * The cash account whose bills an entry about to be saved moves, its amount there and which way (+1 in, -1 out);
+ * null when no cash is involved or an edit didn't change the money (its bills stay as they were).
+ */
+private fun cashBillsAsk(vm: WalletViewModel, e: Entry, f: Form, editTx: Tx?, amt: Long): Triple<app.simplewallet.core.Account, Long, Int>? {
+    if (e !is Entry.New && e !is Entry.Edit) return null
+    if (f.kind !in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE, TxKind.LEND, TxKind.REPAY, TxKind.BILL)) return null
+    val d = vm.data
+    if (editTx != null && editTx.kind == f.kind && editTx.amountCents == amt && editTx.accountId == f.acct && (f.kind != TxKind.MOVE || editTx.toAccountId == f.to)) return null
+    val probe = Tx(0, f.kind, amt, "", f.acct, f.date, toAccountId = if (f.kind == TxKind.MOVE) f.to else null)
+    val (a, dir) = app.simplewallet.core.Cash.sideOf(d, probe) ?: return null
+    // In the cash's own currency: what was typed when the sheet is in it, else converted.
+    val code = vm.ledger.curOf(a)
+    val native = if (code == null) amt else f.foreignCur(e, d)?.takeIf { it.code == code }?.let { Money.parse(f.amount) } ?: vm.ledger.fromMain(amt, code)
+    return if (native > 0) Triple(a, native, dir) else null
+}
+
+private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, amt: Long, bills: CashBills? = null, asked: Boolean = false) {
     val today = vm.today
     if (e is Entry.New && f.kind != vm.data.settings.lastKind) vm.remember { it.copy(settings = it.settings.copy(lastKind = f.kind)) }
     val acctName = { d: WalletData, id: String -> d.accounts.firstOrNull { it.id == id }?.name ?: "" }
@@ -1053,7 +1101,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
             } }
             when {
                 e is Entry.New && f.kind == TxKind.LEND ->
-                    vm.update(tr("Lent %1\$s to %2\$s · added to money owed to you", Money.format(amt), title)) { Ops.lend(it, title, amt, f.acct, f.date, fx) }
+                    vm.update(tr("Lent %1\$s to %2\$s · added to money owed to you", Money.format(amt), title)) { Ops.lend(it, title, amt, f.acct, f.date, fx, bills) }
                 e is Entry.Edit && editTx == null -> Unit // it was removed meanwhile (e.g. by Undo): nothing to save
                 editTx != null -> vm.update(trAs("toast.saved", "Saved")) { d0 ->
                     var d1 = d0
@@ -1066,7 +1114,10 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     val changed = editTx.copy(
                         kind = f.kind, amountCents = amt, title = storedTitle, accountId = f.acct, date = f.date, fx = fx,
                         categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> f.inCat; else -> editTx.categoryId?.takeIf { f.kind == editTx.kind } },
-                        toAccountId = if (f.kind == TxKind.MOVE) f.to else null
+                        toAccountId = if (f.kind == TxKind.MOVE) f.to else null,
+                        // Cash: the bills picked again for the new amount; an edit that changed the money without
+                        // asking (no cash left in it) drops the old ones.
+                        bills = if (asked) bills else if (editTx.kind == f.kind && editTx.amountCents == amt && editTx.accountId == f.acct && (f.kind != TxKind.MOVE || editTx.toAccountId == f.to)) editTx.bills else null
                     )
                     d1 = Ops.updateTx(d1, changed)
                     // Received money's savings part follows the edit (amount, account, date), or goes when it's no longer income.
@@ -1091,7 +1142,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     val tx = Tx(
                         0, f.kind, amt, title, f.acct, f.date,
                         categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> f.inCat; else -> null },
-                        toAccountId = if (f.kind == TxKind.MOVE) f.to else null, fx = fx
+                        toAccountId = if (f.kind == TxKind.MOVE) f.to else null, fx = fx, bills = bills
                     )
                     val laterNote = if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else ""
                     val msg = when (f.kind) {

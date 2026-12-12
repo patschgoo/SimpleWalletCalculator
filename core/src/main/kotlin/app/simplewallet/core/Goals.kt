@@ -255,11 +255,11 @@ object Goals {
      * accounts it is in (latest first); a savings account goal's money is released there and goes to [toId]
      * (none = stays in the account, free).
      */
-    fun takeOut(d: WalletData, goalId: String, amount: Cents, toId: String?, date: LocalDate): WalletData {
+    fun takeOut(d: WalletData, goalId: String, amount: Cents, toId: String?, date: LocalDate, pieces: Map<Int, Int>? = null): WalletData {
         val g = d.goals.firstOrNull { it.id == goalId } ?: return d
         val a = min(amount, maxTakeOut(Ledger(d, date), g))
         if (a <= 0) return d
-        if (holdsMoney(g)) return giveBack(d, g, a, date, internal = false)
+        if (holdsMoney(g)) return giveBack(d, g, a, date, internal = false, pieces = pieces)
         val linked = g.accountId ?: return d
         val acct = d.accounts.firstOrNull { it.id == linked } ?: return d
         var out = d
@@ -268,7 +268,8 @@ object Goals {
         val moved = toId != null && toId != linked
         if (moved) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, a, g.name, linked, date).copy(toAccountId = toId, sourceId = g.id)).first
         // Bills follow: back to To spend in a cash goal account, or out of it; into To spend of a cash target.
-        out = if (moved) Cash.follow(out, linked, a, Cash.Pocket.SAVED, null) else if (aside) Cash.follow(out, linked, a, Cash.Pocket.SAVED, Cash.Pocket.SPEND) else out
+        // [pieces]: the bills picked on Release (pick 6A); more than the amount brings the difference back.
+        out = if (moved) Cash.follow(out, linked, a, Cash.Pocket.SAVED, null, pieces?.takeIf { Cash.total(it) == a }) else if (aside) Cash.followPicked(out, linked, a, Cash.Pocket.SAVED, Cash.Pocket.SPEND, pieces) else out
         if (moved) out = Cash.follow(out, toId!!, a, null, Cash.Pocket.SPEND)
         return out
     }
@@ -304,7 +305,7 @@ object Goals {
     }
 
     /** Hands up to [amount] of a goal's money back to its accounts; returns the data. A pot's older share goes first. */
-    private fun giveBack(d: WalletData, g: Goal, amount: Cents, date: LocalDate, internal: Boolean): WalletData {
+    private fun giveBack(d: WalletData, g: Goal, amount: Cents, date: LocalDate, internal: Boolean, pieces: Map<Int, Int>? = null): WalletData {
         var left = amount
         var out = d
         if (isBuy(g) && g.potCents > 0) {
@@ -317,7 +318,7 @@ object Goals {
             val back = min(left, cents)
             out = Ops.addTx(out, Tx(0, TxKind.GOAL, -back, if (internal) INTERNAL else g.name, acct, date, sourceId = g.id)).first
             // Free again: in cash its bills go back to To spend.
-            out = Cash.follow(out, acct, back, Cash.Pocket.SAVED, Cash.Pocket.SPEND)
+            out = Cash.followPicked(out, acct, back, Cash.Pocket.SAVED, Cash.Pocket.SPEND, pieces?.takeIf { back == amount })
             left -= back
         }
         return out
@@ -376,14 +377,15 @@ object Goals {
      * accounts it came from, and the goal moves to Done goals (its colour stays for the purchase's tag). A pot's
      * older share is spent from the account with most savings.
      */
-    fun spend(d: WalletData, goalId: String, categoryId: String?, date: LocalDate): WalletData {
+    fun spend(d: WalletData, goalId: String, categoryId: String?, date: LocalDate, pieces: Map<Int, Int>? = null): WalletData {
         val g = d.goals.firstOrNull { it.id == goalId }?.takeIf { isBuy(it) } ?: return d
         var out = d
         for ((src, cents) in heldBy(d, g)) {
             out = Ops.addTx(out, Tx(0, TxKind.GOAL, -cents, INTERNAL, src, date, sourceId = g.id)).first
             out = Ops.addTx(out, Tx(0, TxKind.OUT, cents, g.name, src, date, categoryId = categoryId, sourceId = spendSource(g.id))).first
             // Paid in cash: the bills leave the Set aside pocket.
-            out = Cash.follow(out, src, cents, Cash.Pocket.SAVED, null)
+            // [pieces]: what you paid with (pick 6A); the change goes to To spend.
+            out = Cash.followPicked(out, src, cents, Cash.Pocket.SAVED, null, pieces, changeTo = Cash.Pocket.SPEND)
         }
         if (g.potCents > 0) {
             val l = Ledger(out, date)

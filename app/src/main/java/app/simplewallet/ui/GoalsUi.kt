@@ -178,7 +178,7 @@ private fun SmallButton(text: String, filled: Boolean, onClick: () -> Unit) {
 
 /** A form that comes up from the bottom like every other form in the app (+, recurring, accounts). */
 @Composable
-private fun BottomForm(onClose: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun BottomForm(onClose: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val p = P
     // Wide screens: a floating panel on the right, like every other sheet there.
     val side = isWideLayout()
@@ -610,6 +610,39 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
                     Gap(6.dp)
                     Text(if (other == null) tr("Stays in %1\$s, free again.", acctName) else tr("Saved as a move from %1\$s.", acctName), color = p.muted, fontSize = 12.sp)
                 }
+                // Cash (pick 6A): which bills come out of Set aside. Staying in the cash, a bigger bill is fine: the
+                // difference comes back from To spend (a 50 € out for 30 € brings a 20 € back).
+                val held = Goals.heldBy(d, g)
+                val relCash = (if (holds) held.keys.singleOrNull()?.let { l.account(it) } else linkedAcct?.takeIf { it.savings == SavingsMode.PART })
+                    ?.takeIf { it.kind == AccountKind.CASH && it.cashCounted }
+                val swapOk = relCash != null && (holds || other == null)
+                if (relCash != null) {
+                    val cc = app.simplewallet.core.Cash.currencyOf(relCash)
+                    val have = relCash.cashSaved
+                    Gap(10.dp)
+                    EvenText(tr("Which bills come out?"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Gap(6.dp)
+                    Card(padding = 0.dp) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                            val list = (cc.bills + cc.coins).filter { (have[it] ?: 0) > 0 }.sortedDescending()
+                            if (list.isEmpty()) EvenText(tr("Nothing counted in Set aside yet."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+                            list.forEach { v ->
+                                val k = pieces[v] ?: 0
+                                val most = have[v] ?: 0
+                                fun set(x: Int) { pieces = (pieces + (v to x.coerceIn(0, most))).filterValues { it > 0 }; if (amount.isBlank() || !swapOk) amount = Money.toInput(app.simplewallet.core.Cash.total(pieces)) }
+                                PieceRow(v, tr("of %1\$s in Set aside", most), k, { set(k - 1) }, { set(k + 1) }, cc)
+                            }
+                        }
+                    }
+                    val sum = app.simplewallet.core.Cash.total(pieces)
+                    val over = if (cents != null) sum - cents else 0L
+                    if (sum > 0 && cents != null && over > 0) {
+                        Gap(6.dp)
+                        val back = if (swapOk) app.simplewallet.core.Cash.pick(relCash, relCash.cashSpend + pieces.mapValues { (v, k) -> (relCash.cashSpend[v] ?: 0) + k }, over) else null
+                        EvenText(if (back != null) tr("%1\$s comes back from To spend into Set aside, so your count stays right.", fmt.inCur(over, Goals.currencyOf(l, g)))
+                            else tr("Pick bills that add up to the amount."), color = if (back != null) p.muted else p.warn, fontSize = 12.sp)
+                    }
+                }
                 Gap(16.dp)
                 // A goal never gives back more than it holds: say so instead of quietly capping.
                 val room = Goals.maxTakeOut(l, g)
@@ -621,7 +654,8 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
                 val ok = cents != null && cents > 0 && !tooMuch
                 BigButton(tr("Release"), ok) {
                     if (!ok) return@BigButton
-                    vm.update(tr("Released %1\$s", fmt.inCur(cents!!, cur))) { Goals.takeOut(it, g.id, cents, other, vm.today) }
+                    val ps = pieces.takeIf { it.isNotEmpty() && app.simplewallet.core.Cash.total(it) >= cents!! }
+                    vm.update(tr("Released %1\$s", fmt.inCur(cents!!, cur))) { Goals.takeOut(it, g.id, cents, other, vm.today, ps) }
                     onClose()
                 }
             }
@@ -646,11 +680,33 @@ private fun GoalSpendDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, onClose: () 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             cats.forEach { c -> Pill(c.name, cat == c.id, c.icon, p.cat(c.color)) { cat = c.id } }
         }
+        // Paid with goal cash (pick 6A): which bills left Set aside; the change goes to To spend.
+        val src = Goals.heldBy(d, g).entries.singleOrNull()
+        val payCash = src?.let { vm.ledger.account(it.key) }?.takeIf { it.kind == AccountKind.CASH && it.cashCounted }
+        var paid by remember { mutableStateOf(payCash?.let { app.simplewallet.core.Cash.pick(it, it.cashSaved, src.value) } ?: emptyMap()) }
+        if (payCash != null) {
+            val cc = app.simplewallet.core.Cash.currencyOf(payCash)
+            Gap(12.dp)
+            EvenText(tr("What did you pay with?"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Gap(6.dp)
+            Card(padding = 0.dp) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    (cc.bills + cc.coins).filter { (payCash.cashSaved[it] ?: 0) > 0 }.sortedDescending().forEach { v ->
+                        val k = paid[v] ?: 0
+                        val most = payCash.cashSaved[v] ?: 0
+                        PieceRow(v, tr("of %1\$s in Set aside", most), k, { paid = (paid + (v to (k - 1).coerceIn(0, most))).filterValues { it > 0 } }, { paid = (paid + (v to (k + 1).coerceIn(0, most))).filterValues { it > 0 } }, cc)
+                    }
+                }
+            }
+            val over = app.simplewallet.core.Cash.total(paid) - src.value
+            if (over > 0) { Gap(6.dp); EvenText(tr("%1\$s change goes to To spend.", Money.format(over, c = cc)), color = p.muted, fontSize = 12.sp) }
+        }
         Gap(8.dp)
         EvenText(tr("Shows in your spending once, marked as from this goal. The goal moves to Done goals."), color = p.muted, fontSize = 12.sp)
         Gap(16.dp)
         BigButton(tr("Spent %1\$s", fmt.main(held))) {
-            vm.update(tr("%1\$s spent from %2\$s", fmt.main(held), goalName(g))) { Goals.spend(it, g.id, cat, vm.today) }
+            val ps = paid.takeIf { payCash != null && src != null && app.simplewallet.core.Cash.total(it) >= src.value }
+            vm.update(tr("%1\$s spent from %2\$s", fmt.main(held), goalName(g))) { Goals.spend(it, g.id, cat, vm.today, ps) }
             onClose()
         }
     }
