@@ -152,7 +152,7 @@ fun RateDialog(vm: WalletViewModel, code: String, onDone: (Double?) -> Unit) {
         onDismissRequest = { onDone(null) },
         title = { EvenText(tr("Rate for %1\$s", curLabel(c))) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 EvenText(tr("How much %1\$s do you get for %2\$s? Amounts in it are converted with this rate. It's saved and used everywhere.", c.code, Money.withSymbol("1")), color = p.muted, fontSize = 13.sp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text((if (flip) Money.withSymbol("1", c) else Money.withSymbol("1")) + " =", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)

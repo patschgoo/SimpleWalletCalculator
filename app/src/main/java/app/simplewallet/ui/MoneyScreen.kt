@@ -437,7 +437,7 @@ private fun NoRateDialog(cur: String, budget: String?, onClose: () -> Unit, onLa
         onDismissRequest = onClose,
         title = { EvenText(tr("No rate for %1\$s yet", cur)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 EvenText(tr("Load today's rate online?") + (budget?.let { " " + tr("Your trip budget stays %1\$s until then.", it) } ?: ""), color = p.muted, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     DialogChoice(tr("Later"), Modifier.weight(1f), p.surface2, p.text, onLater)

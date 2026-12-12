@@ -899,7 +899,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 onDismissRequest = { deleteAsk = false },
                 title = { EvenText(tr("Delete all data?")) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         EvenText(tr("Removes every account, entry and setting from the app. Your backup files and safety copies are not deleted, so you can restore them."), color = p.text, fontSize = 14.sp)
                         InputField(typed, { typed = it }, tr("Type %1\$s", word), bg = p.surface)
                     }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -1146,12 +1147,15 @@ private fun BottomPanel(title: String, onClose: () -> Unit, content: @Composable
     val p = P
     // Wide screens: over the + panel on the right, as wide as it.
     val side = isWideLayout()
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClose).sheetArea(side), contentAlignment = if (side) Alignment.BottomEnd else Alignment.BottomCenter) {
+    SheetDialog(onDismissRequest = onClose) {
+        Box(Modifier.fillMaxSize().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClose)
+            .dialogBars(androidx.compose.foundation.layout.WindowInsetsSides.Top + androidx.compose.foundation.layout.WindowInsetsSides.Horizontal).padding(top = 24.dp).sheetArea(side),
+            contentAlignment = if (side) Alignment.BottomEnd else Alignment.BottomCenter) {
             Column(
                 Modifier.then(if (side) Modifier.sidePanel(tall = false) else Modifier.fillMaxWidth()).clip(sheetShape(side)).background(p.bg)
                     .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { }
-                    .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+                    .dialogBars(androidx.compose.foundation.layout.WindowInsetsSides.Bottom)
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
