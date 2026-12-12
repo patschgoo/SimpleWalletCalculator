@@ -1003,7 +1003,7 @@ private fun warnName(v: WarnColor): String = when (v) {
 private fun inName(v: InColor): String = when (v) { InColor.PLAIN -> tr("Plain"); InColor.BLUE -> tr("Blue"); InColor.GREEN -> tr("Green") }
 private fun outName(v: OutColor): String = when (v) { OutColor.PLAIN -> tr("Plain"); OutColor.GREY -> tr("Grey"); OutColor.RED -> tr("Red") }
 
-/** "Check for updates": checks only when tapped, downloads in the app, then Android asks "Install?". */
+/** "Check for updates": checks only when tapped, downloads in the app, then installs it (Android 12+: no extra tap). */
 @Composable
 private fun UpdateRow(vm: WalletViewModel, version: String) {
     val p = P
@@ -1028,7 +1028,8 @@ private fun UpdateRow(vm: WalletViewModel, version: String) {
             Gap(6.dp)
             EvenText(tr("%1\$s of %2\$s MB", mb(s.done), mb(s.total)), color = p.muted, fontSize = 12.sp)
         }
-        is app.simplewallet.UpdateState.Ready -> UpdLine(tr("%1\$s downloaded", s.version), tr("Android asks “Install?”. Your data stays."), tr("Install"), filled = true, onClick = install)
+        is app.simplewallet.UpdateState.Ready -> UpdLine(tr("%1\$s downloaded", s.version), tr("Your data stays."), tr("Install"), filled = true, onClick = install)
+        is app.simplewallet.UpdateState.Installing -> UpdLine(tr("Installing %1\$s…", s.version), tr("The app closes for a moment. Your data stays."), null)
         is app.simplewallet.UpdateState.NeedsPermission -> UpdLine(tr("Allow installs first"), tr("Turn on “Allow from this source” for SimpleWallet, come back and tap Install. Only needed once."), tr("Install"), filled = true, onClick = install)
         is app.simplewallet.UpdateState.Failed -> UpdLine(if (s.download) tr("Download didn't finish") else tr("Couldn't check"), tr("Are you online? Try again."), tr("Try again")) { u.check() }
     }

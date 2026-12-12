@@ -1,13 +1,15 @@
 package app.simplewallet
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,6 +30,8 @@ sealed interface UpdateState {
     data class Ready(val version: String, val file: File) : UpdateState
     /** Android needs "Install unknown apps" allowed for SimpleWallet first. */
     data class NeedsPermission(val version: String, val file: File) : UpdateState
+    /** Handed to Android; the app closes and comes back as the new version. */
+    data class Installing(val version: String) : UpdateState
     data class Failed(val download: Boolean) : UpdateState
 }
 
@@ -80,7 +84,11 @@ class Updater(private val app: Context, private val scope: CoroutineScope) {
     }
     private var lastUrl: String? = null
 
-    /** Opens Android's "Install?" box, or first its "Install unknown apps" switch for SimpleWallet. */
+    /**
+     * Installs the update straight from the app (PackageInstaller session) and tells Android no tap is
+     * needed. On Android 12+ that updates silently; Android may still ask once (older Android, some phone
+     * makers), and then [UpdateReceiver] shows its box. First asks for "Install unknown apps" if not allowed.
+     */
     fun install(ctx: Context) {
         val (version, file) = when (val s = state) {
             is UpdateState.Ready -> s.version to s.file
@@ -93,11 +101,45 @@ class Updater(private val app: Context, private val scope: CoroutineScope) {
             ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName)))
             return
         }
-        state = UpdateState.Ready(version, file)
-        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
-        val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        try { ctx.startActivity(i) } catch (e: Exception) { state = UpdateState.Failed(download = true) }
+        state = UpdateState.Installing(version)
+        current = this
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { commit(file) }.isSuccess }
+            if (!ok) state = UpdateState.Ready(version, file)
+        }
+    }
+
+    private fun commit(file: File) {
+        val installer = app.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(app.packageName)
+        params.setSize(file.length())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        val id = installer.createSession(params)
+        try {
+            installer.openSession(id).use { session ->
+                session.openWrite("update.apk", 0, file.length()).use { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                val status = PendingIntent.getBroadcast(app, id,
+                    Intent(app, UpdateReceiver::class.java).setAction(app.packageName + ".UPDATE_STATUS"), flags)
+                session.commit(status.intentSender)
+            }
+        } catch (e: Exception) {
+            runCatching { installer.abandonSession(id) }
+            throw e
+        }
+    }
+
+    /** Called by [UpdateReceiver] when Android didn't install (cancelled or failed): back to "Install". */
+    internal fun installFailed() {
+        val s = state as? UpdateState.Installing ?: return
+        val f = File(File(app.cacheDir, "updates"), "SimpleWallet-${s.version}.apk")
+        state = if (f.exists()) UpdateState.Ready(s.version, f) else UpdateState.Failed(download = true)
     }
 
     /** Newest release: version, APK link and size. Null when offline or GitHub doesn't answer. */
@@ -162,6 +204,8 @@ class Updater(private val app: Context, private val scope: CoroutineScope) {
     }
 
     companion object {
+        /** The updater that started the running install, so [UpdateReceiver] can report back. */
+        @Volatile internal var current: Updater? = null
         private const val RELEASE_API = "https://api.github.com/repos/patschgoo/SimpleWalletCalculator/releases/tags/latest"
         private val APK = Regex("""^SimpleWallet-(\d+(?:\.\d+)*)\.apk$""")
 
@@ -174,6 +218,24 @@ class Updater(private val app: Context, private val scope: CoroutineScope) {
                 if (d != 0) return d > 0
             }
             return false
+        }
+    }
+}
+
+/** Android's answer to an update install. Shows Android's confirm box if it still wants a tap. */
+class UpdateReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                @Suppress("DEPRECATION")
+                val confirm = (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                    else intent.getParcelableExtra(Intent.EXTRA_INTENT))
+                if (confirm == null) { Updater.current?.installFailed(); return }
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try { context.startActivity(confirm) } catch (e: Exception) { Updater.current?.installFailed() }
+            }
+            PackageInstaller.STATUS_SUCCESS -> Unit // The app is replaced and restarted by Android.
+            else -> Updater.current?.installFailed()
         }
     }
 }
