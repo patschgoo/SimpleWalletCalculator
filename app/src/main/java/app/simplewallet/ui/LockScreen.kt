@@ -209,7 +209,7 @@ fun PinSetupDialog(onDone: (String?) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var tries by remember { mutableStateOf(0) }
     SheetDialog(onDismissRequest = { onDone(null) }) {
-        Column(Modifier.fillMaxSize().background(p.bg).dialogBars(WindowInsetsSides.All).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().background(p.bg).dialogBars(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth()) { TextButtonSmall(tr("Cancel"), p.muted) { onDone(null) } }
             val land = isShortLandscape()
             if (!land) Spacer(Modifier.weight(0.5f))
@@ -231,7 +231,7 @@ fun PinCheckDialog(vm: WalletViewModel, onDone: (Boolean) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var tries by remember { mutableStateOf(0) }
     SheetDialog(onDismissRequest = { onDone(false) }) {
-        Column(Modifier.fillMaxSize().background(p.bg).dialogBars(WindowInsetsSides.All).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().background(p.bg).dialogBars(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth()) { TextButtonSmall(tr("Cancel"), p.muted) { onDone(false) } }
             val land = isShortLandscape()
             if (!land) Spacer(Modifier.weight(0.5f))
