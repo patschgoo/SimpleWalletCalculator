@@ -131,8 +131,9 @@ object Goals {
 
     /** Accounts Set aside can take money from: a goal holding money takes main-currency accounts, not cards. */
     fun sources(d: WalletData, g: Goal): List<Account> {
-        // Not cash: its counted bills would no longer match.
-        if (holdsMoney(g)) return d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && it.kind != AccountKind.CASH && (it.currency == null || it.currency == d.settings.currency) }
+        // Cash too (pick 1B): its bills move into the Set aside pocket with the money ([Cash.follow]). Not cash that is
+        // only for spending, which has no Set aside pocket.
+        if (holdsMoney(g)) return d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && !(it.kind == AccountKind.CASH && it.savings == SavingsMode.NONE) && (it.currency == null || it.currency == d.settings.currency) }
         val target = d.accounts.firstOrNull { it.id == g.accountId } ?: return emptyList()
         return d.accounts.filter { it.id != target.id && !it.archived && it.kind != AccountKind.CARD && it.currency == target.currency }
     }
@@ -211,16 +212,27 @@ object Goals {
      * (required) into its slice there. A savings account goal moves it from [fromId] to its account and sets it
      * aside there (none = free money already there is set aside in an everyday account).
      */
-    fun putIn(d: WalletData, goalId: String, amount: Cents, fromId: String?, date: LocalDate): WalletData {
+    fun putIn(d: WalletData, goalId: String, amount: Cents, fromId: String?, date: LocalDate, pieces: Map<Int, Int>? = null): WalletData {
         val g = d.goals.firstOrNull { it.id == goalId } ?: return d
         val a = capPutIn(d, goalId, amount, fromId, date)
         if (a <= 0) return d
-        if (holdsMoney(g)) return Ops.addTx(d, Tx(0, TxKind.GOAL, a, g.name, fromId!!, date, sourceId = g.id)).first
+        val ps = pieces?.takeIf { Cash.total(it) == a }
+        if (holdsMoney(g)) {
+            // From cash, the bills go from To spend into Set aside.
+            val out = Ops.addTx(d, Tx(0, TxKind.GOAL, a, g.name, fromId!!, date, sourceId = g.id)).first
+            return Cash.follow(out, fromId, a, Cash.Pocket.SPEND, Cash.Pocket.SAVED, ps)
+        }
         val linked = g.accountId ?: return d
         val acct = d.accounts.firstOrNull { it.id == linked } ?: return d
         var out = d
-        if (fromId != null && fromId != linked) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, a, MOVED, linked, date).copy(accountId = fromId, toAccountId = linked, sourceId = g.id)).first
-        if (acct.savings == SavingsMode.PART && acct.kind != AccountKind.DEPOT) out = Ops.putAside(out, linked, a, date)
+        val moved = fromId != null && fromId != linked
+        if (moved) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, a, MOVED, linked, date).copy(accountId = fromId, toAccountId = linked, sourceId = g.id)).first
+        val aside = acct.savings == SavingsMode.PART && acct.kind != AccountKind.DEPOT
+        if (aside) out = Ops.putAside(out, linked, a, date)
+        // Bills follow: out of a cash source's To spend; into a cash goal account's Set aside (or from its To spend).
+        if (moved) out = Cash.follow(out, fromId!!, a, Cash.Pocket.SPEND, null, ps?.takeIf { out.accounts.any { x -> x.id == fromId && x.kind == AccountKind.CASH } })
+        out = if (moved) Cash.follow(out, linked, a, null, Cash.Pocket.SAVED, ps?.takeIf { acct.kind == AccountKind.CASH })
+        else if (aside) Cash.follow(out, linked, a, Cash.Pocket.SPEND, Cash.Pocket.SAVED, ps) else out
         return out
     }
 
@@ -251,8 +263,13 @@ object Goals {
         val linked = g.accountId ?: return d
         val acct = d.accounts.firstOrNull { it.id == linked } ?: return d
         var out = d
-        if (acct.savings == SavingsMode.PART && acct.kind != AccountKind.DEPOT) out = Ops.putAside(out, linked, -a, date)
-        if (toId != null && toId != linked) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, a, g.name, linked, date).copy(toAccountId = toId, sourceId = g.id)).first
+        val aside = acct.savings == SavingsMode.PART && acct.kind != AccountKind.DEPOT
+        if (aside) out = Ops.putAside(out, linked, -a, date)
+        val moved = toId != null && toId != linked
+        if (moved) out = Ops.addTx(out, Ops.nativeTx(out, TxKind.MOVE, a, g.name, linked, date).copy(toAccountId = toId, sourceId = g.id)).first
+        // Bills follow: back to To spend in a cash goal account, or out of it; into To spend of a cash target.
+        out = if (moved) Cash.follow(out, linked, a, Cash.Pocket.SAVED, null) else if (aside) Cash.follow(out, linked, a, Cash.Pocket.SAVED, Cash.Pocket.SPEND) else out
+        if (moved) out = Cash.follow(out, toId!!, a, null, Cash.Pocket.SPEND)
         return out
     }
 
@@ -299,6 +316,8 @@ object Goals {
             if (left <= 0) break
             val back = min(left, cents)
             out = Ops.addTx(out, Tx(0, TxKind.GOAL, -back, if (internal) INTERNAL else g.name, acct, date, sourceId = g.id)).first
+            // Free again: in cash its bills go back to To spend.
+            out = Cash.follow(out, acct, back, Cash.Pocket.SAVED, Cash.Pocket.SPEND)
             left -= back
         }
         return out
@@ -320,7 +339,12 @@ object Goals {
         for ((src, cents) in parts) {
             out = Ops.addTx(out, Tx(0, TxKind.GOAL, -cents, INTERNAL, src, date, sourceId = g.id)).first
             val to = dest ?: src
-            if (to != src) out = Ops.addTx(out, Tx(0, TxKind.MOVE, cents, MOVED, src, date, toAccountId = to, sourceId = g.id)).first
+            if (to != src) {
+                out = Ops.addTx(out, Tx(0, TxKind.MOVE, cents, MOVED, src, date, toAccountId = to, sourceId = g.id)).first
+                // The bills leave the cash it was in, or arrive in the cash it is kept in.
+                out = Cash.follow(out, src, cents, Cash.Pocket.SAVED, null)
+                out = Cash.follow(out, to, cents, null, if (canProtect(out, to)) Cash.Pocket.SAVED else Cash.Pocket.SPEND)
+            } else if (!canProtect(out, to)) out = Cash.follow(out, src, cents, Cash.Pocket.SAVED, Cash.Pocket.SPEND)
             if (canProtect(out, to)) out = Ops.addTx(out, Tx(0, TxKind.SAVE, cents, g.name, to, date, sourceId = g.id)).first
         }
         val kept = (if (g.keptMonth == forMonth) g.keptCents else 0) + total
@@ -358,6 +382,8 @@ object Goals {
         for ((src, cents) in heldBy(d, g)) {
             out = Ops.addTx(out, Tx(0, TxKind.GOAL, -cents, INTERNAL, src, date, sourceId = g.id)).first
             out = Ops.addTx(out, Tx(0, TxKind.OUT, cents, g.name, src, date, categoryId = categoryId, sourceId = spendSource(g.id))).first
+            // Paid in cash: the bills leave the Set aside pocket.
+            out = Cash.follow(out, src, cents, Cash.Pocket.SAVED, null)
         }
         if (g.potCents > 0) {
             val l = Ledger(out, date)
@@ -432,6 +458,29 @@ object Goals {
             if (h > 0 && reached(l, g)) { out = keep(out, g.id, today); msgs += "autoKeep|${g.id}|$h" }
         }
         return out to msgs
+    }
+
+    /** What a goal holds in one account: its set-aside slice there, or for a savings account goal kept there its saved part. */
+    fun heldIn(l: Ledger, g: Goal, accountId: String): Cents = when {
+        holdsMoney(g) -> heldBy(l.data, g)[accountId] ?: 0
+        g.accountId == accountId && !g.done -> accountSavings(l, g)
+        else -> 0
+    }
+
+    /**
+     * Count my cash found less in Set aside than the goals hold there ([Cash.goalShort]); the person says where up
+     * to [amount] of it went for one goal: [spent] = bought something for it (a buy goal: logged as spending from the
+     * goal, like Spent), else released (free again, e.g. moved to To spend). The bill counts are left to the count
+     * being saved. Returns the data.
+     */
+    fun settleCashShort(d: WalletData, goalId: String, accountId: String, amount: Cents, spent: Boolean, date: LocalDate, categoryId: String? = "other"): WalletData {
+        val g = d.goals.firstOrNull { it.id == goalId } ?: return d
+        val a = min(amount, heldIn(Ledger(d, date), g, accountId))
+        if (a <= 0) return d
+        if (!holdsMoney(g)) return Ops.putAside(d, accountId, -a, date)
+        var out = Ops.addTx(d, Tx(0, TxKind.GOAL, -a, if (spent) INTERNAL else g.name, accountId, date, sourceId = g.id)).first
+        if (spent) out = Ops.addTx(out, Tx(0, TxKind.OUT, a, g.name, accountId, date, categoryId = categoryId, sourceId = spendSource(g.id))).first
+        return out
     }
 
     /** Puts a goal under Done goals (or back). */

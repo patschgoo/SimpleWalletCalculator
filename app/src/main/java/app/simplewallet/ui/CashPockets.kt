@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -97,6 +98,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     val countedNow = Cash.counted(a)
     val wasCounted = keep && a.cashCountedOn != null
     var askDiff by remember(a.id) { mutableStateOf<Long?>(null) }
+    var askShort by remember(a.id) { mutableStateOf<Long?>(null) }
 
     // What this cash is for: one pocket (spending or savings) or both.
     EvenText(tr("This cash is for"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -107,9 +109,26 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
     // Cash works like any account: spending on + just lowers it. Counting is a tool you open when you want.
     var counting by remember(a.id) { mutableStateOf(false) }
     if (!counting) {
-        val savedNow = when (a.savings) { SavingsMode.WHOLE -> bal; SavingsMode.PART -> l.nativeSavedPart(a.id); SavingsMode.NONE -> 0L }
+        // Goal money kept in this cash is in the Set aside pocket too (pick 1B).
+        val savedNow = when (a.savings) { SavingsMode.WHOLE -> bal; SavingsMode.PART -> l.nativeSavedPart(a.id) + l.nativeGoalIn(a.id); SavingsMode.NONE -> 0L }
         val hide = vm.data.settings.hideAmounts
         if (a.savings == SavingsMode.PART) EvenText(maskAmounts(tr("Free %1\$s · Set aside %2\$s", cf(bal - savedNow), cf(savedNow)), hide), color = p.muted, fontSize = 13.sp)
+        // Which goal owns which part of the Set aside pocket.
+        val here = vm.data.goals.filter { !it.done }.mapNotNull { g -> app.simplewallet.core.Goals.heldIn(l, g, a.id).takeIf { it > 0 }?.let { g to it } }
+        if (a.savings == SavingsMode.PART && here.isNotEmpty()) Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                EvenText(tr("In Set aside"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                val linked = here.any { (g, _) -> app.simplewallet.core.Goals.isAccount(g) }
+                val plain = if (linked) 0L else kotlin.math.max(0L, kotlin.math.min(l.nativeSavedPart(a.id), bal))
+                (here.map { (g, c) -> Triple(goalName(g), p.cat(g.color), c) } + listOfNotNull(if (plain > 0) Triple(tr("Just set aside"), p.muted, plain) else null)).forEach { (name, c, v) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(28.dp).clip(CircleShape).background(c.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { LineIcon("flag", c, 14.dp) }
+                        Text(name, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(maskAmounts(cf(v), hide), style = num(14.sp, FontWeight.SemiBold, p.text), maxLines = 1)
+                    }
+                }
+            }
+        }
         ToggleRow(tr("Keep my last count"), if (keep) tr("Adjust starts from it") else tr("Counting starts at 0 each time"), keep, {
             vm.update(if (keep) tr("Counting starts at 0") else tr("Last count kept")) { Cash.setKeepCount(it, a.id, !keep) }
         })
@@ -203,13 +222,51 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
             EvenText(if (coins) tr("Coins in this pocket") else tr("Bills in this pocket"), color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
             Text(maskAmounts(cf(list.sumOf { v -> v.toLong() * (m[v] ?: 0) }), vm.data.settings.hideAmounts), style = num(13.sp, FontWeight.SemiBold, p.text))
         }
-        if (changed) BigButton(maskAmounts(tr("Save count · cash is %1\$s", cf(Cash.total(spend) + Cash.total(saved))), vm.data.settings.hideAmounts)) {
-            // An adjusted count that doesn't match your cash asks what the difference was (a first count just sets it).
-            val d = Cash.total(spend) + Cash.total(saved) - bal
+        // An adjusted count that doesn't match your cash asks what the difference was (a first count just sets it).
+        fun proceed() {
+            val d = Cash.total(spend) + Cash.total(saved) - vm.ledger.nativeBalance(a.id)
             if (wasCounted && d != 0L) askDiff = d else {
                 vm.update(tr("Cash counted · %1\$s", cf(Cash.total(spend) + Cash.total(saved)))) { Cash.setCounts(it, a.id, spend, saved, vm.today) }
                 counting = false
             }
+        }
+        if (changed) BigButton(maskAmounts(tr("Save count · cash is %1\$s", cf(Cash.total(spend) + Cash.total(saved))), vm.data.settings.hideAmounts)) {
+            // Less in Set aside than goals hold here: ask which goal it came out of, never take it quietly (pick 1B).
+            val short = if (wasCounted) Cash.goalShort(vm.data, a.id, saved, vm.today) else 0L
+            if (short > 0) askShort = short else proceed()
+        }
+        askShort?.let { short ->
+            val ll = vm.ledger
+            val goalsHere = vm.data.goals.filter { !it.done }.mapNotNull { g -> app.simplewallet.core.Goals.heldIn(ll, g, a.id).takeIf { it > 0 }?.let { g to it } }
+            fun settle(g: app.simplewallet.core.Goal, spent: Boolean) {
+                val amt = kotlin.math.min(short, app.simplewallet.core.Goals.heldIn(ll, g, a.id))
+                vm.update(if (spent) tr("%1\$s spent for %2\$s", cf(amt), goalName(g)) else tr("%1\$s released from %2\$s", cf(amt), goalName(g))) {
+                    app.simplewallet.core.Goals.settleCashShort(it, g.id, a.id, amt, spent, vm.today)
+                }
+                val left = Cash.goalShort(vm.data, a.id, saved, vm.today)
+                askShort = if (left > 0) left else null
+                if (left <= 0) proceed()
+            }
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { askShort = null },
+                title = { EvenText(maskAmounts(tr("%1\$s less in Set aside. What was it?", cf(short)), hideAll)) },
+                text = {
+                    Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        EvenText(maskAmounts(tr("Goals hold %1\$s in Set aside, you counted %2\$s.", cf(goalsHere.sumOf { it.second }), cf(Cash.total(saved))), hideAll), color = p.muted, fontSize = 13.sp)
+                        goalsHere.forEach { (g, _) ->
+                            if (app.simplewallet.core.Goals.isBuy(g)) DialogChoice(tr("Spent for %1\$s", goalName(g)), Modifier.fillMaxWidth(), p.surface2, p.text) { settle(g, true) }
+                            DialogChoice(tr("Released from %1\$s", goalName(g)), Modifier.fillMaxWidth(), p.surface2, p.text) { settle(g, false) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DialogChoice(tr("Counted wrong"), Modifier.weight(1f), p.accSoft, p.acc) { askShort = null }
+                            DialogChoice(tr("Go back"), Modifier.weight(1f), p.surface2, p.text) { askShort = null }
+                        }
+                        EvenText(tr("Counted wrong takes you back to the count. Goals never lose money without you saying so."), color = p.muted, fontSize = 12.sp)
+                    }
+                },
+                confirmButton = {},
+                containerColor = p.surface
+            )
         }
         askDiff?.let { d ->
             // What the difference was for: Other / Income until you pick one.
@@ -278,7 +335,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
 private fun deltaText(d: Int): String? = when { d > 0 -> "+$d"; d < 0 -> "−${-d}"; else -> null }
 
 @Composable
-private fun PieceRow(v: Int, sub: String, n: Int, dec: () -> Unit, inc: () -> Unit, c: app.simplewallet.core.CurrencyInfo = Money.currency, chg: String? = null, onSet: ((Int) -> Unit)? = null) {
+internal fun PieceRow(v: Int, sub: String, n: Int, dec: () -> Unit, inc: () -> Unit, c: app.simplewallet.core.CurrencyInfo = Money.currency, chg: String? = null, onSet: ((Int) -> Unit)? = null) {
     val p = P
     val col = p.cat(PIECE_COLORS[v] ?: 0xFF64748BL)
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
