@@ -28,6 +28,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -414,6 +421,39 @@ internal val SIDE_PANEL_WIDTH = 430.dp
 internal fun Modifier.sidePanel(tall: Boolean): Modifier =
     this.width(SIDE_PANEL_WIDTH).then(if (tall) Modifier.fillMaxHeight() else Modifier).shadow(16.dp, RoundedCornerShape(28.dp))
 
+/**
+ * The screen's system bars (status bar, navigation/gesture bar), read where a dialog is opened. A dialog window
+ * doesn't always get its own insets (Android 15 draws it edge to edge but Compose sees 0), so [SheetDialog]
+ * passes these in and [dialogBars] pads with whichever is larger.
+ */
+internal val LocalScreenBars = staticCompositionLocalOf { WindowInsets(0, 0, 0, 0) }
+
+/**
+ * A full-screen dialog window for sheets and full-screen forms, drawn edge to edge so that the content can keep
+ * itself clear of the status bar, the navigation/gesture bar and the keyboard (use [dialogBars] + imePadding).
+ * Without this, a button at the bottom of a sheet sits behind the gesture bar ("Edit goal", 12 Dec).
+ */
+@Composable
+fun SheetDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val dir = LocalLayoutDirection.current
+    val outer = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val bars = WindowInsets(outer.getLeft(density, dir), outer.getTop(density), outer.getRight(density, dir), outer.getBottom(density))
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        CompositionLocalProvider(LocalScreenBars provides bars) { content() }
+    }
+}
+
+/** Padding that keeps content in a [SheetDialog] clear of the given system bar sides (the dialog's own or the screen's). */
+@Composable
+fun Modifier.dialogBars(sides: WindowInsetsSides): Modifier {
+    val own = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(sides)
+    return this.windowInsetsPadding(own.union(LocalScreenBars.current.only(sides)))
+}
+
 /** Rounded on top for a bottom sheet, all round for a side panel. */
 internal fun sheetShape(side: Boolean, corner: Dp = 28.dp): RoundedCornerShape =
     if (side) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = corner, topEnd = corner)
@@ -619,12 +659,13 @@ private fun loneLastWord(r: androidx.compose.ui.text.TextLayoutResult): Boolean 
 fun BottomChoices(title: String, choices: List<Pair<String, Boolean>>, onPick: (Int) -> Unit, onClose: () -> Unit) {
     val p = P
     val side = isWideLayout()
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().clickable(interactionSource = MutableInteractionSource(), indication = null, onClick = onClose).sheetArea(side), contentAlignment = if (side) Alignment.BottomEnd else Alignment.BottomCenter) {
+    SheetDialog(onDismissRequest = onClose) {
+        Box(Modifier.fillMaxSize().clickable(interactionSource = MutableInteractionSource(), indication = null, onClick = onClose)
+            .dialogBars(WindowInsetsSides.Top + WindowInsetsSides.Horizontal).padding(top = 24.dp).sheetArea(side), contentAlignment = if (side) Alignment.BottomEnd else Alignment.BottomCenter) {
             Column(
                 Modifier.then(if (side) Modifier.sidePanel(tall = false) else Modifier.fillMaxWidth()).clip(sheetShape(side)).background(p.bg)
                     .clickable(interactionSource = MutableInteractionSource(), indication = null) { }
-                    .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
+                    .dialogBars(WindowInsetsSides.Bottom).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))

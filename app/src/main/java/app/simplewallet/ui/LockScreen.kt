@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -43,8 +44,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.simplewallet.MainActivity
 import app.simplewallet.WalletViewModel
 import kotlinx.coroutines.delay
@@ -209,8 +208,8 @@ fun PinSetupDialog(onDone: (String?) -> Unit) {
     var first by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var tries by remember { mutableStateOf(0) }
-    Dialog(onDismissRequest = { onDone(null) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(p.bg).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    SheetDialog(onDismissRequest = { onDone(null) }) {
+        Column(Modifier.fillMaxSize().background(p.bg).dialogBars(WindowInsetsSides.All).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth()) { TextButtonSmall(tr("Cancel"), p.muted) { onDone(null) } }
             val land = isShortLandscape()
             if (!land) Spacer(Modifier.weight(0.5f))
@@ -231,8 +230,8 @@ fun PinCheckDialog(vm: WalletViewModel, onDone: (Boolean) -> Unit) {
     val lock = vm.lock
     var error by remember { mutableStateOf<String?>(null) }
     var tries by remember { mutableStateOf(0) }
-    Dialog(onDismissRequest = { onDone(false) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(p.bg).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    SheetDialog(onDismissRequest = { onDone(false) }) {
+        Column(Modifier.fillMaxSize().background(p.bg).dialogBars(WindowInsetsSides.All).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth()) { TextButtonSmall(tr("Cancel"), p.muted) { onDone(false) } }
             val land = isShortLandscape()
             if (!land) Spacer(Modifier.weight(0.5f))

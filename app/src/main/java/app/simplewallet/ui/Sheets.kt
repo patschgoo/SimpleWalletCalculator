@@ -514,7 +514,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             onDismissRequest = { feeEdit = false },
             title = { EvenText(tr("Fee on other currencies")) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     EvenText(tr("Many bank cards add 1 to 2 %% when you pay in another currency. It's added to what you pay in other currencies from %1\$s, unless you type what the bank charged. 0 = no fee.", a.name), color = p.muted, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         InputField(feeText, { v -> feeText = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("e.g. 1,75"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface2)

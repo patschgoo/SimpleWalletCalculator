@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +61,7 @@ fun <T> LookPreviewDialog(title: String, options: List<Pair<T, String>>, selecte
         onDismissRequest = onClose,
         title = { Text(title) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 EvenText(tr("Tap one to use it."), color = p.muted, fontSize = 13.sp)
                 Gap(10.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -294,7 +295,7 @@ fun AccentPicker(hue0: Float, bright0: Float, onUse: (Float, Float) -> Unit, onC
         onDismissRequest = onClose,
         title = { Text(tr("Your colour")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(tr("Shade"), color = p.muted, fontSize = 13.sp)
                 GradientSlider(hue / 360f, { hue = it * 360f }, androidx.compose.ui.graphics.Brush.horizontalGradient((0..12).map { Color.hsl(it * 30f % 360f, 0.8f, 0.55f) }), Color.hsl(hue.coerceIn(0f, 359.9f), 0.8f, 0.55f))
                 Text(tr("Brightness"), color = p.muted, fontSize = 13.sp)

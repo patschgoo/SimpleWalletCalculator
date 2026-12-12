@@ -39,10 +39,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import app.simplewallet.WalletViewModel
 import app.simplewallet.core.AccountKind
 import app.simplewallet.core.Goal
@@ -183,11 +182,13 @@ private fun BottomForm(onClose: () -> Unit, content: @Composable androidx.compos
     val p = P
     // Wide screens: a floating panel on the right, like every other sheet there.
     val side = isWideLayout()
-    Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().tap(onClose).sheetArea(side), contentAlignment = if (side) Alignment.CenterEnd else Alignment.BottomCenter) {
+    SheetDialog(onDismissRequest = onClose) {
+        // Clear of the status bar on top and the gesture bar / keyboard at the bottom, scrolling when it's taller.
+        Box(Modifier.fillMaxSize().tap(onClose).dialogBars(WindowInsetsSides.Top + WindowInsetsSides.Horizontal).padding(top = if (side) 0.dp else 24.dp).sheetArea(side),
+            contentAlignment = if (side) Alignment.CenterEnd else Alignment.BottomCenter) {
             Column(
                 Modifier.then(if (side) Modifier.sidePanel(tall = true) else Modifier.widthIn(max = 560.dp).fillMaxWidth()).clip(sheetShape(side, 24.dp)).background(p.bg)
-                    .tap { }.navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp),
+                    .tap { }.dialogBars(WindowInsetsSides.Bottom).imePadding().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp),
                 content = content
             )
         }
