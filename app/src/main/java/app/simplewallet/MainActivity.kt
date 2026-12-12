@@ -53,6 +53,9 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         vm.lock.left()
+        // The widget follows App lock and Hide amounts changed while the app was open.
+        val d = vm.data; val t = vm.today
+        Thread { try { Widget.update(applicationContext, d, t) } catch (e: Exception) { } }.start()
     }
 
     /** Blank preview in the app switcher (and no screenshots) while the app lock is on with that switch. */
@@ -90,6 +93,8 @@ class MainActivity : FragmentActivity() {
 
     /** “Mark paid” on a reminder for a planned payment. */
     private fun handle(i: Intent?) {
+        // Widget, app shortcuts, Quick Settings tile, budget notes: the app opens it once unlocked (QuickAdd).
+        QuickAdd.take(this, i)
         val id = i?.getStringExtra(PaymentReminders.EXTRA_PAY_PLANNED) ?: return
         i.removeExtra(PaymentReminders.EXTRA_PAY_PLANNED)
         i.getStringExtra("tag")?.let { PaymentReminders.cancel(this, it) }
@@ -116,7 +121,8 @@ class MainActivity : FragmentActivity() {
     /** Keeps the daily reminder check in line with Settings; asks once for permission to notify. */
     fun reminders() {
         val on = vm.data.settings.remindOn
-        PaymentReminders.schedule(this, on)
+        // The daily check also makes the weekly "Back up by itself" file.
+        PaymentReminders.schedule(this, on || vm.data.settings.autoBackupOn)
         StockPrices.schedule(this, vm.data.settings.liveRates && app.simplewallet.core.StockQuotes.linked(vm.data).isNotEmpty())
         // Not during first setup: the question comes once the app is set up.
         if (on && vm.data.settings.setupDone && Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) {
@@ -131,7 +137,7 @@ class MainActivity : FragmentActivity() {
 
     /** Settings turned reminders on: ask again even if asked before (Android decides whether to show it). */
     fun askNotifyNow() {
-        PaymentReminders.schedule(this, vm.data.settings.remindOn)
+        PaymentReminders.schedule(this, vm.data.settings.remindOn || vm.data.settings.autoBackupOn)
         if (Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) { vm.lock.openingOwnScreen(); askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
 }

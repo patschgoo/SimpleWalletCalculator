@@ -1,0 +1,110 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>14 Refund received</title>
+<style>
+.page { width: max-content; }
+.col { flex: none; }
+.tag { white-space: nowrap; }
+.full { position: absolute; top: 34px; left: 0; right: 0; bottom: 0; background: var(--bg); border-radius: 28px 28px 0 0; padding: 10px 18px 18px; display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--edge); }
+.full > * { flex: none; }
+.full .handle { width: 36px; height: 4px; border-radius: 4px; background: var(--track); margin: 0 auto 0; }
+.x48 { width: 48px; height: 48px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 14px; flex: none; }
+.seg.sm span { padding: 8px 2px; font-size: 12px; }
+.amt { display: flex; justify-content: center; align-items: baseline; gap: 8px; font-size: 48px; font-weight: 600; letter-spacing: -.5px; color: var(--pos); }
+.cur { font-size: 18px; font-weight: 600; color: var(--muted); background: var(--surface2); border-radius: 10px; padding: 3px 8px; letter-spacing: 0; }
+.pp { height: 30px; font-size: 12px; padding: 0 10px; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.hint { font-size: 12px; font-weight: 500; color: var(--muted); display: flex; gap: 4px; align-items: center; }
+.hint b { color: var(--acc); font-weight: 600; }
+.sum { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 14px; padding: 12px 14px; font-size: 14px; box-shadow: inset 0 0 0 1px var(--edge); }
+.sum a { color: var(--acc); font-weight: 600; margin-left: auto; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.keys span { height: 40px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 500; }
+.big { height: 56px; border-radius: 16px; font-size: 16px; flex-direction: column; gap: 1px; }
+.big small { font-size: 12px; font-weight: 500; opacity: .75; }
+.btn.off { background: var(--surface2); color: var(--muted); }
+.chip { display: flex; align-items: center; gap: 8px; background: var(--accSoft); border-radius: 14px; padding: 10px 12px; }
+.chip .ic { width: 28px; height: 28px; border-radius: 10px; background: rgba(124,58,237,.25); font-size: 15px; }
+.toast { position: absolute; left: 16px; right: 16px; bottom: 88px; background: var(--text); color: var(--bg); border-radius: 14px; padding: 12px 16px; font-size: 14px; font-weight: 600; display: flex; gap: 14px; align-items: center; line-height: 1.35; }
+.toast b { font-weight: 800; }
+.ask { background: var(--surface); border-radius: 16px; padding: 14px; box-shadow: inset 0 0 0 2px var(--acc); display: flex; flex-direction: column; gap: 10px; }
+.opt2 { display: flex; align-items: center; gap: 10px; background: var(--surface2); border-radius: 12px; padding: 10px 12px; }
+</style></head><body><div class="page">
+<h1>14 · A refund is money back, not income</h1>
+<p class="lead">Today a received "Rückerstattung Zalando" gets no category, is saved as Income and even triggers payday goal filling. Proposal: recognise refund words and book the money as money back that lowers spending, and let only real income fill goals.</p>
+<div class="refs">Fixes <b>QA-1</b>, related <b>PROD-2</b>, <b>LOG-1</b> · Files: core Recognition.kt:62-87 (REFUND_WORDS, isRefund unused), MoneyIn.kt:77-81 (guessReceived), Goals.kt:285-287 (isPayday), ui/MoneyInUi.kt:26-31 (falls back to Income), ui/EntrySheet.kt:642-654, 836, WalletViewModel.kt:367</div>
+<div class="row">
+
+ <!-- TODAY: sheet -->
+ <div class="col"><span class="tag today">Today · + Received</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scrim"></div>
+   <div class="full"><div class="handle"></div>
+    <div class="flex"><div class="seg sm grow"><span>Spent</span><span class="on">Received</span><span>Move</span><span>Lent</span></div><div class="ic x48">✕</div></div>
+    <div class="amt">29,99<span class="cur">€ ▾</span></div>
+    <div class="field s15">✎&nbsp;&nbsp;Rückerstattung Zalando</div>
+    <div class="hint"><span class="acc">✦</span> Counts as income</div>
+    <div class="pills"><span class="pill pp on">Income</span><span class="pill pp">Side job</span><span class="pill pp">Bonus &amp; extra pay</span><span class="pill pp">Tax back</span><span class="pill pp">Interest &amp; dividends</span><span class="pill pp">Investments sold</span><span class="pill pp">Sold</span><span class="pill pp">Gift</span><span class="pill pp">Benefits</span><span class="pill pp">Cashback &amp; rewards</span><span class="pill pp">Deposit back</span><span class="pill pp">Rent received</span><span class="pill pp">Subscriptions</span><span class="pill pp">Family &amp; friends</span><span class="pill pp">Insurance</span><span class="pill pp">Other</span><span class="pill pp">More… (24 off) ▾</span></div>
+    <div class="sum"><span>To Girokonto · today</span><a>Change</a></div>
+    <div class="acc s13 b" style="text-align:center">More options…</div>
+    <div class="keys"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>,</span><span>0</span><span>⌫</span></div>
+    <div class="btn big">Add +29,99 €<small>Income</small></div>
+   </div></div>
+  <div class="caption"><b>Problem:</b> the name matches nothing on the Received list (Shopping's Received switch is off by default), so it silently stays on <b>Income</b>. The refund detector in the core (Recognition.isRefund) is never called by the app.</div></div>
+
+ <!-- TODAY: after save -->
+ <div class="col"><span class="tag today">Today · after Save</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div style="margin-top:4px"><div class="muted s13" style="font-weight:500">Total balance</div><div style="font-size:30px;font-weight:500">8.729,99 €</div><div class="small" style="color:var(--pink)">◎ 500,00 € in goals</div></div>
+    <div class="card" style="padding:14px 16px"><div class="muted s14">Left to spend in December</div><div class="flex" style="align-items:baseline;gap:8px"><span style="font-size:32px;font-weight:600">412,30 €</span><span class="muted s15">of 1.000,00 €</span></div><div class="bar" style="margin-top:8px"><span style="width:41%"></span></div></div>
+    <div class="sec">Recent <a>See all</a></div>
+    <div class="card flat">
+     <div class="r"><div class="ic round" style="color:#4ADE80">€</div><div class="grow"><div class="s15 b">Rückerstattung Zalando</div><div class="small muted">Income · Girokonto</div></div><div class="pos b">+29,99 €</div></div>
+     <div class="r"><div class="ic round">🛍</div><div class="grow"><div class="s15 b">Zalando</div><div class="small muted">Shopping · 02.12.</div></div><div class="b">−29,99 €</div></div>
+     <div class="r"><div class="ic round">☕</div><div class="grow"><div class="s15 b">Bäcker</div><div class="small muted">Coffee &amp; snacks · 01.12.</div></div><div class="b">−3,50 €</div></div>
+    </div>
+    <div class="card s13" style="padding:10px 12px"><div class="muted" style="margin-bottom:3px">What changed (not shown together in the app):</div>
+     <div class="flex between"><span>Budget › Money in</span><span class="pos b">+29,99 € income</span></div>
+     <div class="flex between"><span>Shopping this month</span><span class="b">still −29,99 €</span></div>
+     <div class="flex between"><span>Girokonto → New laptop goal</span><span class="neg b">−200,00 €</span></div></div>
+   </div>
+   <div class="toast"><span class="grow">Added +29,99 € · 200,00 € went into a goal</span><b>Undo</b></div>
+   <div class="nav"><div class="it on"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">The 29,99 € refund counts as <b>income</b>, the Shopping spend it reverses stays, and because the goal fills on "Any income" (the default), <b>200,00 € leave Girokonto</b> for the goal. The toast is the only hint.</div></div>
+
+ <!-- A -->
+ <div class="col"><span class="tag opt rec">A · Recognise refund words</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scrim"></div>
+   <div class="full style="gap:10px"><div class="handle"></div>
+    <div class="flex"><div class="seg sm grow"><span>Spent</span><span class="on">Received</span><span>Move</span><span>Lent</span></div><div class="ic x48">✕</div></div>
+    <div class="amt">29,99<span class="cur">€ ▾</span></div>
+    <div class="field s15">✎&nbsp;&nbsp;Rückerstattung Zalando</div>
+    <div class="chip hl"><div class="ic">↺</div><div class="grow"><div class="b s13 acc" style="white-space:nowrap">Refund · lowers spending in Shopping</div><div class="small muted" style="white-space:nowrap">Not income · tap to change</div></div><span class="chev">›</span></div>
+    <div class="pills"><span class="pill pp">Income</span><span class="pill pp">Side job</span><span class="pill pp">Bonus &amp; extra pay</span><span class="pill pp">Tax back</span><span class="pill pp">Interest &amp; dividends</span><span class="pill pp">Investments sold</span><span class="pill pp">Sold</span><span class="pill pp">Gift</span><span class="pill pp">Benefits</span><span class="pill pp">Cashback &amp; rewards</span><span class="pill pp">Deposit back</span><span class="pill pp">Rent received</span><span class="pill pp on hl" style="border-radius:99px">Shopping</span><span class="pill pp">Subscriptions</span><span class="pill pp">Family &amp; friends</span><span class="pill pp">Insurance</span><span class="pill pp">Other</span><span class="pill pp">More… (23 off) ▾</span></div>
+    <div class="sum"><span>To Girokonto · today</span><a>Change</a></div>
+    <div class="keys"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>,</span><span>0</span><span>⌫</span></div>
+    <div class="btn big hl">Add refund +29,99 € · Shopping<small>No goal filling · only income does that</small></div>
+   </div></div>
+  <div class="caption">Refund words (<b>Rückerstattung, Retoure, Rücksendung, Storno, Erstattung, Refund</b>) switch the guess to money back; the rest of the name picks the category from <b>all</b> spending categories, else Other. Never Income. Payday filling then only reacts to categories that count as income. Uses the existing refund path ("Add refund …").</div></div>
+
+ <!-- B -->
+ <div class="col"><span class="tag opt">B · Ask once when unsure</span>
+  <div class="phone tall"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scrim"></div>
+   <div class="full"><div class="handle"></div>
+    <div class="flex"><div class="seg sm grow"><span>Spent</span><span class="on">Received</span><span>Move</span><span>Lent</span></div><div class="ic x48">✕</div></div>
+    <div class="amt">29,99<span class="cur">€ ▾</span></div>
+    <div class="field s15">✎&nbsp;&nbsp;Rückerstattung Zalando</div>
+    <div class="ask hl">
+     <div class="b s16">Is this income or money back?</div>
+     <div class="opt2"><div class="ic round" style="color:var(--pos)">€</div><div class="grow"><div class="b s15">Income</div><div class="small muted">Salary, side job… · can fill goals on payday</div></div></div>
+     <div class="opt2"><div class="ic round">↺</div><div class="grow"><div class="b s15">Money back</div><div class="small muted">A refund or return · lowers spending</div></div><span class="pill pp on">Shopping ▾</span></div>
+     <div class="small muted">Asked once for "Zalando". Your answer is remembered.</div>
+    </div>
+    <div class="sum"><span>To Girokonto · today</span><a>Change</a></div>
+    <div class="keys"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>,</span><span>0</span><span>⌫</span></div>
+    <div class="btn big off">Pick Income or Money back</div>
+   </div></div>
+  <div class="caption">When the guess is unsure (refund words, or no match at all), the category list is replaced by one plain question; the full list comes back after the answer. Safer than a silent default, but one extra tap, and the answer is learned per name.</div></div>
+</div></div></body></html>

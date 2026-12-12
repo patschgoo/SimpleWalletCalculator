@@ -1,0 +1,322 @@
+{
+ "audit_version": 5,
+ "baseline_commit": "9f591de",
+ "findings": [
+  {
+   "agent": "A10",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "id": "RED-01",
+   "title": "Set aside cap and the account's 'Free to spend' ignore the credit-card debt paid from that account; after the card pay-off, free and spendable money go negative",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "asideRoom",
+     "lines": "222-227"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "canGive / maxPutIn",
+     "lines": "74-83, 177-193"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "shown / spendablePart / free",
+     "lines": "176-186, 202-205, 217-222"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SetAside.kt",
+     "symbol": "SetAsidePart free/aside",
+     "lines": "68-87"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "payCard / processCards",
+     "lines": "385-419"
+    }
+   ],
+   "evidence": "Scratch test A10RedTeamTest.cardDebtIsIgnoredBySetAsideCapAndFree (agents/A10_RED_TEAM_tests): Giro 3.000 (Everyday), Visa card paid from Giro owes 500. Before: balance=300000, shown(after card)=250000, free=300000, spendable=250000, asideRoom=300000, Goals.maxPutIn=300000. After putting 3.000 into a goal and the card pay-off (Ops.payCard, same as the automatic pay day): Giro balance=250000, goalIn=300000, free=-50000, spendable=-50000. asideRoom and canGive use nativeBalance; Ledger.shown() (the account tile) already takes card debt off, but the Free/Set aside split (SetAside.kt:68-70) and the cap do not.",
+   "problem": "PR 59's promise 'Set aside is capped to free money' does not hold for anyone with a credit card: the cap and the account sheet's 'Free to spend' count money that is already owed to the card (the tile on Money shows 2.500, the sheet says 3.000 free). When the card is paid off (by hand or on its pay day), the set-aside/goal money is suddenly more than the balance: the sheet shows the orange 'more was spent than is free here' warning, spendable money and Keep-at-least 'Left to spend' drop by the card amount, although nothing was spent that day.",
+   "root_cause": "Set-aside claims (plain part and goal slices) are checked against the account's raw balance; card debt is attached to the paying account only in Ledger.shown(). Each operation re-derives 'free' on its own (see ARC-12/CODE-09).",
+   "recommendation": "Take the debt of cards paid from the account off before computing free money: one Ledger.freeAfterCards(accountId) = free(accountId) + cardDebtOf(accountId) (card debt is <= 0), used by Ops.asideRoom, Goals.canGive and SetAside.kt. Simplest alternative: keep the cap as is but show 'Card owes X: that money is not free' on the Set aside sheet and in the account's Free figure.",
+   "expected_benefit": "Set aside and goals never take money the card will take; no surprise negative free money on card pay day; the sheet and the tile agree.",
+   "effort": "S",
+   "regression_risk": "Keep-at-least numbers and goal maxima change for card users; tests for Ledger.spendable must keep counting card debt once (spendable already adds cardsTotal).",
+   "verification": "Run A10RedTeamTest.cardDebtIsIgnoredBySetAsideCapAndFree: today asideRoom=300000 with 50000 card debt. After the fix asideRoom and maxPutIn are 250000 and free stays >= 0 after the pay-off.",
+   "related": [
+    "ARC-12",
+    "CODE-09",
+    "UX-003",
+    "RED-02"
+   ]
+  },
+  {
+   "agent": "A10",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "id": "RED-02",
+   "title": "Moving money out of an account ignores the goal money set aside in it; the emptied account keeps the goal's slice and can even be archived with it",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "canArchive",
+     "lines": "580-583"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "goalMoney / spendablePart (archived accounts still summed)",
+     "lines": "121-131, 217-225"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "save() MOVE (no cap or warning against set-aside money)",
+     "lines": "932, 1038-1063"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+     "symbol": "Archive button",
+     "lines": "477, 574"
+    }
+   ],
+   "evidence": "Scratch test A10RedTeamTest.archivedEmptyAccountKeepsGoalSliceAndDragsSpendable: Konto 2 (1.000) puts 1.000 into goal 'Sofa'; then all 1.000 is moved to Giro (e.g. closing that bank). Result: canArchive(Konto 2)=true (it checks only nativeBalance == 0), after archiving: Konto 2 balance=0, goalIn=100000, free=-100000; spendable=300000 although Giro holds 400000 with nothing set aside in it; the goal still holds 1.000 'in Konto 2'. The + sheet's Move has no cap or hint about set-aside money (only spending shows the warning on the account sheet afterwards).",
+   "problem": "Goal money is a claim on one account (GOAL entries carry accountId), but transfers, the archive check and the account lists don't know it. Moving savings to another bank, or a card/standing order draining the account, silently strands the goal slice: the goal says the money is in an account that is empty (and possibly hidden as archived), spendable/Keep-at-least room are understated by that amount, and the free money in the receiving account is overstated by the same amount. The user can't see or fix it from the archived account.",
+   "root_cause": "Same as RED-01: set-aside slices are not enforced or carried by balance-changing operations; canArchive predates goal money living in accounts (PR 59).",
+   "recommendation": "1) canArchive must also require goalIn(id) == 0 and no plain set-aside part. 2) In the Move sheet, when the amount exceeds the source's free money, show 'X of this is set aside for <goal>: move it with the money?' and, on yes, book GOAL -x on the source and GOAL +x on the target (same goal). Simplest alternative: cap/warn on Move like Set aside does, and block Archive while goal money is in the account.",
+   "expected_benefit": "Goal money follows the real money; no stranded or hidden set-aside amounts; spendable stays right after moving banks.",
+   "effort": "M",
+   "regression_risk": "Move flow gains a branch; backups (Backup.withoutHistory goal slices per account) must keep working with moved slices.",
+   "verification": "Run the scratch test (canArchive=true, free(Konto 2)=-100000). After the fix: archive refused while goalIn>0; a move with 'take goal money along' leaves free(Konto 2)=0 and goalIn(Giro)=100000.",
+   "related": [
+    "RED-01",
+    "LOGIC-007",
+    "ARC-07",
+    "ARC-04"
+   ]
+  },
+  {
+   "agent": "A10",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "id": "RED-03",
+   "title": "Travel mode leaves out the money saved for the trip in a buy goal, counts savings-account goals and plain set-aside money, and 'Spent' books the whole trip goal as one day of trip spending",
+   "type": "DESIGN_ISSUE",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "travelSpendable / tripSpent",
+     "lines": "227-233, 317-325"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "spend",
+     "lines": "315-328"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "setTravel (savings used = savingsTotal difference)",
+     "lines": "529-534"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+     "symbol": "goal name hint 'Name, e.g. Japan trip'",
+     "lines": "224"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Help.kt",
+     "symbol": "'What is the big number' / 'What is travel mode?'",
+     "lines": "95, 111"
+    }
+   ],
+   "evidence": "Scratch test A10RedTeamTest.travelModeLeavesTripGoalOutAndSpentHitsTripAtOnce: Giro 3.000 with 2.000 in buy goal 'Japan trip' (the goal form's own example name), Tagesgeld 8.200 with a savings-account goal; travel on with trip budget 1.500. travelSpendable=920000 = Giro 1.000 + all 8.200 of the savings-account goal; the 2.000 saved for Japan is excluded ('Goal money stays for its goals', Ledger.kt:227-229). Using the goal (Goals.spend) books one OUT of 2.000 dated today: tripSpent=200000, tripLeft=-50000 ('Over trip budget' on Home at once), month spent=200000; ending the trip then says '2.000 of it from savings' (setTravel compares savingsTotal, which now includes goal money). Help says travel makes 'your savings count as spendable' and that savings are never in the big number.",
+   "problem": "The most natural way to save for a trip in this app (a buy goal named after the trip) is invisible to travel mode, while money in an 'emergency fund' savings-account goal becomes spendable. To use the trip money the user must Release it (losing the goal) or press Spent, which dumps the whole saved amount into trip spending on one day and blows the trip budget before the trip starts. The end-of-trip 'savings used' figure moves with goal activity (payday filling or Keep during the trip lower it; Spent raises it), so it is not a reliable answer either.",
+   "root_cause": "Travel mode (built before goals held money in accounts) and the PR 59 saving model were never reconciled: three kinds of set-aside money get three different treatments in travelSpendable.",
+   "recommendation": "Ask when starting a trip: 'Use money set aside for: [Japan trip ✓] [Notgroschen ☐]'. Picked buy goals count as trip money (their slice is spendable while travelling, and trip spending draws the slice down instead of one lump OUT); unpicked savings-account goals stay protected. Simplest alternative: exclude savings-account-goal money too (consistent 'goal money stays for its goals'), and on Spent for a goal while travelling, offer 'Use it as the trip budget' (sets trip budget = goal amount, releases the slice) instead of one big expense.",
+   "expected_benefit": "A trip saved for in a goal can be spent during the trip without breaking the trip budget; protected goals stay protected; the end-of-trip summary is meaningful.",
+   "effort": "M",
+   "regression_risk": "Travel numbers on Home/Budget and the end-trip message change; owner decision needed on which set-aside money travel may use (travel mode itself is an owner decision, this is about its interaction with goals).",
+   "verification": "Run the scratch test (travelSpendable=920000, tripSpent=200000 after Spent). After the fix: with 'Japan trip' picked, travelSpendable includes its 2.000, Spent during travel does not exceed the trip budget at once, and the savings-account goal is excluded unless picked.",
+   "related": [
+    "PROD-106",
+    "LOGIC-020",
+    "UX-005"
+   ]
+  },
+  {
+   "agent": "A10",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "id": "RED-04",
+   "title": "Budget › Chart compares this month so far with the whole previous month, so spending looks 'less than last month' (green) and money in looks short (red) for most of every month",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Charts.kt",
+     "symbol": "SpendingDonut / DonutCard / BarsCard",
+     "lines": "40-90, 95-150"
+    }
+   ],
+   "evidence": "SpendingDonut: outTotal (monthStats(m), booked entries up to today) vs prevOut (whole previous month) -> DonutCard(diff = outTotal - prevOut, compare = prevOut > 0, moreIsGood = false): 'X less than November' in the positive colour; BarsCard shows per-category '−X' in green. Money in: inTotal - prevInTotal with moreIsGood = true, so before the salary arrives (end of month in Germany) it reads 'X less than November' in the over colour. For m == current month nothing limits the previous month to the same day.",
+   "problem": "On 10 December the chart says you spent much less than in November in every category, in green, which is almost always true and says nothing; the money-in card says you got less (red) until payday. The comparison the owner asked for ('each category next to the month before') misleads for the month that matters most.",
+   "root_cause": "unknown (comparison written for closed months and reused for the current one).",
+   "recommendation": "For the current month compare with the previous month up to the same day ('vs. 1-10 Nov'), or show the previous month's full value as a grey marker without the green/red difference until the month ends. Simplest: drop the coloured difference for the current month and keep the grey bar.",
+   "expected_benefit": "Month-over-month colours mean something; no false reassurance mid-month.",
+   "effort": "S",
+   "regression_risk": "Chart only.",
+   "verification": "From source: with today = 10 Dec, any spending pattern gives diff < 0 against a full November. After the fix the label reads 'vs. 1-10 Nov' or has no colour for the running month.",
+   "related": [
+    "UX-017"
+   ]
+  },
+  {
+   "agent": "A10",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "id": "RED-05",
+   "title": "Category recognition: first names override brands ('Jack & Jones', 'Tim Hortons', 'Paul Hewitt', 'Emma' mattress, 'Beitrag Jan' -> Family & friends) and common German chains are missing (Müller, Action, Primark, Bio Company, Lotto)",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Recognition.kt",
+     "symbol": "guess / WORDS",
+     "lines": "11-40, 120-160"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Names.kt",
+     "symbol": "ALL",
+     "lines": "8-77"
+    }
+   ],
+   "evidence": "A10RedTeamTest.recognitionSweep (46 typical entries, all built-in categories on): 'Jack & Jones' -> family (jack, person); 'Max Bahr', 'Tim Hortons', 'Paul Hewitt', 'Emma Matratze', 'Beitrag Jan' -> family (person); 'Primark', 'Action', 'Bio Company', 'Lotto', 'Peek & Cloppenburg', 'Hugo Boss' -> none; 'Müller Drogerie' only via 'drogerie'. Correct: Lidl/Aldi/Rewe/Edeka/Kaufland, Tom Tailor, Uber Eats, Lieferando, Wolt, Netflix, Tierarzt, 'Pizza mit Hans', 'Kino mit Tom'. 'Jack & Jones' fails because '&' is kept as its own token so the joined form 'jackjones' in the clothes list is never built.",
+   "problem": "Wrong 'Family & friends' picks are worse than no pick: they move spending out of the shop categories and, for received money, Family & friends is not a refund (MoneyIn), so a mis-tagged return changes the budget. Each miss costs a manual correction (then learned), so impact is small but recurring in the first weeks.",
+   "root_cause": "Names list is matched as a fallback after shop words, but brand names that start with a first name are not in the shop list; '&' handling differs between the tokeniser and the word list.",
+   "recommendation": "Add the missing chains (mueller, action, primark, biocompany, lotto, peek, pundc, hugoboss) and brand pairs (jackjones via dropping '&' tokens before joining, timhortons, paulhewitt, emma -> home when followed by matratze/bett); treat 'jan/feb/maerz…' month abbreviations as non-names. Simplest: strip '&' tokens before building joined forms and add the 6 chains.",
+   "expected_benefit": "Fewer wrong automatic categories on the most common German entries.",
+   "effort": "S",
+   "regression_risk": "Recognition tests (BugHuntTest, NamesTest) need the new cases; a name like 'Jan' stops matching when written alone after a month-like word.",
+   "verification": "Re-run recognitionSweep; after the fix the listed entries map to clothes/shopping/drug/home, and NamesTest still passes.",
+   "related": [
+    "PROD-109"
+   ]
+  },
+  {
+   "agent": "A10",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "id": "RED-06",
+   "title": "While the recovery screen is up, reminders keep firing from the partly read file and 'Mark paid' is applied only in memory with a success toast, then lost if a copy is restored",
+   "type": "RISK",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/Reminders.kt",
+     "symbol": "PaymentReminders.check (WalletJson.read, lenient)",
+     "lines": "66-98"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+     "symbol": "handle / payNow",
+     "lines": "95-111"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "set (no save while recovery) / load needsRecovery",
+     "lines": "110-170, 461-466"
+    }
+   ],
+   "evidence": "From source: load() keeps partial data in vm.data when entries were skipped (needsRecovery(partial…)); set() returns before save() while recovery != null; MainActivity.handle -> payNow finds the planned item in the partial data and calls vm.update('Marked paid: X'), which shows the toast on the recovery screen and cancels the note; nothing is written. If the user then picks 'Use the copy' (recoverFromCopy/recoverWith), the payment is not marked; the note is gone. ReminderReceiver/Widget use WalletJson.read (skips bad entries) so they keep working on the same broken file; with a fully unreadable wallet.json they silently stop (no fallback to .bak because the file is non-empty).",
+   "problem": "Rare, but exactly in a data-trouble situation the app confirms an action it will drop, and background notes keep acting on data the app itself refuses to open.",
+   "root_cause": "Background readers have their own fallback rules (CODE-08) and no notion of the recovery state.",
+   "recommendation": "While recovery is pending, ignore payPlanned/quickAdd extras with a toast 'Open your wallet first' and keep the note; let ReminderReceiver skip posting when a 'wallet.partly-read-*' / 'unreadable-*' copy newer than wallet.json exists. Simplest: in payNow, return early with a toast when vm.recovery != null.",
+   "expected_benefit": "No confirmed-but-lost actions during recovery.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "Device: corrupt one entry in wallet.json, wait for an overdue reminder, tap Mark paid, choose 'Use the copy'; the planned payment is still open. After the fix the tap says the wallet must be opened first and the note stays.",
+   "related": [
+    "CODE-08",
+    "ARC-05",
+    "PERF-10"
+   ]
+  },
+  {
+   "agent": "A10",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "id": "RED-07",
+   "title": "Amount keypad stops at 7 whole digits, so typical amounts in no-decimal currencies like Indonesian rupiah (a 12.000.000 Rp hotel) can't be typed on + or in the calculator",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Money.kt",
+     "symbol": "press",
+     "lines": "217-229"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "keypad",
+     "lines": "895"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Calculator.kt",
+     "symbol": "keypad",
+     "lines": "135"
+    }
+   ],
+   "evidence": "Money.press: `if (comma < 0 && current.removePrefix(\"-\").length >= 7) return current` — the 8th digit is ignored silently. IDR, KRW, HUF, ISK, CZK, JPY are listed as currencies without cents (Money.kt Currency.ALL, cents = false); 10.000.000 IDR is about 570 EUR, so hotel stays, flights and rent in IDR exceed it. Typing an 8th digit does nothing, with no hint.",
+   "problem": "In travel mode with a trip currency of IDR (or large KRW amounts) the + sheet and the currency calculator can't take real prices; the user has to convert by hand, defeating the trip-currency feature.",
+   "root_cause": "Digit cap sized for euros.",
+   "recommendation": "Make the cap depend on the currency being typed: 7 digits for currencies with cents, 10 for currencies without (amounts stay far inside Long). Simplest: raise the cap to 10 digits everywhere.",
+   "expected_benefit": "Travel entries in high-denomination currencies work.",
+   "effort": "S",
+   "regression_risk": "Layout of very long amounts on the + sheet (FitLine already shrinks).",
+   "verification": "Core test: Money.press over '12000000' keeps all 8 digits after the fix.",
+   "related": []
+  }
+ ],
+ "clusters": [
+  {
+   "id": "RC-RED-A",
+   "title": "Set-aside claims (plain part, goal slices) are not enforced or carried by operations that change balances",
+   "finding_ids": [
+    "RED-01",
+    "RED-02",
+    "LOGIC-007",
+    "ARC-07",
+    "LOGIC-005",
+    "UX-003"
+   ],
+   "fundamental_fix": "One core function for 'free money of an account' (after card debt, plain part and goal slices) used by every cap, plus a rule for each balance-changing operation (move, card pay-off, archive, delete income, cash count) on what happens to slices above the new balance.",
+   "fixes_made_unnecessary": [
+    "separate caps in SetAside.kt / EntrySheet / GoalsUi"
+   ]
+  }
+ ]
+}

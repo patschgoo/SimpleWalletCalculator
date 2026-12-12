@@ -1,0 +1,58 @@
+package app.simplewallet.core
+
+import java.time.LocalDate
+import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+
+/** A13 inventory sweep: core behaviour behind four UI findings (INV2-*). Scratch only, not part of the repo. */
+class A13InventoryTest {
+    private val today = LocalDate.of(2026, 12, 10)
+    private fun base(vararg accts: Account) = WalletData.fresh(today).copy(accounts = accts.toList(), settings = Settings(setupDone = true, defaultAccountId = accts.first().id))
+
+    /** INV2: Correct balance on a card, typing what you owe as a positive number (as the card sheet shows it). */
+    @Test fun cardCorrectBalanceWithPositiveOwedBooksDoubleAsIncome() {
+        var d = base(Account("k1", "Giro", openingCents = 100_000), Account("c1", "Visa", AccountKind.CARD, SavingsMode.NONE, payFromId = "k1"))
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 25_000, "Shop", "c1", today, categoryId = "other")).first
+        assertEquals(-25_000L, Ledger(d, today).nativeBalance("c1"))
+        assertTrue(Ops.asksAboutGap(d, "c1"))
+        // The user types 250 (what the card sheet says is owed). The default answer "Got money" is asEntry = true.
+        val gap = Ops.balanceGap(d, "c1", 25_000)
+        assertEquals(50_000L, gap)
+        val after = Ops.correctBalance(d, "c1", 25_000, today, asEntry = true, categoryId = null)
+        val t = after.txs.last()
+        println("A13 card: gap=$gap booked kind=${t.kind} amount=${t.amountCents} cat=${t.categoryId} title=${t.title}")
+        assertEquals(TxKind.IN, t.kind); assertEquals(50_000L, t.amountCents); assertEquals(MoneyIn.SALARY, t.categoryId)
+        assertEquals(25_000L, Ledger(after, today).nativeBalance("c1"))
+    }
+
+    /** Checked, no finding: editing a "Put aside" entry has no cap, but the ledger clamps it (all free money set aside, no more; later income is free again). */
+    @Test fun editingASetAsideEntryIsClampedByTheLedger() {
+        var d = base(Account("k1", "Giro", openingCents = 10_000))
+        d = Ops.putAside(d, "k1", minOf(5_000, Ops.asideRoom(d, "k1").first), today)
+        val edited = Ops.updateTx(d, d.txs.last().copy(amountCents = 500_000))
+        assertEquals(0L, Ledger(edited, today).free("k1"))
+        val paid = Ops.receive(edited, Tx(0, TxKind.IN, 100_000, "Lohn", "k1", today, categoryId = MoneyIn.SALARY), 0, null)
+        println("A13 save edit: free after income=${Ledger(paid, today).free("k1")}")
+        assertEquals(100_000L, Ledger(paid, today).free("k1"))
+    }
+
+    /** INV2: a depot made the default account; + Spent books from it although the From pills hide depots. */
+    @Test fun spendingFromADepotIsAccepted() {
+        var d = base(Account("k1", "Giro", openingCents = 10_000), Account("dp", "Depot", AccountKind.DEPOT, SavingsMode.NONE, openingCents = 50_000))
+        d = d.copy(settings = d.settings.copy(defaultAccountId = "dp"))
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 1_200, "Lunch", d.settings.defaultAccountId, today, categoryId = "other")).first
+        println("A13 depot: cash now ${Ledger(d, today).nativeCash("dp")}")
+        assertEquals(48_800L, Ledger(d, today).nativeCash("dp"))
+    }
+
+    /** INV2: shares above the payment total are accepted; friends then owe more than was paid. */
+    @Test fun sharesAboveTheTotalCreateMoreOwedThanPaid() {
+        var d = base(Account("k1", "Giro", openingCents = 10_000))
+        val r = Recurring("", "Spotify", 1_799, 1, RepeatUnit.MONTH, today, "k1", 0xFF16A34A, shares = listOf(Share("Max", 1_500), Share("Lena", 1_500)))
+        d = Ops.processRecurring(Ops.addRecurring(d, r), today)
+        val owed = d.owed.sumOf { it.amountCents }
+        println("A13 shares: paid=1799 owedToYou=$owed yourPart=${Ledger(d, today).yourPart(d.recurring.first())}")
+        assertEquals(3_000L, owed)
+    }
+}

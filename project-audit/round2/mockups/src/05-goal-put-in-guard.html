@@ -1,0 +1,47 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>05 Goal Put in guard</title></head><body><div class="page">
+<h1>5 · Put in can't empty an account by accident</h1>
+<p class="lead">Today "Put in" takes any amount from the picked account, even if that makes it negative or eats the money you already set aside there. Proposal: show what the account can give, cap or warn, and say where the money comes from.</p>
+<div class="refs">Fixes <b>LOG-1</b> (confirmed by test), helps <b>LOG-2</b>, <b>UX-6</b> · Files: core Goals.kt:159-166, ui/GoalsUi.kt</div>
+<div class="row">
+ <div class="col"><span class="tag today">Today</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll nonav"><h2 class="t">Money</h2><div class="card"><div class="muted s14">Goals</div></div></div>
+   <div class="scrim"></div>
+   <div class="sheet"><div class="handle"></div>
+    <div class="flex between"><div class="b" style="font-size:18px">Put in · New laptop</div><div class="ic">✕</div></div>
+    <div class="field" style="font-size:28px;font-weight:600;height:64px">4.000,00 €</div>
+    <div class="muted s13">From</div>
+    <div class="flex" style="flex-wrap:wrap;gap:8px"><span class="pill on">Girokonto</span><span class="pill">Tagesgeld</span></div>
+    <div class="btn">Put in 4.000,00 €</div>
+    <div class="card s13"><div class="muted">After saving:</div><div class="flex between"><span>Girokonto</span><span class="neg b">−1.000,00 €</span></div><div class="flex between"><span>Saved in Girokonto</span><span class="b">0,00 €  <span class="muted">(was 2.500,00 €)</span></span></div></div>
+   </div></div>
+  <div class="caption"><b>Problem:</b> nothing stops this. Girokonto has 3.000 €, 2.500 € of it set aside. Put in 4.000 € → Girokonto −1.000 € and the saved part is silently wiped (the card above is what happens, it is not shown in the app).</div></div>
+
+ <div class="col"><span class="tag opt rec">A · Show and cap</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll nonav"><h2 class="t">Money</h2></div><div class="scrim"></div>
+   <div class="sheet"><div class="handle"></div>
+    <div class="flex between"><div class="b" style="font-size:18px">Put in · New laptop</div><div class="ic">✕</div></div>
+    <div class="field" style="font-size:28px;font-weight:600;height:64px">500,00 €</div>
+    <div class="muted s13">From</div>
+    <div class="stack hl">
+     <div class="card flex" style="padding:12px 14px;border:2px solid var(--acc)"><div class="grow"><div class="b">Girokonto</div><div class="s13 muted">500,00 € free · 2.500,00 € set aside</div></div><span class="pill on">Max 500 €</span></div>
+     <div class="card flex" style="padding:12px 14px"><div class="grow"><div class="b">Tagesgeld</div><div class="s13 muted">8.200,00 € free</div></div></div>
+    </div>
+    <div class="note hl">You typed 4.000 €. Girokonto can give 500 € without touching what you set aside.</div>
+    <div class="btn">Put in 500,00 €</div>
+   </div></div>
+  <div class="caption">Each source shows <b>free</b> money. The amount is capped to it; a one-tap "Max" fills it. Nothing goes negative.</div></div>
+
+ <div class="col"><span class="tag opt">B · Warn, let me decide</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll nonav"><h2 class="t">Money</h2></div><div class="scrim"></div>
+   <div class="sheet"><div class="handle"></div>
+    <div class="flex between"><div class="b" style="font-size:18px">Put in · New laptop</div><div class="ic">✕</div></div>
+    <div class="field" style="font-size:28px;font-weight:600;height:64px">4.000,00 €</div>
+    <div class="flex" style="flex-wrap:wrap;gap:8px"><span class="pill on">Girokonto · 500 € free</span><span class="pill">Tagesgeld · 8.200 € free</span></div>
+    <div class="note hl"><b>Girokonto would go to −1.000 €</b> and use the 2.500 € you set aside.<br>Take the rest from Tagesgeld?</div>
+    <div class="flex"><div class="btn soft grow">Use set-aside money</div><div class="btn grow">Split 500 + 3.500</div></div>
+   </div></div>
+  <div class="caption">Keeps full freedom but never silently: the sheet explains the effect and offers a split across accounts.</div></div>
+</div></div></body></html>

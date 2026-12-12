@@ -64,7 +64,7 @@ fun MoneyCalendarView(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 }
 
 @Composable
-internal fun StepHeader(title: String, sub: String?, onBack: () -> Unit, onNext: () -> Unit) {
+internal fun StepHeader(title: String, sub: String?, onBack: () -> Unit, onNext: () -> Unit, extra: (@Composable () -> Unit)? = null) {
     val p = P
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).clip(CircleShape).tap(onBack).semanticsLabel(tr("Earlier")), contentAlignment = Alignment.Center) { LineIcon("back", p.text, 16.dp) }
@@ -72,6 +72,7 @@ internal fun StepHeader(title: String, sub: String?, onBack: () -> Unit, onNext:
             Text(title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             if (sub != null) Text(sub, color = p.muted, fontSize = 12.sp, maxLines = 1)
         }
+        extra?.invoke()
         Box(Modifier.size(48.dp).clip(CircleShape).tap(onNext).semanticsLabel(tr("Later")), contentAlignment = Alignment.Center) { LineIcon("chevron", p.text, 16.dp) }
     }
 }
@@ -148,7 +149,7 @@ private fun DayCell(date: LocalDate, s: CalSum?, isToday: Boolean, picked: Boole
     val p = P
     val shape = RoundedCornerShape(8.dp)
     Column(
-        modifier.height(54.dp).clip(shape).background(if (picked) p.accSoft else p.surface2)
+        modifier.height(58.dp).clip(shape).background(if (picked) p.accSoft else p.surface2)
             .then(if (isToday) Modifier.border(2.dp, p.acc, shape) else Modifier)
             .tap(onClick).semanticsLabel(
                 date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d. MMMM", appLocale())) +
@@ -164,7 +165,7 @@ private fun DayCell(date: LocalDate, s: CalSum?, isToday: Boolean, picked: Boole
                 s.comingOut.takeIf { it > 0 }?.let { fmt.short(it) to col.comingOut },
                 s.comingIn.takeIf { it > 0 }?.let { "+" + fmt.short(it) to col.comingIn }
             ).take(2)
-            lines.forEach { (t, c) -> Text(t, style = num(9.5.sp, FontWeight.SemiBold, c), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
+            lines.forEach { (t, c) -> Text(t, style = num(11.sp, FontWeight.SemiBold, c), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
         }
     }
 }
@@ -244,8 +245,10 @@ private fun YearView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today
     val y = ui.calYear ?: today.year
     val months = cal.months(y)
     val total = months.values.fold(CalSum()) { a, b -> a + b }
-    StepHeader("$y", tr("Spent %1\$s", fmt.small(total.spent)), { ui.calYear = y - 1 }, { ui.calYear = y + 1 })
-    Segmented(listOf(false to tr("Tiles"), true to tr("Chart")), ui.calYearChart, { ui.calYearChart = it })
+    // Tiles | Bars is a small icon switch in the year header, so the calendar has no third selector row.
+    StepHeader("$y", tr("Spent %1\$s", fmt.small(total.spent)), { ui.calYear = y - 1 }, { ui.calYear = y + 1 }) {
+        TilesBarsSwitch(ui.calYearChart) { ui.calYearChart = it }
+    }
     if (!ui.calYearChart) {
         for (r in 0 until 4) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -269,6 +272,22 @@ private fun YearView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today
     }
     Legend(col)
     Totals(total, fmt, col, tr("Paid, bills too"))
+}
+
+/** Two small icon buttons: tiles (a grid of months) or bars (a chart of the year). */
+@Composable
+private fun TilesBarsSwitch(bars: Boolean, onPick: (Boolean) -> Unit) {
+    val p = P
+    Row(Modifier.clip(RoundedCornerShape(10.dp)).background(p.surface2).padding(3.dp)) {
+        listOf(false to "grid", true to "bars").forEach { (b, icon) ->
+            val on = b == bars
+            Box(
+                Modifier.size(width = 40.dp, height = 42.dp).clip(RoundedCornerShape(8.dp)).background(if (on) p.accSoft else Color.Transparent)
+                    .tap { onPick(b) }.semanticsLabel(if (b) tr("Bars") else tr("Tiles")),
+                contentAlignment = Alignment.Center
+            ) { LineIcon(icon, if (on) p.acc else p.muted, 18.dp) }
+        }
+    }
 }
 
 @Composable

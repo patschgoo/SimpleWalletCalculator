@@ -1,0 +1,331 @@
+{
+ "audit_version": 5,
+ "baseline_commit": "9f591de",
+ "findings": [
+  {
+   "id": "ADD-01",
+   "agent": "A11",
+   "title": "German main-button labels are cut with '…': 'Wiederkehrende Einnahme hinzufügen' already at normal text size on the owner's 360 dp phone",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/RecurringScreen.kt",
+     "symbol": "RecurringFormSheet BigButton",
+     "lines": "472"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+     "symbol": "owed/planned form BigButton",
+     "lines": "153"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Components.kt",
+     "symbol": "BigButton",
+     "lines": "262-275"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Tr.kt",
+     "symbol": "DE entries",
+     "lines": "110"
+    }
+   ],
+   "evidence": "Measured with the bundled Inter TTFs in Chromium (script project-audit/agents/A11_ADDON_CHECKS_tests/fit/measure.js). BigButton = 16 sp Bold, 16 dp padding each side, maxLines = 1, overflow = Ellipsis (Components.kt:262-275). In a Sheet (18 dp side padding, Components.kt:378) the button is 324 dp wide, so 292 dp for text. 'Wiederkehrende Einnahme hinzufügen' (Tr.kt:110) measures 305 dp at font scale 1.0 -> drawn as 'Wiederkehrende Einnahme hinzuf…'. At font scale 1.3 also cut: 'Geplante Zahlung hinzufügen' 301 dp text (RecurringScreen.kt:472 and Sheets.kt:153), 'Geschuldetes Geld hinzufügen' 313 dp (Sheets.kt:153). English labels fit at 1.0 (max 183 dp).",
+   "problem": "The main action of the recurring-money form shows a cut label in German on the owner's phone (360 dp, font 1.0); with larger text two more add buttons are cut. The owner has asked several times for no cut text and fixed a similar case by picking shorter words (fit picks F3 B / F4 B).",
+   "root_cause": "BigButton draws one line with an ellipsis and never fits its text; German verb phrases with 'hinzufügen' are long.",
+   "recommendation": "Shorter German for these spots via trAs (owner's preferred fix pattern), e.g. 'Einnahme hinzufügen' / 'Zahlung planen' / 'Schuld eintragen'; or let BigButton shrink a too-long label like WholeWordText (min ~85 %) before ellipsis. Simplest: the three trAs entries.",
+   "expected_benefit": "German add buttons read in full on the owner's phone and with larger text.",
+   "effort": "S",
+   "regression_risk": "Text only; check the same keys aren't reused elsewhere (use trAs ids).",
+   "verification": "Re-run fit/extract.py + measure.js + analyze-style check (BigButton text must be <= 292 dp at 1.0 and 1.3 x width <= 292 dp in sheets); on a device: Money › Recurring › + › Money in, language Deutsch.",
+   "related": [
+    "UX-014",
+    "ADD-02",
+    "ADD-03"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ADD-02",
+   "agent": "A11",
+   "title": "Equal-width rows that cut or wrap at normal text size: Home 'Received money now has categories' card cuts 'Rückgängig' and 'Verstanden'; English reminder pill '3 days before' wraps",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/HomeScreen.kt",
+     "symbol": "InSortedCard",
+     "lines": "261-280"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "Reminders 'How early' Segmented",
+     "lines": "465"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Components.kt",
+     "symbol": "SoftButton / Segmented",
+     "lines": "142-194, 278-282"
+    }
+   ],
+   "evidence": "InSortedCard: Home LazyColumn 16 dp + Card 16 dp padding -> 296 dp; three SoftButton(weight 1f) with 8 dp gaps -> 93.3 dp each, minus 2x14 dp padding = 65.3 dp for 14 sp SemiBold text. Inter widths: 'Rückgängig' 80 dp, 'Verstanden' 78 dp -> both drawn with '…' in German at font 1.0 ('Ansehen' 60 dp fits; English 'See them' 64 dp fits by 1 dp). Settings › Reminders & lock (Card 296 dp): equal pills (Segmented, not fitLabels) give (296-16)/3-8 = 85.3 dp text; English '3 days before' needs ~88 dp at 13 sp SemiBold -> wraps to two lines (German 'Am Tag / 1 Tag davor / 3 Tage davor' fits, owner pick F3 B).",
+   "problem": "Owner rules: buttons in one row stay equal and show no cut text (review round 4 'A4 one row of three buttons, no cut-off text'); equal pills should read on one line where possible. The InSortedCard appears to every user whose old received money was sorted by the money-in migration (MoneyIn.migrate).",
+   "root_cause": "Equal-width rows sized for English words; SoftButton has no shrink, equal Segmented pills allow a 2-line wrap.",
+   "recommendation": "German: trAs ids with shorter words for this card ('Zurück' is ambiguous; suggest 'Rückgängig' -> keep, 'Verstanden' -> 'OK'), or put the card's buttons on two rows (Undo | See them, then Got it full width). English pill: 'Same day / 1 day early / 3 days early' or the owner's 'shorter words' pattern. Show before/after pictures first (owner rule).",
+   "expected_benefit": "No cut or wrapped labels in equal rows on the owner's phone.",
+   "effort": "S",
+   "regression_risk": "Text only.",
+   "verification": "Measure with fit/measure.js; on device with a pre-PR-53 wallet (InSortedCard shows) in German.",
+   "related": [
+    "ADD-01",
+    "ADD-03",
+    "UX-014"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ADD-03",
+   "agent": "A11",
+   "title": "At font scale 1.3 many fixed-width labels are cut (two-button rows, accent names, Settings summaries); nothing shrinks them",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/AskFirstUi.kt",
+     "symbol": "Did it arrive? card",
+     "lines": "72-76"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+     "symbol": "account sheet buttons",
+     "lines": "472-475"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+     "symbol": "accounts page rename row",
+     "lines": "563-569"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/PayCards.kt",
+     "symbol": "empty Pay & cards card",
+     "lines": "101-104"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/CashPockets.kt",
+     "symbol": "Move pieces row",
+     "lines": "254-256"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "accent row / GroupRow",
+     "lines": "563-575, 143-153"
+    }
+   ],
+   "evidence": "Width at 1.3 = Inter width x 1.3 (sp scales, dp padding does not). Cut with '…' at 1.3 (text needed vs available): 'Did it arrive?' card 'Different amount' 148/116 dp EN, 'Anderer Betrag' 134/116 DE; account sheet 'Correct balance' 141/130 EN, 'Stand anpassen' 141/130 DE; rename row 'Name speichern' 144/116; Pay & cards empty state '+ Kundenkarte' 130/116, '+ Loyalty card' 125/116; Move pieces BigButton 'Pick something' 156/125 EN; accent names (12 sp, maxLines 1, clip, 59 dp columns) 'Bernstein' 72 dp, 'Pflaume' 62 dp. All six Settings group summaries (12 sp, one line, 216 dp) are cut at 1.3 in both languages. Equal Segmented pills wrap to two lines at 1.3 (e.g. 'Höchstens ausgeben', 'Ich bekomme Geld', 'Sonstige Einnahmen'). Full table in A11_ADDON_CHECKS.md section 1.",
+   "problem": "Users who raise Android's font size (common, and the owner reviewed a 'bigger text only' case F4 and chose shorter words rather than leaving it) see many cut action labels. Not verified on a device; MEDIUM confidence because Compose line breaking can differ slightly from Chromium canvas widths.",
+   "root_cause": "SoftButton / BigButton / Pill / accent labels use maxLines = 1 with ellipsis or clip and no shrink; only EvenText/WholeWordText/Segmented adapt.",
+   "recommendation": "Give SoftButton and BigButton the WholeWordText shrink (down to ~80 %) before ellipsis, which keeps equal sizes (owner rule) and fixes every row at once; accent labels: WholeWordText or 'Gelb' style shorter names.",
+   "expected_benefit": "Readable buttons for larger text settings without changing layouts.",
+   "effort": "S",
+   "regression_risk": "Shrinking changes visual rhythm slightly; snapshot-free code, so review on device at 1.0 (no change expected).",
+   "verification": "Device at font 1.3 (Settings › Display › Font size) in both languages; or rerun fit scripts with scale 1.3.",
+   "related": [
+    "ADD-01",
+    "ADD-02",
+    "UX-014"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ADD-04",
+   "agent": "A11",
+   "title": "A 'This month' backup or safety copy taken during a trip moves the trip start to the backup day: after restoring it, Trip budget forgets the trip spending so far although the entries are still there",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Backup.kt",
+     "symbol": "withoutHistory",
+     "lines": "40-46"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "tripSpentNative",
+     "lines": "324-331"
+    }
+   ],
+   "evidence": "Backup.withoutHistory sets settings.travelStartDate = today whenever travel mode is on (Backup.kt:45), also with keepMonth = true where this month's entries are kept. Test A11BackupTest (trip started 5 Dec, five yen entries 5-9 Dec, backup 10 Dec): option 'This month' -> travelStartDate 2026-12-05 -> 2026-12-10, tripSpentNative 7.352.800 -> 0 (backup.txt). 3-year simulation A11SimTest: 'thisMonth:tripSpent' differs on all 9 Sundays that fell in a trip (first 2024-04-14: 47.522 -> 9.105).",
+   "problem": "After restoring a 'This month' backup or safety copy (safetyScope 1 is a routine option) in the middle of a trip, the trip budget shows the whole budget left again; the user overspends without warning. For 'Balances' (no entries kept) resetting is the documented intent.",
+   "root_cause": "The trip-start reset was written for history-less backups and not adjusted when the keepMonth variant was added.",
+   "recommendation": "Keep travelStartDate when keepMonth is true and the start is inside the kept month (cut < start); otherwise use the first kept day (cut + 1). Add a core test.",
+   "expected_benefit": "Trip budget survives restore of 'This month' backups and safety copies.",
+   "effort": "S",
+   "regression_risk": "Low; only Backup.withoutHistory.",
+   "verification": "Run A11BackupTest: 'This month' block must show no tripSpentNative / travelStartDate diff.",
+   "related": [
+    "PERF-14",
+    "ARC-11"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ADD-05",
+   "agent": "A11",
+   "title": "A 'This month' backup drops this month's paid planned payments but keeps their payment entries, so after restore Budget lists them as recurring payments (and counts them in the limit when 'Count recurring payments' is on)",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Backup.kt",
+     "symbol": "withoutHistory",
+     "lines": "38"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "recurringOut / plannedIds",
+     "lines": "372-381"
+    }
+   ],
+   "evidence": "withoutHistory keeps only open planned items (Backup.kt:38) but keeps every entry dated after the cut. Ledger.recurringOut treats any BILL whose sourceId is not a planned id as a recurring payment (Ledger.kt:375). Test A11BackupTest: 'Kfz' planned 410 €, paid 2 Dec; live Budget month recurring list [Spotify 17,99]; restored from 'This month' backup [Kfz 410, Spotify 17,99]. With Settings.limitCountsRecurring on and travel off, MonthStats.countedCents includes recurringCents, so Left to spend drops by 410 € after the restore (code path Ledger.kt:404, 437).",
+   "problem": "Budget shows a one-time payment as recurring and, with the owner-picked switch 5B on, the limit changes after a routine restore.",
+   "root_cause": "Same mechanism as LOGIC-014 (planned item gone, its BILL stays).",
+   "recommendation": "Keep planned items that are done but have a payment after the cut (or drop the sourceId link consistently); better: recognise recurring BILLs by a recurring id (sourceId in recurring ids or 'r' prefix) instead of 'not a planned id'. One fix also closes LOGIC-014.",
+   "expected_benefit": "Budget and limit identical before and after restore.",
+   "effort": "S",
+   "regression_risk": "Budget recurring list; check old files with deleted recurring items still list their payments.",
+   "verification": "A11BackupTest 'This month' block: no 'month recurring paid' diff.",
+   "related": [
+    "LOGIC-014"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ADD-06",
+   "agent": "A11",
+   "title": "Typed amounts overflow: Money.parse turns a long number into a huge or negative amount (no length limit in text fields)",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Money.kt",
+     "symbol": "parse",
+     "lines": "133-152"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Components.kt",
+     "symbol": "InputField",
+     "lines": "296-321"
+    }
+   ],
+   "evidence": "A11MoneyTest (money.txt): Money.parse('100000000000000000') = -8446744073709551616 (euros * 100 overflows Long); '92233720368547758' = 9223372036854775800. InputField (numeric) has no length limit; Money.parse is used for setup balances (SetupScreen.kt:78), account balance (Sheets.kt:642), goal target and payday (GoalsUi.kt:297, 306), recurring amounts and shares (RecurringScreen.kt:365-442), stock price (Sheets.kt:349). Only the + keypad stops at 7 digits (Money.press).",
+   "problem": "A slip on the keyboard or a paste can create an account with a negative or absurd balance, which then breaks totals (sums can overflow further) and is saved to wallet.json.",
+   "root_cause": "Money.parse uses euros * 100 + cents without a range check.",
+   "recommendation": "Reject euros above a sane bound (e.g. > 10^12 cents) in Money.parse (return null), or use Math.multiplyExact and catch; optionally cap InputField length at 15 characters.",
+   "expected_benefit": "Impossible to store overflowed amounts.",
+   "effort": "S",
+   "regression_risk": "None (null already means invalid input everywhere).",
+   "verification": "Add a core test: parse of 17+ digit numbers returns null.",
+   "related": [
+    "PERF-14",
+    "RED-07"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ADD-07",
+   "agent": "A11",
+   "title": "wallet.json bytes differ for the same data: the hidden-items list is written in set order, so a save after a load can change the file without any change",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Json.kt",
+     "symbol": "write",
+     "lines": "99"
+    }
+   ],
+   "evidence": "Json.kt:99 writes JSONArray(d.hidden.toList()) unsorted (other sets are written sorted: currencies, pins, pinnedRates). A11SimTest: data equal after read, but write(read(write(d))) != write(d) on 5 days, always in 'hidden' (e.g. [t:42,t:44,t:106,t:180,t:216] vs [t:42,t:44,t:106,t:216,t:180]).",
+   "problem": "Harmless for money, but makes backups and safety copies of unchanged data differ byte-wise (can't compare or de-duplicate copies by content) and adds noise to any future 'did anything change' check.",
+   "root_cause": "LinkedHashSet from Ops vs HashSet after read.",
+   "recommendation": "Write d.hidden.sorted(), like the other sets.",
+   "expected_benefit": "Deterministic file bytes for identical data.",
+   "effort": "S",
+   "regression_risk": "None.",
+   "verification": "Sim test: no json-text-roundtrip anomaly.",
+   "related": [
+    "CODE-07"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ADD-08",
+   "agent": "A11",
+   "title": "German wording slips: 'Rounding' is 'Runden' (reads as a verb or 'laps'), Settings summary says '1 Tag vorher / Am selben Tag' while the owner-picked pills say '1 Tag davor / Am Tag', and the cash pocket is named 'Zurücklegen'",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "SectionLabel Rounding / remindSum",
+     "lines": "205, 107"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/CashPockets.kt",
+     "symbol": "pocket label",
+     "lines": "153, 238"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Tr.kt",
+     "symbol": "DE map",
+     "lines": "895-898"
+    }
+   ],
+   "evidence": "SettingsScreen.kt:205 SectionLabel(tr(\"Rounding\")) -> 'Runden' (noun would be 'Rundung'). SettingsScreen.kt:107 remindSum uses tr('Same day'/'1 day before'/'3 days before') = 'Am selben Tag'/'1 Tag vorher'/'3 Tage vorher', while the picker below uses trAs remind.same/1/3 = 'Am Tag'/'1 Tag davor'/'3 Tage davor' (owner pick F3 B, memory visual-fixes.md). CashPockets.kt:153 labels the saved pocket tr('Set aside') = 'Zurücklegen' (infinitive, an instruction) - same issue as UX-004 in a second place.",
+   "problem": "Small but visible inconsistencies for a German-speaking owner who picks terms explicitly.",
+   "root_cause": "tr() of an English text used both as action and as label.",
+   "recommendation": "trAs ids: 'Rundung'; summary uses the remind.* ids; pocket label 'Zurückgelegt' (as proposed in UX-004).",
+   "expected_benefit": "Consistent German.",
+   "effort": "S",
+   "regression_risk": "None.",
+   "verification": "Grep Tr.kt; view Settings in German.",
+   "related": [
+    "UX-004",
+    "UX-014"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  }
+ ],
+ "clusters": []
+}

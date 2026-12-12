@@ -1,0 +1,18 @@
+acct k1 balance=195010 saved=70000 savings=70000 locked=false savings_mode=PART
+acct k2 balance=1100000 saved=0 savings=1100000 locked=true savings_mode=WHOLE
+acct k3 balance=80000 saved=80000 savings=80000 locked=true savings_mode=PART
+acct cash balance=15600 saved=5000 savings=5000 locked=false savings_mode=PART
+acct tr balance=263125 saved=0 savings=0 locked=true savings_mode=NONE
+acct cc balance=0 saved=0 savings=0 locked=false savings_mode=NONE
+acct k4 balance=5000 saved=0 savings=0 locked=false savings_mode=PART
+total 1658735
+spendable 140610
+savingsTotal 1255000
+openOwed 80000
+openPlanned 37900
+txs 70
+hidden [o:o164, p:p165, t:175]
+learned {baeckerei mueller=groc, zum ochsen=eat}
+recurring 3
+planned 3
+owed 2

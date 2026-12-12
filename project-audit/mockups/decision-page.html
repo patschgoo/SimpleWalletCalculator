@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SimpleWallet audit round 3: decisions</title>
+<meta name="claude:search" content="Decision page for the SimpleWallet Android budget app audit (round 3). Twenty-four design items, each showing the current app screen rebuilt from source and two or three alternatives as separate dark-mode Android phone, tablet or landscape frames side by side, with red marks on what changed, a two-pane compare view, a pick per item, notes, and a Copy my decisions bar.">
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter_regular.ttf) format("truetype");font-weight:400;font-display:block}
+@font-face{font-family:Inter;src:url(fonts/inter_medium.ttf) format("truetype");font-weight:500;font-display:block}
+@font-face{font-family:Inter;src:url(fonts/inter_semibold.ttf) format("truetype");font-weight:600;font-display:block}
+@font-face{font-family:Inter;src:url(fonts/inter_bold.ttf) format("truetype");font-weight:700 800;font-display:block}
+/* VOICE an audit decision sheet, calm and exact
+   PICTURE the app's own screens (dark mode, rebuilt from the Compose source) at the owner's real phone size, 360 x 800 dp
+   COLOUR neutral board, app frames in the app's dark palette (ui/Theme.kt), iOS red #ff3b30 for marks only
+   TYPE bundled Inter (app/src/main/res/font) for board and app */
+:root{color-scheme:light dark;--bg:light-dark(#f2f2ef,#0d0d0f);--panel:light-dark(#ffffff,#18181b);--ink:light-dark(#141416,#f2f2f4);--mute:light-dark(#5d5d66,#a1a1aa);--line:light-dark(#dcdcd6,#2c2c31);--red:#ff3b30;--pick:light-dark(#141416,#f2f2f4);--pickink:light-dark(#fff,#111)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,48px) max(4vw,16px)}
+header.band{padding-bottom:8px}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lede{margin:0;color:var(--mute);max-width:72ch}
+.sample{font-size:13px;color:var(--mute);margin-top:8px;max-width:80ch}
+section.item{border-top:1px solid var(--line)}
+h2{font-size:24px;letter-spacing:-.01em;margin:0 0 4px}
+.ask{margin:0 0 20px;color:var(--mute);max-width:90ch}
+.ask b{color:var(--ink);font-weight:600}
+.row{display:grid;grid-auto-flow:column;grid-template-rows:auto auto auto;gap:10px 20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 4px 16px;margin:0 -4px}
+.row.d-ph{grid-auto-columns:clamp(170px,22vw,230px)}
+.row.d-land{grid-auto-columns:clamp(300px,34vw,430px)}
+.row.d-tab{grid-auto-columns:clamp(330px,42vw,560px)}
+.row.d-tri{grid-auto-columns:clamp(340px,44vw,600px)}
+.col{scroll-snap-align:start;cursor:pointer;display:grid;grid-row:span 3;grid-template-rows:subgrid;gap:10px;align-content:start}
+.col .fr{align-self:start}
+.cmpw{margin:8px 0 12px;max-width:1080px}
+.cmpw.cw{max-width:1500px}
+.cmpw .k{font-weight:600;font-size:15px;margin-bottom:10px}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,2vw,24px);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(10px,2vw,20px)}
+@media(max-width:1100px){.cmp.cw{grid-template-columns:minmax(0,1fr)}}
+.pane{display:flex;flex-direction:column;gap:10px;align-items:center}
+.vs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.vs button,.nx{font:600 15px Inter,system-ui,sans-serif;min-height:40px;min-width:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.vs button[aria-pressed=true]{background:var(--pick);color:var(--pickink);border-color:var(--pick)}
+.pv{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;width:100%}
+.nx{padding:0;font-size:22px;line-height:1}
+.car{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.car::-webkit-scrollbar{display:none}
+.car:focus-visible{outline:3px solid #0a84ff;outline-offset:2px;border-radius:12px}
+.sl{scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;padding:2px}
+.sl .f-ph{max-width:300px}
+.sl .f-land{max-width:620px}
+.sl .desc{text-align:center;max-width:620px}
+@media(max-width:640px){.pv{grid-template-columns:minmax(0,1fr)}.nx{display:none}}
+.lab{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:700;font-size:18px;min-height:28px}
+.tag{font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--mute)}
+.tag.rec{background:color-mix(in srgb,#30d158 22%,transparent);color:light-dark(#0b6b2a,#6ee794)}
+.tag.you{background:var(--pick);color:var(--pickink)}
+.desc{font-size:14px;line-height:1.45;color:var(--mute);margin:0}
+.desc b{color:var(--ink);font-weight:600}
+.decide{max-width:1080px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 24px;align-items:start;margin-top:6px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.decide .k{font-weight:600;font-size:15px;padding-top:9px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{font:600 16px Inter,system-ui,sans-serif;min-height:48px;min-width:72px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.seg button:hover{border-color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--pick);color:var(--pickink);border-color:var(--pick)}
+.seg.over{opacity:.45}
+button:focus-visible,textarea:focus-visible{outline:3px solid #0a84ff;outline-offset:2px}
+textarea{width:100%;min-height:150px;font:16px/1.4 Inter,system-ui,sans-serif;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.hint{font-size:13px;color:var(--mute);margin-top:4px;min-height:1.3em}
+.bar{position:sticky;bottom:0;z-index:5;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px max(4vw,16px);font-size:13px}
+.r1{display:flex;gap:10px;align-items:center}
+.sp{flex:1}
+.chips{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;padding:6px 0 2px;scrollbar-width:thin;min-height:34px;align-items:center}
+.chips:empty::before{content:"Nothing picked yet";color:var(--mute)}
+.chips a{flex:none;font:700 13px Inter,system-ui,sans-serif;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);text-decoration:none}
+.totop{position:absolute;right:max(4vw,16px);bottom:calc(100% + 8px);width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.cnt{white-space:nowrap;color:var(--mute);font-weight:600}
+.left{font:600 13px Inter,system-ui,sans-serif;min-height:32px;padding:0 10px;border-radius:99px;border:0;background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--ink);cursor:pointer;white-space:nowrap}
+.left.done{background:color-mix(in srgb,#30d158 24%,transparent);cursor:default}
+.pop{position:absolute;bottom:calc(100% + 6px);left:max(4vw,16px);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 6px 20px rgba(0,0,0,.15);font-size:14px;max-width:min(560px,92vw)}
+.pop[hidden]{display:none}
+.pop a{display:inline-grid;place-items:center;min-width:36px;min-height:36px;border-radius:10px;border:1.5px solid var(--line);color:var(--ink);font-weight:700;text-decoration:none}
+.copy{font:700 13px Inter,system-ui,sans-serif;min-height:32px;padding:0 12px;border-radius:10px;border:0;background:var(--red);color:#fff;cursor:pointer;white-space:nowrap}
+.clr{font:600 13px Inter,system-ui,sans-serif;min-height:32px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
+.clr.arm{border-color:var(--red);color:var(--red)}
+.clr:disabled{opacity:.4;cursor:default}
+.copy:active{transform:translateY(1px)}
+#fallback{display:none;position:absolute;bottom:calc(100% + 6px);left:max(4vw,16px);width:min(520px,90vw);min-height:44px}
+@media(max-width:480px){.cnt{display:none}}
+@media(max-width:600px){.decide{grid-template-columns:1fr;gap:8px}.decide .k{padding-top:0}}
+
+/* ---------- device frames (prefixed f-, never used inside the app screens) ---------- */
+.fr{width:100%;position:relative;background:#050506;box-shadow:0 0 0 1.5px #3a3a3c,0 10px 30px rgba(0,0,0,.18);transition:box-shadow .2s}
+.f-ph{padding:clamp(4px,.6vw,7px);border-radius:clamp(18px,2.6vw,30px)}
+.f-land{padding:clamp(4px,.6vw,7px);border-radius:clamp(18px,2.4vw,30px)}
+.f-tab{padding:clamp(7px,1vw,14px);border-radius:clamp(14px,1.8vw,24px)}
+.f-tri{padding:0;background:transparent;box-shadow:none}
+.col.on .fr:not(.f-tri){box-shadow:0 0 0 1.5px #3a3a3c,0 0 0 5px var(--pick),0 10px 30px rgba(0,0,0,.18)}
+.col.on .f-tri{box-shadow:0 0 0 5px var(--pick);border-radius:20px}
+.scr{zoom:var(--z,.5);position:relative;overflow:hidden}
+
+/* ---------- the app (SimpleWallet dark palette, ui/Theme.kt) ---------- */
+.a-scr{position:relative;overflow:hidden;background:#0E0F12;color:#F1F2F4;font-family:Inter,sans-serif;font-size:16px;line-height:1.25;display:flex;flex-direction:column;border-radius:20px;-webkit-font-smoothing:antialiased;letter-spacing:0}
+.f-tab .a-scr{border-radius:10px}
+.a-tri{display:flex;gap:24px;width:1128px;height:830px}
+.a-tri>.a-mini{display:flex;flex-direction:column;gap:6px}
+.a-tri .a-cap{font:600 15px Inter,sans-serif;color:var(--mute);height:24px;padding-left:6px}
+.a-tri .a-scr{box-shadow:0 0 0 6px #050506,0 0 0 7.5px #3a3a3c}
+.a-sb{height:24px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 18px 0 22px;font-size:13px;font-weight:500;color:#F1F2F4;position:relative}
+.a-cam{position:absolute;left:50%;top:6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#000;box-shadow:0 0 0 1.5px #1b1c20}
+.a-sbi{display:flex;gap:5px;align-items:center}
+.a-body{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.a-pad{padding:16px 16px 24px;display:flex;flex-direction:column;gap:16px}
+.a-pad>*,.a-body>*{flex-shrink:0}
+.a-nav{flex:none;background:#0E0F12;border-top:1px solid #2A2D34}
+.a-navr{height:64px;display:flex;align-items:center;padding:0 8px}
+.a-ni{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:500;color:#9BA1AB;min-height:56px}
+.a-ni.on{color:#9AA7FF;font-weight:600}
+.a-plusw{flex:1;display:flex;justify-content:center}
+.a-plus{width:56px;height:56px;border-radius:50%;background:#9AA7FF;display:grid;place-items:center;transform:translateY(-8px);box-shadow:0 4px 14px rgba(154,167,255,.35)}
+.a-gest{height:20px;flex:none;display:grid;place-items:center}
+.a-gest i{display:block;width:108px;height:4px;border-radius:2px;background:#F1F2F4;opacity:.85}
+.a-card{background:#17191D;border-radius:20px;border:1px solid rgba(255,255,255,.07);padding:16px;display:flex;flex-direction:column}
+.a-h{font-size:24px;font-weight:600;padding-left:4px}
+.a-sec{display:flex;align-items:center;padding:8px 4px 0;font-size:15px;font-weight:600}
+.a-sec>span:first-child{flex:1}
+.a-tb{color:#9AA7FF;font-size:14px;font-weight:600;padding:0 8px;min-height:48px;display:flex;align-items:center}
+.a-seg{display:flex;gap:4px;padding:4px;background:#22252B;border-radius:12px}
+.a-seg>div{flex:1;display:flex;align-items:center;justify-content:center;border-radius:9px;color:#9BA1AB;font-size:13px;font-weight:600;text-align:center;white-space:nowrap}
+.a-seg>div.on{background:rgba(154,167,255,.16);color:#9AA7FF}
+.a-pill{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:99px;border:1px solid #2A2D34;color:#9BA1AB;font-size:13px;font-weight:600;white-space:nowrap;flex:none}
+.a-pill.on{background:rgba(154,167,255,.16);border-color:transparent;color:#9AA7FF}
+.a-soft{height:48px;border-radius:12px;background:#22252B;color:#F1F2F4;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;padding:0 14px;white-space:nowrap;text-align:center}
+.a-big{min-height:56px;border-radius:16px;background:#9AA7FF;color:#0E0F12;font-size:16px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 16px;text-align:center}
+.a-big small{font-size:12px;font-weight:500;opacity:.85}
+.a-big.off{background:#22252B;color:#9BA1AB}
+.a-chip{flex:none;display:grid;place-items:center}
+.a-div{height:1px;background:#2A2D34;flex:none}
+.a-m{color:#9BA1AB}
+.a-n{font-feature-settings:"tnum"}
+.a-r{display:flex;align-items:center;gap:12px}
+.a-g{flex:1}
+.a-sheet{position:absolute;left:0;right:0;bottom:0;background:#0E0F12;border-radius:28px 28px 0 0;padding:8px 18px 36px;display:flex;flex-direction:column;gap:12px;overflow:hidden;z-index:4}
+.a-sheet.full{top:36px}
+.a-sheet>*{flex-shrink:0}
+.a-sheet>.a-hd{width:36px;height:4px;border-radius:2px;background:rgba(155,161,171,.35);align-self:center;flex:none}
+.a-sheet>.a-gest{position:absolute;left:0;right:0;bottom:0}
+.a-scrim{position:absolute;inset:0;background:rgba(0,0,0,.6);z-index:3}
+.a-ib{width:48px;height:48px;border-radius:14px;background:#17191D;display:grid;place-items:center;flex:none}
+.a-key{flex:1;border-radius:16px;background:#17191D;border:1px solid rgba(255,255,255,.07);display:grid;place-items:center;font-size:24px;font-weight:500;font-feature-settings:"tnum"}
+.a-toast{position:absolute;left:16px;right:16px;bottom:108px;min-height:48px;border-radius:14px;background:#F1F2F4;color:#0E0F12;display:flex;align-items:center;padding:0 8px 0 16px;font-size:14px;font-weight:600;z-index:5}
+.a-toast b{font-weight:700;padding:0 10px;color:rgba(14,15,18,.85);min-height:48px;display:flex;align-items:center;white-space:nowrap}
+.a-dlg{position:absolute;left:24px;right:24px;background:#17191D;border-radius:28px;padding:24px;z-index:5;display:flex;flex-direction:column;gap:14px}
+.a-ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* the red marker: stroke divided by the frame zoom so it stays ~3px on screen */
+.chg{position:relative}
+.chg::after{content:"";position:absolute;inset:calc(-3px - 2px / var(--z,.5)) calc(-4px - 2px / var(--z,.5));border:calc(2px / var(--z,.5)) solid var(--red);border-radius:999px;transform:rotate(-1deg);pointer-events:none;z-index:9}
+.chg.box::after{border-radius:16px;inset:calc(-3px - 2px / var(--z,.5)) calc(-3px - 2px / var(--z,.5))}
+.chg.tight::after{inset:calc(-2px - 2px / var(--z,.5)) calc(-5px - 2px / var(--z,.5))}
+.chg.fit,.chg.tight{width:fit-content;max-width:100%}
+.chg.inl{display:inline-block;width:auto}
+.f-tab .chg::after,.f-land .chg::after,.f-tri .chg::after{transform:rotate(-.35deg)}
+@media(prefers-reduced-motion:no-preference){.chg::after{animation:draw .5s ease-out both}@keyframes draw{from{opacity:0}}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>SimpleWallet audit round 3: decisions</h1>
+  <p class="lede">Twenty-four design decisions from the round 3 audit (items 21–24 were added later; items 1–20 and any picks you already made are unchanged). Each item shows the app as it is today (labelled Current app) and two or three options next to each other, all at the same size. Red marks show what changed. Scroll a row sideways and tap a frame to put it into the compare view below it, where you can compare any two versions side by side at a larger size. Nothing is picked yet: pick one per item (tap again to clear), or write a note (a note wins over the pick), then copy your decisions with the red button at the bottom.</p>
+  <div class="sample">All screens are in dark mode with the app's dark palette and default Cobalt accent (ui/Theme.kt) and the bundled Inter font. Phones are drawn at your phone's true size, 360 × 800 dp; landscape items at 800 × 360 dp; the tablet item at 1280 × 800 dp. The app could not be run in the audit, so every "Current app" frame is rebuilt from the Compose source. Items 16, 23 and 24 are in German. The money in the screens is sample data (Girokonto, Tagesgeld, Bargeld, Trade Republic), not yours.</div>
+</header>
+<main id="items"></main>
+<div class="bar">
+  <button type="button" class="totop" id="totop" aria-label="Back to top"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+  <div class="r1">
+  <span class="cnt" id="cnt" aria-live="polite"></span>
+  <button type="button" class="left" id="left" aria-expanded="false" aria-controls="pop"></button>
+  <div class="pop" id="pop" hidden></div>
+  <span class="sp"></span>
+  <button class="clr" id="clr" type="button">Clear</button>
+  <button class="copy" id="copy" type="button">Copy my decisions</button>
+  <textarea id="fallback" readonly aria-label="Decisions text to copy"></textarea>
+  </div>
+  <div class="chips" id="out" aria-label="Your decisions"></div>
+</div>
+<script>
+{
+const IC={"bag":"M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z M3 6h18 M16 10a4 4 0 0 1-8 0","utensils":"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2 M7 2v20 M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3z M21 15v7","coffee":"M17 8h1a4 4 0 1 1 0 8h-1 M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z M6 2v2 M10 2v2 M14 2v2","cart":"M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2 M9 20h.01 M17 20h.01","repeat":"M17 2l4 4-4 4 M3 11v-1a4 4 0 0 1 4-4h14 M7 22l-4-4 4-4 M21 13v1a4 4 0 0 1-4 4H3","heart":"M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z","gift":"M20 12v10H4V12 M2 7h20v5H2z M12 22V7 M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z","home":"M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10","plane":"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z","grid":"M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z","shield":"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z","phone":"M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M11 18h2","arrowIn":"M17 7 7 17 M17 17H7V7","move":"M7 7h13l-4-4 M17 17H4l4 4","adjust":"M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z","lock":"M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4","card":"M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z M2 10h20 M6 15h4","piggy":"M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z M2 9v1c0 1.1.9 2 2 2h1 M16 11h.01","bank":"M3 10h18 M5 10v8 M9 10v8 M15 10v8 M19 10v8 M2 21h20 M12 3l9 4.5H3z","cash":"M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M6 12h.01 M18 12h.01","trend":"M22 7l-8.5 8.5-5-5L2 17 M16 7h6v6","receipt":"M5 3v18l2.3-1.5 2.4 1.5 2.3-1.5 2.3 1.5 2.4-1.5L19 21V3l-2.3 1.5L14.3 3 12 4.5 9.7 3 7.3 4.5z M9 9h6 M9 13h4","user":"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0","nav_home":"M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10","nav_budget":"M21 12A9 9 0 1 1 12 3v9z M15 3.3A9 9 0 0 1 20.7 9H15z","nav_money":"M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v3 M3 6v12a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-3 M21 12h-4a2 2 0 0 0 0 4h4z","nav_settings":"M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6","eye":"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z","eyeOff":"M3 3l18 18 M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3 M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6 M9.9 9.9a3 3 0 0 0 4.2 4.2","plus":"M12 5v14 M5 12h14","minus":"M5 12h14","close":"M18 6 6 18 M6 6l12 12","back":"M15 6l-6 6 6 6","chevron":"M9 6l6 6-6 6","up":"M6 15l6-6 6 6","down":"M6 9l6 6 6-6","check":"M5 12l5 5 9-10","target":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M12 12h.01","flag":"M5 21V4 M5 4h11l-2 4 2 4H5","calendar":"M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M16 2v4 M8 2v4 M3 10h18","sparkle":"M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z","pencil":"M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z","backspace":"M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z M18 9l-6 6 M12 9l6 6","search":"M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M20 20l-4-4","percent":"M19 5 5 19 M6.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z M17.5 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z","fuel":"M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16 M3 21h12 M4 10h10 M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3","share":"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8 M16 6l-4-4-4 4 M12 2v13","bus":"M8 6v6 M16 6v6 M2 12h20 M4 18V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12z M4 18h16 M7 18v3 M17 18v3"};
+
+/* ---- app tokens (ui/Theme.kt, dark + cobalt; Settings defaults: money in green, money out red) ---- */
+const K={bg:'#0E0F12',surface:'#17191D',s2:'#22252B',line:'#2A2D34',text:'#F1F2F4',muted:'#9BA1AB',pos:'#4ADE80',posSoft:'rgba(74,222,128,.16)',warn:'#FB923C',track:'#30343C',dash:'#4A4F59',acc:'#9AA7FF',accInk:'#0E0F12',accSoft:'rgba(154,167,255,.16)',warnSoft:'#3A2418',mIn:'#4ADE80',mOut:'#F87171',over:'#F87171',travel:'#B45309'};
+/* category colours in dark mode (Palette.cat) */
+const CAT={groc:'#4ADE80',eat:'#FB923C',subs:'#2DD4BF',family:'#FB7185',home:'#FACC15',tel:'#A3E635',other:'#94A3B8',ins:'#60A5FA',shop:'#A78BFA',gifts:'#CF5494',salary:'#4ADE80',travel:'#4ABEF1'};
+const GOAL={pink:'#F795C8',blue:'#88BCFB',green:'#77E6A0'};
+/* German money style: 1.234,56 € and 800 € (cents only when not whole, Money.format EXACT) */
+const E=(x,sign)=>{const neg=x<0;x=Math.abs(x);const whole=Math.round(x*100)%100===0;const s=x.toLocaleString('de-DE',{minimumFractionDigits:whole?0:2,maximumFractionDigits:whole?0:2});return (sign&&!neg?sign:'')+(neg?'−':'')+s+'\u00a0€'};
+const ico=(n,c=K.text,s=20,w=1.75)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="flex:none;display:block"><path d="${IC[n]||IC.grid}"/></svg>`;
+const t=(s,sz=16,col=K.text,w=400,x='')=>`<span style="font-size:${sz}px;color:${col};font-weight:${w};${x}">${s}</span>`;
+const d=(s,sz=16,col=K.text,w=400,x='')=>`<div style="font-size:${sz}px;color:${col};font-weight:${w};${x}">${s}</div>`;
+const n=(s,sz=16,col=K.text,w=600,x='')=>`<span class="a-n" style="font-size:${sz}px;color:${col};font-weight:${w};white-space:nowrap;${x}">${s}</span>`;
+const mk=(html,cls='')=>`<div class="chg ${cls}">${html}</div>`;
+const mki=(html,cls='tight')=>`<span class="chg inl ${cls}">${html}</span>`;
+const sb=()=>`<div class="a-sb"><span>10:24</span><i class="a-cam"></i><span class="a-sbi"><svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 10.5 0.5 3.3a10 10 0 0 1 14 0z" fill="#F1F2F4"/></svg><svg width="12" height="12" viewBox="0 0 12 12"><path d="M11.5 0.5v11h-11z" fill="#F1F2F4"/></svg><svg width="9" height="14" viewBox="0 0 9 14"><rect x="0.5" y="1.5" width="8" height="12" rx="1.5" fill="none" stroke="#F1F2F4"/><rect x="2" y="5" width="5" height="7" rx=".6" fill="#F1F2F4"/><rect x="3" y="0" width="3" height="1.6" fill="#F1F2F4"/></svg></span></div>`;
+const gest=()=>`<div class="a-gest"><i></i></div>`;
+const NAV={en:['Home','Budget','Money','Settings'],de:['Start','Budget','Geld','Optionen']};
+function nav(on='home',lang='en'){const L=NAV[lang];const it=(k,i)=>{const a=k===on;return `<div class="a-ni${a?' on':''}">${ico('nav_'+k,a?K.acc:K.muted,22)}${L[i]}</div>`};
+ return `<div class="a-nav"><div class="a-navr">${it('home',0)}${it('budget',1)}<div class="a-plusw"><div class="a-plus">${ico('plus',K.accInk,26)}</div></div>${it('money',2)}${it('settings',3)}</div>${gest()}</div>`}
+/* a phone screen: status bar, body, bottom nav (or gesture bar), overlays drawn on top of all */
+function phone(body,o={}){return `<div class="scr a-scr" style="width:${o.w||360}px;height:${o.h||800}px">${sb()}<div class="a-body">${body}</div>${o.noNav?gest():nav(o.nav||'home',o.lang||'en')}${o.over||''}</div>`}
+const col=(inner,gap=16,x='')=>`<div class="a-pad" style="gap:${gap}px;${x}">${inner}</div>`;
+const card=(inner,pad=16,x='')=>`<div class="a-card" style="padding:${pad}px;${x}">${inner}</div>`;
+const sec=(label,trail='')=>`<div class="a-sec"><span>${label}</span>${trail}</div>`;
+const tb=(s,c=K.acc)=>`<span class="a-tb" style="color:${c}">${s}</span>`;
+const seg=(opts,on,h=44,fs=13)=>`<div class="a-seg">${opts.map((o,i)=>`<div class="${i===on?'on':''}" style="min-height:${h}px;font-size:${fs}px">${o}</div>`).join('')}</div>`;
+const pill=(s,on,icon,ic)=>`<span class="a-pill${on?' on':''}"${icon?' style="padding-left:11px"':''}>${icon?ico(icon,ic||(on?K.acc:K.muted),16):''}${s}</span>`;
+const soft=(s,x='',bg=K.s2,fg=K.text,h=48)=>`<div class="a-soft" style="background:${bg};color:${fg};height:${h}px;${x}">${s}</div>`;
+const big=(s,sub,off,x='')=>`<div class="a-big${off?' off':''}" style="${x}">${s}${sub?`<small>${sub}</small>`:''}</div>`;
+const chip=(icon,bg,fg,s=40,is=20,r=12)=>`<div class="a-chip" style="width:${s}px;height:${s}px;border-radius:${r}px;background:${bg}">${ico(icon,fg,is)}</div>`;
+const soft18=c=>c.replace('#','').length===6?`rgba(${parseInt(c.slice(1,3),16)},${parseInt(c.slice(3,5),16)},${parseInt(c.slice(5,7),16)},.18)`:c;
+const div=()=>`<div class="a-div"></div>`;
+const ib=(icon,bg=K.surface,tint=K.text,s=48)=>`<div class="a-ib" style="width:${s}px;height:${s}px;background:${bg}">${ico(icon,tint,20)}</div>`;
+const prog=(f,c,tr=K.s2,h=6)=>`<div style="height:${h}px;border-radius:99px;background:${tr};overflow:hidden;flex:none"><div style="height:100%;width:${Math.max(0,Math.min(1,f))*100}%;background:${c};border-radius:99px"></div></div>`;
+function ring(f,s,w,c,label,fs){const r=(s-w)/2,C=2*Math.PI*r;return `<div style="position:relative;width:${s}px;height:${s}px;flex:none;display:grid;place-items:center"><svg width="${s}" height="${s}" style="position:absolute;inset:0"><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="${K.s2}" stroke-width="${w}"/>${f>0?`<circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${C*f} ${C}" transform="rotate(-90 ${s/2} ${s/2})"/>`:''}</svg>${n(label,fs,K.text,600)}</div>`}
+const sw=on=>`<div style="width:48px;height:28px;border-radius:14px;background:${on?K.acc:K.dash};position:relative;flex:none"><i style="position:absolute;top:3px;left:${on?23:3}px;width:22px;height:22px;border-radius:50%;background:#fff"></i></div>`;
+const toggle=(l,sub,on)=>`<div class="a-r" style="padding:12px 0">${'<div class="a-g" style="display:flex;flex-direction:column;gap:2px">'+d(l,16,K.text,500)+(sub?d(sub,13,K.muted,400,'line-height:17px'):'')+'</div>'}${sw(on)}</div>`;
+const navrow=(l,v='',sub)=>`<div class="a-r" style="padding:12px 0"><div class="a-g" style="display:flex;flex-direction:column;gap:2px">${d(l,16,K.text,500)}${sub?d(sub,12,K.muted):''}</div>${v?n(v,15,K.muted):''}${ico('chevron',K.muted,16)}</div>`;
+const sheetHd=(title,sub,icon)=>`<div class="a-r">${icon?chip(icon,K.accSoft,K.acc,48,24,14):''}<div class="a-g" style="display:flex;flex-direction:column;gap:2px">${d(title,18,K.text,600)}${sub?d(sub,13,K.muted):''}</div>${ib('close')}</div>`;
+/* Sheet(): scrim + 28 dp top corners, handle, 18 dp sides (Components.kt) */
+const sheet=(inner,o={})=>{const sc=`<div class="a-scrim"${o.noDim?' style="background:transparent"':o.dim?` style="background:${o.dim}"`:''}></div>`;
+ if(o.wrap)return sc+`<div class="chg box" style="position:absolute;z-index:4;${o.wrap}"><div class="a-sheet" style="position:relative;${o.x||''}"><i class="a-hd"></i>${inner}${gest()}</div></div>`;
+ return sc+`<div class="a-sheet${o.full?' full':''}" style="${o.top!=null?`top:${o.top}px;`:''}${o.x||''}"><i class="a-hd"></i>${inner}${gest()}</div>`};
+const toast=(s,act)=>`<div class="a-toast"><span style="flex:1;padding:12px 0">${s}</span>${act||''}</div>`;
+/* compact entry row of Recent (Rows.kt TxRowCompact): 34 dp round chip, 15 sp title, amount right */
+function txc(title,icon,c,amt,ac,o={}){return `<div class="a-r" style="min-height:52px;padding:8px 0">${o.flag?`<div style="position:relative">${chip(icon,soft18(c),c,34,17,17)}<i style="position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:50%;background:${K.bg};display:grid;place-items:center"><i style="width:13px;height:13px;border-radius:50%;background:${o.flag};display:grid;place-items:center">${ico('flag',K.bg,9,2)}</i></i></div>`:chip(icon,soft18(c),c,34,17,17)}<div class="a-g">${d(title,15,K.text,500,'white-space:nowrap;overflow:hidden;text-overflow:ellipsis')}${o.sub?d(o.sub,12,K.muted):''}</div>${n(amt,15,ac)}</div>`}
+const dayLbl=s=>d(s,12,K.muted,600,'padding:12px 0 2px');
+function keypad(h=224,x=''){const rows=[['1','2','3'],['4','5','6'],['7','8','9'],[',','0','<']];return `<div style="height:${h}px;display:flex;flex-direction:column;gap:6px;flex:none;${x}">${rows.map(r=>`<div style="flex:1;display:flex;gap:6px">${r.map(k=>`<div class="a-key">${k==='<'?ico('backspace',K.text,24):k}</div>`).join('')}</div>`).join('')}</div>`}
+function page(title,trail,inner,gap=14){return `<div class="a-pad" style="padding-top:12px;gap:${gap}px"><div class="a-r" style="gap:8px">${ib('back')}${d(title,22,K.text,600,'flex:1')}${trail||''}</div>${inner}</div>`}
+
+/* ================= shared screens (rebuilt from source) ================= */
+/* Home (HomeScreen.kt): total + eye, hero, account cards, Recent, Coming up */
+function heroCard(o={}){return o.markAll?mk(heroCard0(o),'box'):heroCard0(o)}
+function heroCard0(o={}){
+ const lbl=o.keep?'Left to spend in December':'Left to spend in December';
+ const bigv=o.keep?'1.198,91\u00a0€':'551,70\u00a0€';
+ return card(`<div class="a-r" style="gap:8px">${d(lbl,14,K.muted,500,'flex:1')}${ib('pencil',K.s2,K.muted,40)}</div>
+ <div style="display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;margin-top:4px">${n(bigv,bigv.length<=8?44:bigv.length<=10?38:32,K.text,600)}${n(o.keep?'of 1.447,21\u00a0€':'of 800\u00a0€',15,K.muted,400)}</div>
+ <div style="height:16px;position:relative;margin-top:14px"><div style="position:absolute;left:0;right:0;top:3px;height:10px;border-radius:5px;background:${K.track};overflow:hidden"><div style="width:${o.keep?83:69}%;height:100%;background:${K.acc};border-radius:5px"></div></div>${`<i style="position:absolute;left:68%;top:0;width:2px;height:16px;border-radius:1px;background:rgba(241,242,244,.45)"></i>`}</div>
+ <div style="display:flex;gap:10px;margin-top:16px">${[[o.keep?'≈ 54,50\u00a0€':'≈ 25,08\u00a0€','a day'],['22 days','left in the month']].map(([v,l])=>`<div style="flex:1;border-radius:14px;background:${K.s2};padding:10px 12px">${n(v,16)}${d(l,12,K.muted)}</div>`).join('')}</div>
+ ${o.keep?`<div style="margin-top:10px">${t('Only free money counts · keep at least 500\u00a0€',12,K.muted)}</div>`:''}
+ ${o.extra||''}`,20)}
+function homeTop(){return `<div class="a-r" style="padding:16px 4px 0"><div class="a-g">${d('Total balance',13,K.muted,500)}${n('15.239,20\u00a0€',30,K.text,500)}</div>${ib('eye',K.surface,K.muted)}</div>`}
+function acctCards(){const a=[['bank','Girokonto','2.340,50\u00a0€'],['bank','Tagesgeld','8.200\u00a0€'],['cash','Bargeld','186,40\u00a0€'],['trend','Trade Republic','4.512,30\u00a0€']];
+ return `<div style="display:flex;gap:10px;margin:0 -16px;padding:0 16px;overflow:hidden">${a.map(([i,nm,v])=>`<div class="a-card" style="width:148px;flex:none;padding:14px">${chip(i,K.s2,K.text,32,18,10)}<div style="height:10px"></div>${d(nm,13,K.muted,500,'white-space:nowrap')}${n(v,18)}</div>`).join('')}</div>`}
+function recentRows(o={}){
+ const goalRow=mk2(o.markGoal,txc('Set aside for Japan trip','flag',GOAL.pink,'500\u00a0€',K.muted),'box tight');
+ return `<div class="a-r" style="min-height:48px;padding:0 4px">${d('Recent',15,K.text,600,'flex:1')}${tb('See all')}</div>
+ <div style="background:${K.surface};border-radius:20px;padding:0 16px 4px;margin-top:4px;border:1px solid rgba(255,255,255,.07)">
+ ${dayLbl('Today')}${txc('Rewe','bag',CAT.groc,'−34,87\u00a0€',K.mOut)}${div()}${goalRow}${div()}${txc('Bäcker','bag',CAT.groc,'−4,20\u00a0€',K.mOut)}
+ ${dayLbl('Tuesday')}${txc('Spotify','repeat',CAT.subs,'−10,99\u00a0€',K.mOut)}${div()}${txc('Lena','heart',CAT.family,'+40\u00a0€',K.mIn)}</div>`}
+const mk2=(on,h,cls)=>on?mk(h,cls):h;
+function home(o={}){return phone(`<div style="padding:0 16px;display:flex;flex-direction:column;gap:16px">${homeTop()}${o.card||''}${heroCard(o)}${acctCards()}<div>${recentRows(o)}</div></div>`,{over:o.over})}
+
+/* Money › Accounts (MoneyScreen.kt) */
+function moneyAccounts(){return col(`<div class="a-h">Money</div>${seg(['Accounts','Goals','Coming up'],0)}
+ ${card(`<div class="a-r">${d('Net worth today',14,K.muted,500,'flex:1')}${pill('Trip',false,'plane')}</div>${n('15.239,20\u00a0€',40)}${d('Accounts, cash and stocks. Money owed to you counts when it arrives.',13,K.muted)}<div style="height:14px"></div>
+ <div style="display:flex;gap:8px">${[['Savings','9.000\u00a0€',K.pos],['Stocks','4.512,30\u00a0€',K.text]].map(([l,v,c])=>`<div style="flex:1;border-radius:14px;background:${K.s2};padding:10px 12px">${d(l,12,K.muted)}${n(v,16,c)}</div>`).join('')}</div>
+ <div class="a-r" style="margin-top:8px;border-radius:14px;background:${K.s2};padding:12px">${d('After planned & owed',13,K.muted,400,'flex:1')}${n('15.159,20\u00a0€',16,K.acc)}</div>`,18)}
+ ${sec('Accounts',tb('Manage'))}
+ ${card(acctRows(),0,'padding:4px 16px')}`)}
+function acctRows(){return [['bank','Girokonto','2.340,50\u00a0€','800\u00a0€ set aside · 1.540,50\u00a0€ free'],['bank','Tagesgeld','8.200\u00a0€','Savings account'],['cash','Bargeld','186,40\u00a0€','In your wallet']].map(([i,nm,v,s],k)=>(k?div():'')+`<div class="a-r" style="padding:12px 0">${chip(i,K.s2,K.text)}<div class="a-g"><div class="a-r" style="gap:8px">${d(nm,16,K.text,500,'flex:1')}${n(v,16)}</div>${d(s,13,K.muted)}</div></div>`).join('')}
+
+/* Account sheet for Girokonto (Sheets.kt AccountSheet + SetAside.kt SetAsidePart) */
+function giroSheet(o={}){
+ const goalRow=`<div class="a-r" style="padding:10px 0">${ring(.4,40,4,GOAL.pink,'40\u00a0%',10)}<div class="a-g">${d('Japan trip',16,K.text,500)}${d('of 2.000\u00a0€',13,K.muted)}</div>${o.goalBtn||n('500\u00a0€',16)}</div>`;
+ const freeV=o.free||'1.540,50\u00a0€';
+ const top=`<div class="a-r"><div class="a-g">${d(o.freeLabel||'Free to spend',13,K.muted)}${n(freeV,20,o.freeCol||K.text)}${o.freeSub||''}</div><div style="text-align:right">${d('Set aside',13,K.muted)}${n('800\u00a0€',20,K.pos)}</div></div>`;
+ const split=o.split?mk(`<div class="a-r" style="justify-content:flex-end;gap:6px;margin-top:4px">${t('Japan trip 500\u00a0€ · not in a goal 300\u00a0€',12,K.muted)}</div>`,'box tight'):'';
+ const barH=o.bar||prog(.34,K.pos,K.s2,12);
+ const btns=o.btns||`<div style="display:flex;gap:8px;margin-top:4px">${soft('Set aside','flex:1',K.acc,K.accInk)}${soft('Release','flex:1')}</div>`;
+ return sheet(`${sheetHd('Girokonto',o.sub||'800\u00a0€ set aside · 1.540,50\u00a0€ free','bank')}
+ ${n(o.bal||'2.340,50\u00a0€',40,K.text,500)}${o.note||''}<div style="display:flex">${tb('See entries')}</div>
+ ${seg(['Everyday','Savings'],0)}${d('Free money counts for spending. Set-aside money stays yours and in your total, just not to spend.',12,K.muted,400,'line-height:16px')}
+ ${card(`${top}${split}<div style="height:10px"></div>${barH}${o.afterBar||''}${div()}${o.rows||goalRow}${div()}<div style="padding:12px 0;text-align:center">${o.nameLine||t('+ Name a part (new goal)',14,K.acc,600)}</div>${btns}`)}
+ <div style="display:flex;gap:8px">${soft('Correct balance','flex:1')}${soft('Move money','flex:1')}</div>`,{top:o.top,...(o.so||{})})}
+
+/* Entry sheet (+), EntrySheet.kt: kind switch, big amount, hint, options, keypad, save button */
+function plusSheet(o={}){
+ const hdr=o.title?`<div class="a-r">${d(o.title,18,K.text,600,'flex:1')}${ib('close')}</div>`:`<div class="a-r" style="gap:8px"><div class="a-g">${seg(['Spent','Received','Move','Lent'],o.kind??0,40,12)}</div>${ib('close')}</div>`;
+ const amt=`<div style="display:flex;flex-direction:column;align-items:center;gap:2px"><div style="display:flex;align-items:baseline;gap:6px">${n(o.amount||'0',56,o.kind===1?K.mIn:K.text,600)}<span class="a-n" style="font-size:28px;color:${K.muted};font-weight:500;background:${K.s2};border-radius:10px;padding:2px 8px">€${o.noFx?'':' ▾'}</span></div>${o.hint?d(o.hint,13,K.muted,400,'text-align:center;line-height:18px'):''}</div>`;
+ return sheet(`${hdr}<div style="flex:1;display:flex;flex-direction:column;gap:12px;overflow:hidden;padding:8px;margin:-8px">${amt}${o.mid||''}</div>${o.pad===false?'':keypad(o.padH||200)}${o.save||big(o.btn||'Enter an amount',o.btnSub)}`,{full:true})}
+const whatFor=(name,cat,c,sub)=>`<div class="a-r" style="gap:10px"><div class="a-g" style="height:48px;border-radius:14px;background:${K.surface};border:1px solid rgba(255,255,255,.07);display:flex;align-items:center;padding:0 14px">${t(name,16)}</div><div class="a-r" style="gap:8px;height:48px;border-radius:14px;background:${soft18(c)};padding:0 12px">${ico(CAT.family===c?'heart':'bag',c,18)}<div>${d(cat,14,K.text,600)}${d(sub,11,K.muted)}</div></div></div>`;
+const toFrom=(s)=>`<div class="a-r" style="justify-content:center;gap:8px">${t(s,14,K.muted)}${t('Change',14,K.acc,600)}</div>`;
+
+/* ================= item screens ================= */
+const NB=' €';
+/* three phones in one frame (item 2) */
+function tri(parts){return `<div class="scr a-tri">${parts.map(([cap,html])=>`<div class="a-mini"><div class="a-cap">${cap}</div>${html}</div>`).join('')}</div>`}
+const mini=(body,o={})=>phone(body,o).replace('class="scr a-scr"','class="a-scr"');
+const over=(screenBody,o)=>screenBody;
+
+/* ---- 1. goal money in the account sheet ---- */
+function goalSheet(o={}){
+ return sheet(`<div class="a-r">${ring(.4,56,6,GOAL.pink,'40 %',12)}<div class="a-g">${d('Japan trip',18,K.text,600)}${n('800'+NB+' of 2.000'+NB,14,K.text,500)}</div>${ib('close')}</div>
+ ${mk(d('In Girokonto 500'+NB+' · Tagesgeld 300'+NB,13,K.muted),'box tight fit')}
+ ${d('Something to buy · by 30 Jun 2027 · ≈ 200'+NB+' a month',12,K.muted)}
+ ${o.entry?mk(`<div class="a-r" style="background:${K.surface};border-radius:14px;padding:10px 12px;border:1px solid rgba(255,255,255,.07)">${ico('flag',GOAL.pink,18)}<div class="a-g">${d('This entry: 500'+NB+' set aside today',14,K.text,500)}${d('from Girokonto',12,K.muted)}</div>${t('Undo it',14,K.acc,600)}</div>`,'box'):''}
+ ${mk(`<div style="display:flex;gap:8px">${soft('Set aside','flex:1',K.acc,K.accInk)}${soft('Release','flex:1')}${soft('Spent','flex:1')}</div>`,'box')}
+ <div style="text-align:center">${tb('Edit goal')}</div>`,{top:o.top??380,noDim:o.noDim})}
+function i1(v){
+ const bg=phone(moneyAccounts(),{nav:'money',over:giroSheet()+(v==='A'?goalSheet():'' )});
+ if(v==='Today'||v==='A')return bg;
+ if(v==='B'){return phone(moneyAccounts(),{nav:'money',over:sheet(`<div class="a-r">${d('Release in Girokonto',18,K.text,600,'flex:1')}${ib('close')}</div>
+  <div style="display:flex;flex-direction:column;align-items:center">${n('500',56)}${d('Pick where it comes from',13,K.muted)}</div>
+  ${mk(`<div style="display:flex;flex-direction:column;gap:8px">${src('Not in a goal','300'+NB+' set aside here',false)}${src('Japan trip','500'+NB+' here · 300'+NB+' in Tagesgeld',true,'Max 500'+NB)}</div>`,'box')}
+  ${keypad(200)}${big('Release 500'+NB)}`,{full:true})})}
+ /* C: "Not in a goal" is its own row with Release; the account-level Release button goes */
+ return phone(moneyAccounts(),{nav:'money',over:giroSheet({rows:mk(`<div class="a-r" style="padding:10px 0">${ring(.4,40,4,GOAL.pink,'40 %',10)}<div class="a-g">${d('Japan trip',16,K.text,500)}${d('500'+NB+' here',13,K.muted)}</div>${soft('Release','',K.s2,K.text,36)}</div>${div()}<div class="a-r" style="padding:10px 0"><div style="width:40px;height:40px;border-radius:50%;border:4px solid ${K.s2};flex:none"></div><div class="a-g">${d('Not in a goal',16,K.text,500)}${d('300'+NB+' set aside',13,K.muted)}</div>${soft('Release','',K.s2,K.text,36)}</div>`,'box'),
+  btns:mk(`<div style="margin-top:4px">${soft('Set aside','',K.acc,K.accInk)}</div>`,'box')})})}
+const src=(name,sub,on,max)=>`<div class="a-r" style="gap:10px;border-radius:14px;padding:10px 12px;background:${on?K.accSoft:K.surface};${on?`box-shadow:inset 0 0 0 1.5px ${K.acc}`:''}"><div class="a-g">${d(name,15,on?K.acc:K.text,600)}${d(sub,12,K.muted)}</div>${max?`<span style="background:${K.acc};color:${K.accInk};border-radius:99px;padding:6px 12px;font-size:12.5px;font-weight:600">${max}</span>`:''}</div>`;
+
+/* ---- 2. one set of saving words ---- */
+function i2(v){
+ const W={Today:{q:'How much goes to savings?',l:'To spend',r:'To savings',into:'Savings in Girokonto',tile:'Savings',stat:'Saved',more:'200'+NB+' to savings',trip:'Savings become spendable until you end it.'},
+  A:{q:'Set aside part of it?',l:'Free',r:'Set aside',into:'Girokonto (set aside)',tile:'Set aside',stat:'Set aside',more:'200'+NB+' set aside',trip:'Set-aside money counts as free until you end it.'},
+  B:{q:'How much goes to savings (set aside)?',l:'To spend',r:'To savings (set aside)',into:'Savings (set aside) in Girokonto',tile:'Savings (set aside)',stat:'Saved (set aside)',more:'200'+NB+' to savings',trip:'Savings (set aside) become spendable until you end it.'}}[v];
+ const m=v!=='Today'?(h,c='box tight')=>mk(h,c):(h)=>h;
+ const split=card(`${m(d(W.q,15,K.text,600))}
+  <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin:10px 0"><i style="flex:8;background:${K.acc}"></i><i style="flex:1;background:${K.pos}"></i></div>
+  <div class="a-r">${'<div class="a-g">'+m(d(W.l,12,K.muted),'tight')+n('1.600'+NB,18,K.acc)+'</div>'}<div style="text-align:right">${m(d(W.r,12,K.muted),'tight')}${n('200'+NB,18,K.pos)}</div></div>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${pill('None')}${pill('10 %')}${pill('25 %')}${pill('Last: 200'+NB,true)}</div>
+  <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">${d('Into',13,K.muted)}<div style="display:flex;gap:6px;flex-wrap:wrap">${m(pill(W.into,true),'tight')}${pill('Tagesgeld')}</div></div>`,14);
+ const s1=mini('',{noNav:true,over:plusSheet({kind:1,amount:'1.800',noFx:true,mid:whatFor('Lohn','Salary',CAT.salary,'Counts as income')+toFrom('To Girokonto · today')+`<div style="text-align:center">${t('More options… ',14,K.acc,600)}${v!=='Today'?mki(t('· '+W.more,13,K.muted)):t('· '+W.more,13,K.muted)}</div>`,padH:180,btn:'Add +1.800'+NB})+sheet(`${d('More options',18,K.text,600)}${split}${soft('Done','',K.surface)}`)});
+ const s2=mini(col(`<div class="a-h">Money</div>${seg(['Accounts','Goals','Coming up'],0)}${card(`<div class="a-r">${d('Net worth today',14,K.muted,500,'flex:1')}${pill('Trip',false,'plane')}</div>${n('15.239,20'+NB,40)}${d('Accounts, cash and stocks. Money owed to you counts when it arrives.',13,K.muted)}<div style="height:14px"></div><div style="display:flex;gap:8px">${m(`<div style="border-radius:14px;background:${K.s2};padding:10px 12px">${d(W.tile,12,K.muted)}${n('9.000'+NB,16,K.pos)}</div>`)}<div style="flex:1;border-radius:14px;background:${K.s2};padding:10px 12px">${d('Stocks',12,K.muted)}${n('4.512,30'+NB,16)}</div></div>`,18)}`),{nav:'money',over:`<div class="a-scrim"></div><div class="a-dlg" style="top:330px">${d('Start a trip?',22,K.text,400)}${m(d(W.trip+' Trip spending starts at 0.',14,K.muted,400,'line-height:20px'))}<div style="display:flex;justify-content:flex-end;gap:8px">${tb('Cancel',K.muted)}${tb('Start trip')}</div></div>`});
+ const s3=mini(col(`<div class="a-r" style="padding-left:4px">${d('Budget',24,K.text,600,'flex:1')}<div class="a-r" style="gap:0;background:${K.surface};border-radius:99px">${'<div style="width:48px;height:48px;display:grid;place-items:center">'+ico('back',K.text,16)+'</div>'}${t('November',13,K.text,600)}<div style="width:48px;height:48px;display:grid;place-items:center">${ico('chevron',K.text,16)}</div></div></div>${seg(['List','Chart','Calendar'],0)}
+  ${card(`${d('November is closed · read only',13,K.muted,500)}<div style="height:10px"></div><div style="display:flex;gap:8px">${[['Spent','843,45'+NB,K.text],['Limit','800'+NB,K.text]].map(([l,x,c])=>`<div style="flex:1">${d(l,12,K.muted)}${n(x,14,c)}</div>`).join('')}<div style="flex:1">${m(d(W.stat,12,K.muted),'tight')}${n('350'+NB,14,K.pos)}</div></div><div style="height:10px"></div>${d('Went 43,45'+NB+' over the limit',14,K.over,600)}${d('Uses today\'s limit. Recurring payments: 701,97'+NB+' · Income: 1.800'+NB,12,K.muted)}`)}`),{nav:'budget'});
+ return tri([['+ › Received › More options',s1],['Money › Start a trip',s2],['Budget › a closed month',s3]]);
+}
+
+/* ---- 3. one "what's left" number ---- */
+function i3(v){
+ if(v==='Today')return home();
+ if(v==='A')return home({extra:mk(`<div style="margin-top:10px">${t('Free after bills still due: ',12,K.muted)}${n('1.698,91'+NB,12,K.text,600)}</div>`,'box tight')});
+ if(v==='B')return home({keep:true,markAll:true});
+ return phone(moneyAccounts(),{nav:'money',over:plusSheet({title:'Set aside in Girokonto',amount:'300',noFx:true,hint:'1.540,50'+NB+' free to set aside',mid:mk(`<div style="border-radius:14px;background:${K.surface};padding:12px 14px;border:1px solid rgba(255,255,255,.07)">${d('Doesn\'t change Left to spend (551,70'+NB+'): your monthly limit is a fixed 800'+NB+'. It lowers what is free in Girokonto.',13,K.muted,400,'line-height:18px')}</div>`,'box'),btn:'Set aside 300'+NB})});
+}
+
+/* ---- 4. month-end forecast: Coming up page ---- */
+const RC={hand:'#3447D4',net:'#E91E63',lohn:'#16A34A',miete:'#7FCBC2',spot:'#1F2937'};
+function upRow(nm,date,kind,amt,ac,o={}){
+ const tag={Recurring:[soft18('#F472B6'),'#F472B6'],Planned:[K.s2,K.muted],Expected:[K.posSoft,K.pos],'Owed to you':[K.accSoft,K.acc]}[kind];
+ const ch=o.letter?`<div style="width:36px;height:36px;border-radius:12px;background:${o.tile};border:1px solid ${K.line};display:grid;place-items:center;flex:none;font-weight:700;font-size:15px;color:${o.ink||'#fff'}">${o.letter}</div>`:chip(o.icon||'gift',o.cbg||K.s2,o.cfg||K.muted,36,18,12);
+ return `<div class="a-r" style="min-height:56px;padding:9px 0">${ch}<div class="a-g" style="display:flex;flex-direction:column;gap:2px">${d(nm,15,K.text,500,'white-space:nowrap;overflow:hidden;text-overflow:ellipsis')}<div class="a-r" style="gap:6px">${date?t(date,12,K.muted):''}<span style="background:${tag[0]};color:${tag[1]};border-radius:99px;padding:1px 7px;font-size:11px;font-weight:600">${kind}</span></div></div>${o.btn||n(amt,15,ac)}</div>`}
+const grp=s=>d(s,12,K.muted,600,'padding:10px 0 2px');
+function upList(o={}){const R=(a,b,c,dd,e,f)=>upRow(a,b,c,dd,e,f);
+ const pl=o.btnPlanned?{btn:`<div style="text-align:right">${n('−120'+NB,15,K.mOut)}</div>`}:{};
+ return [grp('This week'),R('Handyvertrag','Sat 12 Dec','Recurring','−15'+NB,K.mOut,{letter:'H',tile:RC.hand}),
+ grp('Later this month'),R('Netflix','Tue 15 Dec','Recurring','−12,99'+NB,K.mOut,{letter:'N',tile:RC.net}),div(),
+ o.planned??R('Weihnachtsgeschenke','Sun 20 Dec','Planned','−120'+NB,K.mOut),div(),R('Lohn','Mon 28 Dec','Recurring','+1.800'+NB,K.mIn,{letter:'L',tile:RC.lohn}),
+ grp('January'),R('Miete','Fri 1 Jan','Recurring','−650'+NB,K.mOut,{letter:'M',tile:RC.miete,ink:'#16171A'}),div(),R('Steuererstattung','Tue 5 Jan','Expected','+312'+NB,K.mIn,{icon:'receipt',cbg:K.posSoft,cfg:K.pos}),div(),R('Spotify','Fri 8 Jan','Recurring','−10,99'+NB,K.mOut,{letter:'S',tile:RC.spot}),
+ o.noDate===false?'':grp('No date'),o.noDate===false?'':(o.owed??R('Lena owes you','','Owed to you','+40'+NB,K.mIn,{icon:'user',cbg:K.posSoft,cfg:K.pos}))].join('')}
+const next30=()=>`<div class="a-r" style="gap:0;padding:12px 14px">${d('Next 30 days',14,K.muted,400,'flex:1')}${n('−808,98'+NB,14,K.mOut)}${t('&nbsp;·&nbsp;',14,K.muted)}${n('+2.152'+NB,14,K.mIn)}</div>`;
+function i4(v){
+ const fc=mk(`<div>${div()}<div style="padding:12px 14px"><div class="a-r" style="gap:0">${d('End of December',15,K.text,600,'flex:1')}${n('≈ 2.867,21'+NB,18,K.acc)}</div>${d('Free money now, minus bills and plans still due, plus Lohn and Lena, minus the rest of your limit',12,K.muted,400,'line-height:16px;margin-top:2px')}</div></div>`,'box');
+ if(v==='B'){return phone(col(`<div class="a-h">Money</div>${seg(['Accounts','Goals','Coming up'],0)}
+  ${card(`<div class="a-r">${d('Net worth today',14,K.muted,500,'flex:1')}${pill('Trip',false,'plane')}</div>${n('15.239,20'+NB,40)}${d('Accounts, cash and stocks. Money owed to you counts when it arrives.',13,K.muted)}<div style="height:14px"></div>
+  <div style="display:flex;gap:8px">${[['Savings','9.000'+NB,K.pos],['Stocks','4.512,30'+NB,K.text]].map(([l,x,c])=>`<div style="flex:1;border-radius:14px;background:${K.s2};padding:10px 12px">${d(l,12,K.muted)}${n(x,16,c)}</div>`).join('')}</div>
+  <div class="a-r" style="margin-top:8px;border-radius:14px;background:${K.s2};padding:12px">${d('After planned & owed',13,K.muted,400,'flex:1')}${n('15.159,20'+NB,16,K.acc)}</div>
+  ${mk(`<div class="a-r" style="margin-top:8px;border-radius:14px;background:${K.s2};padding:12px">${'<div class="a-g">'+d('Free at the end of December',13,K.muted)+d('after bills, Lohn and the rest of your limit',11,K.muted)+'</div>'}${n('≈ 2.867,21'+NB,16,K.acc)}</div>`,'box')}`,18)}
+  ${sec('Accounts',tb('Manage'))}${card(acctRows(),0,'padding:4px 16px')}`),{nav:'money'})}
+ return phone(page('Coming up',pill('+ Add',true),`${card(next30()+(v==='A'?fc:''),0)}${card(upList(),0,'padding:4px 16px 6px')}`),{nav:'home'});
+}
+
+/* ---- 5. payback through + Received ---- */
+function i5(v){
+ if(v==='B')return home({over:toast('+40'+NB+' from Lena · she still owes you 40'+NB,mk('<b>Close it</b>','tight'))});
+ const chipA=v==='A'?mk(`<div class="a-r" style="gap:10px;border-radius:14px;background:${K.posSoft};padding:10px 12px">${ico('user',K.pos,18)}<div class="a-g">${d('Lena owes you 40'+NB,14,K.text,600)}${d('Count this as paid back',12,K.muted)}</div>${sw(true)}</div>`,'box'):'';
+ return phone(homeBody(),{over:plusSheet({kind:1,amount:'40',noFx:true,mid:whatFor('Lena','Family & friends',CAT.family,'Guessed from the name')+chipA+toFrom('To Girokonto · today'),padH:v==='A'?230:290,btn:'Add +40'+NB,btnSub:v==='A'?'Lena paid back · her 40'+NB+' is closed':null})});
+}
+function homeBody(o={}){return `<div style="padding:0 16px;display:flex;flex-direction:column;gap:16px">${homeTop()}${o.card||''}${heroCard(o)}${acctCards()}<div>${recentRows(o)}</div></div>`}
+
+/* ---- 6. backups that leave the phone ---- */
+function backupPage(extra){return page('Backup & about','',`${extra||''}${sec('Backup')}${card(`${navrow('Back up','','Saves a file with everything to your Downloads folder')}${div()}${navrow('Save backup elsewhere','','Pick a folder or drive yourself')}${div()}${navrow('Send a backup','','Share the file to Drive, mail or a chat')}${div()}${navrow('Restore a backup','','Replaces what\'s in the app now')}`,0,'padding:0 16px')}
+ ${card(`${d('Remind me to back up',16,K.text,500)}<div style="height:10px"></div>${seg(['Off','Weekly','Monthly'],2)}${d('Last backup: 12 days ago',12,K.muted,400,'margin-top:8px')}`)}`)}
+function i6(v){
+ if(v==='Today')return home({over:toast('Last backup 12 days ago · Settings › Backup')});
+ if(v==='A')return home({over:toast('Last backup 12 days ago',mk('<b>Back up now</b>','tight'))});
+ if(v==='B')return phone(backupPage(mk(card(`${toggle('Back up by itself','Weekly, to a folder you pick. Pick a synced folder (Nextcloud, Drive) and it leaves the phone.',true)}${div()}<div class="a-r" style="padding:12px 0">${ico('check',K.pos,18)}<div class="a-g">${d('Nextcloud › SimpleWallet',15,K.text,500)}${d('Last: Mon 7 Dec, 06:10 · next: Mon 14 Dec',12,K.muted)}</div>${t('Change',14,K.acc,600)}</div>${div()}<div style="padding:12px 0">${d('Android backup is on: Google also keeps a copy of wallet.json.',12,K.muted,400,'line-height:16px')}</div>`,0,'padding:0 16px'),'box')),{nav:'settings'});
+ return home({card:mk(card(`${d('No backup for 12 days',17,K.text,600)}<div style="height:4px"></div>${d('Your money list is only on this phone. A backup file keeps it safe if the phone is lost.',13,K.muted,400,'line-height:18px')}<div style="height:12px"></div><div style="display:flex;gap:8px">${soft('Back up now','flex:1',K.posSoft,K.pos)}${soft('Not now','flex:1')}</div>`),'box')});
+}
+
+/* ---- 7. Money › Coming up ---- */
+function itemRow(icon,cbg,cfg,name,sub,amt,btn){return `<div class="a-r" style="align-items:flex-start;padding:10px 0">${chip(icon,cbg,cfg)}<div class="a-g">${d(name,16,K.text,500)}${d(sub,13,K.muted)}<div class="a-r" style="gap:4px;margin-top:4px">${n(amt,16,amt[0]==='+'?K.mIn:K.mOut,600,'flex:1')}<div style="width:48px;height:48px;display:grid;place-items:center">${ico('eyeOff',K.muted,18)}</div><span style="height:40px;border-radius:99px;background:${K.accSoft};color:${K.acc};font-size:13px;font-weight:600;padding:0 12px;display:flex;align-items:center">${btn}</span></div></div></div>`}
+const inlineBtn=(s)=>`<span style="height:36px;border-radius:99px;background:${K.accSoft};color:${K.acc};font-size:13px;font-weight:600;padding:0 12px;display:flex;align-items:center;flex:none">${s}</span>`;
+function i7(v){
+ const head=`<div class="a-h">Money</div>${seg(['Accounts','Goals','Coming up'],2)}`;
+ if(v==='Today'){return phone(`<div style="transform:translateY(-300px)">${col(`${head}${sec('Coming up',pill('+ Add',true))}${card(next30(),0)}${card(upList(),0,'padding:4px 16px 6px')}
+  ${sec('Planned one-time payments',tb('+ Add'))}${card(itemRow('gift',K.s2,K.muted,'Weihnachtsgeschenke','Planned for 20 Dec','−120'+NB,'Paid'),0,'padding:4px 16px')}
+  ${sec('Money coming to you',tb('+ Add'))}${card(itemRow('user',K.posSoft,K.pos,'Lena owes you','Lent 1 Dec from Girokonto','+40'+NB,'Got it'),0,'padding:4px 16px')}`)}</div>`,{nav:'money'})}
+ if(v==='A'){return phone(`<div style="transform:translateY(-162px)">${col(`${head}${sec('Coming up',pill('+ Add',true))}${card(next30(),0)}${card(upList({planned:mk(upRow('Weihnachtsgeschenke','Sun 20 Dec','Planned','',K.mOut,{btn:`<div class="a-r" style="gap:8px">${n('−120'+NB,15,K.mOut)}${inlineBtn('Paid')}</div>`}),'box tight'),owed:mk(upRow('Lena owes you','','Owed to you','',K.mIn,{icon:'user',cbg:K.posSoft,cfg:K.pos,btn:`<div class="a-r" style="gap:8px">${n('+40'+NB,15,K.mIn)}${inlineBtn('Got it')}</div>`}),'box tight')}),0,'padding:4px 16px 6px')}`)}</div>`,{nav:'money'})}
+ if(v==='B'){return phone(`<div style="transform:translateY(-60px)">${col(`${head}${sec(mk('Recurring and dated entries','tight'),pill('+ Add',true))}${card(next30(),0)}${card([grp('This week'),upRow('Handyvertrag','Sat 12 Dec','Recurring','−15'+NB,K.mOut,{letter:'H',tile:RC.hand}),grp('Later this month'),upRow('Netflix','Tue 15 Dec','Recurring','−12,99'+NB,K.mOut,{letter:'N',tile:RC.net}),div(),upRow('Lohn','Mon 28 Dec','Recurring','+1.800'+NB,K.mIn,{letter:'L',tile:RC.lohn}),grp('January'),upRow('Miete','Fri 1 Jan','Recurring','−650'+NB,K.mOut,{letter:'M',tile:RC.miete,ink:'#16171A'})].join(''),0,'padding:4px 16px 6px')}
+  ${sec('Planned one-time payments',tb('+ Add'))}${card(itemRow('gift',K.s2,K.muted,'Weihnachtsgeschenke','Planned for 20 Dec','−120'+NB,'Paid'),0,'padding:4px 16px')}
+  ${sec('Money coming to you',tb('+ Add'))}${card(itemRow('user',K.posSoft,K.pos,'Lena owes you','Lent 1 Dec from Girokonto','+40'+NB,'Got it'),0,'padding:4px 16px')}`)}</div>`,{nav:'money'})}
+ return phone(col(`${head}${sec('Coming up',pill('+ Add',true))}${mk(`<div style="display:flex;gap:8px">${pill('All',true)}${pill('To pay')}${pill('To get')}</div>`,'box tight')}${card(next30(),0)}${card(upList({planned:upRow('Weihnachtsgeschenke','Sun 20 Dec','Planned','',K.mOut,{btn:`<div class="a-r" style="gap:8px">${n('−120'+NB,15,K.mOut)}${inlineBtn('Paid')}</div>`})}),0,'padding:4px 16px 6px')}`),{nav:'money'});
+}
+
+/* ---- 8. goal entries in Recent open something ---- */
+function i8(v){
+ if(v==='Today')return home();
+ if(v==='A')return phone(homeBody(),{over:goalSheet({entry:true,top:360})});
+ if(v==='B')return phone(homeBody(),{over:sheet(`${sheetHd('Set aside for Japan trip','Today · Girokonto','flag')}${n('500'+NB,40,K.text,500)}${d('Set-aside money stays in Girokonto and in your total. It is just not free to spend.',13,K.muted,400,'line-height:18px')}${mk(`<div style="display:flex;gap:8px">${soft('Release this 500'+NB,'flex:1')}${soft('Open goal','flex:1',K.acc,K.accInk)}</div>`,'box')}`)});
+ return home({markGoal:true});
+}
+
+/* ---- 9. Settings diet ---- */
+const cc=(s,c,on)=>`<div style="flex:1;height:48px;border-radius:12px;background:${K.s2};display:grid;place-items:center;${on?`box-shadow:inset 0 0 0 2px ${c}`:''}">${n(s,15,c,700)}</div>`;
+const ti=(s)=>`<div class="a-r" style="gap:6px">${d(s,16,K.text,500)}<span style="width:18px;height:18px;border-radius:50%;border:1.5px solid ${K.muted};display:grid;place-items:center;font-size:11px;color:${K.muted};font-weight:700">i</span></div>`;
+function colours(){return card(`${d('Money in',16,K.text,500)}<div style="display:flex;gap:10px;margin:10px 0 16px">${cc('+1.200'+NB,K.pos,1)}${cc('+1.200'+NB,'#60A5FA')}${cc('+1.200'+NB,K.text)}</div>${d('Money out',16,K.text,500)}<div style="display:flex;gap:10px;margin:10px 0 16px">${cc('1.200'+NB,K.text)}${cc('1.200'+NB,'#F87171',1)}${cc('1.200'+NB,'#737983')}</div>${d('Goal amounts',16,K.text,500)}<div style="display:flex;gap:10px;margin:10px 0 0">${cc('260'+NB,GOAL.pink)}${cc('260'+NB,K.muted,1)}</div>`)}
+function i9(v){
+ const segRow=(title,opts,on,sub)=>`${ti(title)}<div style="height:10px"></div>${seg(opts,on)}${sub?d(sub,13,K.muted,400,'margin-top:6px'):''}<div style="height:16px"></div>`;
+ if(v==='B'){return phone(`<div style="transform:translateY(-120px)">${page('Look','',`${card(`${d('Theme',16,K.text,500)}<div style="height:10px"></div>${seg(['System','Light','Dark'],2)}${d('System follows your phone\'s light or dark mode.',12,K.muted,400,'margin:6px 0 16px')}${d('Language',16,K.text,500)}<div style="height:10px"></div>${seg(['English','Deutsch'],0)}`)}
+  ${sec('Style')}<div style="display:flex;gap:8px">${['Calm','Compact','Colourful'].map((s,i)=>`<div style="flex:1;border-radius:16px;padding:6px;background:${i?K.surface:K.accSoft};box-shadow:inset 0 0 0 2px ${i?'rgba(255,255,255,.07)':K.acc};display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:100%;height:58px;border-radius:10px;background:${K.bg};padding:6px;display:flex;flex-direction:column;gap:4px"><i style="height:8px;width:60%;border-radius:3px;background:${K.s2}"></i><i style="height:14px;border-radius:4px;background:${i===2?'#E91E63':K.s2}"></i><i style="height:8px;width:80%;border-radius:3px;background:${K.s2}"></i></div>${d(s,13,i?K.text:K.acc,600)}</div>`).join('')}</div>
+  ${mk(card(`${toggle('Remember where I was','Tabs, Budget view and calendar open where you left them',false)}${div()}${navrow('Colours','Default')}${div()}<div style="padding:12px 0">${d('Dates',16,K.text,500)}<div style="height:10px"></div>${seg(['08.12.','12.08.','8 Dec'],2)}</div>`,0,'padding:0 16px'),'box')}
+  ${d('Customise… is gone: list styles use the best default; colours open from the row above.',12,K.muted,400,'padding:0 4px')}`)}</div>`,{nav:'settings'})}
+ const homeLists=v==='Today'?card(`${ti('Home shows')}<div style="height:10px"></div>${seg(['Both','Total','Accounts'],0)}${d('Hide single accounts from Home in each account. They still count in the total.',12,K.muted,400,'margin-top:6px')}${toggle('Show money owed to you','Off: hidden on Home and Money. Still one tap away, and counted when it arrives.',true)}${div()}<div style="height:12px"></div>
+  ${segRow('Coming up on Home',['Tiles','Compact','Dates'],0)}${segRow('Recurring total',['Tiles','Split bar','30 days'],0)}${segRow('Money summary',['Tiles','Split bar'],0)}${segRow('Money lists',['Buttons','Tick off'],0,'For planned payments and money coming to you.')}${segRow('“Paid” button',['In brackets','Two lines'],1,'In a planned payment or money owed to you.')}${d('Dates',16,K.text,500)}<div style="height:10px"></div>${seg(['08.12.','12.08.','8 Dec'],2)}`)
+  :mk(card(`${ti('Home shows')}<div style="height:10px"></div>${seg(['Both','Total','Accounts'],0)}${toggle('Show money owed to you','Off: hidden on Home and Money. Still one tap away, and counted when it arrives.',true)}${div()}<div style="height:12px"></div>${d('Dates',16,K.text,500)}<div style="height:10px"></div>${seg(['08.12.','12.08.','8 Dec'],2)}${toggle('Show account in Recent','Under each amount, e.g. “Girokonto”',false)}`),'box');
+ const tail=v==='Today'?`${sec('When a screen starts fresh')}${card(`${d('Home, Budget, Money and the calendar each start on their own default view',13,K.muted)}<div style="height:10px"></div>${seg(['List','Chart','Calendar'],0)}`)}`:mk(d('List styles (Coming up, Recurring total, Money summary, Money lists, “Paid” button) and the 7 screen defaults are gone; “Remember where I was” on Look stays.',12,K.muted,400,'padding:0 4px;line-height:16px'),'box tight');
+ return phone(`<div style="transform:translateY(-${v==='Today'?300:250}px)">${page('Customise','',`${sec('Colours')}${colours()}${sec('Home and lists')}${homeLists}${tail}`)}</div>`,{nav:'settings'});
+}
+
+/* ---- 10. setup continues with salary, rent, subscriptions ---- */
+function setupStep2(){return `<div style="padding:24px 20px;display:flex;flex-direction:column;gap:16px">${d('Step 2 of 2',13,K.acc,600)}${d('How do you want to budget?',26,K.text,600,'line-height:32px')}${d('Pick one. You can switch any time in Settings.',15,K.muted,400,'line-height:21px')}
+ ${mode('Spend up to','A fixed amount you may spend each month. Recurring payments are not counted.',true)}${mode('Keep at least','Only accounts that count for spending (everyday and cash) are used; savings and stocks are locked. Say how much of it should always stay: the rest is yours to spend. 0 means spend what\'s there.',false)}
+ <div style="height:48px;border-radius:14px;background:${K.s2};display:flex;align-items:center;padding:0 14px">${t('800',16)}</div>
+ <div style="display:flex;gap:10px">${soft('Back','flex:1',K.s2,K.text,56)}${big('Start','',false,'flex:1')}</div></div>`}
+const mode=(ti,sub,on)=>card(`<div class="a-r"><div style="width:22px;height:22px;border-radius:11px;${on?`background:${K.acc}`:`border:2px solid ${K.dash}`};display:grid;place-items:center;flex:none">${on?`<i style="width:8px;height:8px;border-radius:4px;background:${K.accInk}"></i>`:''}</div><div class="a-g" style="display:flex;flex-direction:column;gap:2px">${d(ti,16,K.text,600)}${d(sub,13,K.muted,400,'line-height:18px')}</div></div>`);
+const inp=(s,x='',ph)=>`<div style="height:48px;border-radius:14px;background:${K.s2};display:flex;align-items:center;padding:0 14px;${x}">${t(s,16,ph?K.muted:K.text)}</div>`;
+function i10(v){
+ if(v==='Today')return phone(setupStep2(),{noNav:true});
+ if(v==='A'){const row=(nm,amt,day)=>`<div class="a-r" style="gap:8px">${inp(nm,'flex:1.3')}${inp(amt,'flex:1')}${inp(day,'flex:.8')}</div>`;
+  return phone(`<div style="padding:24px 20px;display:flex;flex-direction:column;gap:14px">${d('Step 3 of 3 · optional',13,K.acc,600)}${d('Money that comes and goes every month',24,K.text,600,'line-height:30px')}${d('Type it once and your numbers are right from day one. You can skip this.',14,K.muted,400,'line-height:20px')}
+  ${mk(`<div style="display:flex;flex-direction:column;gap:14px">${card(`${d('Your pay',15,K.text,600)}<div style="height:10px"></div>${row('Lohn','1.800','28th')}<div style="display:flex;gap:6px;margin-top:8px">${pill('Into Girokonto',true,'bank')}${pill('Tagesgeld',false,'bank')}</div>`)}
+  ${card(`${d('Rent, bills, subscriptions',15,K.text,600)}<div style="height:10px;"></div><div style="display:flex;flex-direction:column;gap:8px">${row('Miete','650','1st')}${row('Netflix','12,99','15th')}${row('Spotify','10,99','8th')}</div><div style="text-align:center;margin-top:6px">${tb('+ Add another')}</div>`)}</div>`,'box')}
+  <div style="display:flex;gap:10px">${soft('Skip','flex:1',K.s2,K.text,56)}${big('Start','',false,'flex:1')}</div></div>`,{noNav:true})}
+ if(v==='B')return phone(`<div style="padding:24px 20px;display:flex;flex-direction:column;gap:14px">${d('Step 3 of 3 · optional',13,K.acc,600)}${d('What do you pay every month?',24,K.text,600,'line-height:30px')}${d('Tap what you have, then type the amount. Your pay too.',14,K.muted,400,'line-height:20px')}
+  ${mk(`<div style="display:flex;flex-wrap:wrap;gap:8px">${pill('Pay',true,'briefcase')}${pill('Rent',true,'home')}${pill('Netflix',true,'repeat')}${pill('Spotify',true,'repeat')}${pill('Phone',false,'phone')}${pill('Insurance',false,'shield')}${pill('Gym',false,'heart')}${pill('Disney+',false,'repeat')}${pill('+ Other',false)}</div>`,'box')}
+  ${card(`${[['Pay','+1.800'+NB,'28th · Girokonto'],['Rent','−650'+NB,'1st · Girokonto'],['Netflix','−12,99'+NB,'15th · Girokonto'],['Spotify','−10,99'+NB,'8th · Girokonto']].map(([a,b,c],i)=>(i?div():'')+`<div class="a-r" style="padding:10px 0"><div class="a-g">${d(a,15,K.text,500)}${d(c,12,K.muted)}</div>${n(b,15,b[0]==='+'?K.mIn:K.mOut)}</div>`).join('')}`,0,'padding:4px 16px')}
+  <div style="display:flex;gap:10px">${soft('Skip','flex:1',K.s2,K.text,56)}${big('Start','',false,'flex:1')}</div></div>`,{noNav:true});
+ return home({card:mk(card(`${d('Finish setting up',17,K.text,600)}<div style="height:4px"></div>${d('Two minutes now make Left to spend right.',13,K.muted)}<div style="height:8px"></div>${[['Add your pay','briefcase'],['Add rent and subscriptions','repeat']].map(([s,i])=>`<div class="a-r" style="padding:8px 0">${chip(i,K.accSoft,K.acc,32,16,10)}${d(s,15,K.text,500,'flex:1')}${ico('chevron',K.muted,16)}</div>`).join('')}`),'box')});
+}
+
+/* ---- 11. card debt in the account's free money ---- */
+function i11(v){
+ const base={sub:'2.340,50'+NB+' on it · 500'+NB+' on the card',bal:'1.840,50'+NB,note:d('2.340,50'+NB+' are on the account. 500'+NB+' of it is owed on your card, so it\'s already taken off.',13,K.muted,400,'line-height:18px')};
+ if(v==='Today')return phone(moneyAccounts(),{nav:'money',over:giroSheet(base)});
+ if(v==='A')return phone(moneyAccounts(),{nav:'money',over:giroSheet({...base,free:mk(n('1.040,50'+NB,20),'tight'),freeSub:d('after 500'+NB+' for Visa',12,K.muted),bar:`<div style="display:flex;height:12px;border-radius:6px;overflow:hidden;background:${K.s2}"><i style="width:34%;background:${K.pos}"></i><i style="width:21%;background:repeating-linear-gradient(45deg,${K.warn} 0 4px,transparent 4px 8px)"></i></div>`})});
+ if(v==='B')return phone(moneyAccounts(),{nav:'money',over:giroSheet({...base,afterBar:mk(d('Visa will take 500'+NB+' from here: only 1.040,50'+NB+' is really free.',12,K.warn,400,'margin-top:6px;line-height:16px'),'box tight')})});
+ return phone(moneyAccounts(),{nav:'money',over:plusSheet({title:'Set aside in Girokonto',amount:'1.540,50',noFx:true,hint:'',mid:mk(d('1.040,50'+NB+' free to set aside · 500'+NB+' is for your Visa card',13,K.muted,400,'text-align:center'),'box tight'),btn:'Set aside 1.040,50'+NB,btnSub:'capped at what is free after the card'})});
+}
+
+/* ---- 12. trip goal and travel mode ---- */
+function goalsBody(){return col(`<div class="a-h">Money</div>${seg(['Accounts','Goals','Coming up'],1)}${sec('Goals',tb('+ New goal'))}
+ ${card(`${goalRow2('Japan trip',.4,GOAL.pink,'800'+NB+' of 2.000'+NB,'≈ 200'+NB+' a month',`${smallBtn('+ Set aside',true)}${smallBtn('Spent',false)}`)}${div()}${goalRow2('Notgroschen',.82,GOAL.blue,'8.200'+NB+' of 10.000'+NB,'Tagesgeld',smallBtn('+ Set aside',true))}`,0,'padding:4px 16px')}`)}
+const smallBtn=(s,f)=>`<span style="min-height:32px;border-radius:10px;background:${f?K.acc:K.s2};color:${f?K.accInk:K.text};font-size:12.5px;font-weight:600;padding:6px 11px;display:inline-flex;align-items:center">${s}</span>`;
+const goalRow2=(nm,f,c,amt,sub,btns)=>`<div class="a-r" style="padding:10px 0">${ring(f,56,6,c,Math.round(f*100)+' %',12)}<div class="a-g" style="display:flex;flex-direction:column;gap:2px">${d(nm,16,K.text,500)}${n(amt,14,K.text,500)}${d(sub,12,K.muted)}<div style="display:flex;gap:6px;padding-top:5px">${btns}</div></div></div>`;
+const cb=(on)=>`<div style="width:22px;height:22px;border-radius:6px;${on?`background:${K.acc}`:`border:2px solid ${K.dash}`};display:grid;place-items:center;flex:none">${on?ico('check',K.accInk,16,2.5):''}</div>`;
+function i12(v){
+ if(v==='Today')return phone(moneyAccounts(),{nav:'money',over:`<div class="a-scrim"></div><div class="a-dlg" style="top:300px">${d('Start a trip?',22,K.text,400)}${d('Savings become spendable until you end it. Trip spending starts at 0.',14,K.muted,400,'line-height:20px')}<div style="display:flex;justify-content:flex-end;gap:8px">${tb('Cancel',K.muted)}${tb('Start trip')}</div></div>`});
+ if(v==='A')return phone(moneyAccounts(),{nav:'money',over:`<div class="a-scrim"></div><div class="a-dlg" style="top:200px">${d('Start a trip?',22,K.text,400)}${d('Trip spending starts at 0. Use money set aside for:',14,K.muted,400,'line-height:20px')}
+  ${mk(`<div style="display:flex;flex-direction:column;gap:10px">${[['Japan trip','800'+NB+' · spends down as you go',1],['Set aside, not in a goal','300'+NB+' in Girokonto',0],['Notgroschen','8.200'+NB+' · stays protected',0]].map(([a,b,on])=>`<div class="a-r" style="gap:10px">${cb(on)}<div class="a-g">${d(a,15,K.text,500)}${d(b,12,K.muted)}</div></div>`).join('')}</div>`,'box')}
+  ${mk(d('Trip budget: 800'+NB+' (from Japan trip)',14,K.text,600),'box tight')}<div style="display:flex;justify-content:flex-end;gap:8px">${tb('Cancel',K.muted)}${tb('Start trip')}</div></div>`});
+ return phone(goalsBody(),{nav:'money',over:`<div class="a-scrim"></div><div class="a-dlg" style="top:230px">${d('Spent from Japan trip',22,K.text,400)}${d('You are travelling. How should the 800'+NB+' count?',14,K.muted,400,'line-height:20px')}
+  ${mk(`<div style="display:flex;flex-direction:column;gap:8px">${src('Use it as the trip budget','Trip budget 800'+NB+' · each spend comes off it',true)}${src('Spent all at once','One 800'+NB+' entry today',false)}</div>`,'box')}
+  <div style="display:flex;justify-content:flex-end;gap:8px">${tb('Cancel',K.muted)}${tb('Done')}</div></div>`});
+}
+
+/* ---- 13. budget chart compares like with like ---- */
+function donut(sl){let a=-90,out='';const tot=sl.reduce((s,x)=>s+x[0],0),r=47,C=2*Math.PI*r;let off=0;sl.forEach(([v,c])=>{const L=C*v/tot;out+=`<circle cx="56" cy="56" r="${r}" fill="none" stroke="${c}" stroke-width="18" stroke-dasharray="${Math.max(0,L-2)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 56 56)"/>`;off+=L});return `<svg width="112" height="112" style="flex:none"><circle cx="56" cy="56" r="${r}" fill="none" stroke="${K.s2}" stroke-width="18"/>${out}</svg>`}
+function i13(v){
+ const prevLbl=v==='A'?'1–10 Nov':'November';
+ const rows=v==='A'?[['Recurring ↻','repeat',K.muted,10.99,10.99],['Groceries','bag',CAT.groc,142.60,118.30],['Eating out','utensils',CAT.eat,61.20,40.10],['Shopping','cart',CAT.shop,33.51,10.70]]
+  :[['Recurring ↻','repeat',K.muted,10.99,63.96],['Groceries','bag',CAT.groc,142.60,241.00],['Eating out','utensils',CAT.eat,61.20,187.50],['Shopping','cart',CAT.shop,33.51,238.99]];
+ const mx=Math.max(...rows.flatMap(r=>[r[3],r[4]]));
+ const fmt=x=>x.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+NB;
+ const diffEl=(a,b)=>{if(v==='B')return '';const df=a-b;const col=df===0?K.muted:df<0?K.pos:K.over;return n((df>0?'+':df<0?'−':'±')+(df===0?'0':fmt(Math.abs(df))),13,col)};
+ const bars=card(rows.map((r,i)=>`<div style="display:flex;flex-direction:column;gap:4px;${i?'margin-top:14px':''}"><div class="a-r" style="gap:8px">${ico(r[1],r[2],18)}${d(r[0],15,K.text,500,'flex:1')}${n(fmt(r[3]),15)}${diffEl(r[3],r[4])}</div>${prog(r[3]/mx,r[2],'transparent',7)}${prog(r[4]/mx,K.track,'transparent',7)}</div>`).join('')+`<div style="height:12px"></div>${d(v==='B'?'Coloured = December so far, grey = all of November.':'Coloured = December, grey = '+(v==='A'?'November up to the same day (1–10 Nov).':'November.'),12,K.muted)}`);
+ const cmpLine=v==='Today'?d('595,15'+NB+' less than November',13,K.pos,600):v==='A'?mk(d('68,20'+NB+' more than 1–10 Nov',13,K.over,600),'tight'):mk(d('November in all: 843,45'+NB,13,K.muted,600),'tight');
+ return phone(col(`<div class="a-r" style="padding-left:4px">${d('Budget',24,K.text,600,'flex:1')}<div class="a-r" style="gap:0;background:${K.surface};border-radius:99px"><div style="width:48px;height:48px;display:grid;place-items:center">${ico('back',K.text,16)}</div>${t('December',13,K.text,600)}<div style="width:48px;height:48px;display:grid;place-items:center;opacity:.3">${ico('chevron',K.text,16)}</div></div></div>${seg(['List','Chart','Calendar'],1)}
+ ${sec('Money out')}${card(`<div class="a-r" style="gap:16px">${donut([[142.6,CAT.groc],[61.2,CAT.eat],[33.51,CAT.shop],[10.99,K.muted]])}<div class="a-g" style="display:flex;flex-direction:column;gap:2px">${n('248,30'+NB,22)}${d('out in December',13,K.muted)}${d('237,31'+NB+' everyday · 10,99'+NB+' recurring',12,K.muted)}${cmpLine}</div></div>`)}
+ ${sec(v==='A'?mk('December vs. 1–10 Nov','tight'):'December vs. November')}${bars}`,16),{nav:'budget'});
+}
+
+/* ---- 14. budget calendar selectors ---- */
+function i14(v){
+ const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+ const sp=[812,744,901,780,856,1020,690,1310,770,805,843,248];
+ const tiles=`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${M.map((m,i)=>{const now=i===11;return `<div style="border-radius:14px;background:${now?K.accSoft:K.surface};box-shadow:inset 0 0 0 1px ${now?K.acc:'rgba(255,255,255,.07)'};padding:8px 6px;display:flex;flex-direction:column;align-items:center">${d(m,12,K.muted,500)}${n('−'+sp[i].toLocaleString('de-DE'),13,K.mOut)}${now?n('650',12,'rgba(248,113,113,.55)'):''}${n('+'+(i===11?'2.112':'1.800'),12,now?'rgba(74,222,128,.6)':K.mIn)}</div>`}).join('')}</div>`;
+ const step=(extra)=>`<div class="a-r" style="gap:0"><div style="width:48px;height:48px;display:grid;place-items:center">${ico('back',K.text,16)}</div><div class="a-g" style="text-align:center">${d('2026',16,K.text,600)}${d('Spent 9.779'+NB,12,K.muted)}</div>${extra||''}<div style="width:48px;height:48px;display:grid;place-items:center">${ico('chevron',K.text,16)}</div></div>`;
+ const head=`<div class="a-r" style="padding-left:4px">${d('Budget',24,K.text,600,'flex:1')}</div>${seg(['List','Chart','Calendar'],2)}`;
+ if(v==='Today')return phone(col(`${head}${seg(['Day','Month','Year'],2)}${step()}${seg(['Tiles','Chart'],0)}${tiles}`),{nav:'budget'});
+ if(v==='A')return phone(col(`${head}${seg(['Day','Month','Year'],2)}${step(mk(`<div class="a-r" style="gap:0;background:${K.s2};border-radius:10px;padding:3px">${`<div style="width:34px;height:30px;border-radius:8px;background:${K.accSoft};display:grid;place-items:center">${ico('grid',K.acc,16)}</div><div style="width:34px;height:30px;display:grid;place-items:center">${ico('nav_budget',K.muted,16)}</div>`}</div>`,'box tight'))}${tiles}${mk(d('Tiles | Bars is now the small switch in the year header; the third selector row is gone.',12,K.muted,400,'line-height:16px;padding:0 4px'),'box tight')}`),{nav:'budget'});
+ return phone(col(`${head}${seg(['Day','Month','Year'],2)}${step()}${mk(seg(['Tiles','Bars'],0),'box')}${tiles}`),{nav:'budget'});
+}
+
+/* ---- 15. lock screen in phone landscape (800 x 360) ---- */
+function keyGrid(w,h,gap=18,padX=24){const k=['1','2','3','4','5','6','7','8','9','fp','0','del'];let out='';for(let r=0;r<4;r++){out+=`<div style="display:flex;gap:${gap}px;padding:6px ${padX}px">${k.slice(r*3,r*3+3).map(x=>`<div style="width:${w}px;height:${h}px;border-radius:20px;${x==='fp'||x==='del'?'':`background:${K.s2}`};display:grid;place-items:center;font-size:24px;font-weight:500">${x==='fp'?fp():x==='del'?ico('backspace',K.text,24):x}</div>`).join('')}</div>`}return out}
+const fp=()=>`<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="${K.acc}" stroke-width="1.5" stroke-linecap="round"><path d="M12 11c0 3.5-1 6.5-3 9M8.5 5.6A6 6 0 0 1 18 10.5c0 1.6-.1 3.1-.4 4.5M6 8.5A6 6 0 0 0 6 13c0 1.6-.4 3-1.1 4.2M15 12c0 2.8-.6 5.3-1.6 7.5M9 11a3 3 0 0 1 6 0M17.4 18c-.3.8-.6 1.5-1 2.2M4 5.5A9 9 0 0 1 12 2a9 9 0 0 1 8.6 6.3"/></svg>`;
+const logo=(s=56)=>`<div style="width:${s}px;height:${s}px;border-radius:${s*.28}px;background:${K.acc};display:grid;place-items:center;flex:none">${ico('bank',K.accInk,s/2)}</div>`;
+const dots=()=>`<div style="display:flex;gap:16px">${[1,1,0,0].map(f=>`<i style="width:14px;height:14px;border-radius:50%;${f?`background:${K.text}`:`border:1.5px solid ${K.muted}`}"></i>`).join('')}</div>`;
+function i15(v){
+ const land=(body)=>`<div class="scr a-scr" style="width:800px;height:360px">${sb()}<div class="a-body">${body}</div>${gest()}</div>`;
+ if(v==='Today')return land(`<div style="padding:16px;display:flex;flex-direction:column;align-items:center">${logo()}<div style="height:16px"></div><div style="width:380px;display:flex;flex-direction:column;align-items:center">${d('Enter your PIN',18,K.text,600)}<div style="height:4px"></div>${d('Or use your fingerprint',13,K.muted)}<div style="height:18px"></div>${dots()}<div style="height:28px"></div>${keyGrid(98.7,79)}</div></div>`);
+ if(v==='A')return land(`<div style="display:flex;height:100%;padding:8px 24px"><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0">${logo(48)}<div style="height:14px"></div>${d('Enter your PIN',18,K.text,600)}<div style="height:4px"></div>${d('Or use your fingerprint',13,K.muted)}<div style="height:18px"></div>${dots()}<div style="height:20px"></div>${tb('Forgot PIN?',K.muted)}</div><div style="width:360px;display:flex;flex-direction:column;justify-content:center">${mk(keyGrid(96,54,14,10).replace(/padding:6px/g,'padding:4px'),'box')}</div></div>`);
+ return land(`<div style="padding:16px;display:flex;flex-direction:column;align-items:center;transform:translateY(-120px)">${logo()}<div style="height:16px"></div><div style="width:380px;display:flex;flex-direction:column;align-items:center">${d('Enter your PIN',18,K.text,600)}<div style="height:4px"></div>${d('Or use your fingerprint',13,K.muted)}<div style="height:18px"></div>${dots()}<div style="height:28px"></div>${keyGrid(98.7,79)}</div></div><div class="chg box" style="position:absolute;right:12px;top:110px;width:8px;height:110px;border-radius:4px;background:rgba(241,242,244,.6)"></div>`);
+}
+
+/* ---- 16. Settings summaries in German ---- */
+function i16(v){
+ const R=[['nav_budget','Budget','800'+NB+' im Monat · ohne Wiederkehrendes'],['bank','Konten & Währung','4 Konten · EUR · Live-Kurse aus'],['grid','Kategorien','29 · Bilder, Farben, Limits, Wörter'],
+  ['calendar','Erinnerungen & Sperre',v==='A'?'App-Sperre aus · 1 Tag vorher · 80/100 %':'1 Tag vorher · 80 % / 100 % · App-Sperre aus'],['sparkle','Aussehen','Ruhig · Dunkles Design · Deutsch'],['down','Sicherung & Info',v==='A'?'Gesichert vor 12 Tagen · Version 1.59':'Letzte Sicherung vor 12 Tagen · Version 1.59']];
+ const row=([i,tt,s],k)=>{const m=(v!=='Today'&&(k===3||k===5));const sum=`<div style="font-size:12px;color:${K.muted};${v==='B'?'':'white-space:nowrap;overflow:hidden;text-overflow:ellipsis'}">${s}</div>`;return (k?div():'')+`<div class="a-r" style="padding:12px 0">${chip(i,K.accSoft,K.acc,40,20,12)}<div class="a-g" style="display:flex;flex-direction:column;gap:2px">${d(tt,16,K.text,500)}${m?mk(sum,'tight'):sum}</div>${ico('chevron',K.muted,16)}</div>`};
+ return phone(col(`<div class="a-r">${d('Optionen',24,K.text,600,'flex:1;padding-left:4px')}<div style="width:48px;height:48px;display:grid;place-items:center"><div style="width:32px;height:32px;border-radius:50%;border:1.5px solid ${K.acc};display:grid;place-items:center;color:${K.acc};font-weight:700">?</div></div></div>
+ ${card(R.map(row).join(''),0,'padding:0 16px')}${card(`<div class="a-r" style="padding:12px 0">${chip('eyeOff',K.s2,K.text,36,18,10)}<div class="a-g">${d('Beträge verbergen',16,K.text,500)}${d('Zeigt •••• statt deines Geldes.',13,K.muted)}</div>${sw(false)}</div>`,0,'padding:0 16px')}`),{nav:'settings',lang:'de'});
+}
+
+/* ---- 17. budget warning notification ---- */
+function shade(n1,panel){return `<div class="scr a-scr" style="width:360px;height:800px;background:#0b0c0f">${sb()}<div class="a-body" style="padding:8px 12px;gap:10px;background:linear-gradient(#1a1c22,#101115)">
+ <div style="display:flex;gap:10px;padding:8px 4px">${['Wi‑Fi','Bluetooth','Do not disturb','Flashlight'].map((q,i)=>`<div style="flex:1;height:56px;border-radius:20px;background:${i<2?'#C5CCFF':'#2A2D34'};display:grid;place-items:center;font-size:11px;font-weight:600;color:${i<2?'#11131a':'#DDE'};text-align:center;padding:0 4px">${q}</div>`).join('')}</div>
+ ${n1}${panel||''}
+ <div style="border-radius:24px;background:#1F2228;padding:14px 16px;display:flex;gap:12px"><div style="width:28px;height:28px;border-radius:50%;background:${K.acc};display:grid;place-items:center;flex:none">${ico('bank',K.accInk,15)}</div><div class="a-g">${d('SimpleWallet · 08:00',12,'#AEB3BD')}${d('Netflix is due tomorrow',15,K.text,600)}${d('−12,99'+NB+' from Girokonto',13,'#C9CDD5')}<div style="display:flex;gap:18px;margin-top:10px">${t('Mark paid',13,'#C5CCFF',600)}${t('Snooze',13,'#C5CCFF',600)}</div></div></div>
+ </div>${gest()}</div>`}
+function notif(act2,extra){return `<div style="border-radius:24px;background:#1F2228;padding:14px 16px;display:flex;gap:12px"><div style="width:28px;height:28px;border-radius:50%;background:${K.acc};display:grid;place-items:center;flex:none">${ico('bank',K.accInk,15)}</div><div class="a-g">${d('SimpleWallet · now',12,'#AEB3BD')}${d('80 % of your budget is used',15,K.text,600)}${d('You\'ve used 80 % of December\'s 800'+NB+'. 160'+NB+' left for 22 days.',13,'#C9CDD5',400,'line-height:18px')}<div style="display:flex;gap:18px;margin-top:10px;align-items:center">${t('Open Budget',13,'#C5CCFF',600)}${act2}</div>${extra||''}</div></div>`}
+const chanPanel=(name,mark)=>{const h=`<div style="border-radius:24px;background:#262A31;padding:14px 16px"><div class="a-r" style="gap:10px">${d('Notification category',12,'#AEB3BD',400,'flex:1')}</div><div class="a-r" style="padding-top:6px">${d(name,15,K.text,600,'flex:1')}${sw(true)}</div>${d('Long-press view: you can switch this category off without touching the others.',12,'#AEB3BD',400,'margin-top:6px;line-height:16px')}</div>`;return mark?mk(h,'box'):h};
+function i17(v){
+ if(v==='Today')return shade(notif(t('Turn off',13,'#C5CCFF',600)),chanPanel('Payment reminders',false).replace('without touching the others','— budget warnings and payment reminders are one category'));
+ if(v==='A')return shade(notif(mk(t('Stop budget warnings',13,'#C5CCFF',600),'tight')),chanPanel('Budget warnings',true));
+ return shade(notif(mk(t('Not this month',13,'#C5CCFF',600),'tight')),chanPanel('Budget warnings',true));
+}
+
+/* ---- 18. goal form wording ---- */
+function goalForm(v){
+ const fill=(ti,sub,on)=>`<div style="display:flex;gap:12px;border-radius:14px;padding:10px 12px;background:${on?K.accSoft:K.surface};${on?`box-shadow:inset 0 0 0 1.5px ${K.acc}`:''}"><i style="margin-top:1px;width:20px;height:20px;border-radius:50%;box-sizing:border-box;border:${on?6:2}px solid ${on?K.acc:K.dash};flex:none"></i><div class="a-g">${d(ti,14,on?K.acc:K.text,600)}${d(sub,12,K.muted,400,'line-height:16px')}</div></div>`;
+ const swTitle=v==='Today'?"Keep it set aside when it's full":'Finish by itself when reached';
+ const swSub=v==='Today'?"Moves to Done goals by itself once it's full.":'Moves to Done goals once it\'s full. Off: it waits for your Finish.';
+ const swRow=`<div class="a-r" style="gap:10px"><div class="a-g">${d(swTitle,15,K.text,500)}${d(swSub,12,K.muted,400,'line-height:16px')}</div>${sw(true)}</div>`;
+ const rest=v==='A'?mk(`<div class="a-r" style="padding:8px 0">${d('More options',15,K.acc,600,'flex:1')}${t('payday amount, colour',12,K.muted)}${ico('chevron',K.muted,16)}</div>`,'box tight')
+  :`${d('On payday, set aside',15,K.text,500)}${inp('Amount (optional)','',1)}<div style="display:flex;gap:10px">${[GOAL.pink,GOAL.blue,GOAL.green,'#FCCF5B','#BDA8FB','#62DFCF'].map((c,i)=>`<i style="width:32px;height:32px;border-radius:50%;background:${c};${i===1?`box-shadow:inset 0 0 0 3px ${c},inset 0 0 0 6px ${K.bg}`:''}"></i>`).join('')}</div>`;
+ return sheet(`${sheetHd('New goal')}${inp('Notgroschen')}${inp('10.000')}
+ <div class="a-r">${d('By (optional)',15,K.text,400,'flex:1')}${tb('Pick a date')}</div>${d('How it fills',15,K.text,500)}
+ ${fill('Something to buy','Set money aside for it in an account. It stays there, in your total, until you spend it.')}${fill('Savings account','Progress is what is set aside in that account. Set aside moves money there.',true)}${fill('Every month','Set money aside for it. Reached, it stays set aside in the account. Starts again each month.')}
+ <div style="display:flex;gap:8px">${pill('Tagesgeld',true,'bank')}${pill('Trade Republic',false,'trend')}</div>
+ ${v==='Today'?swRow:mk(swRow,'box')}${rest}${big('Save')}`,{top:v==='A'?null:40,x:'border-radius:24px 24px 0 0;padding:10px 18px 36px;gap:10px'});
+}
+function i18(v){return phone(goalsBody(),{nav:'money',over:goalForm(v)})}
+
+/* ---- 19. typed cash count ---- */
+function i19(v){
+ const coins=[['2 €',3],['1 €',23],['50 ct',4],['20 ct',6],['10 ct',7],['5 ct',3]];
+ const val={'2 €':2,'1 €':1,'50 ct':.5,'20 ct':.2,'10 ct':.1,'5 ct':.05};
+ const row=([l,c],i)=>{const sub='= '+(c*val[l]).toLocaleString('de-DE',{minimumFractionDigits:c*val[l]%1?2:0,maximumFractionDigits:2})+NB;const lab=`<div style="width:58px;height:32px;border-radius:50%;background:rgba(245,158,11,.15);display:grid;place-items:center;flex:none;font-size:14px;font-weight:600;color:#E3A05F">${l}</div>`;
+  let cnt;if(v==='A'){const act=i===1;cnt=act?mk(`<div style="min-width:64px;height:40px;border-radius:10px;background:${K.accSoft};box-shadow:inset 0 -2px 0 ${K.acc};display:grid;place-items:center">${n('23',18)}</div>`,'box tight'):`<div style="min-width:64px;height:40px;border-radius:10px;background:${K.s2};display:grid;place-items:center">${n(String(c),16)}</div>`;return `<div class="a-r" style="gap:10px;padding:6px 0">${lab}${d(sub,13,K.muted,400,'flex:1')}${ib('minus',K.s2,K.text,40)}${cnt}${ib('plus',K.s2,K.text,40)}</div>`}
+  if(v==='B'){return `<div class="a-r" style="gap:10px;padding:6px 0">${lab}${d(sub,13,K.muted,400,'flex:1')}${ib('minus',K.s2,K.text,40)}${n(String(c),16,K.text,600,'min-width:28px;text-align:center')}${i===1?mk(`<div style="position:relative">${ib('plus',K.s2,K.text,40)}<span style="position:absolute;right:-4px;top:-8px;font-size:10px;font-weight:700;background:${K.acc};color:${K.accInk};border-radius:6px;padding:0 4px">+10</span></div>`,'tight'):ib('plus',K.s2,K.text,40)}</div>`}
+  return `<div class="a-r" style="gap:10px;padding:6px 0">${lab}${d(sub,13,K.muted,400,'flex:1')}${ib('minus',K.s2,K.text,40)}${n(String(c),16,K.text,600,'min-width:28px;text-align:center')}${ib('plus',K.s2,K.text,40)}</div>`};
+ const kb=v==='A'?`<div style="position:absolute;left:0;right:0;bottom:0;height:250px;background:#1B1D22;z-index:6;padding:8px 6px 26px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${['1','2','3','−','4','5','6','␣','7','8','9','⌫',',','0','.','↵'].map(k=>`<div style="border-radius:8px;background:${k==='↵'?'#C5CCFF':'#2E3138'};display:grid;place-items:center;font-size:20px;color:${k==='↵'?'#11131a':K.text}">${k}</div>`).join('')}</div>`:'';
+ return phone(moneyAccounts(),{nav:'money',over:sheet(`${sheetHd('Bargeld','In your wallet','cash')}${n('186,40'+NB,40,K.text,500)}
+  <div class="a-r">${d('Count: to spend',16,K.text,600,'flex:1')}<div style="width:170px">${seg(['Bills','Coins'],1)}</div></div>
+  ${card(coins.map(row).join(''),0,'padding:4px 14px')}<div class="a-r" style="padding:0 4px">${d('Coins in this pocket',13,K.muted,400,'flex:1')}${n('32,20'+NB,13)}</div>${big('Save count · cash is 186,40'+NB)}${kb}`,{top:80})});
+}
+
+/* ---- 20. tablet: sheets cover the side rail (1280 x 800) ---- */
+function i20(v){
+ const rail=`<div style="width:80px;flex:none;border-right:1px solid ${K.line};display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:8px"><div class="a-plus" style="transform:none">${ico('plus',K.accInk,26)}</div>${[['home','Home',1],['budget','Budget'],['money','Money'],['settings','Settings']].map(([k,l,on])=>`<div style="display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:${on?600:500};color:${on?K.acc:K.muted}"><div style="width:56px;height:32px;border-radius:16px;${on?`background:${K.accSoft}`:''};display:grid;place-items:center">${ico('nav_'+k,on?K.acc:K.muted,22)}</div>${l}</div>`).join('')}</div>`;
+ const left=`<div style="flex:1;display:flex;flex-direction:column;gap:16px;padding:0 16px">${homeTop()}${heroCard()}${acctCards().replace('margin:0 -16px;padding:0 16px','margin:0')}<div>${recentRows()}</div></div>`;
+ const right=`<div style="flex:1;display:flex;flex-direction:column;gap:16px;padding:16px">${card(next30(),0)}${card(upList(),0,'padding:4px 16px 6px')}</div>`;
+ const body=`<div style="display:flex;height:100%">${rail}<div style="flex:1;display:flex;justify-content:center"><div style="width:840px;display:flex">${left}${right}</div></div></div>`;
+ let ov;
+ if(v==='Today')ov=giroSheet();
+ else if(v==='A')ov=giroSheet({so:{wrap:'left:360px;right:360px;bottom:0'}});
+ else ov=giroSheet({so:{wrap:'top:36px;right:12px;width:430px;bottom:26px',dim:'rgba(0,0,0,.3)',x:'height:100%;border-radius:28px'}});
+ return `<div class="scr a-scr" style="width:1280px;height:800px">${sb()}<div class="a-body">${body}</div>${gest()}${ov}</div>`;
+}
+
+/* ================= items 21-24 (added in the second pass) ================= */
+
+/* ---- 21. "Check my data" ---- */
+const issue=(icon,c,title,sub,b1,b2,first)=>`<div style="padding:12px 0;${first?'':'border-top:1px solid '+K.line}"><div class="a-r" style="align-items:flex-start">${chip(icon,soft18(c),c,36,18,11)}<div class="a-g">${d(title,15,K.text,500,'line-height:19px')}${d(sub,12,K.muted,400,'line-height:16px;margin-top:2px')}</div></div><div style="display:flex;gap:8px;margin-top:10px">${soft(b1,'flex:1',K.accSoft,K.acc,40)}${soft(b2,'flex:1',K.s2,K.text,40)}</div></div>`;
+function healthCard(){return card(`<div class="a-r">${chip('shield',K.warnSoft,K.warn,40,20,12)}<div class="a-g">${d('2 things in your data look off',16,K.text,600)}${d('Found when the app checked itself today',12,K.muted)}</div></div>
+ <div style="margin-top:10px;display:flex;flex-direction:column;gap:4px">${d('· Bargeld: counted 176,40'+NB+', balance 186,40'+NB,13,K.muted)}${d('· Max owes you 4,50'+NB+' for a deleted payment',13,K.muted)}</div>
+ <div style="display:flex;gap:8px;margin-top:12px">${soft('See them','flex:1',K.accSoft,K.acc)}${soft('Not now','flex:1')}</div>`)}
+function i21(v){
+ if(v==='Today')return home();
+ if(v==='A')return phone(`<div style="padding:0 16px;display:flex;flex-direction:column;gap:16px">${homeTop()}${mk(healthCard(),'box')}${heroCard()}${acctCards()}</div>`);
+ if(v==='C')return home({over:toast('2 things in your data look off',mk('<b>Check</b>','tight'))});
+ /* B: only a row (and its report) in Settings › Backup & about */
+ return phone(page('Backup & about','',`${mk(card(`<div class="a-r" style="padding:12px 0">${chip('shield',K.accSoft,K.acc,36,18,10)}<div class="a-g">${d('Check my data',16,K.text,500)}${d('Last check: just now · 2 things found',12,K.muted)}</div>${t('Check',14,K.acc,600)}</div>
+  ${issue('cash',K.warn,'Bargeld: the counted bills and coins make 176,40'+NB+', the balance says 186,40'+NB,'A cash entry may have been booked without the count.','Use 176,40'+NB,'Count again',false)}
+  ${issue('user',K.warn,'Max owes you 4,50'+NB+', but the Spotify payment it came from was deleted','Shared part of a payment that no longer exists.','Close it','Keep it',false)}`,0,'padding:0 16px'),'box')}
+  ${sec('Backup')}${card(`${navrow('Back up','','Saves a file with everything to your Downloads folder')}${div()}${navrow('Save backup elsewhere','','Pick a folder or drive yourself')}`,0,'padding:0 16px')}`),{nav:'settings'});
+}
+
+/* ---- 22. Correct balance on a credit card (EntrySheet.kt SetBalance, GapChoice) ---- */
+const gapChoice=(title,sub,on)=>`<div class="a-r" style="align-items:flex-start;border-radius:14px;padding:10px 12px;background:${on?K.accSoft:K.surface};${on?'box-shadow:inset 0 0 0 1.5px '+K.acc:''}"><i style="flex:none;margin-top:1px;width:20px;height:20px;border-radius:50%;box-sizing:border-box;border:${on?6:2}px solid ${on?K.acc:K.dash}"></i><div class="a-g">${d(title,14,on?K.acc:K.text,600)}${d(sub,12,K.muted,400,'line-height:16px')}</div></div>`;
+const vsCard=(l1,v1,l2,v2,c2)=>card(`<div class="a-r">${d(l1,14,K.muted,400,'flex:1')}${n(v1,14,K.text)}</div><div style="height:8px"></div><div class="a-r">${d(l2,14,K.muted,400,'flex:1')}${n(v2,14,c2)}</div>`,14);
+function corrSheet(o){
+ const amt=`<div style="display:flex;flex-direction:column;align-items:center;gap:2px"><div style="display:flex;align-items:baseline;gap:6px">${n(o.amount,56)}<span class="a-n" style="font-size:28px;color:${K.muted};font-weight:500;background:${K.s2};border-radius:10px;padding:2px 8px">€</span>${o.unit||''}</div>${o.hint}</div>`;
+ return sheet(`<div class="a-r">${d('Correct Visa',18,K.text,600,'flex:1')}${ib('close')}</div><div style="flex:1;display:flex;flex-direction:column;gap:12px;overflow:hidden;padding:8px;margin:-8px">${amt}${o.pm===false?'':`<div style="align-self:center">${soft('± Plus / minus','',K.surface)}</div>`}${o.mid}</div>${soft('Show number pad','',K.surface)}${o.save}`,{full:true});
+}
+const cardBehind=()=>col(`<div class="a-h">Money</div>`);
+function i22(v){
+ const pills=(a,b,on)=>`<div style="display:flex;flex-wrap:wrap;gap:6px;padding-left:32px">${pill(a[0],on===0,a[1],on===0?a[2]:null)}${pill(b[0],on===1,b[1])}${pill('More…',false)}</div>`;
+ if(v==='Today')return phone(cardBehind(),{nav:'money',over:corrSheet({amount:'250',
+  hint:d('Now −250'+NB+'. Type the real balance. Use ± for an overdrawn account.',13,K.muted,400,'text-align:center;line-height:18px'),
+  mid:`${vsCard('In the app','−250'+NB,'Your bank','500'+NB+' more',K.pos)}${d('What was the 500'+NB+' difference?',15,K.text,600)}${gapChoice('Got money','Counts as money in for December',true)}${pills(['Income','cash',CAT.salary],['Gift','gift'],0)}${gapChoice('Just correct it','A mistake · not money in',false)}`,
+  save:big('Set to 250'+NB,'+500'+NB+' money in · Income')})});
+ if(v==='A')return phone(cardBehind(),{nav:'money',over:corrSheet({amount:'280',pm:false,unit:mki(t('owed',22,K.muted,500),'tight'),
+  hint:mk(d('You owe 250'+NB+' now. Type what your statement says you owe.',13,K.muted,400,'text-align:center;line-height:18px'),'box tight'),
+  mid:`${mk(vsCard('In the app','250'+NB+' owed','Your statement','30'+NB+' more owed',K.warn),'box')}${d('What was the 30'+NB+' difference?',15,K.text,600)}${gapChoice('Spent it','Counts against December · left to spend drops to 521,70'+NB,true)}${pills(['Other','grid',CAT.other],['Groceries','bag'],0)}${gapChoice('Just correct it','A fee or a mistake · not spending',false)}`,
+  save:mk(big('Set to 280'+NB+' owed','−30'+NB+' spent · Other'),'box')})});
+ if(v==='B')return phone(cardBehind(),{nav:'money',over:corrSheet({amount:'250',
+  hint:d('Now −250'+NB+'. Type the real balance. Use ± for an overdrawn account.',13,K.muted,400,'text-align:center;line-height:18px'),
+  mid:`${mk(card(`<div class="a-r" style="align-items:flex-start">${chip('card',K.warnSoft,K.warn,36,18,11)}<div class="a-g">${d('You owe 250'+NB+' on Visa. Did you mean −250'+NB+'?',15,K.text,600,'line-height:20px')}${d('+250'+NB+' would mean the card holds money for you.',12,K.muted,400,'line-height:16px;margin-top:2px')}</div></div><div style="display:flex;gap:8px;margin-top:12px">${soft('Yes, −250'+NB,'flex:1',K.acc,K.accInk)}${soft('No, +250'+NB,'flex:1')}</div>`,14),'box')}${d('The difference questions come after your answer.',12,K.muted,400,'text-align:center')}`,
+  save:big('Answer the question above',null,true)})});
+ return phone(cardBehind(),{nav:'money',over:corrSheet({amount:'250',
+  hint:mk(d('Now −250'+NB+' (you owe 250'+NB+'). Type it with − for what you owe.',13,K.muted,400,'text-align:center;line-height:18px'),'box tight'),
+  mid:`${vsCard('In the app','−250'+NB,'Your bank','500'+NB+' more',K.pos)}${d('What was the 500'+NB+' difference?',15,K.text,600)}${mk(`<div style="display:flex;flex-direction:column;gap:12px">${gapChoice('Got money','Counts as money in for December',false)}${gapChoice('Just correct it','A mistake · not money in',false)}</div>`,'box')}`,
+  save:mk(big('Pick what the difference was',null,true),'box')})});
+}
+
+/* ---- 23. Budget top card, German, Keep at least (BudgetScreen.kt 131-170) ---- */
+function budgetDe(line){
+ const catBar=(nm,icon,c,lim,sp)=>`<div class="a-r" style="padding:12px 0">${chip(icon,soft18(c),c)}<div class="a-g" style="display:flex;flex-direction:column;gap:8px"><div class="a-r" style="gap:8px">${d(nm,16,K.text,500,'flex:1')}${lim?'':n(E(sp),15)}</div>${lim?prog((lim-sp)/lim,c,K.track,8)+`<div style="font-size:13px;color:${K.muted}"><span class="a-n" style="color:${K.text};font-weight:600">${E(lim-sp)} übrig</span> · ${E(sp)} von ${E(lim)}</div>`:d('Kein Limit',13,K.muted)}</div></div>`;
+ const top=`<div style="border-radius:20px;background:${K.surface};border:1px solid rgba(255,255,255,.07);padding:18px;display:flex;flex-direction:column">
+  <div class="a-r">${d('Diesen Monat übrig',14,K.muted,500,'flex:1')}${ib('pencil',K.s2,K.muted,40)}</div>
+  ${n('698,91'+NB,40)}<div style="height:14px"></div>${prog(.74,K.acc,K.track,12)}<div style="height:10px"></div>${line}</div>`;
+ return phone(col(`<div class="a-r" style="padding-left:4px">${d('Budget',24,K.text,600,'flex:1')}<div class="a-r" style="gap:0;background:${K.surface};border-radius:99px"><div style="width:48px;height:48px;display:grid;place-items:center">${ico('back',K.text,16)}</div>${t('Dezember',13,K.text,600)}<div style="width:48px;height:48px;display:grid;place-items:center;opacity:.3">${ico('chevron',K.text,16)}</div></div></div>${seg(['Liste','Diagramm','Kalender'],0)}
+ ${top}${sec('Ausgaben nach Kategorie',tb('Limits bearbeiten'))}${card(catBar('Lebensmittel','bag',CAT.groc,300,142.60)+div()+catBar('Essen gehen','utensils',CAT.eat,100,61.20)+div()+catBar('Shopping','cart',CAT.shop,0,33.51),0,'padding:4px 16px')}`),{nav:'budget',lang:'de'});
+}
+function i23(v){
+ const S=(s,c=K.muted,w=400,x='')=>`<span style="font-size:14px;color:${c};font-weight:${w};white-space:nowrap;${x}">${s}</span>`;
+ const N=(s,x='')=>`<span class="a-n" style="font-size:14px;color:${K.text};font-weight:600;white-space:nowrap;${x}">${s}</span>`;
+ if(v==='Today')return budgetDe(`<div class="a-r" style="gap:0">${S('Ausgegeben&nbsp;','','','flex:none')}${N('248,30'+NB,'flex:1 1 0;overflow:hidden')}${S('Mindestens behalten&nbsp;','','','flex:none')}${N('1.000'+NB,'flex:none')}</div>`);
+ const stat=(l,val,al)=>`<div style="flex:1;display:flex;flex-direction:column;gap:2px;align-items:${al}">${d(l,12,K.muted)}${n(val,14)}</div>`;
+ if(v==='A')return budgetDe(mk(`<div style="display:flex;gap:8px">${stat('Ausgegeben','248,30'+NB,'flex-start')}${stat('Mindestens behalten','1.000'+NB,'flex-end')}</div>`,'box'));
+ if(v==='B')return budgetDe(mk(`<div style="display:flex;flex-direction:column;gap:4px"><div class="a-r" style="gap:0">${S('Ausgegeben&nbsp;')}${N('248,30'+NB)}</div><div class="a-r" style="gap:0">${S('Mindestens behalten&nbsp;')}${N('1.000'+NB)}</div></div>`,'box'));
+ /* C: the whole line shrinks until it fits (FitLine): 292 dp for about 350 dp of text -> 80 % */
+ const z='font-size:11.2px';
+ return budgetDe(mk(`<div class="a-r" style="gap:0">${S('Ausgegeben&nbsp;',K.muted,400,z)}${N('248,30'+NB,z+';flex:1;padding-right:6px')}${S('Mindestens behalten&nbsp;',K.muted,400,z)}${N('1.000'+NB,z)}</div>`,'box'));
+}
+
+/* ---- 24. German button labels at normal and large text (Components.kt BigButton / SoftButton) ---- */
+/* label inside a button: one line, cut with "…" like maxLines = 1 + Ellipsis */
+const cut=(s,x='')=>`<span style="display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${x}">${s}</span>`;
+const sbtn=(s,o={})=>`<div class="a-soft" style="flex:1;padding:0 ${o.pad??14}px;${o.h?'height:'+o.h+'px;':''}${o.x||''}">${o.html||cut(s,o.fs?'font-size:'+o.fs+'px':'')}</div>`;
+const bbtn=(s,o={})=>`<div class="a-big" style="${o.x||''}">${o.html||cut(s,o.fs?'font-size:'+o.fs+'px':'')}</div>`;
+function homeDe(cardHtml){
+ const hero=card(`<div class="a-r" style="gap:8px">${d('Noch übrig im Dezember',14,K.muted,500,'flex:1')}${ib('pencil',K.s2,K.muted,40)}</div><div style="display:flex;align-items:baseline;column-gap:8px;margin-top:4px">${n('551,70'+NB,38)}${n('von 800'+NB,15,K.muted,400)}</div><div style="height:10px;border-radius:5px;background:${K.track};overflow:hidden;margin-top:14px"><div style="width:69%;height:100%;background:${K.acc}"></div></div><div style="display:flex;gap:10px;margin-top:16px">${[['≈ 25,08'+NB,'pro Tag'],['22 Tage','übrig im Monat']].map(([a,b])=>`<div style="flex:1;border-radius:14px;background:${K.s2};padding:10px 12px">${n(a,16)}${d(b,12,K.muted)}</div>`).join('')}</div>`,20);
+ return phone(`<div style="padding:0 16px;display:flex;flex-direction:column;gap:16px"><div class="a-r" style="padding:16px 4px 0"><div class="a-g">${d('Gesamtstand',13,K.muted,500)}${n('15.239,20'+NB,30,K.text,500)}</div>${ib('eye',K.surface,K.muted)}</div>${cardHtml}${hero}${acctCards()}</div>`,{lang:'de'});
+}
+const inSorted=(btns,x)=>card(`<div class="a-r" style="align-items:flex-start;gap:8px">${d('Erhaltenes Geld hat jetzt Kategorien',17,K.text,600,'flex:1')}${x||''}</div><div style="height:4px"></div>${d('14 Einträge haben eine nach ihrem Namen bekommen, z. B. Kirchensteuer → Steuererstattung oder Pizza Lena → Essen gehen (Geld zurück).',13,K.muted,400,'line-height:18px')}<div style="height:12px"></div>${btns}`);
+function recurDe(button){
+ return mini(col(`<div class="a-h">Geld</div>`),{nav:'money',lang:'de',over:sheet(`<div class="a-r">${d('Neue Einnahme',18,K.text,600,'flex:1')}${ib('close')}</div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden"><div style="flex:none;display:flex;flex-direction:column;gap:12px">
+  <div class="a-r" style="gap:10px;height:48px;border-radius:14px;background:${K.surface};padding:0 14px">${ico('pencil',K.muted,18)}${d('Lohn',16)}</div>
+  <div class="a-r" style="gap:10px;height:48px;border-radius:14px;background:${K.surface};padding:0 14px">${ico('cash',K.muted,18)}${d('1.800',16)}</div>
+  ${seg(['Woche','Monat','Jahr'],1)}
+  <div class="a-r" style="gap:8px">${d('Nächste',13,K.muted,500,'width:72px;flex:none')}${pill('1. Jan',true)}</div>
+  <div class="a-r" style="gap:8px">${d('Auf',13,K.muted,500,'width:72px;flex:none')}<div style="display:flex;gap:6px">${pill('Girokonto',true)}${pill('Tagesgeld')}</div></div>
+  ${d('In Ziele, wenn es ankommt',14,K.text,500)}${['Japan trip','Notgroschen'].map((g,i)=>`<div class="a-r" style="gap:10px"><i style="width:10px;height:10px;border-radius:50%;background:${i?GOAL.blue:GOAL.pink}"></i>${d(g,15,K.text,400,'flex:1')}<div style="width:110px;height:48px;border-radius:14px;background:${K.surface};display:flex;align-items:center;padding:0 14px;color:${K.muted}">0</div></div>`).join('')}
+  ${d('Kategorie · aus dem Namen erraten',13,K.muted,500)}<div style="display:flex;flex-wrap:wrap;gap:6px">${pill('Einkommen',true,'cash',CAT.salary)}${pill('Nebenjob',false,'user')}${pill('Bonus & Sonderzahlung',false,'sparkle')}</div>
+  ${d('Farbe: von der Kategorie',12,K.muted)}<div class="a-r" style="gap:10px;height:48px;border-radius:14px;background:${K.surface};padding:0 14px">${ico('pencil',K.muted,18)}${d('Notiz, z. B. 1 Monat Frist',16,K.muted)}</div>
+  ${toggle('Erst nachfragen','Bucht es erst, wenn du sagst, dass es da ist. An für Geldeingänge, aus für Abos.',true)}</div></div>${button}`,{full:true})});
+}
+/* money owed form at font scale 1.3: sp sizes x 1.3, dp sizes unchanged */
+function owedDe(button){
+ const L=1.3,F=(s)=>Math.round(s*L*10)/10;
+ const inp=(s,ic,mut)=>`<div class="a-r" style="gap:10px;height:48px;border-radius:14px;background:${K.surface};padding:0 14px">${ico(ic,K.muted,18)}${d(s,F(16),mut?K.muted:K.text,400,'white-space:nowrap;overflow:hidden;text-overflow:ellipsis')}</div>`;
+ const pl=(s,on)=>`<span class="a-pill${on?' on':''}" style="font-size:${F(13)}px">${s}</span>`;
+ return mini(col(`<div class="a-h">Geld</div>`),{nav:'money',lang:'de',over:sheet(`<div class="a-r">${d('Hinzufügen',F(18),K.text,600,'flex:1')}${ib('close')}</div>
+  <div class="a-seg"><div style="min-height:44px;font-size:${F(13)}px">Ich zahle</div><div class="on" style="min-height:44px;font-size:${F(13)}px;white-space:normal;line-height:1.15;padding:4px 0">Ich bekomme Geld</div></div>
+  ${inp('Hans','pencil')}${inp('25','cash')}
+  <div class="a-r" style="gap:8px">${d('Nach',F(13),K.muted,500,'width:72px;flex:none;white-space:nowrap;overflow:hidden')}<div style="display:flex;gap:6px;overflow:hidden">${pl('Girokonto',true)}${pl('Tagesgeld')}</div></div>
+  ${inp('Notiz, z. B. 1 von 3 zurückgeben','pencil',true)}
+  <div class="a-r" style="gap:8px;overflow:hidden">${d('Erwartet',F(13),K.muted,500,'width:72px;flex:none;white-space:nowrap;overflow:hidden')}<div style="display:flex;gap:6px;overflow:hidden">${pl('Kein Datum',true)}${pl('Datum wählen')}</div></div>
+  ${button}`)});
+}
+function i24(v){
+ const big13=F=>`font-size:${F}px`;
+ let c1,b2,b3;
+ if(v==='Today'){c1=inSorted(`<div style="display:flex;gap:8px">${sbtn('Rückgängig')}${sbtn('Ansehen')}${sbtn('Verstanden')}</div>`);b2=bbtn('Wiederkehrende Einnahme hinzufügen');b3=bbtn('Geschuldetes Geld hinzufügen',{fs:20.8})}
+ else if(v==='A'){c1=inSorted(mk(`<div style="display:flex;gap:8px">${sbtn('Rückgängig',{pad:8,fs:13.3})}${sbtn('Ansehen',{pad:8,fs:13.3})}${sbtn('Verstanden',{pad:8,fs:13.3})}</div>`,'box'));b2=mk(bbtn('Wiederkehrende Einnahme hinzufügen',{fs:15.2}),'box');b3=mk(bbtn('Geschuldetes Geld hinzufügen',{fs:18.7}),'box')}
+ else if(v==='B'){c1=inSorted(mk(`<div style="display:flex;gap:8px">${sbtn('Rückgängig')}${sbtn('Ansehen')}</div>`,'box'),mk(`<div style="margin:-6px -6px 0 0">${ib('close',K.surface,K.muted,40)}</div>`,'tight'));b2=mk(bbtn('Einnahme hinzufügen'),'box');b3=mk(bbtn('Forderung eintragen',{fs:20.8}),'box')}
+ else {const two=(h)=>`<span style="white-space:normal;line-height:17px">${h}</span>`;c1=inSorted(mk(`<div style="display:flex;gap:8px">${sbtn('',{html:two('Rück-<br>gängig')})}${sbtn('Ansehen')}${sbtn('',{html:two('Verstan-<br>den')})}</div>`,'box'));b2=mk(bbtn('',{html:'<span style="line-height:20px">Wiederkehrende Einnahme<br>hinzufügen</span>'}),'box');b3=mk(bbtn('',{html:'<span style="font-size:20.8px;line-height:25px">Geschuldetes Geld<br>hinzufügen</span>'}),'box')}
+ const s1=homeDe(c1).replace('class="scr a-scr"','class="a-scr"');
+ return tri([['Home card · normal text',s1],['New money in · normal text',recurDe(b2)],['Money owed · large text (130 %)',owedDe(b3)]]);
+}
+
+/* ================= the decision items ================= */
+const DEV={ph:[360,800],tri:[1128,830],land:[800,360],tab:[1280,800]};
+const items=[
+ {title:'Goal money in the account sheet',dev:'ph',rec:'A',f:i1,
+  ask:'<b>UX-001, UX-002, LOGIC-005.</b> In an account, Release can\'t reach money that sits in a goal although “Set aside” counts it, and goal actions live in three places (account sheet, Money › Goals, the edit form). Rebuilt from source (Sheets.kt AccountSheet, SetAside.kt, GoalsUi.kt). LOGIC-005 (a savings-account goal also counts another goal\'s euros) is a counting fix with no visual choice; option A\'s “In Girokonto … · Tagesgeld …” line makes such double counting visible.',
+  opts:{Today:'<b>Account sheet today.</b> Tapping Japan trip opens a Set aside dialog; Release here only frees the 300 € not in a goal; goal Release sits under Save in the edit form.',
+   A:'<b>One goal sheet</b>, opened from every goal row (account sheet, Money › Goals, Recent): where the money is, and Set aside / Release / Spent in one row. One new sheet; the two old dialogs merge into it.',
+   B:'<b>Release asks “from where”.</b> The account\'s Release lists “Not in a goal” and each goal with a Max chip. Smallest change, but goal actions stay in three places.',
+   C:'<b>“Not in a goal” becomes its own row</b> with Release, like each goal; the account-level Release button goes. Very consistent, but changes the Set aside / Release pair you picked in mockup 03 A.'}},
+ {title:'One set of saving words',dev:'tri',rec:'A',f:i2,
+  ask:'<b>UX-005, PROD-106.</b> One idea, several words: “savings / to savings / Saved / Savings tile / savings become spendable” next to “Free / Set aside” in accounts. Three affected screens per option in one frame. Rebuilt from source (EntrySheet.kt received split, MoneyScreen.kt tile and trip dialog, BudgetScreen.kt closed month).',
+  opts:{Today:'<b>Two vocabularies.</b> + › Received says “savings”, Money says “Savings”, Budget says “Saved”, the account sheet says “Set aside”. German: Ersparnisse / In Ersparnisse / Gespart next to Zurücklegen.',
+   A:'<b>Free / Set aside everywhere.</b> “Set aside part of it?”, tile “Set aside”, trip “Set-aside money counts as free”. “Savings” stays only for the account type. German: “Frei / Zurückgelegt” (also fixes UX-004: the amount label becomes “Zurückgelegt”, not the instruction “Zurücklegen”). About 30 strings and their German change.',
+   B:'<b>Keep “Savings”, add “(set aside)”.</b> Fewer edits, but still two words for one thing and longer labels. German: “Ersparnisse (zurückgelegt)”.'}},
+ {title:'One “what\'s left” number',dev:'ph',rec:'A',f:i3,
+  ask:'<b>PROD-101</b> (red team: reclassify to MEDIUM SUBJECTIVE/OPPORTUNITY; the valid part is presentation). Home “Left to spend”, the account\'s “Free to spend” and Money\'s “After planned & owed” answer three different questions with nothing linking them; in “Spend up to” mode Set aside never moves the Home number. Rebuilt from source (HomeScreen.kt HeroCard, Ledger.limitFor/keepRoom).',
+  opts:{Today:'<b>Spend up to 800 €.</b> Left to spend 551,70 € ignores what you set aside; the other two numbers live on other screens.',
+   A:'<b>One muted line under the hero</b> in Spend-up-to mode: free money after bills still due. Keeps your budget mode and links the numbers; one more line on Home.',
+   B:'<b>Make “Keep at least” the default</b> (setup lists it first). The hero then follows free money, so Set aside lowers it. Matches a Notes money list, but changes how the budget feels.',
+   C:'<b>Explain it where you set aside:</b> the Set aside sheet says it doesn\'t change Left to spend. Cheapest, but Home still shows one number only.'}},
+ {title:'Month-end forecast',dev:'ph',rec:'A',f:i4,
+  ask:'<b>PROD-102</b> (red team: MEDIUM). The Notes list\'s bottom line was “after all that, what\'s left”; the app has every input but no result line. Rebuilt from source (ComingUpScreen.kt, MoneyScreen.kt). Numbers: free 1.726,90 € − bills still due 27,99 € − Weihnachtsgeschenke 120 € + Lohn 1.800 € + Lena 40 € − rest of the limit 551,70 €.',
+  opts:{Today:'<b>Coming up page today:</b> “Next 30 days −808,98 € · +2.152 €”, but no resulting balance.',
+   A:'<b>“End of December ≈ 2.867,21 €” under the 30-day line</b>, with a one-line explanation of what it counts. Right next to its inputs; one tap away from Home (See all).',
+   B:'<b>Same line in Money\'s net worth card</b>, under “After planned & owed”. Next to the other totals, but two similar numbers in one card.'}},
+ {title:'Payback through + Received closes the “owes you” item',dev:'ph',rec:'A',f:i5,
+  ask:'<b>PROD-103.</b> Lena owes you 40 €. Booking it with + › Received › “Lena” adds 40 € but leaves “Lena owes you” open, so the money is counted twice in “After planned & owed”. Rebuilt from source (EntrySheet.kt save, Ops.settleOwed).',
+  opts:{Today:'<b>+ › Received › Lena, 40 €.</b> Saved as money in; Lena\'s item and its reminder stay open.',
+   A:'<b>A switch in the sheet</b> when the name matches someone who owes you: “Lena owes you 40 € · count this as paid back” (on by default); the button says it closes the item. One more row, only when it applies.',
+   B:'<b>Ask afterwards</b> in the message bar: “she still owes you 40 € · Close it”. No change to the sheet, but easy to miss (5 seconds).'}},
+ {title:'Backups that leave the phone',dev:'ph',rec:'B',f:i6,
+  ask:'<b>PROD-104.</b> Nothing leaves the phone by itself; the backup reminder is a message without a button and names “Settings › Backup”, which is now “Backup & about”. Rebuilt from source (WalletViewModel.remindBackup, SettingsScreen.kt backup page). <b>Back up now on the reminder and the right Help text are fixed in any case</b>; this item is only about automatic backup.',
+  opts:{Today:'<b>A plain message</b> with an old path and nothing to tap.',
+   A:'<b>“Back up now” on the message.</b> One tap to a Downloads backup. Small change; the file still stays on the phone.',
+   B:'<b>“Back up by itself” weekly to a folder you pick</b> (a synced Nextcloud or Drive folder takes it off the phone), and the page says whether Android backup is on. The reminder then only appears when it fails. Needs one folder permission.',
+   C:'<b>A Home card</b> after 12 days without a backup, with Back up now / Not now. Hard to miss, but one more card on Home.'}},
+ {title:'Money › Coming up without duplicates',dev:'ph',rec:'A',f:i7,
+  ask:'<b>UX-006.</b> Money › Coming up lists planned payments and money owed twice (in the date list and again in their own sections) and has three “+ Add”. Rebuilt from source (MoneyScreen.kt MoneyComingUp, ComingUpScreen.kt). Today and A are scrolled down so the changed rows show.',
+  opts:{Today:'<b>Date list, then the same items again</b> in “Planned one-time payments” and “Money coming to you”, each with its own + Add.',
+   A:'<b>One date list.</b> Planned and owed rows carry their Paid / Got it button; one + Add in the header. The section totals go.',
+   B:'<b>Keep the sections</b>; the date list shows only recurring payments and dated entries (“Recurring and dated entries”). Less change, but dates are split over two places.',
+   C:'<b>One list with filter pills</b> All / To pay / To get. Flexible, but one more control.'}},
+ {title:'Goal entries in Recent open something',dev:'ph',rec:'A',f:i8,
+  ask:'<b>UX-011</b> (round 2 UX-15 still open). “Set aside for Japan trip” rows in Recent and Entries look tappable but do nothing; every set aside now makes one. Rebuilt from source (HomeScreen.kt Recent, Rows.kt TxRowCompact). <b>Option A needs item 1 A</b>; if item 1 is not A, C is the better choice.',
+  opts:{Today:'<b>Tap does nothing</b> (ripple, no sheet).',
+   A:'<b>Opens the goal sheet</b> from item 1 A, with “This entry: 500 € set aside today · Undo it”. Same sheet everywhere.',
+   B:'<b>A small entry sheet</b> with Release this 500 € / Open goal. Clear, but one more sheet type.',
+   C:'<b>Make the row plainly not tappable</b> (no ripple). Honest, but the entry stays a dead end.'}},
+ {title:'Settings diet: fewer choices',dev:'ph',rec:'A',f:i9,
+  ask:'<b>PROD-105.</b> About 62 choices sit behind the 6 Settings rows; a third style the same lists different ways. Shown: Settings › Look › Customise (scrolled to “Home and lists”). Rebuilt from source (SettingsScreen.kt SettingsCustomisePage, SettingsLookPage).',
+  opts:{Today:'<b>Customise today:</b> five list-style switches (Coming up, Recurring total, Money summary, Money lists, “Paid” button), then 7 per-screen defaults.',
+   A:'<b>Customise keeps colours, Home shows, money owed, dates and account in Recent.</b> The list styles use today\'s defaults; the 7 screen defaults become the one “Remember where I was” switch. Fewer things to test; style fans lose options.',
+   B:'<b>No Customise page.</b> Look gets “Colours” and “Dates” rows; everything else uses its best default. Simplest, but colour choices move one level down.'}},
+ {title:'Setup continues with pay, rent and subscriptions',dev:'ph',rec:'A',f:i10,
+  ask:'<b>PROD-107.</b> Setup stops after accounts and budget mode; until pay, rent and subscriptions exist, “Keep at least” and payments still due are wrong for the first days. Rebuilt from source (SetupScreen.kt). <b>Low value now: your own setup is already done</b>; this only helps new installs.',
+  opts:{Today:'<b>Step 2 of 2</b> ends with Start; recurring money is added later from Money › Recurring.',
+   A:'<b>Optional step 3:</b> your pay (amount, day, account) and rows for rent and subscriptions; Skip is always there. Right numbers from day one; setup gets longer.',
+   B:'<b>Tap what you pay</b> (chips), then type amounts. Faster for common items; less flexible.',
+   C:'<b>A “Finish setting up” card on Home</b> after setup. Setup stays short, but the card can be ignored.'}},
+ {title:'Card debt counts in the account\'s free money',dev:'ph',rec:'A',f:i11,
+  ask:'<b>RED-01.</b> Girokonto pays a Visa card that owes 500 €. The account sheet shows “Free to spend 1.540,50 €” and lets you set all of it aside, but after the card pay-off free money goes negative. Rebuilt from source (Sheets.kt card note, SetAside.kt, Ops.asideRoom). <b>The cap is fixed in core in any case; this item is only about what is shown.</b>',
+  opts:{Today:'<b>Free ignores the card:</b> 1.540,50 € free although 500 € of it will go to Visa.',
+   A:'<b>Free is after the card:</b> 1.040,50 € “after 500 € for Visa”, the bar shows the card part. One number to trust; Set aside is capped at it.',
+   B:'<b>Numbers stay, a warning line</b> says only 1.040,50 € is really free. Smallest change; two numbers to reconcile.',
+   C:'<b>Only the Set aside sheet caps</b> at 1.040,50 € and says why. Fixes the harm, but the account card still shows 1.540,50 €.'}},
+ {title:'Trip goal and travel mode',dev:'ph',rec:'A',f:i12,
+  ask:'<b>RED-03.</b> Travel mode leaves out money saved in a buy goal for the trip (“Japan trip”), but counts a savings-account goal (Notgroschen); “Spent” books the whole trip goal as one day of trip spending. Rebuilt from source (MoneyScreen.kt askStartTrip, GoalsUi.kt).',
+  opts:{Today:'<b>“Start a trip?”</b> “Savings become spendable until you end it.” Japan trip money stays locked; Notgroschen becomes spendable.',
+   A:'<b>Pick which set-aside money the trip uses.</b> Japan trip on by default and used as the trip budget; Notgroschen stays protected. Clear and safe; one more step when starting a trip.',
+   B:'<b>Keep start as it is; “Spent” on a trip goal while travelling offers “Use it as the trip budget”.</b> Smaller change, but the start dialog still promises all savings.'}},
+ {title:'Budget chart compares like with like',dev:'ph',rec:'A',f:i13,
+  ask:'<b>RED-04.</b> Budget › Chart compares December so far (10 days) with all of November, so spending looks green and “less” for most of every month. Rebuilt from source (Charts.kt SpendingDonut, BarsCard).',
+  opts:{Today:'<b>“595,15 € less than November”</b> in green on 10 December, against the whole of November.',
+   A:'<b>Compare with November up to the same day</b> (1–10 Nov): “68,20 € more”, grey bars are 1–10 Nov. Fair every day.',
+   B:'<b>No coloured difference until the month ends</b>; grey bars show all of November. Simplest, but no comparison mid-month.'}},
+ {title:'Budget calendar selectors',dev:'ph',rec:'A',f:i14,
+  ask:'<b>UX-017</b> (round 2 UX-12/14 partly open). Budget › Calendar › Year stacks three selectors, and “Chart” means two different things. Rebuilt from source (BudgetScreen.kt, CalendarView.kt YearView, MonthTile). Day-cell amounts at 9.5 sp (month view) should rise to 11 sp in any option.',
+  opts:{Today:'<b>Three selector rows:</b> List/Chart/Calendar, Day/Month/Year, Tiles/Chart.',
+   A:'<b>Tiles | Bars becomes a small icon switch in the year header.</b> Two selector rows; nothing called “Chart” twice.',
+   B:'<b>Only rename</b> the third row to Tiles | Bars. No layout change; still three rows.'}},
+ {title:'Lock screen in phone landscape',dev:'land',rec:'A',f:i15,
+  ask:'<b>UX-009</b> (round 2 UX-13 lock part). Phone turned sideways (800 × 360 dp): the PIN pad needs about 566 dp and doesn\'t scroll, so the lower keys and “Forgot PIN?” are cut off. Rebuilt from source (LockScreen.kt LockScreen, PinPad). Not seen on a device.',
+  opts:{Today:'<b>One column:</b> only the first key row and part of the second are visible; 0, fingerprint and “Forgot PIN?” are off screen.',
+   A:'<b>Two columns in landscape:</b> logo, dots and Forgot PIN? on the left, a shorter pad on the right. Everything visible; one extra layout to maintain.',
+   B:'<b>Same column, but it scrolls.</b> Nothing is lost, but you scroll to reach 7–9, 0 and Forgot PIN?.'}},
+ {title:'Settings summaries in German',dev:'ph',rec:'A',f:i16,
+  ask:'<b>UX-014.</b> On a 360 dp phone the German one-line summaries get 216 dp and are cut: “1 Tag vorher · 80 % / 100 % · App-Sperre aus” (220.6 dp) loses the app-lock state, and the backup line is cut too. German frame. Rebuilt from source (SettingsScreen.kt SettingsScreen, GroupRow; Tr.kt).',
+  opts:{Today:'<b>Cut with “…”</b>: the lock state is the part you lose.',
+   A:'<b>Most important first, shorter:</b> “App-Sperre aus · 1 Tag vorher · 80/100 %” and “Gesichert vor 12 Tagen · Version 1.59”. Fits in one line; the wording itself is the decision.',
+   B:'<b>Allow two lines.</b> Nothing is cut and no rewording, but the rows get taller and uneven.'}},
+ {title:'Budget warning notification',dev:'ph',rec:'A',f:i17,
+  ask:'<b>UX-016.</b> The warning\'s “Turn off” switches off all budget warnings without saying so, and warnings share the “Payment reminders” category, so Android can\'t silence one without the other. Notification shade drawn. Rebuilt from source (BudgetAlerts.kt post, Reminders.kt channel).',
+  opts:{Today:'<b>“Turn off”</b> (German “Ausschalten”); one category “Payment reminders” for both kinds.',
+   A:'<b>“Stop budget warnings”</b> (German “Budget-Warnungen aus”) and an own category “Budget warnings”. Says exactly what happens.',
+   B:'<b>“Not this month”</b> (German “Diesen Monat nicht”) snoozes until next month, plus the own category. Gentler, but stopping for good moves to Settings.'}},
+ {title:'Goal form wording',dev:'ph',rec:'A',f:i18,
+  ask:'<b>UX-013.</b> For a savings-account goal the switch says “Keep it set aside when it\'s full” but means “moves to Done goals”; the account sheet says “+ Name a part (new goal)”; the form is one long scroll. Rebuilt from source (GoalsUi.kt GoalDialog, FillChoice).',
+  opts:{Today:'<b>“Keep it set aside when it\'s full”</b> (German “Zurückgelegt lassen, wenn voll”), payday and colours always open.',
+   A:'<b>“Finish by itself when reached”</b> (German “Von selbst abschließen, wenn erreicht”) for savings-account goals, “Keep it by itself when full” for every-month goals; payday amount and colour under “More options”; the account sheet link becomes “+ New goal in this account” (“+ Neues Ziel in diesem Konto”). Shorter form.',
+   B:'<b>Only the new switch wording;</b> the form stays as long as today.'}},
+ {title:'Typed cash count',dev:'ph',rec:'A',f:i19,
+  ask:'<b>PROD-110.</b> Counting cash is − / + only: 23 one-euro coins are 23 taps. Rebuilt from source (CashPockets.kt PieceRow). Bargeld, Coins view.',
+  opts:{Today:'<b>− count +</b> per bill or coin.',
+   A:'<b>Tap the count to type it</b> (number keyboard); − / + stay for small changes. “Keep my last count” could then go.',
+   B:'<b>Hold + to add 10.</b> No keyboard, but hidden and still several taps.'}},
+ {title:'Tablet: sheets cover the side rail',dev:'tab',rec:'A',f:i20,
+  ask:'<b>UX-010.</b> On a tablet in landscape (1280 × 800 dp) pages are capped at 840 dp, but sheets span the whole window and cover the side rail; goal forms are capped at 560 dp. Rebuilt from source (App.kt SideRail, CappedWidth; Components.kt Sheet).',
+  opts:{Today:'<b>Full-width account sheet</b> over the rail; Free and Set aside sit about 1.100 dp apart.',
+   A:'<b>Sheets capped at 560 dp and centred</b>, like the goal forms. One line in Sheet(); same look everywhere.',
+   B:'<b>A side panel on the right</b> next to the page. Uses the space well, but a second sheet style on wide screens.'}},
+ {title:'“Check my data” report',dev:'ph',rec:'A',f:i21,
+  ask:'<b>SYN-03</b> (with RED-01, RED-02, LOGIC-005, ARC-04, ARC-07, ARC-02). Several confirmed bugs leave wrong states in the data (free money below 0, goals larger than the account, cash balance not equal to the counted bills, an owed item whose payment was deleted). Nothing in the app looks for them, so you never see that a number is off. Today rebuilt from source (HomeScreen.kt, SettingsScreen.kt Backup & about); the options are new. Sample problems are made up for the picture.',
+  opts:{Today:'<b>Nothing checks the data.</b> Home looks normal even when a number behind it is wrong.',
+   A:'<b>A Home card, only when a problem is found</b>, after each update and once a day; See them opens the same list as in Backup & about, each problem with a one-tap repair. Hard to miss; never shown when all is fine.',
+   B:'<b>Only a “Check my data” row in Backup & about</b> with the list and repairs. Quiet, but you only learn about a problem if you go and look.',
+   C:'<b>A message bar after an update</b> (“2 things in your data look off · Check”). Small, but gone after 5 seconds.'}},
+ {title:'Correct balance on a credit card',dev:'ph',rec:'A',f:i22,
+  ask:'<b>INV2-01.</b> The Visa sheet says “You owe 250 €”, but Correct balance asks for a signed balance (“Use ± for an overdrawn account”). Typing the 250 € from the statement books <b>500 € income</b>, because “Got money” is preselected; the card then seems to hold 250 € for you. Rebuilt from source (Sheets.kt AccountSheet 414/473, EntrySheet.kt 366/423-475, Ops.balanceGap). Number pad hidden so all options show.',
+  opts:{Today:'<b>Typed 250</b> (what you owe): “Your bank 500 € more”, “Got money” preselected, Save books +500 € money in.',
+   A:'<b>On a card the field asks what you owe</b> (“owed”, no ± button) and the app turns it into −. Statement says 280 € → “30 € more owed”, Spent it. Same words as the card sheet; only for cards.',
+   B:'<b>Keep the signed number, but ask when the sign looks wrong:</b> “Did you mean −250 €?” before any difference question. Catches the slip; one extra tap each time.',
+   C:'<b>No preselected answer on cards</b> and a clearer hint. Smallest change, but typing 250 and picking Got money still books 500 € income.'}},
+ {title:'Budget card in German “Keep at least” mode',dev:'ph',rec:'A',f:i23,
+  ask:'<b>INV1-01.</b> On your 360 dp phone in German with “Mindestens behalten” (and no every-month goals), the line under the bar is “Ausgegeben … Mindestens behalten 1.000 €”. The two labels and the keep amount take about 286 of the 292 dp, so the spent amount (248,30 €, 62 dp) gets about 6 dp and only a sliver of “2” shows. German frames. Rebuilt from source (BudgetScreen.kt 131-153, Stat()); widths from the bundled Inter fonts, not seen on a device.',
+  opts:{Today:'<b>One line, spent amount squeezed out:</b> only “Ausgegeben” and the keep amount are readable.',
+   A:'<b>Two small stats, label above the number</b> (Ausgegeben left, Mindestens behalten right), the same layout the card already uses when every-month goals exist. Fits in all modes and both languages.',
+   B:'<b>Two lines</b>, “Ausgegeben 248,30 €” and “Mindestens behalten 1.000 €”. Simple; the card gets one line taller.',
+   C:'<b>Shrink the whole line to fit</b> (about 11 sp here). No layout change, but small text, and it shrinks more for bigger amounts.'}},
+ {title:'Long German button labels',dev:'tri',rec:'A',f:i24,
+  ask:'<b>ADD-01, ADD-02, ADD-03.</b> German labels are cut with “…”: at normal text “Wiederkehrende Einnahme hinzufügen” (305 dp of text in 292 dp) and the Home card’s “Rückgängig” / “Verstanden” (80 / 78 dp in 65 dp); at large text (130 %) “Geschuldetes Geld hinzufügen” and many two-button rows. Your rule stays in every option: <b>buttons side by side in one row keep equal widths</b>. Three screens per option in one frame. Rebuilt from source (Components.kt BigButton/SoftButton, HomeScreen.kt InSortedCard, RecurringScreen.kt 472, Sheets.kt 153); widths from A11’s measurements with the bundled Inter fonts.',
+  opts:{Today:'<b>Cut with “…”</b>: Rückgän…, Verstan…, Wiederkehrende Einnahme hinzuf…, Geschuldetes Geld hinz….',
+   A:'<b>Shrink to fit:</b> a too-long label gets smaller (down to 80 %, like WholeWordText) and buttons in a row use less side padding and one shared size. Same words, equal widths, fixes every button at once, also at 130 %. Text in those buttons is a little smaller.',
+   B:'<b>Shorter German words</b> (your earlier pattern): “Einnahme hinzufügen”, “Forderung eintragen”; the Home card loses “Verstanden” for a × in its corner, so two equal buttons fit. Normal-size text, but each spot needs its own wording, and other buttons still cut at 130 %.',
+   C:'<b>Two-line labels:</b> long labels wrap, single long words are split (Rück-gängig). Nothing shrinks, but split words read badly and buttons get taller.'}}
+];
+for(const it of items){const o={};for(const [k,v] of Object.entries(it.opts))o[k]=[k,v];it.opts=o}
+
+/* ================= page logic (reference format) ================= */
+const KEY="sw-audit3-decisions-v1";
+const frame=(it,k)=>{const [w]=DEV[it.dev];return `<div class="fr f-${it.dev}" data-w="${w}">${it.f(k)}</div>`};
+const state=items.map(()=>({pick:"",note:""}));
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");/* a state saved by the 20-item page (or any shorter one) still loads: items keep their numbers, new items start empty */
+if(Array.isArray(s))s.slice(0,items.length).forEach((x,i)=>{if(x&&typeof x.pick==="string"&&(x.pick===""||x.pick in items[i].opts))state[i].pick=x.pick;if(x&&typeof x.note==="string")state[i].note=x.note})}catch(e){}
+const root=document.getElementById("items");
+const wide=it=>it.dev!=="ph";
+root.innerHTML=items.map((it,i)=>`<section class="item band" id="item-${i+1}">
+ <h2>${i+1}. ${it.title}</h2><p class="ask">${it.ask}</p>
+ <div class="row d-${it.dev}">${Object.entries(it.opts).map(([k,v])=>`<div class="col" data-i="${i}" data-k="${k}">
+  <div class="lab">${k}${k===it.rec?'<span class="tag rec">Recommended</span>':""}${k==="Today"?'<span class="tag">Current app</span>':""}<span class="tag you" hidden>Your pick</span></div>
+  ${frame(it,k)}
+  <p class="desc">${v[1]}</p></div>`).join("")}</div>
+ <div class="cmpw${wide(it)?' cw':''}"><div class="k">Compare two versions: switch either side with the buttons, the arrows or by swiping</div><div class="cmp${wide(it)?' cw':''}">${["L","R"].map(side=>`<div class="pane" data-i="${i}" data-side="${side}"><div class="vs" role="group" aria-label="${side==="L"?"Left":"Right"} version">${Object.keys(it.opts).map(k=>`<button type="button" data-k="${k}" aria-pressed="false">${k}</button>`).join("")}</div><div class="pv"><button type="button" class="nx" data-d="-1" aria-label="Previous version">‹</button><div class="car" tabindex="0" aria-label="Versions, scroll sideways">${Object.entries(it.opts).map(([k,v])=>`<div class="sl" data-k="${k}">${frame(it,k)}<p class="desc">${v[1]}</p></div>`).join("")}</div><button type="button" class="nx" data-d="1" aria-label="Next version">›</button></div></div>`).join("")}</div></div>
+ <div class="decide">
+  <div class="k">Choose your option</div>
+  <div class="seg" role="group" aria-label="Pick for item ${i+1}">${Object.keys(it.opts).map(k=>`<button type="button" data-i="${i}" data-k="${k}" aria-pressed="false">${k}${k===it.rec?" (recommended)":""}</button>`).join("")}</div>
+  <label class="k" for="note-${i}">Notes</label>
+  <div><textarea id="note-${i}" data-i="${i}" placeholder="Optional. Anything here wins over the pick, e.g. “A, but keep the old wording”"></textarea><div class="hint" id="hint-${i}"></div></div>
+ </div></section>`).join("");
+const out=document.getElementById("out"),cnt=document.getElementById("cnt"),lb=document.getElementById("left"),pop=document.getElementById("pop");
+lb.addEventListener("click",()=>{if(lb.classList.contains("done"))return;pop.hidden=!pop.hidden;lb.setAttribute("aria-expanded",String(!pop.hidden))});
+pop.addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();document.querySelector(a.getAttribute("href")).scrollIntoView({behavior:"smooth"});pop.hidden=true;lb.setAttribute("aria-expanded","false")});
+function text(){
+ const picks=state.map((s,i)=>s.pick?`${i+1}: ${s.pick==="Today"?"keep today":s.pick}`:s.note.trim()?`${i+1}: see note`:"").filter(Boolean).join(", ");
+ const notes=state.map((s,i)=>s.note.trim()?`${i+1}) ${s.note.trim().replace(/\s+/g," ")}`:"").filter(Boolean);
+ return picks+(notes.length?`, notes: ${notes.join("; ")}`:"");
+}
+window.__decisionText=text;
+const clr=document.getElementById("clr");let clrT;
+function render(){
+ state.forEach((s,i)=>{
+  document.querySelectorAll(`.seg button[data-i="${i}"]`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===s.pick)));
+  const has=!!s.note.trim();
+  document.querySelector(`.seg[aria-label="Pick for item ${i+1}"]`).classList.toggle("over",has);
+  document.getElementById("hint-"+i).textContent=has?"Your note wins over the pick for this item.":"";
+  document.querySelectorAll(`.col[data-i="${i}"]`).forEach(c=>{const on=c.dataset.k===s.pick;c.classList.toggle("on",on);c.querySelector(".you").hidden=!on});
+ });
+ out.innerHTML=state.map((s,i)=>s.pick||s.note.trim()?`<a href="#item-${i+1}">${i+1}${s.pick==="Today"?" Today":s.pick}${s.note.trim()?" ✎":""}</a>`:"").join("");
+ clr.disabled=!state.some(s=>s.pick||s.note.trim());
+ const n=state.filter(s=>s.pick||s.note.trim()).length,left=state.length-n;
+ cnt.textContent=`${n} of ${state.length} picked`;
+ const todo=state.map((s,i)=>s.pick||s.note.trim()?0:i+1).filter(Boolean);
+ lb.textContent=left?`${left}/${state.length} left`:"All picked";lb.classList.toggle("done",!left);
+ pop.innerHTML=todo.length?'Still open: '+todo.map(k=>`<a href="#item-${k}">${k}</a>`).join(""):"";
+ if(!todo.length){pop.hidden=true;lb.setAttribute("aria-expanded","false")}
+ try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+}
+document.querySelectorAll("textarea[data-i]").forEach(t=>{t.value=state[+t.dataset.i].note;t.addEventListener("input",()=>{state[+t.dataset.i].note=t.value;render()})});
+root.addEventListener("click",e=>{const b=e.target.closest(".seg button");if(!b)return;const st=state[+b.dataset.i];st.pick=st.pick===b.dataset.k?"":b.dataset.k;render()});
+document.getElementById("totop").addEventListener("click",()=>window.scrollTo({top:0,behavior:"smooth"}));
+out.addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();document.querySelector(a.getAttribute("href")).scrollIntoView({behavior:"smooth"})});
+clr.addEventListener("click",()=>{if(!clr.classList.contains("arm")){clr.classList.add("arm");clr.textContent="Tap again to clear all";clrT=setTimeout(()=>{clr.classList.remove("arm");clr.textContent="Clear"},3000);return}
+ clearTimeout(clrT);clr.classList.remove("arm");clr.textContent="Clear";state.forEach(s=>{s.pick="";s.note=""});document.querySelectorAll("textarea[data-i]").forEach(t=>t.value="");render()});
+const btn=document.getElementById("copy"),fb=document.getElementById("fallback");
+btn.addEventListener("click",async()=>{const t=text();try{await navigator.clipboard.writeText(t);btn.textContent="Copied";fb.style.display="none"}catch(e){fb.value=t;fb.style.display="block";fb.focus();fb.select();btn.textContent="Select and copy"}setTimeout(()=>{btn.textContent="Copy my decisions"},2200)});
+render();
+/* zoom = frame inner width / design width; the red marks divide their stroke by the same zoom */
+const fit=()=>document.querySelectorAll('.fr').forEach(p=>{const cs=getComputedStyle(p);const w=p.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);if(w>0)p.style.setProperty('--z',(w/+p.dataset.w).toFixed(4))});
+const panes=[...document.querySelectorAll('.pane')];
+panes.forEach(p=>{const it=items[+p.dataset.i],keys=Object.keys(it.opts),car=p.querySelector('.car'),bs=[...p.querySelectorAll('.vs button')];
+ p._idx=p.dataset.side==='L'?0:Math.max(0,keys.indexOf(it.rec));
+ const mark=()=>bs.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===p._idx)));
+ p._go=(j,smooth)=>{p._idx=(j+keys.length)%keys.length;p._lock=Date.now()+(smooth?700:250);mark();car.scrollTo({left:p._idx*car.clientWidth,behavior:smooth?'smooth':'auto'})};
+ bs.forEach((b,j)=>b.addEventListener('click',()=>p._go(j,true)));
+ p.querySelectorAll('.nx').forEach(b=>b.addEventListener('click',()=>p._go(p._idx+ +b.dataset.d,true)));
+ car.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();p._go(p._idx-1,true)}if(e.key==='ArrowRight'){e.preventDefault();p._go(p._idx+1,true)}});
+ let t;car.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(()=>{if(Date.now()<(p._lock||0))return;const j=Math.round(car.scrollLeft/Math.max(1,car.clientWidth));if(j!==p._idx){p._idx=j;mark()}},80)});
+ mark();});
+document.querySelectorAll('.col').forEach(c=>c.addEventListener('click',()=>{const p=document.querySelector(`.pane[data-i="${c.dataset.i}"][data-side="R"]`);p._go(Object.keys(items[+c.dataset.i].opts).indexOf(c.dataset.k),true);p.closest('.cmpw').scrollIntoView({behavior:'smooth',block:'nearest'})}));
+const fitObs=new ResizeObserver(()=>{fit();panes.forEach(p=>p._go(p._idx,false))});fitObs.observe(root);panes.forEach(p=>fitObs.observe(p.querySelector('.car')));fit();requestAnimationFrame(()=>panes.forEach(p=>p._go(p._idx,false)));setTimeout(()=>panes.forEach(p=>p._go(p._idx,false)),600);
+if(document.fonts)document.fonts.ready.then(()=>{fit()});
+}
+</script>
+</body>
+</html>

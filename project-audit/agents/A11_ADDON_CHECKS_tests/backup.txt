@@ -1,0 +1,14 @@
+live total=1403546 spendable=303546 tripSpent=7352800 keepRoom=1250747
+=== Everything (history on)  txs 39 -> 39
+=== This month (history off, month on)  txs 39 -> 25
+  DIFF settings.travelStartDate: live=2026-12-05 restored=2026-12-10
+  DIFF tripSpentNative: live=7352800 restored=0
+  DIFF hidden: live=[o:o129, p:p124, t:112, t:113, t:136] restored=[o:o129, p:p124, t:113, t:136]
+  DIFF month recurring paid: live=[(Spotify, 1799)] restored=[(Kfz, 41000), (Spotify, 1799)]
+=== Balances (history off, month off)  txs 39 -> 3
+  DIFF settings.travelStartDate: live=2026-12-05 restored=2026-12-10
+  DIFF tripSpentNative: live=7352800 restored=0
+  DIFF hidden: live=[o:o129, p:p124, t:112, t:113, t:136] restored=[o:o129, p:p124, t:136]
+  DIFF month spent: live=56601 restored=0
+  DIFF month saved: live=12000 restored=0
+scope1==thisMonth option: false

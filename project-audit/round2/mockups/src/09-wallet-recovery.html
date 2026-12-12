@@ -1,0 +1,115 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>09 Wallet recovery</title>
+<style>
+.page { width: max-content; }
+.tag { white-space: nowrap; }
+.col { flex: none; }
+.eye { width: 44px; height: 44px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.tiles2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.accts { display: flex; gap: 10px; margin: 0 -16px; padding: 0 16px; }
+.acct { width: 148px; flex: none; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 20px; padding: 12px 14px; }
+.acct .ic { width: 32px; height: 32px; border-radius: 10px; font-size: 14px; }
+.ic.acc2 { background: var(--accSoft); color: var(--acc); }
+.ib { width: 40px; height: 40px; border-radius: 12px; background: var(--surface2); display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.dlg { position: absolute; left: 28px; right: 28px; top: 290px; background: var(--surface2); border: 1px solid var(--edge); border-radius: 28px; padding: 22px 22px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+.dlg .act { display: flex; align-items: center; gap: 14px; height: 48px; font-size: 15px; }
+.optc { background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 18px; padding: 13px 14px; display: flex; align-items: center; gap: 12px; }
+.optc .ic { width: 38px; height: 38px; }
+.toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 88px; background: var(--text); color: var(--bg); border-radius: 14px; padding: 12px 16px; font-size: 14px; font-weight: 600; white-space: nowrap; display: flex; gap: 14px; }
+.banner { background: var(--warnSoft); color: var(--warn); border-radius: 16px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; }
+.banner .go { background: var(--warn); color: #0E0F12; border-radius: 12px; height: 40px; padding: 0 12px; display: flex; align-items: center; font-weight: 700; white-space: nowrap; }
+</style></head><body><div class="page">
+<h1>9 · When the wallet file can't be opened or saved, say so</h1>
+<p class="lead">Today, if the saved wallet can't be read (for example after a faulty update), the app quietly starts the first-run setup as if it were new, and if saving fails it just crashes. Proposal: say what happened and offer the newest safety copy with one tap.</p>
+<div class="refs">Fixes <b>SEC-4</b> (failed load) and <b>SEC-3</b> (failed save) · Files: app/.../WalletViewModel.kt:84-106 (load), :329-343 (save), ui/SetupScreen.kt, ui/SettingsScreen.kt (Backup › Restore an earlier copy)</div>
+<div class="row">
+ <div class="col"><span class="tag today">Today · can't open</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll nonav" style="padding:8px 20px;gap:14px">
+    <div class="acc b s13">Step 1 of 2</div>
+    <div class="seg"><span class="on">English</span><span>Deutsch</span></div>
+    <div class="flex between"><span class="s15" style="font-weight:500">Main currency</span><span class="pill on">EUR €</span></div>
+    <div style="font-size:26px;font-weight:600;line-height:32px">Which accounts do you have?</div>
+    <div class="s15 muted" style="line-height:21px">Add each bank account, your cash, your depot and credit cards if you have them. Type what is on them right now. You can change all of this later.</div>
+    <div class="card flex"><div class="ic acc2" style="border-radius:11px">↑</div><div class="grow"><div class="b s16">Restore from a backup</div><div class="s13 muted">Used SimpleWallet before? Load your backup file and skip setup.</div></div><span class="chev">›</span></div>
+    <div class="card flex"><div class="grow"><div class="s16" style="font-weight:500">Number of accounts</div><div class="small muted">Including cash, depot and cards</div></div><div class="ib">−</div><div class="mid" style="width:40px;text-align:center">2</div><div class="ib">+</div></div>
+    <div class="card"><div class="flex"><div class="ic acc2" style="border-radius:11px">🏦</div><div class="b s16 grow">Girokonto</div></div></div>
+   </div>
+  </div>
+  <div class="caption"><b>Problem:</b> your 4 accounts and 2 years of entries are still on the phone (in a hidden "unreadable" file), but the app looks brand new. Many people would now set it up again and lose the old data for good.</div></div>
+
+ <div class="col"><span class="tag today">Today · can't save</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="flex between"><div><div class="s13 muted" style="font-weight:500">Total balance</div><div style="font-size:30px;font-weight:500">10.342,18 €</div></div><div class="eye">👁</div></div>
+    <div class="card" style="padding:20px">
+     <div class="flex between"><span class="s14 muted" style="font-weight:500">Left to spend in December</span><span class="ic" style="width:40px;height:40px">✎</span></div>
+     <div style="margin:2px 0 10px;white-space:nowrap"><span class="big" style="font-size:38px">412,00 €</span> <span class="s15 muted">of 1.000,00 €</span></div>
+     <div class="bar"><span style="width:41%"></span></div>
+    </div>
+   </div>
+   <div class="nav"><div class="it on"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+   <div class="scrim"></div>
+   <div class="dlg"><div class="b" style="font-size:20px;margin-bottom:14px">SimpleWallet keeps stopping</div>
+    <div class="act"><span class="muted">ⓘ</span>App info</div><div class="act"><span class="muted">✕</span>Close app</div><div class="act"><span class="muted">✉</span>Send feedback</div></div>
+  </div>
+  <div class="caption"><b>Problem:</b> when the phone is full, saving the 4,50 € coffee crashes the app. The coffee and anything since the last good save is lost, and the next entry crashes again.</div></div>
+
+ <div class="col"><span class="tag opt rec">A · Can't open: explain</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll nonav" style="padding:8px 18px;gap:12px">
+    <div class="ic acc2" style="width:48px;height:48px;border-radius:14px;font-size:22px;background:var(--warnSoft);color:var(--warn)">!</div>
+    <div class="hl" style="padding:4px 6px">
+     <div style="font-size:24px;font-weight:600;line-height:30px">Your wallet couldn't be opened</div>
+     <div class="s14 muted" style="line-height:20px;margin-top:6px">Your data is still on this phone. The newest file couldn't be read, maybe after the last update. Pick what to do:</div>
+    </div>
+    <div class="optc hl" style="border:2px solid var(--acc)"><div class="ic acc2">↺</div><div class="grow"><div class="b s15">Use the copy from 14:02 <span class="acc">(recommended)</span></div><div class="s13 muted">Today · 4 accounts · 1.284 entries</div></div></div>
+    <div class="optc"><div class="ic">📄</div><div class="grow"><div class="b s15">Restore a backup file</div><div class="s13 muted">Pick a file you saved or sent earlier</div></div><span class="chev">›</span></div>
+    <div class="optc"><div class="ic">✉</div><div class="grow"><div class="b s15">Send me the broken file</div><div class="s13 muted">Share it so the problem can be fixed</div></div><span class="chev">›</span></div>
+    <div class="optc"><div class="ic" style="color:var(--warn)">⟲</div><div class="grow"><div class="b s15 warn">Start fresh</div><div class="s13 muted">Asks again before it does anything. The broken file is kept.</div></div></div>
+    <div class="small muted" style="text-align:center">Changes after 14:02 may be missing. They are in the broken file, kept under Settings › Backup.</div>
+   </div>
+  </div>
+  <div class="caption">Instead of the setup screen, a clear message with the <b>newest safety copy</b> as the obvious first choice. "Start fresh" is last, in orange, and needs a confirm.</div></div>
+
+ <div class="col"><span class="tag opt rec">A · Can't save: banner</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="banner hl"><span style="font-size:18px">⚠</span><div class="grow"><div class="b">Couldn't save the last change</div><div class="small">Phone storage may be full.</div></div><span class="go">Try again</span></div>
+    <div class="flex between"><div><div class="s13 muted" style="font-weight:500">Total balance</div><div style="font-size:30px;font-weight:500">10.337,68 €</div></div><div class="eye">👁</div></div>
+    <div class="card" style="padding:20px">
+     <div class="flex between"><span class="s14 muted" style="font-weight:500">Left to spend in December</span><span class="ic" style="width:40px;height:40px">✎</span></div>
+     <div style="margin:2px 0 10px;white-space:nowrap"><span class="big" style="font-size:38px">407,50 €</span> <span class="s15 muted">of 1.000,00 €</span></div>
+     <div class="bar"><span style="width:40.7%"></span></div>
+    </div>
+    <div class="sec">Recent <a>See all</a></div>
+    <div class="card flat" style="padding:4px 16px">
+     <div class="small muted b" style="padding-top:8px">Today</div>
+     <div class="r" style="padding:9px 0"><div class="ic round" style="width:34px;height:34px;background:rgba(251,146,60,.18)">☕</div><div class="grow s15" style="font-weight:500">Coffee <span class="small warn">· not saved yet</span></div><div class="b s15 neg">−4,50 €</div></div>
+     <div class="r" style="padding:9px 0"><div class="ic round" style="width:34px;height:34px;background:rgba(74,222,128,.18)">🛒</div><div class="grow s15" style="font-weight:500">Rewe</div><div class="b s15 neg">−58,00 €</div></div>
+    </div>
+   </div>
+   <div class="nav"><div class="it on"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">No crash. The coffee stays in the app and is <b>saved again automatically</b> with the next change or when you come back to the app. The banner goes away once a save works.</div></div>
+
+ <div class="col"><span class="tag opt">B · Fix it quietly</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="flex between"><div><div class="s13 muted" style="font-weight:500">Total balance</div><div style="font-size:30px;font-weight:500">10.342,18 €</div></div><div class="eye">👁</div></div>
+    <div class="card" style="padding:20px">
+     <div class="flex between"><span class="s14 muted" style="font-weight:500">Left to spend in December</span><span class="ic" style="width:40px;height:40px">✎</span></div>
+     <div style="margin:2px 0 10px;white-space:nowrap"><span class="big" style="font-size:38px">412,00 €</span> <span class="s15 muted">of 1.000,00 €</span></div>
+     <div class="bar"><span style="width:41%"></span></div>
+     <div class="tiles2" style="margin-top:12px"><div class="tile"><div class="b s16">≈ 34,33 €</div><div class="small muted">a day</div></div><div class="tile"><div class="b s16">12 days</div><div class="small muted">left in the month</div></div></div>
+    </div>
+    <div class="accts">
+     <div class="acct"><div class="ic">🏦</div><div class="s13 muted" style="margin-top:8px;font-weight:500">Girokonto</div><div class="b" style="font-size:18px">2.012,18 €</div></div>
+     <div class="acct"><div class="ic">🐷</div><div class="s13 muted" style="margin-top:8px;font-weight:500">Tagesgeld</div><div class="b" style="font-size:18px">8.200,00 €</div></div>
+     <div class="acct"><div class="ic">💶</div><div class="s13 muted" style="margin-top:8px;font-weight:500">Bargeld</div><div class="b" style="font-size:18px">130,00 €</div></div>
+    </div>
+   </div>
+   <div class="toast hl">Restored from 14:02 copy<span style="font-weight:700;color:var(--bg);opacity:.85">Details</span></div>
+   <div class="nav"><div class="it on"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">The app loads the newest safety copy by itself and only shows a short note. Calm, but anything after 14:02 is silently missing, and the note is easy to miss. Saving would still need the banner from A.</div></div>
+</div></div></body></html>

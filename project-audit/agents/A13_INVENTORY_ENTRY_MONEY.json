@@ -1,0 +1,473 @@
+{
+  "audit_version": 5,
+  "baseline_commit": "9f591de",
+  "findings": [
+    {
+      "id": "INV2-01",
+      "agent": "A13",
+      "title": "Correct balance on a credit card: typing what you owe as a positive number books twice that amount as income",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+          "symbol": "AccountSheet",
+          "lines": "414, 473"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "EntrySheet / hint / gapEntry default",
+          "lines": "249, 366, 456"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "balanceGap / asksAboutGap / correctBalance",
+          "lines": "183-210"
+        }
+      ],
+      "evidence": "Card sheet says 'You owe 250 €' (positive). Correct balance is offered for cards; hint asks for a signed balance ('Use ± for an overdrawn account'); gapEntry defaults to true. Scratch test cardCorrectBalanceWithPositiveOwedBooksDoubleAsIncome: card owing 250 €, typed 250 -> gap +500 €, booked IN 500 € category income 'Unlogged money in', card now +250 €.",
+      "problem": "Users who type the statement's owed figure create fake income (wrong budget and income) and a card that seems to have credit. The pre-selected 'Got money' answer saves it. Undo exists; the '500 € more' line is the only warning.",
+      "root_cause": "The card sign convention (negative balance) is exposed in a form that uses bank-account wording.",
+      "recommendation": "For AccountKind.CARD label the field 'Owed now' and negate it before balanceGap (as AccountsScreen does for new cards, Sheets.kt:642). Alternative: if the typed sign is opposite to the card balance, ask 'Did you mean −250 €?'.",
+      "expected_benefit": "Card corrections stop creating phantom income.",
+      "effort": "S",
+      "regression_risk": "Correct balance for bank/cash/depot must stay unchanged; cards with a real credit balance need the ± button still.",
+      "verification": "Rerun the scratch test (A13_INVENTORY_ENTRY_MONEY_scratch_test.kt.txt); after the fix typing 250 on a card owing 250 gives gap 0.",
+      "related": [
+        "ARC-12"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "INV2-02",
+      "agent": "A13",
+      "title": "The + sheet's hand-picked currency is lost when a draft is restored and when 'Make it recurring' hands the amount over",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "EntryDraft.save/apply, autoCur, LaunchedEffect(f.acct,f.to,f.kind), recLink",
+          "lines": "73-91, 197-205, 225-230, 286, 784-792"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/RecurringScreen.kt",
+          "symbol": "RecurringFormSheet (income has no currency)",
+          "lines": "357, 497"
+        }
+      ],
+      "evidence": "Draft stores foreign/rate but not manual/autoSet. On restore autoCur runs, EntryDraft.apply sets foreign, then the content's LaunchedEffect(f.acct,f.to,f.kind) runs autoCur again with manual=false and resets foreign to the start currency and clears rate. recLink copies f.amount (typed in the foreign currency) into a money-in RecurringForm that is always in the main currency.",
+      "problem": "A typed $25 comes back as 25 €; a $2.000 income becomes a 2.000 € recurring income. A wrong amount gets booked unless the user notices the symbol change.",
+      "root_cause": "Form.manual is not part of the draft; the recurring handover passes raw keypad text.",
+      "recommendation": "Save manual in the draft and apply it (manual = foreign != null) after autoCur. For the recurring link pass mainAmount(e, d) or block the link while a foreign currency is picked.",
+      "expected_benefit": "Restored and handed-over entries keep the currency the user typed in.",
+      "effort": "S",
+      "regression_risk": "Draft restore of entries in the main currency; Settings 'New entries start in'.",
+      "verification": "Device: type $25, kill the process, reopen: sheet still shows $.",
+      "related": [
+        "CODE-14"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "INV2-03",
+      "agent": "A13",
+      "title": "A depot can be made the default account; +, planned and recurring forms then start on an account their pickers hide, and spending is booked from depot cash",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+          "symbol": "AccountsScreen Make default; ItemFormSheet AccountPills",
+          "lines": "143, 571-573"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "setArchived (skips depots)",
+          "lines": "586-591"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "default acct, usable filter",
+          "lines": "217-222, 774"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/RecurringScreen.kt",
+          "symbol": "AccountPills",
+          "lines": "386"
+        }
+      ],
+      "evidence": "Make default has no kind check while setArchived deliberately picks a non-depot default. EntrySheet sets f.acct = defaultAccountId but `usable` hides depots for Spent/Lent, so no pill is selected while Save stays enabled; switching + from Received/Move to Spent also keeps a depot. Scratch test spendingFromADepotIsAccepted: Ops.addTx OUT from the default depot accepted, depot cash 500 € -> 488 €.",
+      "problem": "Spending and planned payments land on the depot's cash without the user picking it there.",
+      "root_cause": "Default-account choice not restricted by kind; the + sheet doesn't re-validate f.acct after a kind change.",
+      "recommendation": "Show Make default only for BANK/CASH/CARD; in EntrySheet fall back to the first usable account when f.acct is not in `usable`.",
+      "expected_benefit": "Entries always start on an account the form can show.",
+      "effort": "S",
+      "regression_risk": "None expected.",
+      "verification": "Make a depot default (old data) and open +: From must be a non-depot account.",
+      "related": [],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "INV2-04",
+      "agent": "A13",
+      "title": "'Hide amounts' does not cover the + sheet's Correct balance and Set aside/Release screens",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "fm(), hints, gap card, split 'Last' pill",
+          "lines": "313, 365-367, 429, 435, 440, 443, 831"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/App.kt",
+          "symbol": "Fmt masking",
+          "lines": "195-220"
+        }
+      ],
+      "evidence": "fm() is plain Money.format. It shows the current balance, depot cash, 'X free to set aside' / 'X set aside here', the in-app balance, goal money, the bank difference and the stored last savings split in clear. The same sheet masks budget hints via fmt.plain (371-379), and account sheet, goals, cash pockets, widget and notifications mask too.",
+      "problem": "With amounts hidden, opening Correct balance or Set aside reveals the real balances.",
+      "root_cause": "fm() was written for currency choice, not for masking.",
+      "recommendation": "Route stored values through fmt.inCur(x, code); typed amounts may stay visible.",
+      "expected_benefit": "Hide amounts behaves the same in every sheet.",
+      "effort": "S",
+      "regression_risk": "Typed amounts and the button label must stay readable.",
+      "verification": "Hide amounts on, open Correct balance and Set aside: no stored figure is visible.",
+      "related": [
+        "PERF-12"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "INV2-05",
+      "agent": "A13",
+      "title": "Typed input is discarded without asking outside the + sheet; the cash count's 'Done' silently throws the count away",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/CashPockets.kt",
+          "symbol": "counting Done",
+          "lines": "123"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+          "symbol": "BottomForm outside tap",
+          "lines": "180-190"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+          "symbol": "ItemFormSheet onClose",
+          "lines": "136"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/RecurringScreen.kt",
+          "symbol": "RecurringFormSheet onClose",
+          "lines": "348"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "close (Edit), Hide from lists",
+          "lines": "266-269, 862-865"
+        }
+      ],
+      "evidence": "CashPockets 'Done'/'Fertig' resets spend/saved to the base and leaves counting even when `changed`; saving is the separate BigButton. Goal, planned/owed and recurring forms close on outside tap or back with no question; only EntrySheet New asks 'Discard what you typed?'. In Edit, 'Hide from lists' closes and drops other edits.",
+      "problem": "A counted wallet (many taps) or a filled goal form is lost by one natural tap; 'Done' reads as 'save'.",
+      "root_cause": "Discard confirmation was added only to the + sheet.",
+      "recommendation": "Rename counting 'Done' to 'Cancel' or ask 'Save this count?' when changed; reuse vm.ask('Discard what you typed?') in the three forms when something was typed.",
+      "expected_benefit": "No silent loss of typed work.",
+      "effort": "S",
+      "regression_risk": "Extra dialog on close; keep it only when something changed.",
+      "verification": "Count a bill, tap Done: the app asks. Tap outside a half-filled goal form: the app asks.",
+      "related": [
+        "PROD-110"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "INV2-06",
+      "agent": "A13",
+      "title": "Two + sheet states show a disabled main button that does not say why (empty category limit; Move edit with From = To)",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "ok / label",
+          "lines": "778, 910-916, 926-932"
+        }
+      ],
+      "evidence": "CategoryLimit: ok = amt != null && amt >= 0; empty field -> amt null -> disabled while the label reads 'No limit'/'Kein Limit'; the user must type 0 (Goal mode accepts empty). Move edit: picking From = current To removes To from the To pills; ok false, but the Edit label 'Save changes' (928) wins over 'Pick two different accounts' (932).",
+      "problem": "The user sees a greyed button with a label that looks valid and no reason.",
+      "root_cause": "Label branches ordered before the validity checks.",
+      "recommendation": "Treat empty as 0 for CategoryLimit (or label 'Type 0 to remove the limit'); check f.acct == f.to before the Edit label.",
+      "expected_benefit": "Clear next step.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Open a category limit, leave it empty: button pressable or says what to type.",
+      "related": [],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "INV2-07",
+      "agent": "A13",
+      "title": "Editing a paid planned payment or a settled 'owes you' item changes the item but not its booked entry",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/MoneyScreen.kt",
+          "symbol": "onOpen for done rows",
+          "lines": "244, 287"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+          "symbol": "ItemFormSheet open flag, saveItem",
+          "lines": "158, 236-246"
+        }
+      ],
+      "evidence": "Done rows open the form with Save enabled. saveItem maps only the planned/owed item; for a lent item it rewrites the LEND entry amount even when the item is done (241-243).",
+      "problem": "Money › Coming up shows 'Paid from X · −NEW' while the balance used the old amount; a fully paid-back lend can get a phantom remainder while staying done.",
+      "root_cause": "The form does not distinguish open and done items.",
+      "recommendation": "Make done items read-only (offer Undo to change them) or update the linked entry too.",
+      "expected_benefit": "Lists and balances agree.",
+      "effort": "S",
+      "regression_risk": "Editing names of done items may still be wanted.",
+      "verification": "Pay a planned 50 €, edit it to 80 €: either blocked or the entry becomes 80 €.",
+      "related": [
+        "ARC-04",
+        "LOGIC-014"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "INV2-08",
+      "agent": "A13",
+      "title": "Shared recurring payment accepts friends' parts above the total, so they 'owe' more than was paid",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/RecurringScreen.kt",
+          "symbol": "Shared with rows, shareList",
+          "lines": "425-444, 556-558"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "addShareOwed",
+          "lines": "268-278"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+          "symbol": "yourPart",
+          "lines": "517"
+        }
+      ],
+      "evidence": "No check of the sum of parts. Scratch test sharesAboveTheTotalCreateMoreOwedThanPaid: Spotify 17,99 € with Max 15 € and Lena 15 € -> 30 € owed to you after one payment; yourPart clamps to 0, hiding it.",
+      "problem": "Money expected from friends is overstated each month.",
+      "root_cause": "Missing validation.",
+      "recommendation": "Disable Save or warn when theirs > total; clamp in shareList.",
+      "expected_benefit": "Correct 'owes you' totals.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Rerun scratch test; after fix Save is disabled.",
+      "related": [
+        "LOGIC-013"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "INV2-09",
+      "agent": "A13",
+      "title": "Deleting an entry does not say what else goes with it (lend: owed item and repayments; income: its savings part)",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "Edit Delete",
+          "lines": "866-871"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "deleteTx",
+          "lines": "60-79"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+          "symbol": "ItemFormSheet Delete (explains lend)",
+          "lines": "196-203"
+        }
+      ],
+      "evidence": "Confirm shows only the entry name. deleteTx also removes a lend's owed item and all its REPAY entries, an income's savings part, and reopens planned/owed items.",
+      "problem": "Money actually paid back disappears from the balance without warning; Undo exists.",
+      "root_cause": "Confirm text is generic.",
+      "recommendation": "Kind-specific body text, e.g. 'Also removes the 50 € paid back by Hans'.",
+      "expected_benefit": "Informed deletes.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Delete a lend with a repayment: dialog names the repayment.",
+      "related": [
+        "ARC-04",
+        "LOGIC-013"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "INV2-10",
+      "agent": "A13",
+      "title": "Accessibility gaps in the + sheet, goal and calculator screens not covered by UX-008",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Components.kt",
+          "symbol": "RoundIcon, BigButton",
+          "lines": "262-275, 343-347"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "Flip/Today's rate, Back to shown, Hide number pad, keypad on short screens",
+          "lines": "522-526, 578-582, 879, 885"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+          "symbol": "clear date ✕, 'use X' link",
+          "lines": "232, 460"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Calculator.kt",
+          "symbol": "swap ⇄",
+          "lines": "78"
+        }
+      ],
+      "evidence": "RoundIcon is 40x40 dp without touch48(). 'Back to shown' text link about 30 dp tall; 'Hide number pad' row 40 dp; keypad keys about 40 dp when screenHeightDp < 720. '✕' and '⇄' read as symbols. BigButton has no Button role or disabled state, so a disabled Save is read as plain text. CategoryPicker cells and cash pocket cards have no selected state.",
+      "problem": "Harder to hit and to understand with TalkBack.",
+      "root_cause": "Shared components miss semantics.",
+      "recommendation": "touch48() in RoundIcon; semantics { role = Button; if (!enabled) disabled() } in BigButton; labels 'Clear date' / 'Swap currencies'; selected on picker cells.",
+      "expected_benefit": "Better TalkBack and touch use.",
+      "effort": "S",
+      "regression_risk": "Visual size unchanged with minimumInteractiveComponentSize.",
+      "verification": "Accessibility Scanner on the + sheet with a foreign currency picked.",
+      "related": [
+        "UX-008"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "INV2-11",
+      "agent": "A13",
+      "title": "'Get today's rate' inside the rate dialog reports its result in a toast drawn under the dialog",
+      "type": "SUSPECTED_DEFECT",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/Currencies.kt",
+          "symbol": "RateDialog",
+          "lines": "159-161"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+          "symbol": "updateRatesNow",
+          "lines": "255-272"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/App.kt",
+          "symbol": "ToastBar",
+          "lines": "466-492"
+        }
+      ],
+      "evidence": "updateRatesNow reports by showToast; ToastBar is an in-layout composable while AlertDialog is its own window above the activity.",
+      "problem": "Offline, the tap seems to do nothing; online only the number changes. Reached from +, account sheet, Money tab, recurring form, calculator.",
+      "root_cause": "Feedback channel not visible from dialogs.",
+      "recommendation": "Show the result inside the dialog (line under the field) or close it on success.",
+      "expected_benefit": "Clear feedback.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Device: airplane mode, open RateDialog, tap Get today's rate: a message is visible.",
+      "related": [],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "INV2-12",
+      "agent": "A13",
+      "title": "A goal can offer '+ Set aside' while no account can give to it; the dialog shows an empty 'From' and a disabled button",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+          "symbol": "GoalRow + Set aside, GoalMoneyDialog",
+          "lines": "157, 397-411"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+          "symbol": "sources",
+          "lines": "123-128"
+        }
+      ],
+      "evidence": "Button shown when room > 0. Goals.sources excludes cash, cards and foreign accounts, and a savings-account goal on a WHOLE-savings account has no 'already here' row (canStay false), so the From list can be empty, max = 0 and the button is disabled without explanation.",
+      "problem": "Dead end for wallets with only cash and a card, or a savings-account goal on the only savings account.",
+      "root_cause": "No empty-state handling.",
+      "recommendation": "Hide the button when sources are empty and !canStay, or show 'No account can give to this goal (cash and cards can't)'.",
+      "expected_benefit": "No dead end.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Wallet with only cash + card: goal row has no Set aside or explains why.",
+      "related": [
+        "UX-001"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    }
+  ],
+  "clusters": []
+}

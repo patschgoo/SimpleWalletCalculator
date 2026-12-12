@@ -1,0 +1,600 @@
+{
+ "audit_version": 5,
+ "baseline_commit": "9f591de",
+ "findings": [
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "LOGIC (flag)"
+   ],
+   "id": "CODE-01",
+   "title": "Editing a goal saves the Goal object captured when the sheet opened: payday filling can run twice, kept/finished state reverts",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+     "symbol": "GoalsSection / GoalDialog",
+     "lines": "64-67, 81, 107, 311"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "update / setPayday / automatic",
+     "lines": "157-163, 335-340, 367-381"
+    }
+   ],
+   "evidence": "GoalsSection keeps `edit = g` (a Goal value, not an id). GoalDialog Save calls Goals.update(it, g.copy(name, target, by, accountId, color, monthly, protect=false)); Goals.update writes that copy over the stored goal (only potCents is taken fresh), so paySince, keptCents, keptMonth, done, protectedMonth come from the snapshot. setPayday keeps the (stale) paySince when the payday values are unchanged. Scratch test A02StaleGoalTest (core, mirrors the UI calls): payday 15,000 fills once -> held 15000, paySince 4 -> 5; then 'edit only the colour' with the snapshot -> Goals.automatic fills again: held 30000, msgs=[payday|1|15000].",
+   "problem": "If the goal sheet is open while Goals.automatic changes the goal (the sheet survives leaving the app; MainActivity.onResume -> refreshDay books the salary and fills/keeps/finishes goals), pressing Save brings the old fields back: the same income fills the goal a second time, an auto-kept Every month goal loses its 'kept' record, an auto-finished savings-account goal is un-finished. Money stays in the account (no loss) but goal progress and free-to-spend are wrong without any message.",
+   "root_cause": "UI state holds domain objects instead of ids, and Goals.update replaces the whole goal instead of applying only the edited fields.",
+   "recommendation": "Keep goal ids in GoalsSection (edit/money/spending) and look the goal up from vm.data each composition. In Goals.update copy only the user-editable fields onto the CURRENT stored goal (name, target, by, accountId, color, monthly). Simplest alternative: only the Goals.update change.",
+   "expected_benefit": "Goal amounts stay right however long a sheet is open; removes a class of stale-overwrite bugs.",
+   "effort": "S",
+   "regression_risk": "Kind changes (buy <-> savings account) go through giveBack; keep that path and re-run GoalsTest/SetAsideTest/KeepModeTest.",
+   "verification": "Run A02StaleGoalTest (report appendix): before the fix held=30000 after the edit, after the fix 15000. On a device: open a goal, leave the app on payday, come back, Save."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "LOGIC (flag)"
+   ],
+   "id": "CODE-02",
+   "title": "Switching the main currency leaves newer money fields unconverted (goal payday amount, Every month goal kept in an account, recurring shares)",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "switchMainCurrency",
+     "lines": "436-490 (goals line 480, recurring line 471-476)"
+    }
+   ],
+   "evidence": "switchMainCurrency converts a hand-kept list of fields. Goals: `if (g.accountId == null) g.copy(targetCents=conv, potCents=conv, keptCents=conv) else g` and never payCents. Scratch test A02SwitchCurrencyTest (EUR -> JPY at 160): limit 100000 -> 16000000, Buy goal target 90000 -> 14400000 but payCents 15000 -> 15000 (150 EUR becomes 150 JPY); Every month goal kept in Giro: target 20000 -> 20000 (its GOAL entries ARE converted, so it shows as far over target). From source: recurring `rc.copy(currency=old, saveCents=conv)` leaves Share.amountCents (used as main currency in Ledger.yourPart) unconverted.",
+   "problem": "After a main-currency switch, payday filling sets aside a tiny/huge wrong amount, Every month goals with an account show wrong progress, and shared recurring payments compute a wrong own part. No warning.",
+   "root_cause": "Every Cents field must be remembered by hand in switchMainCurrency; fields added by PR 59 (payCents) and the account-kept Every month goal kind were not added. Monthly goals with accountId are treated like savings-account goals (which count in the account's currency).",
+   "recommendation": "Convert by meaning, not by accountId: use Goals.currencyOf/holdsMoney to decide (holdsMoney -> convert target, pot, kept, pay); add payCents and shares. Add a core test that sets every Cents field to a non-zero value and checks each one after a switch (fails when a new field is forgotten).",
+   "expected_benefit": "Currency switch keeps every amount meaningful.",
+   "effort": "S",
+   "regression_risk": "ForeignTest/CurrencyTest; savings-account goals on foreign accounts must stay unconverted.",
+   "verification": "A02SwitchCurrencyTest prints the before/after values; after the fix payCents and the monthly target are multiplied by the rate."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "CQ-12 (round 2)",
+    "LOGIC (flag)"
+   ],
+   "id": "CODE-03",
+   "title": "The copied 'walk recurring dates' loops disagree: a paused payment is missing from Budget's month list but counted in its limit and shown in Coming up and Calendar",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "comingIn / stillDueThisMonth",
+     "lines": "282-300, 383-397"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Upcoming.kt",
+     "symbol": "Ledger.upcoming",
+     "lines": "55-63"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Calendar.kt",
+     "symbol": "MoneyCalendar.items",
+     "lines": "49-58"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/RecurringScreen.kt",
+     "symbol": "DAYS30 total",
+     "lines": "125-137"
+    }
+   ],
+   "evidence": "Five copies of the loop with different guards (400, 400, 400, 2000, 40) and different rules: comingIn returns nothing while pausedNext != null; stillDueThisMonth, upcoming and Calendar ignore the pause. Scratch test A02PauseTest: Rent 500 monthly next 20 Dec, paused 1 month on 10 Dec -> nextDate 2027-01-20, pausedNext 2026-12-20. On 5 Jan: Budget recurringOut(Jan)=[] ; Coming up upcoming()=[2027-01-20, 2027-02-20]; Calendar(Jan)=[2027-01-20]; stillDueThisMonth=50000 (counted in the limit). RecurringScreen's own 'Next 30 days' uses today..today+29 while Coming up's uses today..today+30 plus overdue.",
+   "problem": "In the month a pause ends, Budget lists recurring payments without the resumed one while the limit already subtracts it, so the list does not add up to what Home says; each view answers 'what is coming' differently.",
+   "root_cause": "Same occurrence walk copied per screen (round 2 CQ-12, still open; PR 59 added the Upcoming copy).",
+   "recommendation": "One core function, e.g. Recur.occurrences(r, from, to, today) that applies pause, ask-first waiting and the guard once; use it in Ledger, Upcoming, Calendar and RecurringScreen. Decide once whether a paused payment's first date after the pause counts (it should: nextDate is already past the pause).",
+   "expected_benefit": "Budget, Home, Coming up, Calendar and Recurring agree; one place to test.",
+   "effort": "M",
+   "regression_risk": "BudgetRecurringTest, CalendarTest, UpcomingTest, AskFirstTest cover most of it; numbers on Budget will change for paused items.",
+   "verification": "A02PauseTest: after the fix recurringOut(Jan) contains Rent@2027-01-20."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "UX (flag)"
+   ],
+   "id": "CODE-04",
+   "title": "Help, toasts and hints still send users to Settings rows and buttons that no longer exist after the Settings rewrite and the Keep rename",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Help.kt",
+     "symbol": "FAQ",
+     "lines": "101, 104, 105, 108, 109, 110"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+     "symbol": "confirmDevice",
+     "lines": "30"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/MoneyScreen.kt",
+     "lines": "472, 479, 519"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+     "lines": "347, 483"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "remindBackup",
+     "lines": "441-442"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/RecoveryScreen.kt",
+     "lines": "108"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/RecurringScreen.kt",
+     "symbol": "RecurringFormSheet",
+     "lines": "394-396"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Tr.kt",
+     "symbol": "German values",
+     "lines": "813-832, 1208, 1296-1307, 1385, 1675, 1693"
+    }
+   ],
+   "evidence": "Settings now has: Budget, Accounts & currency, Categories, Reminders & lock, Look, Backup & about (SettingsScreen.kt:118-128). Still shown to users: 'Settings › “Privacy”' (Help 101, MainActivity 30 'Turn it on again in Settings › Privacy'), 'Settings › “Currency” › “New entries start in”' (Help 104; the row is under Accounts & currency), 'Settings › “Backup” › “Back up”' (Help 105/108, VM 441-442, Recovery 108), 'Settings › “Adding entries” › “Learned words”' (Help 110; now under Categories), 'Settings › Currency › Exchange rates' (MoneyScreen 472/479/519), 'Settings › Live data' (Sheets 347), Help 109 names the button “Keep set aside” (EN) / „Zurückgelegt lassen“ (DE, Tr.kt:1675) but PR 60 renamed it Keep / Behalten (GoalsUi.kt:158, Tr.kt:853); RecurringScreen 395-396 tells the user to set a bank account to “Both”, an option that only exists for cash now (CashPockets.kt:91; bank accounts have Everyday | Savings, SetAside.kt:52).",
+   "problem": "Users following Help or a toast look for rows that do not exist, in both languages. Help is the only documentation in the app.",
+   "root_cause": "Navigation paths are hard-coded in ~20 free texts in both languages; nothing ties them to the Settings structure, and GermanTextTest only checks that a German entry exists.",
+   "recommendation": "Fix the texts (EN and DE) now. Longer term: build paths from the same titles the Settings rows use (e.g. a settingsPath(Page.SET_PRIVACY, \"App lock\") helper using the row titles via tr()), or add a core text test that fails on 'Settings ›' followed by a name that is not a current row title.",
+   "expected_benefit": "Correct guidance; future Settings changes cannot silently break it.",
+   "effort": "S",
+   "regression_risk": "German text length on small screens; GermanTextTest needs new German keys.",
+   "verification": "grep -rn 'Settings ›' app/src --include=*.kt (outside comments) lists only current row names."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "SEC-2 (round 2)",
+    "PERF/SEC (flag A06)"
+   ],
+   "id": "CODE-05",
+   "title": "Quick actions and 'Mark paid' are re-run when the activity is re-created from Recents or after process death",
+   "type": "RISK",
+   "severity": "MEDIUM",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+     "symbol": "onCreate / handle",
+     "lines": "34-40, 91-103"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/QuickAdd.kt",
+     "symbol": "take / open",
+     "lines": "49-67"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/Reminders.kt",
+     "symbol": "Mark paid PendingIntent",
+     "lines": "147-148"
+    }
+   ],
+   "evidence": "handle(intent) runs in every onCreate without checking savedInstanceState or Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY. QuickAdd.take and handle only call i.removeExtra(...) on the in-memory Intent; Android keeps the task's original base intent (the PendingIntents use FLAG_ACTIVITY_NEW_TASK, so a tap while the app is not running makes it the base intent) and re-delivers it when the task is re-launched from Recents after the process died, or on restore. No code in the app checks either condition (grep LAUNCHED_FROM_HISTORY/savedInstanceState: only the super call).",
+   "problem": "Re-opening the app from Recents later can silently repeat the action that first opened it: 'Turn off' on a budget warning turns warnings off again after the user switched them back on; 'Mark paid' marks a planned payment paid again after the user tapped Undo (payNow only skips done items); the + sheet re-opens.",
+   "root_cause": "Intent extras treated as one-shot commands without the usual history/restore guard.",
+   "recommendation": "In onCreate: `if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) handle(intent)`; also setIntent(Intent(intent).apply{removeExtra...}) in onNewIntent. Simplest: the flag check alone.",
+   "expected_benefit": "Commands from notifications/widget run once.",
+   "effort": "S",
+   "regression_risk": "Low; verify widget, shortcut, tile and Mark paid still open the right thing.",
+   "verification": "Device only (BLOCKED here): tap Mark paid with the app closed, Undo, swipe the app away is NOT enough - use 'adb shell am kill app.simplewallet' with the task in Recents, then open it from Recents; before the fix the payment is paid again."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "SEC-3 (round 2)",
+    "PERF/SEC (flag A06)"
+   ],
+   "id": "CODE-06",
+   "title": "Failures in daily automation are swallowed silently: one bad recurring item stops all bookings, goal automation and safety copies stop without a word",
+   "type": "RISK",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "refreshDay",
+     "lines": "388"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "protectGoals",
+     "lines": "518"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "makeSafetyCopy",
+     "lines": "410-422"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "importText",
+     "lines": "614"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/QuickAdd.kt",
+     "symbol": "saved",
+     "lines": "72-73"
+    }
+   ],
+   "evidence": "refreshDay: `try { Ops.processCards(Ops.processRecurring(data, today), today) } catch (e: Exception) { data }` - any exception in one recurring payment or card skips ALL bookings, every day, with no toast/log. protectGoals: `try { Goals.automatic(d, today) } catch (e: Exception) { return d to null }` on every update. makeSafetyCopy writes inside `catch (_: Exception) {}` - when the disk is full, copies silently stop (the Settings page still lists the old ones). importText falls back to `r.data` instead of `namedNewCategories(r.data)`. 13 empty catch blocks in app/ in total.",
+   "problem": "The design goal 'a broken entry must never stop the app' is met by hiding the failure: rent, salary and card pay-offs silently stop being booked and the budget is wrong from then on; the user has no signal and no report to send.",
+   "root_cause": "Catch-all at the top of a multi-item batch instead of per item, and no failure channel.",
+   "recommendation": "Catch per recurring item / per goal inside Ops/Goals and return the failed ids; show one non-blocking note ('Rent couldn't be booked · open it') and keep a small error log file that the recovery/bug-report share can include. Count failed safety copies and show it on the Backup page.",
+   "expected_benefit": "Problems surface on day one instead of after a month of wrong numbers.",
+   "effort": "M",
+   "regression_risk": "Low; behaviour on success unchanged.",
+   "verification": "Core: a scratch test with one recurring whose Recur.after throws (e.g. every=0 or a corrupt date from JSON) shows all other items are still booked after the per-item change."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "CQ-8 (round 2)"
+   ],
+   "id": "CODE-07",
+   "title": "Dead code and dead stored data left by PR 59/60 and earlier redesigns",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Model.kt",
+     "symbol": "Settings",
+     "lines": "273, 303, 305, 359, 360, 379"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Json.kt",
+     "symbol": "write/read settings",
+     "lines": "64-79, 202-230"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/App.kt",
+     "symbol": "Entry.Goal",
+     "lines": "81"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "Entry.Goal branches",
+     "lines": "252, 327, 378, 910, 926, 1006"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+     "symbol": "protectReached / add(protect)",
+     "lines": "135, 137"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Model.kt",
+     "symbol": "Goal.protect / protectedMonth",
+     "lines": "428-431"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Rows.kt",
+     "symbol": "TxRow",
+     "lines": "121-138"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "SETTINGS_ICONS, inName, outName",
+     "lines": "895-902, 948-949"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Tr.kt",
+     "symbol": "DE map",
+     "lines": "80-1700"
+    }
+   ],
+   "evidence": "Settings fields read nowhere (only Model + Json): homeGoals, plusFollowsPage, recurringInBudget, fxLent, fxMove, plusMoreOpen - still written to every wallet.json and backup (scratch test deadSettingsStillRoundTrip). Entry.Goal is never assigned (no `ui.entry = Entry.Goal`), so its 6 branches and the only writer of savingsGoalCents are unreachable. Never called: Goals.protectReached, TxRow, Components.Dot, Components.Centered, inName/outName, ViewMemory.getSet/setSet, Ledger.isHidden, MoneyIn.otherCats; Goals.add's `protect` parameter is ignored. 5 SETTINGS_ICONS keys match no row (Update rates now, Monthly savings goal, Recurring, Recurring payments in the Budget tab, Include history in backups). 176 of 1607 German entries are referenced by no source literal, among them the old saving vocabulary (Put aside, keeping, Pot, Protect it in my budget) and the old FAQ answer.",
+   "problem": "Readers cannot tell live from dead paths in the saving and Settings code that changed most; dead fields keep being persisted and migrated forever; dead German entries hide which texts really need translation review.",
+   "root_cause": "Redesigns add the new path without deleting the old one (round 2 CQ-8, still open).",
+   "recommendation": "Delete the listed code and the Entry.Goal mode; stop writing the six fields (keep reading is unnecessary - optBoolean ignores unknown keys); add a core test that fails on DE keys not referenced by any literal (allow-list for non-literal uses like FAQ/TOUR).",
+   "expected_benefit": "Smaller, clearer UI/state code; smaller files; honest translation table.",
+   "effort": "S",
+   "regression_risk": "Very low; JSON stays readable by older builds because they use defaults.",
+   "verification": "Scripts in the report appendix (dead_keys.py, unused-function scan) print nothing after the clean-up; core tests pass."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "CQ-11 (round 2)",
+    "ARCH-3 (round 2)"
+   ],
+   "id": "CODE-08",
+   "title": "wallet.json is read in 7 places with 3 different fallback rules, and the new widget/tile readers set app-wide globals from background threads",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/Widget.kt",
+     "symbol": "readWallet",
+     "lines": "39-47"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/Reminders.kt",
+     "symbol": "check / ReminderReceiver",
+     "lines": "66-75, 170-175, 188-191"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/StockPrices.kt",
+     "symbol": "fetchInBackground / wantedFromFile",
+     "lines": "83-85, 107-111"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/QuickTile.kt",
+     "symbol": "onStartListening",
+     "lines": "21-37"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+     "symbol": "onStop",
+     "lines": "55-59"
+    }
+   ],
+   "evidence": "Widget.readWallet (PR 59) is a line-for-line copy of Reminders.check's read (wallet.json then .bak), StockPrices reads wallet.json without .bak, ReminderReceiver parses raw JSONObject twice for 'language' and 'remindOn'. readWallet and Reminders.check assign Money.currency (plain global var) and Tr.lang from worker threads (widget onUpdate thread, QuickTile thread, reminder thread) inside the app process while the UI may be running; WalletApp only re-assigns Money.currency when it recomposes (App.kt:232).",
+   "problem": "Fallback behaviour differs by caller (e.g. stock job gives up when wallet.json is mid-write; widget uses .bak). If disk and memory differ (save failed - the new saveFailed banner case - or recovery mode reading .bak), pulling down Quick Settings can switch the running UI's formatting currency to the disk value until the next data change.",
+   "root_cause": "No single 'read wallet for background use' helper; global formatting state (round 2 ARCH-3).",
+   "recommendation": "One WalletFile.readForBackground(ctx): WalletData? used by all 7 callers; background readers must not touch Money.currency/Tr.lang (pass currency/language explicitly to formatting, or only set them when no Activity is alive).",
+   "expected_benefit": "One place for read/fallback rules; no cross-thread surprises.",
+   "effort": "M",
+   "regression_risk": "Background notifications/widget text formatting; test with app open and closed.",
+   "verification": "grep '\"wallet.json\"' -> one reader left."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "LOGIC (flag)"
+   ],
+   "id": "CODE-09",
+   "title": "Same money maths written three times: free / set-aside split recomputed in SetAside.kt and GoalsUi.kt next to Ledger.savingsOf/free",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SetAside.kt",
+     "symbol": "SetAsidePart",
+     "lines": "68-70"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+     "symbol": "sourceSub",
+     "lines": "335-342"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "savingsOf / free",
+     "lines": "165-189"
+    }
+   ],
+   "evidence": "SetAside.kt:69 `aside = if (savings) max(0,nb) else max(0, min(l.nativeSavedPart(a.id), nb)) + l.nativeGoalIn(a.id)`, GoalsUi.kt:340 repeats the PART formula; Ledger.savingsOf/free hold the same rules in the main currency. They agree today (checked by reading all three for PART/WHOLE/NONE), but the account sheet, the goal sheet and Home's spendable number each have their own copy of the newest and most-changed rule in the app.",
+   "problem": "The next change to the saving model (e.g. depot or card rules) must be made in three places, two of them in untestable UI code.",
+   "root_cause": "Ledger has no 'in the account's own currency' variant of savingsOf/free.",
+   "recommendation": "Add Ledger.nativeSavingsOf(id)/nativeFree(id) (or a SetAsideView(free, aside) data class) and use it in both composables; cover it in SetAsideTest.",
+   "expected_benefit": "One tested definition of Free and Set aside.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "SetAsideTest asserts nativeFree + nativeSavingsOf == nativeBalance for PART/WHOLE/NONE."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [],
+   "id": "CODE-10",
+   "title": "Single-slot toast: the month-end goal message and the 'file couldn't be read' note are overwritten within the same call",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "init / refreshDay / remindBackup",
+     "lines": "101-104, 379-394, 435-443"
+    }
+   ],
+   "evidence": "refreshDay: `goalMsg?.let { showToast(it) }` then `makeSafetyCopy(); remindBackup()`; remindBackup calls showToast, which replaces `toast` (one var). On a cold start, init runs refreshDay and then `loadNote?.let { showToast(it) }`, replacing both. So on the first open of a new month with a backup reminder due, 'Month over · X of Goal stays set aside' (Goals.automatic auto-keep) is never visible.",
+   "problem": "Messages about automatic money changes (the only notice the user gets that money was kept or set aside by itself) can be lost.",
+   "root_cause": "Toast is a single state slot without priority or queue.",
+   "recommendation": "Queue toasts (show the next after the current one times out), or give the backup reminder lower priority (skip it when a toast is showing).",
+   "expected_benefit": "Automatic changes are always announced.",
+   "effort": "S",
+   "regression_risk": "Toast timing; Undo must stay on the toast it belongs to.",
+   "verification": "Device/unit: call refreshDay with a goal month-end due and backupRemind due; both texts are shown one after another."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "CODE-01",
+    "PERF (flag A06: per-recomposition ledger.upcoming/sortedTxs/missingRates)"
+   ],
+   "id": "CODE-11",
+   "title": "Error-prone Compose patterns in new UI: unkeyed list blocks before keyed rows, state written during composition, domain objects in remember",
+   "type": "RISK",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/HomeScreen.kt",
+     "symbol": "havePane/nextPane, block()",
+     "lines": "94-243, 257-259"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+     "symbol": "GoalMoneyDialog",
+     "lines": "398, 447"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/App.kt",
+     "symbol": "WalletApp",
+     "lines": "232-234"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+     "symbol": "GoalsSection",
+     "lines": "64-67"
+    }
+   ],
+   "evidence": "HomeScreen: every block{} item has no key and conditional blocks (Ask first, wrap-up, missing rates, In-sorted) come before HeroCard, so when one appears/disappears HeroCard's rememberSaveable showMonth and the horizontal scroll state of the account strip move to another index (lazy items without key are keyed by position). GoalMoneyDialog assigns `other = ...` in the composable body (398, 447) - a backwards write that forces an extra recomposition. WalletApp assigns Money.currency during composition. GoalsSection remembers Goal objects (see CODE-01).",
+   "problem": "Small state glitches (month card folds back, strip jumps) after answering an Ask-first card or a wrap-up; these patterns are where the next real bug will come from (CODE-01 is one).",
+   "root_cause": "No convention for keys/ids in UI state.",
+   "recommendation": "Give each block a stable key (block(\"hero\") {...}); compute dialog defaults with remember(keys) or derivedStateOf instead of writing state in the body; keep ids, not objects, in remember.",
+   "expected_benefit": "Predictable UI state.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "Static: grep 'item {' in HomeScreen shows keys; runtime BLOCKED here."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "CQ-2 (round 2)",
+    "DEBT-2 (round 2)"
+   ],
+   "id": "CODE-12",
+   "title": "Duplicate German key 'On +' still present; GermanTextTest misses duplicates and counts category names as translations",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Tr.kt",
+     "symbol": "DE",
+     "lines": "81, 974"
+    },
+    {
+     "path": "core/src/test/kotlin/app/simplewallet/core/GermanTextTest.kt",
+     "lines": "14-16"
+    }
+   ],
+   "evidence": "DE = hashMapOf(\"On +\" to \"Auf +\", ... \"On +\" to \"Bei +\") - the later entry wins, the first is dead (scripted scan /tmp A02dup.py). 'Home' is NOT a conflict: \"Home\" -> \"Wohnen\" is in CATEGORY_NAMES_DE (line 61, used only for category names) and \"Home\" -> \"Start\" in DE (line 130); no code passes a category name through tr(). GermanTextTest's key regex also matches CATEGORY_NAMES_DE lines, so tr(\"Groceries\") would pass the test with no DE entry.",
+   "problem": "Which German wording ships depends on map order; the test cannot catch it.",
+   "root_cause": "Hand-edited 1,600-entry map (round 2 CQ-2/DEBT-2, still open).",
+   "recommendation": "Remove line 81; make GermanTextTest parse only the DE block and fail on duplicate keys.",
+   "expected_benefit": "Deterministic German texts.",
+   "effort": "S",
+   "regression_risk": "None.",
+   "verification": "Updated GermanTextTest fails on a planted duplicate."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [],
+   "id": "CODE-13",
+   "title": "Two declared dependencies are unused (lifecycle-viewmodel-compose, lifecycle-runtime-compose)",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/build.gradle.kts",
+     "symbol": "dependencies",
+     "lines": "80-81"
+    }
+   ],
+   "evidence": "No import of androidx.lifecycle.compose.* or androidx.lifecycle.viewmodel.compose.* in app/src (grep); the ViewModel is created with `by viewModels()` (activity-ktx) and passed to WalletApp(vm); no collectAsStateWithLifecycle/viewModel() calls. All other declared libraries are used (material3, zxing, code scanner, biometric, fragment, core-ktx).",
+   "problem": "Extra declared surface to update; misleading about what the app uses (Compose UI still brings lifecycle-runtime-compose transitively, so removal changes little at runtime).",
+   "root_cause": "unknown",
+   "recommendation": "Remove both lines; CI assembleRelease confirms.",
+   "expected_benefit": "Cleaner build file.",
+   "effort": "S",
+   "regression_risk": "Version of the transitive lifecycle libs may drop to what Compose/Activity bring; check the dependency report in CI.",
+   "verification": "CI build green after removal; ./gradlew :app:dependencies shows lifecycle versions."
+  },
+  {
+   "agent": "A02",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "CQ-1 (round 2)"
+   ],
+   "id": "CODE-14",
+   "title": "The + sheet is still one 700-line composable (EntryContent, 52 KB) holding money logic",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "EntryContent / save",
+     "lines": "~280-975, 974-1090"
+    }
+   ],
+   "evidence": "Function scan: ColumnScope.EntryContent = 696 lines / 51,990 chars; next largest are RecurringFormSheet 184 lines and SettingsAccountsPage 187. 111 source lines in app/ are over 250 characters. save() mixes four separate vm.remember/vm.update writes (lastKind, lastPicked, rate, then the entry) for one tap.",
+   "problem": "Untestable money decisions (currency, refund, coming-up routing, edit of lends) live in the largest UI function; any change risks side effects across 8 modes.",
+   "root_cause": "Round 2 CQ-1, still open (the Settings half was fixed by the PR 59 split).",
+   "recommendation": "Move save() decisions into core (e.g. EntryPlan.from(form-values) -> list of Ops) with tests; split EntryContent per mode.",
+   "expected_benefit": "Testable entry logic; safer changes to the most used screen.",
+   "effort": "L",
+   "regression_risk": "High if done in one step; do it mode by mode.",
+   "verification": "Core tests for the extracted plan; EntryContent below ~200 lines."
+  }
+ ],
+ "clusters": []
+}

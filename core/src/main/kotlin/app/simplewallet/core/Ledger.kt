@@ -20,7 +20,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     /** Change a transaction makes to one account's balance. */
     fun effect(t: Tx, accountId: String): Cents = when (t.kind) {
-        TxKind.SAVE -> 0
+        // Set aside (plain or in a goal) stays in the account: no balance effect.
+        TxKind.SAVE, TxKind.GOAL -> 0
         TxKind.MOVE -> when (accountId) {
             t.accountId -> -t.amountCents
             t.toAccountId -> t.amountCents
@@ -29,7 +30,6 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         else -> if (t.accountId != accountId) 0 else when (t.kind) {
             TxKind.OUT, TxKind.BILL, TxKind.LEND -> -t.amountCents
             TxKind.IN, TxKind.REPAY, TxKind.ADJ -> t.amountCents
-            TxKind.GOAL -> -t.amountCents
             else -> 0
         }
     }
@@ -109,55 +109,79 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     }
 
     /**
-     * Money set aside inside a PART account. Worked out in date order: whenever the balance drops below
-     * the saved part (spent or moved away), the saved part shrinks with it and does not come back with
-     * the next income.
+     * Money set aside inside a PART account outside goals (the plain set-aside part). Worked out in date order:
+     * whenever the balance drops below what is set aside (spent or moved away), this part shrinks with it and
+     * does not come back with the next income. Goal money in the account is kept first.
      */
     fun savedPart(accountId: String): Cents = heldInMain(nativeSavedPart(accountId), curOf(account(accountId)))
 
-    /** The saved part in the account's own currency. */
+    /** The plain set-aside part in the account's own currency. */
     fun nativeSavedPart(accountId: String): Cents = savedParts[accountId] ?: 0
+
+    /** Goal money set aside in each account, in the main currency (GOAL entries: put in minus given back). */
+    private val goalMoney: Map<String, Cents> by lazy {
+        val out = HashMap<String, Long>()
+        booked.filter { it.kind == TxKind.GOAL }.groupBy { it.sourceId to it.accountId }
+            .forEach { (k, ts) -> val s = ts.sumOf { it.amountCents }; if (s > 0) out[k.second] = (out[k.second] ?: 0) + s }
+        out
+    }
+
+    /** Money in goals that is set aside in this account (main currency). */
+    fun goalIn(accountId: String): Cents = goalMoney[accountId] ?: 0
+
+    /** [goalIn] in the account's own currency. */
+    fun nativeGoalIn(accountId: String): Cents = goalIn(accountId).let { if (it == 0L) 0 else fromMain(it, curOf(account(accountId))) }
 
     private val savedParts: Map<String, Cents> by lazy {
         val out = HashMap<String, Long>()
         val parts = data.accounts.filter { it.savings == SavingsMode.PART && it.kind != AccountKind.DEPOT }
         if (parts.isEmpty()) return@lazy out
         val bal = HashMap<String, Long>()
-        parts.forEach { a -> bal[a.id] = a.openingCents; out[a.id] = max(0, min(a.openingSavedCents, max(0, a.openingCents))) }
+        val inGoals = HashMap<String, Long>()
+        parts.forEach { a -> bal[a.id] = a.openingCents; inGoals[a.id] = 0; out[a.id] = max(0, min(a.openingSavedCents, max(0, a.openingCents))) }
         val ordered = booked.sortedWith(compareBy<Tx>({ it.date }, { it.id }))
         for (t in ordered) {
             for (id in listOfNotNull(t.accountId, t.toAccountId).distinct()) {
                 val b = bal[id] ?: continue
                 if (t.kind == TxKind.SAVE) {
-                    if (t.accountId == id) out[id] = (out.getValue(id) + amountIn(t, curOf(account(id)))).coerceIn(0, max(0, b))
+                    if (t.accountId == id) out[id] = (out.getValue(id) + amountIn(t, curOf(account(id)))).coerceIn(0, max(0, b - inGoals.getValue(id)))
                 } else {
+                    if (t.kind == TxKind.GOAL && t.accountId == id) inGoals[id] = inGoals.getValue(id) + amountIn(t, curOf(account(id)))
                     val nb = b + nativeEffect(t, id)
                     bal[id] = nb
-                    if (out.getValue(id) > nb) out[id] = max(0, nb)
+                    // Goal money is kept first: the plain part shrinks when the money left for it does.
+                    val room = nb - inGoals.getValue(id)
+                    if (out.getValue(id) > room) out[id] = max(0, room)
                 }
             }
         }
         out
     }
 
-    /** How much of an account counts as savings. Never negative, never more than the balance. */
+    /**
+     * Everything set aside in an account: a savings account as a whole, else its plain set-aside part plus the
+     * goal money in it. Never negative.
+     */
     fun savingsOf(accountId: String): Cents {
         val a = account(accountId) ?: return 0
         val bal = balance(accountId)
         return when (a.savings) {
             SavingsMode.WHOLE -> max(0, bal)
-            SavingsMode.PART -> max(0, min(savedPart(accountId), bal))
-            SavingsMode.NONE -> 0
+            SavingsMode.PART -> max(0, min(savedPart(accountId), bal)) + goalIn(accountId)
+            SavingsMode.NONE -> goalIn(accountId)
         }
     }
 
-    /** What you can use from an account: balance minus the saved part. */
+    /**
+     * What is free in an account: balance minus everything set aside (plain and in goals). Negative when spending
+     * went into goal money. A savings account has nothing free.
+     */
     fun free(accountId: String): Cents {
         val a = account(accountId) ?: return 0
         return when (a.savings) {
             SavingsMode.WHOLE -> 0
-            SavingsMode.PART -> balance(accountId) - max(0, min(savedPart(accountId), balance(accountId)))
-            SavingsMode.NONE -> balance(accountId)
+            SavingsMode.PART -> balance(accountId) - max(0, min(savedPart(accountId), balance(accountId))) - goalIn(accountId)
+            SavingsMode.NONE -> balance(accountId) - goalIn(accountId)
         }
     }
 
@@ -170,6 +194,15 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     /** What the cards paid from this account owe right now (0 or negative). */
     fun cardDebtOf(accountId: String): Cents = cardsOf(accountId).sumOf { balance(it.id) }
+
+    /** [cardDebtOf] in the account's own currency (0 or negative). */
+    fun nativeCardDebtOf(accountId: String): Cents = cardDebtOf(accountId).let { if (it == 0L) 0 else fromMain(it, curOf(account(accountId))) }
+
+    /**
+     * What is free in an account after the cards paid from it ([free] plus [cardDebtOf]): the money that is
+     * neither set aside nor already owed on a card. Main currency; may be negative.
+     */
+    fun freeAfterCards(accountId: String): Cents = free(accountId) + cardDebtOf(accountId)
 
     /**
      * The balance to show: for an account that pays a card, the card debt is already taken off,
@@ -192,17 +225,21 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** Spendable part of one account, before card debt: nothing if locked, the saved part never counts. */
     private fun spendablePart(a: Account): Cents = when {
         a.kind == AccountKind.CARD || a.locked -> 0
-        a.kind == AccountKind.DEPOT -> cashBalance(a.id)
+        a.kind == AccountKind.DEPOT -> cashBalance(a.id) - goalIn(a.id)
         a.savings == SavingsMode.PART -> free(a.id)
-        else -> balance(a.id)
+        else -> balance(a.id) - goalIn(a.id)
     }
 
     /** Money you can spend: unlocked accounts without their saved parts, minus what all cards owe. */
     val spendable: Cents get() = data.accounts.sumOf { spendablePart(it) } + cardsTotal
 
-    /** In travel mode everything counts: savings, locked accounts and depot cash (stocks are not money you can spend). */
-    val travelSpendable: Cents get() = data.accounts.sumOf {
-        when (it.kind) { AccountKind.CARD -> 0L; AccountKind.DEPOT -> cashBalance(it.id); else -> balance(it.id) }
+    /**
+     * In travel mode free money counts, plus the set-aside money the trip uses ([Trip.spendable], picked when it
+     * started). A trip from before that choice: everything counts (savings, locked accounts and depot cash; stocks
+     * are not money you can spend) and goal money stays for its goals.
+     */
+    val travelSpendable: Cents get() = data.settings.tripUses?.let { Trip.spendable(this, it) } ?: data.accounts.sumOf {
+        when (it.kind) { AccountKind.CARD -> 0L; AccountKind.DEPOT -> cashBalance(it.id) - goalIn(it.id); else -> balance(it.id) - goalIn(it.id) }
     } + cardsTotal
 
     private val cardsTotal: Cents get() = data.accounts.filter { it.kind == AccountKind.CARD }.sumOf { balance(it.id) }
@@ -219,8 +256,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         when {
             a.kind == AccountKind.CARD -> b
             a.locked -> 0L
-            a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT -> b - max(0, min(savedPart(a.id), b))
-            else -> b
+            a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT -> b - max(0, min(savedPart(a.id), b)) - goalIn(a.id)
+            else -> b - goalIn(a.id)
         }
     }
     val savingsTotal: Cents get() = data.accounts.sumOf { savingsOf(it.id) }
@@ -260,8 +297,10 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         for (r in data.recurring.filter { !it.income && counts(it.accountId) }) {
             var next = r.nextDate
             var guard = 0
+            // One waiting for "Ask me first" isn't booked yet, so it is still due.
+            val waiting = AskFirst.isWaiting(r, today)
             while (!next.isAfter(end) && guard < 400) {
-                if (next.isAfter(today)) sum += mainAmount(r)
+                if (next.isAfter(today) || waiting) sum += mainAmount(r)
                 next = Recur.after(r, next); guard++
             }
         }
@@ -276,6 +315,12 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
      * the amount you keep, after payments still due. In travel mode: all your money, with no amount kept.
      */
     fun keepRoom(): Cents = max(0, keepRoomSigned())
+
+    /**
+     * Home's grey line in "Spend up to" mode (decision 3 A): your spendable money (free, after cards) minus the
+     * payments still due this month. May be negative.
+     */
+    fun freeAfterBills(): Cents = spendable - stillDueThisMonth()
 
     /** Like [keepRoom], but negative when you are already below the amount you keep. */
     private fun keepRoomSigned(): Cents =
@@ -338,6 +383,10 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         /** What comes off the limit: everyday spending, plus the month's recurring payments when they count. */
         val countedCents: Cents get() = spentCents + if (countsRecurring) recurringCents + recurringDueCents else 0
         val leftCents: Cents get() = limitCents - countedCents
+        /** All money received in the month (income and other money in, refunds left out). */
+        val moneyInCents: Cents get() = incomeCents + otherInCents
+        /** Money in minus everyday spending and recurring payments booked in the month. */
+        val differenceCents: Cents get() = moneyInCents - spentCents - recurringCents
         val over: Boolean get() = countedCents > limitCents
     }
 
@@ -348,13 +397,16 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     /** Later payments of [r] within [m] (after today, from its next date; none while paused or for past months). */
     private fun comingIn(r: Recurring, m: YearMonth): List<LocalDate> {
-        if (r.pausedNext != null || m < YearMonth.from(today)) return emptyList()
+        // Waiting for "Ask me first" (not booked yet): still to come, shown on today.
+        val waiting = AskFirst.isWaiting(r, today) && m == YearMonth.from(today)
+        if ((r.pausedNext != null && !waiting) || m < YearMonth.from(today)) return emptyList()
         val start = m.atDay(1); val end = m.atEndOfMonth()
         val out = ArrayList<LocalDate>()
         var next = r.nextDate
         var guard = 0
         while (!next.isAfter(end) && guard < 400) {
             if (next.isAfter(today) && !next.isBefore(start)) out.add(next)
+            else if (waiting && !next.isAfter(today)) out.add(today)
             next = Recur.after(r, next); guard++
         }
         return out

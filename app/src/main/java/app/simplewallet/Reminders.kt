@@ -28,13 +28,16 @@ import java.time.ZoneId
 
 /**
  * Payment reminders: once a day around 9:00 the app looks at your wallet file (nothing leaves the phone)
- * and posts a note for each payment due in the chosen number of days.
+ * and posts a note for each payment due in the chosen number of days. The same daily check makes the weekly
+ * "Back up by itself" file when it is due, so it runs while either is on.
  */
 object PaymentReminders {
-    private const val CHANNEL = "payments"
+    const val CHANNEL = "payments"
     const val ACTION_CHECK = "app.simplewallet.REMIND_CHECK"
     const val ACTION_SNOOZE = "app.simplewallet.REMIND_SNOOZE"
     const val ACTION_SHOW = "app.simplewallet.REMIND_SHOW"
+    const val ACTION_OPEN = "app.simplewallet.REMIND_OPEN"
+    const val ACTION_PAY = "app.simplewallet.REMIND_PAY"
     const val EXTRA_PAY_PLANNED = "payPlanned"
 
     private fun checkIntent(ctx: Context) =
@@ -55,7 +58,7 @@ object PaymentReminders {
     fun canNotify(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    private fun channel(ctx: Context) {
+    fun channel(ctx: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
             nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Payment reminders"), NotificationManager.IMPORTANCE_DEFAULT))
@@ -101,7 +104,7 @@ object PaymentReminders {
     private fun amountText(d: app.simplewallet.core.WalletData, cents: Long): String = if (d.settings.hideAmounts) "" else Money.format(cents)
 
     /** App lock on and amounts not allowed on the lock screen (Settings › Privacy). */
-    private fun lockOn(ctx: Context): Boolean = ctx.getSharedPreferences("lock", Context.MODE_PRIVATE).let { it.getBoolean("on", false) && it.getString("hash", null) != null && !it.getBoolean("notifyAmounts", false) }
+    fun lockOn(ctx: Context): Boolean = ctx.getSharedPreferences("lock", Context.MODE_PRIVATE).let { it.getBoolean("on", false) && it.getString("hash", null) != null && !it.getBoolean("notifyAmounts", false) }
 
     private fun title(it: CalItem, days: Int, amt: String): String = titleWith(it, days, amt).trim()
 
@@ -134,8 +137,8 @@ object PaymentReminders {
         if (!canNotify(ctx)) return
         channel(ctx)
         val code = tag.hashCode()
-        val open = PendingIntent.getActivity(ctx, code, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val snooze = PendingIntent.getBroadcast(ctx, code, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SNOOZE)
+        val open = PendingIntent.getActivity(ctx, code, Intent(ctx, MainActivity::class.java).setAction(ACTION_OPEN).setData(noteUri("open", tag)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val snooze = PendingIntent.getBroadcast(ctx, code, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SNOOZE).setData(noteUri("snooze", tag))
             .putExtra("title", title).putExtra("body", body).putExtra("tag", tag).putExtra("planned", plannedId).putExtra("ptitle", publicTitle), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
@@ -144,7 +147,7 @@ object PaymentReminders {
         if (publicTitle != null) b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_notify).setContentTitle(publicTitle).setContentText(tr("Unlock to see the amount")).build())
         if (plannedId != null) {
-            val pay = PendingIntent.getActivity(ctx, code + 1, Intent(ctx, MainActivity::class.java).putExtra(EXTRA_PAY_PLANNED, plannedId).putExtra("tag", tag)
+            val pay = PendingIntent.getActivity(ctx, code + 1, Intent(ctx, MainActivity::class.java).setAction(ACTION_PAY).setData(noteUri("pay", tag)).putExtra(EXTRA_PAY_PLANNED, plannedId).putExtra("tag", tag)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             b.addAction(0, tr("Mark paid"), pay)
         }
@@ -152,13 +155,20 @@ object PaymentReminders {
         try { NotificationManagerCompat.from(ctx).notify(tag, 1, b.build()) } catch (e: SecurityException) { }
     }
 
+    /**
+     * Each note's taps get their own action and address, so two notes can never share a PendingIntent: before,
+     * "Mark paid" of one planned payment and the open tap of the next had the same identity (PERF-1).
+     */
+    private fun noteUri(kind: String, tag: String): android.net.Uri =
+        android.net.Uri.Builder().scheme("simplewallet").authority(kind).appendPath(tag).build()
+
     fun cancel(ctx: Context, tag: String) = NotificationManagerCompat.from(ctx).cancel(tag, 1)
 
     /** Shows the same note again in three hours. */
     fun snooze(ctx: Context, i: Intent) {
         val tag = i.getStringExtra("tag") ?: return
         cancel(ctx, tag)
-        val again = Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SHOW)
+        val again = Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SHOW).setData(noteUri("show", tag))
             .putExtra("title", i.getStringExtra("title")).putExtra("body", i.getStringExtra("body")).putExtra("tag", tag).putExtra("planned", i.getStringExtra("planned")).putExtra("ptitle", i.getStringExtra("ptitle"))
         val pi = PendingIntent.getBroadcast(ctx, tag.hashCode() + 2, again, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         ctx.getSystemService(AlarmManager::class.java)?.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 3 * 3600_000L, pi)
@@ -175,7 +185,9 @@ class ReminderReceiver : BroadcastReceiver() {
         when (i.action) {
             PaymentReminders.ACTION_CHECK -> {
                 val r = goAsync()
-                Thread { try { PaymentReminders.check(ctx) } finally { r.finish() } }.start()
+                // The home-screen widget's days left move on once a day too.
+                // "Back up by itself" runs from here too when a weekly backup is due (AutoBackupFolder.kt).
+                Thread { try { try { Widget.updateFromFile(ctx) } catch (e: Exception) { }; try { AutoBackupFolder.fromFile(ctx) } catch (e: Exception) { }; PaymentReminders.check(ctx) } finally { r.finish() } }.start()
             }
             StockPrices.ACTION_FETCH -> {
                 val r = goAsync()
@@ -189,7 +201,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     val f = File(ctx.filesDir, "wallet.json")
                     !f.exists() || org.json.JSONObject(f.readText()).optJSONObject("settings")?.optBoolean("remindOn", true) != false
                 } catch (e: Exception) { true }
-                PaymentReminders.schedule(ctx, on)
+                PaymentReminders.schedule(ctx, on || AutoBackupFolder.wantedFromFile(ctx))
                 StockPrices.schedule(ctx, StockPrices.wantedFromFile(ctx))
             }
         }

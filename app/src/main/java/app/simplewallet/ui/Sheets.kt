@@ -429,31 +429,6 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             color = p.warn, fontSize = 13.sp, lineHeight = 18.sp
         )
 
-        if (a.kind == AccountKind.BANK) {
-            Segmented(listOf(SavingsMode.PART to tr("Partly savings"), SavingsMode.WHOLE to tr("All savings")), a.savings, { m ->
-                vm.update { Ops.updateAccount(it, a.copy(savings = m, locked = m == SavingsMode.WHOLE)) }
-            })
-        }
-        if (a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT && a.kind != AccountKind.CASH) {
-            val (room, saved) = Ops.asideRoom(d, a.id)
-            Card {
-                Row {
-                    Column(Modifier.weight(1f)) {
-                        EvenText(tr("Saved in this account"), color = p.muted, fontSize = 13.sp)
-                        Text(own(saved), style = num(20.sp, color = p.pos))
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        EvenText(tr("Free to use"), color = p.muted, fontSize = 13.sp)
-                        Text(own(room), style = num(20.sp, color = p.text))
-                    }
-                }
-                Gap(12.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SoftButton(tr("Put aside"), Modifier.weight(1f), bg = p.posSoft, fg = p.pos) { ui.entry = Entry.Aside(a.id, false) }
-                    SoftButton(tr("Take out"), Modifier.weight(1f)) { ui.entry = Entry.Aside(a.id, true) }
-                }
-            }
-        }
         if (a.kind == AccountKind.DEPOT) {
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -490,9 +465,11 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
+        // Free vs. set aside, and the goals inside this account (mockup 03 A).
+        if (a.kind == AccountKind.BANK || a.kind == AccountKind.DEPOT) SetAsidePart(vm, ui, fmt, a)
         if (a.kind == AccountKind.CASH) CashPockets(vm, a, l, fmt)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(tr("Correct balance"), Modifier.weight(1f)) { ui.entry = Entry.SetBalance(a.id) }
             SoftButton(tr("Move money"), Modifier.weight(1f)) { ui.entry = Entry.New(app.simplewallet.core.TxKind.MOVE, a.id, d.accounts.firstOrNull { it.id != a.id && !it.archived }?.id) }
         }
@@ -509,12 +486,6 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                if (!isCard) {
-                    ToggleRow(tr("Counts for spending"), if (a.locked) tr("Locked: not part of what you can spend (travel mode still uses it)") else tr("Part of what you can spend each month"), !a.locked, {
-                        vm.update(if (a.locked) tr("%1\$s counts for spending", a.name) else tr("%1\$s locked", a.name)) { Ops.updateAccount(it, a.copy(locked = !a.locked)) }
-                    })
-                    Divider()
-                }
                 ToggleRow(tr("Show on Home"), tr("Off: hidden from the Home screen, still counted in the total"), a.showOnHome, {
                     vm.update { Ops.updateAccount(it, a.copy(showOnHome = !a.showOnHome)) }
                 })
@@ -543,7 +514,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             onDismissRequest = { feeEdit = false },
             title = { EvenText(tr("Fee on other currencies")) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     EvenText(tr("Many bank cards add 1 to 2 %% when you pay in another currency. It's added to what you pay in other currencies from %1\$s, unless you type what the bank charged. 0 = no fee.", a.name), color = p.muted, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         InputField(feeText, { v -> feeText = v.filter { it.isDigit() || it == ',' || it == '.' } }, tr("e.g. 1,75"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface2)
@@ -589,14 +560,14 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         var name by remember(a.id) { mutableStateOf(a.name) }
                         Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             InputField(name, { name = it }, tr("Account name"), bg = p.surface2)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SoftButton(tr("Cancel"), Modifier.weight(1f)) { renaming = null }
                                 SoftButton(tr("Save name"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
                                     if (name.isNotBlank()) vm.update { Ops.updateAccount(it, a.copy(name = name.trim())) }
                                     renaming = null
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (a.id != d.settings.defaultAccountId) SoftButton(tr("Make default"), Modifier.weight(1f)) {
                                     vm.update(tr("New entries use %1\$s", a.name)) { it.copy(settings = it.settings.copy(defaultAccountId = a.id)) }; renaming = null
                                 }

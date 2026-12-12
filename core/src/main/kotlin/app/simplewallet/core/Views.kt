@@ -28,15 +28,17 @@ object Views {
     const val SETTINGS = "settings"
     /** Cash counting: 0 bills, 1 coins. */
     const val CASH = "cash"
+    /** Money tab part: 0 Accounts, 1 Goals, 2 Coming up. */
+    const val MONEY = "money"
 
     /** In the order Settings lists them. */
-    val ALL = listOf(TAB, BUDGET, CAL, REC_TOTAL, REC_SORT, SETTINGS, CASH)
+    val ALL = listOf(TAB, BUDGET, CAL, MONEY, REC_TOTAL, REC_SORT, SETTINGS, CASH)
 
-    val builtIn = mapOf(TAB to 0, BUDGET to 0, CAL to 1, REC_TOTAL to 0, REC_SORT to 0, SETTINGS to 0, CASH to 0)
+    val builtIn = mapOf(TAB to 0, BUDGET to 0, CAL to 1, REC_TOTAL to 0, REC_SORT to 0, SETTINGS to 0, CASH to 0, MONEY to 0)
 
     /** Values a default can take. */
     fun defaultChoices(id: String): List<Int> = when (id) {
-        TAB, CAL -> listOf(0, 1, 2)
+        TAB, CAL, MONEY -> listOf(0, 1, 2)
         BUDGET -> listOf(0, 2, 1)
         else -> listOf(0, 1)
     }
@@ -56,4 +58,10 @@ object Views {
         if (v !in defaultChoices(id)) p else p.copy(defaults = if (v == builtIn[id]) p.defaults - id else p.defaults + (id to v))
 
     fun togglePin(p: ViewPrefs, id: String): ViewPrefs = p.copy(pins = if (id in p.pins) p.pins - id else p.pins + id)
+
+    /**
+     * Settings › Look › "Remember where I was": one switch for every view. On, all views come back how you left
+     * them; off, all start fresh from their defaults (single "remember this" pins are dropped, the defaults stay).
+     */
+    fun rememberAll(p: ViewPrefs, on: Boolean): ViewPrefs = p.copy(remember = on, pins = emptySet())
 }

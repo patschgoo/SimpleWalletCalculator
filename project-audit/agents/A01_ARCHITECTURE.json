@@ -1,0 +1,511 @@
+{
+  "audit_version": 5,
+  "baseline_commit": "9f591de",
+  "findings": [
+    {
+      "id": "ARC-02",
+      "agent": "A01",
+      "title": "PR 59 changed what stored GOAL entries mean without a format version or data repair: balance corrections made under the old model now count goal money twice",
+      "type": "DEFECT",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+          "symbol": "effect",
+          "lines": "22-35"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Saving.kt",
+          "symbol": "migrate",
+          "lines": "22-46"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Json.kt",
+          "symbol": "VERSION / readReport",
+          "lines": "9, 273"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "balanceGap / setBalance",
+          "lines": "167-190"
+        }
+      ],
+      "evidence": "Before PR 59 (git show d9e25d1^:core/.../Ledger.kt) effect() had `TxKind.GOAL -> -t.amountCents`; now `TxKind.SAVE, TxKind.GOAL -> 0` (Ledger.kt:24). The old setBalance compared the bank figure with nativeBalance, which already had goal money taken off, so matching the bank booked ADJ = +goal money (round-2 PROD-1 / RT-1). Saving.migrate (Saving.kt:27-28) says 'Goal money needs no change here' and touches only account flags; WalletJson.VERSION is still 1 and never read. Scratch test oldBalanceCorrectionDoubleCountsGoalMoneyAfterUpgrade (PASS = reproduced): GOAL +50 000 from Giro, then the old-style ADJ +50 000 to match a bank showing 300 000; after reading the file with today's code Giro = 350 000, free = 300 000, goalIn = 50 000. Same file therefore yields different balances depending on app version, and nothing in it says which meaning it was written with.",
+      "problem": "Anyone who used goals between PR 57 and PR 59 and then did the natural thing (Correct balance to the bank) now has every such account overstated by the goal money: total, free money, spendable, keep-at-least room, widget and budget warnings all too high, silently. The same blind spot means: a 'balances only' backup or safety copy written before PR 59 (old withoutHistory baked balances with goal money removed and dropped the GOAL entries) restores with that goal money gone; and a downgrade or an older install reading a new file would subtract goal money again. The file cannot tell readers which semantics it uses.",
+      "root_cause": "The persisted contract is defined only by code: no schema version, migrations are boolean flags or 'run on every load', and a change in the meaning of an existing field/kind is treated as needing no migration.",
+      "recommendation": "1) Bump the file version (write 2 from now on) and make readers branch on it; refuse or warn on files newer than the app. 2) One-time upgrade check for version-1 files that contain GOAL entries: find ADJ/'Balance corrected' entries dated after a GOAL put-in on the same account whose amount equals (or is close to) goal money held then, and ask the user once per account ('Your balance may include goal money twice: set it to the bank figure now?') instead of guessing. Simplest alternative: after upgrade, show a one-time card 'Check your account balances against the bank' for accounts that hold goal money. 3) Mark old stripped backups (no version 2 + no GOAL entries + goals with pay/progress) with a warning on restore.",
+      "expected_benefit": "Owner's balances match the bank again; future semantic changes get a place to migrate; restores of old files stop silently losing or doubling money.",
+      "effort": "M",
+      "regression_risk": "The detection heuristic could flag legitimate corrections; asking instead of auto-fixing keeps the risk to one extra prompt. Version bump must keep reading version-1 files.",
+      "verification": "Run the scratch test (Giro reads 350 000 instead of 300 000). After the fix: a version-1 file with GOAL + matching ADJ triggers the prompt; version-2 files never do; WalletJson.write emits version 2.",
+      "related": [
+        "PROD-1 (round 2)",
+        "RT-1 (round 2)",
+        "INT-1 (round 2)",
+        "ARCH-4 (round 2)",
+        "ARC-06",
+        "ARC-11"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-01",
+      "agent": "A01",
+      "title": "Switching the main currency leaves goal payday amounts, Every-month goals that keep in an account, and shared-payment parts in the old currency",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "switchMainCurrency",
+          "lines": "436-494 (goals 480, recurring 471-477)"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Model.kt",
+          "symbol": "Goal.payCents / Recurring.shares",
+          "lines": "438, 184"
+        }
+      ],
+      "evidence": "Ops.kt:480 converts only goals with accountId == null (target, pot, kept) and never payCents; an Every month goal with a keep-in account (monthly=true, accountId set) holds main-currency money (Goals.holdsMoney) but is skipped entirely. Recurring.shares (main-currency amounts that become Owed entries, Ops.addShareOwed) are not converted (Ops.kt:471-477 convert only saveCents). Scratch test currencySwitchLeavesPaydayAmountMonthlyTargetAndSharesUnconverted (EUR->HUF at 400, PASS = reproduced): buy-goal target 100 000 -> 40 000 000 (converted) but payCents stays 10 000 (100 EUR becomes 100 Ft); Every-month goal target stays 20 000; Max's share stays 600 so yourPart = 1799*400 - 600.",
+      "problem": "After a currency switch the payday filling puts in a tiny (or, the other way, huge) amount, an Every-month goal asks for the wrong target, and shared bills create wrong 'owes you' amounts every month. Nothing tells the user; the amounts look plausible in the new currency.",
+      "root_cause": "There is no single list of which stored fields are money in the main currency; switchMainCurrency enumerates them by hand and every new money field (payCents and shares came after the switch was written) has to be remembered there.",
+      "recommendation": "Convert payCents for all goals, target/kept for every goal that holds money (Goals.holdsMoney, not accountId == null), and shares in recurring. Structural fix: mark main-currency money fields in one place (e.g. a `MainMoney` helper or a test that round-trips every Cents field through switchMainCurrency with rate 2.0 and fails on any unchanged field).",
+      "expected_benefit": "Currency switch keeps every amount's real value; new money fields cannot be forgotten.",
+      "effort": "S",
+      "regression_risk": "Low: switch is rare; existing tests in CurrencyTest/ForeignTest cover the rest.",
+      "verification": "Scratch test above; after fix assert payCents, monthly target and share amounts are multiplied by the rate. Add a reflective 'all Cents fields change' test.",
+      "related": [
+        "ARC-04"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-03",
+      "agent": "A01",
+      "title": "Keep-at-least mode: setting money aside today rewrites the limit and 'over' state of months that are already closed",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+          "symbol": "spendableOn / limitFor",
+          "lines": "243-252, 466-473"
+        }
+      ],
+      "evidence": "spendableOn(date) subtracts goalIn(a.id) (Ledger.kt:249-250), which is today's goal money, for any past date; limitFor uses it for every closed month in KEEP mode (Ledger.kt:472). Before PR 59 GOAL entries were dated outflows, so balanceOn() placed them in history correctly. Scratch test settingAsideTodayRewritesClosedKeepModeMonth (PASS = reproduced): October limit drops by exactly the 90 000 set aside on 8 Dec and October flips from not over to over.",
+      "problem": "Budget history in keep-at-least mode is not stable: each Set aside, Release, Keep or payday fill changes past months' limits and red/over badges (Budget list, charts, month wrap-up). The owner's keep-at-least history becomes unreliable precisely because of the new saving model.",
+      "root_cause": "The read model mixes 'as of today' quantities (goalIn, savedPart) into historical calculations; the PR 59 change from dated outflow to undated earmark removed the history that made this work for goals.",
+      "recommendation": "Compute goal money as of a date (sum of GOAL entries with date <= d, the same grouping as goalMoney) and use it in spendableOn; do the same for the plain saved part (savedParts already walks entries in date order, so expose savedPartOn(d)). Simplest alternative: freeze each closed month's limit when the month ends (store it), so later changes cannot rewrite it.",
+      "expected_benefit": "Past months show what really happened; keep-mode users can trust history.",
+      "effort": "S",
+      "regression_risk": "Past keep-mode months may change once (to the correct value) after the fix; say so in the release note.",
+      "verification": "Scratch test: after the fix October's limit and over flag are identical before and after the December put-in.",
+      "related": [
+        "ARC-08"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-04",
+      "agent": "A01",
+      "title": "Linked entries are tracked by ad-hoc sourceId conventions: deleting an income keeps its payday goal fill (INT-6 still open) and deleting a shared bill keeps the 'owes you' parts",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "deleteTx",
+          "lines": "60-79"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+          "symbol": "automatic (payday)",
+          "lines": "367-382"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "addShareOwed",
+          "lines": "274-278"
+        }
+      ],
+      "evidence": "deleteTx follows only three links: 'in:<id>' savings parts, LEND->owed, REPAY/IN->owed, OUT/BILL->planned. Payday GOAL entries carry sourceId = goal id (no link to the income); share Owed entries carry note = bill name (no link to the BILL). Scratch tests (PASS = reproduced): deletingIncomeKeepsPaydayFillAndReentryFillsTwice: delete income -> goal still holds 10 000; enter it again -> 20 000. deletingSharedBillLeavesOwedShares: BILL deleted, Max still owes 600 and openOwedCents = 600. sourceId currently encodes six different link kinds (owed id, planned id, recurring id, goal id, 'in:<tx>', 'goal:<goal>') with no type.",
+      "problem": "Correcting a mistaken income or bill (delete + re-enter is the common way) leaves money set aside that never arrived, or debts nobody owes; with ask-first income the confirm/undo path produces the same. The user sees wrong goal progress and wrong 'owes you' totals with no hint why.",
+      "root_cause": "No explicit 'caused by' relation between entries; each feature added its own string convention and deleteTx/edit only knows the older ones.",
+      "recommendation": "Give derived records an explicit cause: e.g. Tx.causeId (tx id that created it) for payday GOAL entries and share Owed entries; deleteTx removes (or offers to remove) everything whose cause is the deleted entry, and editing an income re-runs its payday part. Simplest: on delete of an IN that filled goals, ask 'Also release the X set aside for goals?'; on delete of a shared BILL, remove open share Owed entries created that day with that note.",
+      "expected_benefit": "Delete and correct become safe; one place to extend for future derived entries.",
+      "effort": "M",
+      "regression_risk": "Data migration needed for existing links (can be best-effort by date/amount); Undo already snapshots whole data so it stays correct.",
+      "verification": "Scratch tests flip to the fixed expectations (goal back to 0 after delete; owed removed).",
+      "related": [
+        "INT-6 (round 2)",
+        "RT-6 (round 2)",
+        "ARC-01"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-05",
+      "agent": "A01",
+      "title": "Widget, Quick Settings tile, reminders and budget warnings read wallet.json without the app's day processing, so they show and warn on different numbers than the app",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/Widget.kt",
+          "symbol": "readWallet / updateFromFile",
+          "lines": "113-129"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/QuickTile.kt",
+          "symbol": "onStartListening",
+          "lines": "19-36"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/Reminders.kt",
+          "symbol": "check",
+          "lines": "66-98"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+          "symbol": "refreshDay / save",
+          "lines": "379-397, 472-489"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/HomeWidget.kt",
+          "symbol": "info",
+          "lines": "6-24"
+        }
+      ],
+      "evidence": "Background readers call WalletJson.read and build a Ledger directly; only WalletViewModel.refreshDay runs Ops.processRecurring, Ops.processCards and Goals.automatic. Ledger.recurringOut counts a recurring payment neither as done (not booked) nor as coming (comingIn only takes dates after today) when its day passed while the app was closed. Scratch test widgetFromFileDiffersFromAppUntilAppIsOpened (PASS = reproduced): rent 800 due 3 Dec, file last saved before; widget/tile leftCents = 100 000, app after refreshDay = 20 000. HomeWidget's own doc says 'the same numbers as Home'. BudgetWarnings.check runs only from VM.save (QuickAdd.saved), so a limit crossed by an automatic booking warns only after the app is opened and saves.",
+      "problem": "The home-screen widget and tile, which exist to avoid opening the app, overstate what is left exactly when bills auto-book (start of month, rent day) and the app hasn't been opened; budget warnings arrive late. Four separate wallet.json readers (Widget.readWallet, PaymentReminders.check, ReminderReceiver language/remindOn, StockPrices) each parse and interpret the file their own way.",
+      "root_cause": "No shared 'open the wallet as of today' function outside the ViewModel; day processing lives in the Android ViewModel instead of core.",
+      "recommendation": "Move day processing into one core function, e.g. `Day.open(d, today): WalletData` = processRecurring + processCards + Goals.automatic (pure), used by the VM, the widget, the tile and the reminder check (read-only: never written back from background). One app-level `WalletFile.read(ctx)` used by all background readers. Optionally let the daily ReminderReceiver also run BudgetWarnings.check on the processed data.",
+      "expected_benefit": "Widget, tile and notifications agree with the app; one place to change when the day logic changes.",
+      "effort": "M",
+      "regression_risk": "Background must stay read-only to keep the single writer; Goals.automatic message strings must not be shown from background.",
+      "verification": "Scratch test: after the change HomeWidget.info(Day.open(file)) equals the app value. On device: put a recurring bill due yesterday, kill the app, check widget amount.",
+      "related": [
+        "ARC-09",
+        "ARC-08",
+        "INT-4 (round 2)"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-06",
+      "agent": "A01",
+      "title": "Account migration on every load silently unlocks cash accounts the user had locked (bank: the lock wins; cash: the pockets win), and depot locks can no longer be changed",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Saving.kt",
+          "symbol": "migrate",
+          "lines": "30-46"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+          "symbol": "spendablePart",
+          "lines": "217-222"
+        }
+      ],
+      "evidence": "Before PR 59 every non-card account had a 'Counts for spending' toggle (git show d9e25d1^:app/.../ui/Sheets.kt:513-514). Saving.migrate now sets CASH locked = (savings == WHOLE) on every load (Saving.kt:38-41), while for BANK it keeps the lock and changes savings instead (Saving.kt:33-37). DEPOT is untouched and the toggle is gone from the UI (grep 'Counts for spending' in ui/ finds only setup texts). Scratch test lockedCashIsUnlockedOnLoadAndSpendableJumps (PASS = reproduced): a Spending-pocket cash account with locked=true becomes unlocked after one save/load; spendable rises by its 50 000.",
+      "problem": "A user who excluded e.g. emergency cash at home from spending suddenly has it counted: spendable, keep-at-least room, widget and budget warnings jump after the update, with no message. A depot that counted for spending keeps doing so with no way to switch it off.",
+      "root_cause": "Migration rules for one concept (what counts for spending) were written per account kind with different precedence, and run unconditionally on every load instead of once with a recorded flag.",
+      "recommendation": "Make the rule the same for all kinds: the old lock decides (locked cash -> Savings pocket mode, or keep a separate lock for cash); run it once (flag or version, see ARC-02) and tell the user what changed. Restore a 'Counts for spending' switch for depots or fix depots to locked.",
+      "expected_benefit": "No silent change to what counts as spendable after an update.",
+      "effort": "S",
+      "regression_risk": "Cash pocket mode change moves counts between pockets (Cash.setUse); test with counted cash.",
+      "verification": "Scratch test: after the fix the cash account is still excluded from spendable after a round trip.",
+      "related": [
+        "ARC-02",
+        "SetAsideTest.lockedPartAccountBecomesSavings"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-08",
+      "agent": "A01",
+      "title": "'What is coming' still has several independent definitions; PR 59 added a core model (Ledger.upcoming) but Home's Coming up card builds its own list, so 'See all N' does not match the page",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/HomeScreen.kt",
+          "symbol": "ComingUp",
+          "lines": "411-520"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Upcoming.kt",
+          "symbol": "Ledger.upcoming",
+          "lines": "45-75"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Calendar.kt",
+          "symbol": "MoneyCalendar.items / Reminders.due",
+          "lines": "38-73, 100-113"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+          "symbol": "stillDueThisMonth / comingIn",
+          "lines": "282-301, 383-397"
+        }
+      ],
+      "evidence": "ComingUpScreen.kt:97 uses vm.ledger.upcoming(today+2 months); HomeScreen.ComingUp walks l.scheduled, d.recurring (next date only), openPlanned and openOwed itself (lent money dated 'since', not 'expected') and shows 'See all %1$s' with its own count (HomeScreen.kt:445, 518). Upcoming lists every occurrence of each recurring item within two months, so N on Home is smaller than the rows on the page it opens. Calendar (MoneyCalendar), Reminders.due, Budget (recurringOut/comingIn: paused hidden) and keep mode (stillDueThisMonth: paused counted, locked-account bills excluded) remain separate walkers with different rules, as round-2 INT-4 listed.",
+      "problem": "Each new feature (ask-first, pause, hidden, owed) must be added to five or six walkers; ask-first was added to three of them by hand (Calendar.kt:211, Ledger.kt:291/385). Disagreements surface as different totals on Home, Coming up, Calendar, Budget and notifications for the same data.",
+      "root_cause": "No single 'occurrences of scheduled money' generator in core; views reimplement it.",
+      "recommendation": "Make one core generator of occurrences (date, amount, kind, source, flags: paused, waiting, hidden, locked account) and derive Home card, Coming up page, Calendar, Budget 'still due', keep-mode due and reminders from it with explicit filters. First step (S): Home card = vm.ledger.upcoming(...).take(6), and 'See all' counts the same list.",
+      "expected_benefit": "Consistent numbers everywhere; new recurring features are added once.",
+      "effort": "M",
+      "regression_risk": "Visible changes in some totals where the rules disagree today; owner should decide each filter (decision list from INT-4).",
+      "verification": "Unit test: for a fixture with paused, ask-first, hidden, overdue planned and owed items, each view's list is a filter of the one generator.",
+      "related": [
+        "INT-4 (round 2)",
+        "ARC-05",
+        "ARC-03"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-09",
+      "agent": "A01",
+      "title": "No application layer between Android entry points and the UI: widget/tile/notifications/MainActivity depend on ui.* types and process-wide globals, and WalletViewModel is still the only place that knows how to open and change the wallet",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/QuickAdd.kt",
+          "symbol": "pending / open",
+          "lines": "38-68"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/Widget.kt",
+          "symbol": "readWallet",
+          "lines": "113-122"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/Reminders.kt",
+          "symbol": "check",
+          "lines": "74-75"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+          "symbol": "whole file (625 lines)"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+          "symbol": "handle / pendingPay",
+          "lines": "95-111"
+        }
+      ],
+      "evidence": "QuickAdd (an Android-surface object) imports ui.Entry, ui.Tab, ui.Ui and keeps a Compose mutableStateOf global (`QuickAdd.pending`); Mark-paid uses a second, separate pending mechanism (MainActivity.pendingPay + vm.lock.onUnlock). Widget.readWallet and PaymentReminders.check assign the global Money.currency and Tr.lang from background threads (Widget.kt:119-120, Reminders.kt:74-75) while the UI assigns them during composition (App.kt WalletApp). WalletViewModel (625 lines) still mixes state, persistence, recovery, rates HTTP, stocks, backups, safety copies, goal message texts and imports app.simplewallet.ui (15 references). Seven of the twelve files outside ui/ import app.simplewallet.ui (MainActivity, WalletViewModel, QuickAdd, QuickTile, Widget, BudgetAlerts, Reminders; grep '^import app.simplewallet.ui').",
+      "problem": "New surfaces (PR 59 added four) each had to be wired through the UI package and the VM, which is why they skipped day processing (ARC-05) and why language/currency are set ad hoc. Global formatting state written from two threads can format a background notification in the wrong currency if the app is mid-change (low probability, but invisible). Two pending-intent mechanisms behave differently on lock/recovery (Mark paid runs even on the recovery screen's in-memory data; quick actions wait).",
+      "root_cause": "The app grew by adding features to the two existing hubs (WalletViewModel, App.kt Ui) instead of extracting a small application layer.",
+      "recommendation": "Introduce `WalletRepository` (load/recover/save/side files, pure file IO) and `WalletService` (open-for-today, apply change + automatic goals, messages as data) used by the VM, widget, tile, receivers; move text/format helpers that background code needs out of ui/ (or pass a Formatter with explicit currency+language instead of globals); route all external intents through one `ExternalAction` queue consumed after unlock and outside recovery. Do it incrementally, starting with ARC-05's `Day.open`.",
+      "expected_benefit": "Fewer integration defects per new surface; background code testable on the JVM.",
+      "effort": "L",
+      "regression_risk": "Touches every entry point; do it behind the existing behaviour with JVM tests first.",
+      "verification": "Static: no file outside ui/ imports app.simplewallet.ui; Money.currency only set in one place. Runtime: quick actions and Mark paid both wait for unlock and are ignored during recovery.",
+      "related": [
+        "ARCH-2 (round 2)",
+        "ARCH-3 (round 2)",
+        "ARC-05",
+        "ARC-12"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-12",
+      "agent": "A01",
+      "title": "Money rules are split between core and UI: the plain Set aside cap, free/set-aside figures and foreign-amount maths are computed in composables while goal Set aside is capped in core",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "save (Entry.Aside) / foreign amount",
+          "lines": "160-185, 994-998"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/SetAside.kt",
+          "symbol": "SetAsidePart",
+          "lines": "68-70, 88"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "putAside / asideRoom",
+          "lines": "212-231"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+          "symbol": "putIn / capPutIn",
+          "lines": "195-215"
+        }
+      ],
+      "evidence": "Goals.putIn caps inside core (capPutIn); Ops.putAside does not cap, the cap is applied by the caller in EntrySheet.save (asideRoom then min, EntrySheet.kt:994-997) and separately by Ops.applyWrapUp and Cash.setCounts. SetAside.kt:69-70 recomputes 'aside' and 'free' instead of calling Ledger.free/savingsOf, and SetAside.kt:88 mixes Goals.heldBy (all entries, main currency) with nativeGoalIn (booked only, native). EntrySheet.kt:160-185 converts foreign amounts and card fees in the UI. Core functions also read the wall clock through `Ledger(d)` defaults (Ops.asideRoom, balanceGap, withFx, nativeTx, pendingWrapUp; Goals.update/delete date defaults) while the UI passes vm.today.",
+      "problem": "Rules that guard money (never set aside more than is free) depend on each caller remembering them; UI figures can drift from core figures when one side changes; none of the UI maths is testable here (app has no tests). Hidden clock reads make core results depend on the time of day and stale vm.today.",
+      "root_cause": "Core exposes low-level mutations instead of use-case operations with their invariants; UI fills the gap.",
+      "recommendation": "Make core operations total and self-guarding: putAside(d, acct, amount, date) caps like Goals.putIn and returns what it booked; add `Ledger.accountParts(id)` (free, plain, goals) used by SetAside and MoneyScreen; move the + sheet's amount/fee/rate resolution into a core `EntryDraft.resolve()`; remove LocalDate.now() defaults from core (pass today).",
+      "expected_benefit": "Invariants enforced once and unit-tested; UI becomes display-only.",
+      "effort": "M",
+      "regression_risk": "Behaviour should not change if done with tests first; watch for messages that quote the requested vs booked amount.",
+      "verification": "JVM tests for the new core functions; grep shows no Ledger(d) without a date in core.",
+      "related": [
+        "ARCH-1 (round 2)",
+        "ARC-09",
+        "ARC-07"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-07",
+      "agent": "A01",
+      "title": "The cash 'balance = counted bills' rule is enforced only in Goals.sources; an Every-month goal kept in cash, a savings-account goal on cash and save-to-cash move money into cash without touching the count",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+          "symbol": "sources / keep",
+          "lines": "123-128, 273-288"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/GoalsUi.kt",
+          "symbol": "GoalDialog savers / monthAccts",
+          "lines": "205-210"
+        }
+      ],
+      "evidence": "Goals.sources excludes CASH ('its counted bills would no longer match', Goals.kt:124), but GoalsUi offers cash as an Every-month keep-in account (monthAccts excludes only CARD and DEPOT) and as a savings-account goal (savers: savings != NONE). Scratch test monthlyKeepIntoCashBreaksTheCountInvariant (PASS = reproduced): counted 40 EUR, Keep 200 EUR into cash -> balance 240 EUR, stored count still 40 EUR.",
+      "problem": "Cash pockets show a count that no longer matches the balance until the next Count my cash, which then books the difference as a correction or 'Cash spent'.",
+      "root_cause": "Invariant lives in one picker instead of in the operation (see ARC-12).",
+      "recommendation": "Exclude CASH from monthAccts and savers (simplest), or make MOVE into cash update the spend pocket by a 'not counted' marker.",
+      "expected_benefit": "Cash count stays trustworthy.",
+      "effort": "S",
+      "regression_risk": "None significant.",
+      "verification": "Scratch test: after the fix cash is not offered and keep() refuses a cash destination.",
+      "related": [
+        "ARC-12"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-10",
+      "agent": "A01",
+      "title": "Ask-first recurring payments still get the reminder text 'Recurring payment · booked on its day'",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/Reminders.kt",
+          "symbol": "body",
+          "lines": "119-124"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/AskFirst.kt",
+          "symbol": "isWaiting",
+          "lines": "17"
+        }
+      ],
+      "evidence": "Reminders.body chooses the text by source only (Reminders.kt:120). Since PR 59 a payment with Recurring.ask = true is NOT booked on its day (Ops.processRecurring skips it); it waits for 'Did it arrive?' on Home. Incomes read from older files default to ask = true (Json.kt:176), so this applies to every existing recurring income with remindIncome on ('Recurring income' is neutral, but payments switched to ask-first get the wrong promise).",
+      "problem": "The notification tells the user the payment will be booked automatically; it won't be until they confirm in the app.",
+      "root_cause": "Reminder texts were not updated when ask-first was added (a seam between AskFirst and Reminders).",
+      "recommendation": "Pass the Recurring.ask flag into CalItem (or look it up) and use 'Recurring payment · confirm it in the app' for ask-first items.",
+      "expected_benefit": "Correct expectation in notifications.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Unit test on a CalItem for an ask-first payment; read the text.",
+      "related": [
+        "ARC-08"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-11",
+      "agent": "A01",
+      "title": "Side state outside wallet.json still falls out of step on restore and device transfer (INT-12 still open), and PR 59 added more of it",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/res/xml/backup_rules.xml"
+        },
+        {
+          "path": "app/src/main/res/xml/data_extraction_rules.xml"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/BudgetAlerts.kt",
+          "symbol": "check",
+          "lines": "15-23"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+          "symbol": "importText",
+          "lines": "606-624"
+        }
+      ],
+      "evidence": "Auto Backup / device transfer include only wallet.json. importText replaces wallet.json but does not reset 'reminders' sent keys, the new 'budgetWarn' sent marks (BudgetAlerts.kt app:242-246), the EntryDraft prefs, views prefs or stock-quotes.json; safety/ copies are not transferred. After restoring older data mid-month, a budget warning already sent this month for the newer data stays suppressed.",
+      "problem": "Small but confusing mismatches after restore (missing warnings or reminders, a stale half-typed entry from the other data); on a new phone safety copies the UI calls 'never removed' are gone.",
+      "root_cause": "Side files are owned by individual features with no registry of what belongs to 'the wallet'.",
+      "recommendation": "Keep a list of wallet-scoped side state in one place; clear it on importText/deleteAll; either include safety/ in device-transfer rules or say in Settings that safety copies stay on this phone.",
+      "expected_benefit": "Restore and transfer behave as one unit.",
+      "effort": "S",
+      "regression_risk": "Clearing reminder marks re-announces items due today (acceptable).",
+      "verification": "Static check of importText; on device: restore older backup after a budget warning, add spending past 80 %, warning appears.",
+      "related": [
+        "INT-12 (round 2)",
+        "INT-10 (round 2)",
+        "ARC-02"
+      ],
+      "mockups": [],
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    }
+  ],
+  "clusters": []
+}

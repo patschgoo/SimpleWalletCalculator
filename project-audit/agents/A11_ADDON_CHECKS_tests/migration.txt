@@ -1,0 +1,191 @@
+===== v1 skipped=0
+acct k1 balance=96010 saved=28010 savings=96010 locked=false savings_mode=PART goalIn=68000 free=0
+acct k2 balance=1137000 saved=0 savings=1137000 locked=true savings_mode=WHOLE goalIn=20000 free=0
+acct k3 balance=80000 saved=0 savings=80000 locked=true savings_mode=WHOLE goalIn=0 free=0
+acct cash balance=15600 saved=5000 savings=5000 locked=false savings_mode=PART goalIn=0 free=10600
+acct tr balance=263125 saved=0 savings=0 locked=true savings_mode=NONE goalIn=0 free=263125
+acct cc balance=0 saved=0 savings=0 locked=false savings_mode=NONE goalIn=0 free=0
+acct k4 balance=5000 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=5000
+acct yen balance=17593 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=17593
+acct usd balance=56296 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=56296
+acct old balance=0 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=0
+total 1670624
+spendable 89489
+savingsTotal 1318010
+openOwed 81800
+openPlanned 37900
+txs 84
+hidden [o:o167, p:p168, t:181]
+learned {zum ochsen=eat, baeckerei mueller=groc}
+recurring 3
+planned 3
+owed 5
+goal g183 Japan progress=80000 pot=0 held=80000 monthly=false acct=null done=false
+goal g186 Fahrrad progress=0 pot=0 held=0 monthly=false acct=null done=true
+goal g190 Monatlich progress=30000 pot=0 held=8000 monthly=true acct=k2 done=false
+goal g196 Notgroschen progress=1137000 pot=0 held=0 monthly=false acct=k2 done=false
+rec r151 Miete ask=false income=false next=2026-12-03
+rec r152 Netflix ask=false income=false next=2026-12-10
+rec r153 Gehalt ask=true income=true next=2026-11-28
+idempotent_text=true data_equal=true
+  setting goal: old=20000 new=0
+  account k3 savings: old=PART new=WHOLE
+  categories old=43 new=43 learned={zum ochsen=eat, baeckerei mueller=groc}
+===== v1b skipped=0
+acct k1 balance=180004 saved=28010 savings=96010 locked=false savings_mode=PART goalIn=68000 free=83994
+acct k2 balance=1137000 saved=0 savings=1137000 locked=true savings_mode=WHOLE goalIn=20000 free=0
+acct k3 balance=80000 saved=0 savings=80000 locked=true savings_mode=WHOLE goalIn=0 free=0
+acct cash balance=15600 saved=5000 savings=5000 locked=false savings_mode=PART goalIn=0 free=10600
+acct tr balance=263125 saved=0 savings=0 locked=true savings_mode=NONE goalIn=0 free=263125
+acct cc balance=0 saved=0 savings=0 locked=false savings_mode=NONE goalIn=0 free=0
+acct k4 balance=5000 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=5000
+acct yen balance=17593 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=17593
+acct usd balance=56296 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=56296
+acct old balance=0 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=0
+total 1754618
+spendable 173483
+savingsTotal 1318010
+openOwed 81800
+openPlanned 37900
+txs 85
+hidden [o:o167, p:p168, t:181]
+learned {zum ochsen=eat, baeckerei mueller=groc}
+recurring 3
+planned 3
+owed 5
+goal g183 Japan progress=80000 pot=0 held=80000 monthly=false acct=null done=false
+goal g186 Fahrrad progress=0 pot=0 held=0 monthly=false acct=null done=true
+goal g190 Monatlich progress=30000 pot=0 held=8000 monthly=true acct=k2 done=false
+goal g196 Notgroschen progress=1137000 pot=0 held=0 monthly=false acct=k2 done=false
+rec r151 Miete ask=false income=false next=2026-12-03
+rec r152 Netflix ask=false income=false next=2026-12-10
+rec r153 Gehalt ask=true income=true next=2026-11-28
+idempotent_text=true data_equal=true
+  setting goal: old=20000 new=0
+  account k3 savings: old=PART new=WHOLE
+  categories old=43 new=43 learned={zum ochsen=eat, baeckerei mueller=groc}
+===== v2 skipped=0
+acct k1 balance=168010 saved=70000 savings=70000 locked=false savings_mode=PART goalIn=0 free=98010
+acct k2 balance=1115000 saved=0 savings=1115000 locked=true savings_mode=WHOLE goalIn=0 free=0
+acct k3 balance=80000 saved=0 savings=80000 locked=true savings_mode=WHOLE goalIn=0 free=0
+acct cash balance=15600 saved=5000 savings=5000 locked=false savings_mode=PART goalIn=0 free=10600
+acct tr balance=263125 saved=0 savings=0 locked=true savings_mode=NONE goalIn=0 free=263125
+acct cc balance=0 saved=0 savings=0 locked=false savings_mode=NONE goalIn=0 free=0
+acct k4 balance=5000 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=5000
+acct yen balance=17593 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=17593
+acct usd balance=56296 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=56296
+acct old balance=0 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=0
+total 1720624
+spendable 187499
+savingsTotal 1270000
+openOwed 81800
+openPlanned 37900
+txs 74
+hidden [o:o167, p:p168, t:181]
+learned {zum ochsen=eat, baeckerei mueller=groc}
+recurring 3
+planned 3
+owed 5
+goal g183 Japan progress=60000 pot=60000 held=60000 monthly=false acct=null done=false
+goal g184 Notgroschen progress=1115000 pot=0 held=0 monthly=false acct=k2 done=false
+goal g186 Monatlich k1 progress=0 pot=0 held=0 monthly=true acct=k1 done=false
+rec r151 Miete ask=false income=false next=2026-12-03
+rec r152 Netflix ask=false income=false next=2026-12-10
+rec r153 Gehalt ask=true income=true next=2026-11-28
+idempotent_text=true data_equal=true
+  setting goal: old=20000 new=0
+  account k3 savings: old=PART new=WHOLE
+  categories old=43 new=43 learned={zum ochsen=eat, baeckerei mueller=groc}
+===== v3 skipped=0
+acct k1 balance=168010 saved=70000 savings=70000 locked=false savings_mode=PART goalIn=0 free=98010
+acct k2 balance=1115000 saved=0 savings=1115000 locked=true savings_mode=WHOLE goalIn=0 free=0
+acct k3 balance=80000 saved=0 savings=80000 locked=true savings_mode=WHOLE goalIn=0 free=0
+acct cash balance=15600 saved=5000 savings=5000 locked=false savings_mode=PART goalIn=0 free=10600
+acct tr balance=263125 saved=0 savings=0 locked=true savings_mode=NONE goalIn=0 free=263125
+acct cc balance=0 saved=0 savings=0 locked=false savings_mode=NONE goalIn=0 free=0
+acct k4 balance=5000 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=5000
+acct yen balance=17593 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=17593
+acct usd balance=56296 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=56296
+acct old balance=0 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=0
+total 1720624
+spendable 187499
+savingsTotal 1270000
+openOwed 80000
+openPlanned 37900
+txs 74
+hidden [o:o164, p:p165, t:178]
+learned {zum ochsen=eat, baeckerei mueller=groc}
+recurring 3
+planned 3
+owed 2
+goal g180 Japan progress=60000 pot=60000 held=60000 monthly=false acct=null done=false
+goal g181 Notgroschen progress=1115000 pot=0 held=0 monthly=false acct=k2 done=false
+goal g183 Monatlich k1 progress=0 pot=0 held=0 monthly=true acct=k1 done=false
+rec r151 Miete ask=false income=false next=2026-12-03
+rec r152 Netflix ask=false income=false next=2026-12-10
+rec r153 Gehalt ask=true income=true next=2026-11-28
+idempotent_text=true data_equal=true
+  setting goal: old=20000 new=0
+  account k3 savings: old=PART new=WHOLE
+  categories old=12 new=43 learned={zum ochsen=eat, baeckerei mueller=groc}
+===== v4 skipped=0
+acct k1 balance=168010 saved=70000 savings=70000 locked=false savings_mode=PART goalIn=0 free=98010
+acct k2 balance=1115000 saved=0 savings=1115000 locked=true savings_mode=WHOLE goalIn=0 free=0
+acct k3 balance=80000 saved=0 savings=80000 locked=true savings_mode=WHOLE goalIn=0 free=0
+acct cash balance=15600 saved=5000 savings=5000 locked=false savings_mode=PART goalIn=0 free=10600
+acct tr balance=263125 saved=0 savings=0 locked=true savings_mode=NONE goalIn=0 free=263125
+acct cc balance=0 saved=0 savings=0 locked=false savings_mode=NONE goalIn=0 free=0
+acct k4 balance=5000 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=5000
+acct yen balance=17593 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=17593
+acct usd balance=56296 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=56296
+acct old balance=0 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=0
+total 1720624
+spendable 187499
+savingsTotal 1270000
+openOwed 80000
+openPlanned 37900
+txs 74
+hidden [o:o164, p:p165, t:178]
+learned {zum ochsen=eat, baeckerei mueller=groc}
+recurring 3
+planned 3
+owed 2
+goal g180 Japan progress=60000 pot=60000 held=60000 monthly=false acct=null done=false
+goal g181 Notgroschen progress=1115000 pot=0 held=0 monthly=false acct=k2 done=false
+goal g184 Save every month progress=0 pot=0 held=0 monthly=true acct=null done=false
+rec r151 Miete ask=false income=false next=2026-12-03
+rec r152 Netflix ask=false income=false next=2026-12-10
+rec r153 Gehalt ask=true income=true next=2026-11-28
+idempotent_text=true data_equal=true
+  setting goal: old=20000 new=0
+  account k3 savings: old=PART new=WHOLE
+  account tr stocks: old=[{"shares":12.5,"price":9850,"name":"MSCI World","id":"s1"}] new=[{"shares":12.5,"typed":false,"price":9850,"name":"MSCI World","id":"s1"}]
+  categories old=12 new=43 learned={zum ochsen=eat, baeckerei mueller=groc}
+===== v5 skipped=0
+acct k1 balance=195010 saved=70000 savings=70000 locked=false savings_mode=PART goalIn=0 free=125010
+acct k2 balance=1100000 saved=0 savings=1100000 locked=true savings_mode=WHOLE goalIn=0 free=0
+acct k3 balance=80000 saved=0 savings=80000 locked=true savings_mode=WHOLE goalIn=0 free=0
+acct cash balance=15600 saved=5000 savings=5000 locked=false savings_mode=PART goalIn=0 free=10600
+acct tr balance=263125 saved=0 savings=0 locked=true savings_mode=NONE goalIn=0 free=263125
+acct cc balance=0 saved=0 savings=0 locked=false savings_mode=NONE goalIn=0 free=0
+acct k4 balance=5000 saved=0 savings=0 locked=false savings_mode=PART goalIn=0 free=5000
+total 1658735
+spendable 140610
+savingsTotal 1255000
+openOwed 80000
+openPlanned 37900
+txs 70
+hidden [o:o164, p:p165, t:175]
+learned {zum ochsen=eat, baeckerei mueller=groc}
+recurring 3
+planned 3
+owed 2
+goal g178 Save every month progress=0 pot=0 held=0 monthly=true acct=null done=false
+rec r151 Miete ask=false income=false next=2026-12-03
+rec r152 Netflix ask=false income=false next=2026-12-10
+rec r153 Gehalt ask=true income=true next=2026-11-28
+idempotent_text=true data_equal=true
+  setting goal: old=20000 new=0
+  account k3 savings: old=PART new=WHOLE
+  account tr stocks: old=[{"shares":12.5,"price":9850,"name":"MSCI World","id":"s1"}] new=[{"shares":12.5,"typed":false,"price":9850,"name":"MSCI World","id":"s1"}]
+  categories old=12 new=43 learned={zum ochsen=eat, baeckerei mueller=groc}

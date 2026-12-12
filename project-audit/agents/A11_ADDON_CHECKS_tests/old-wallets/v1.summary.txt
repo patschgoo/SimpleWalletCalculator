@@ -1,0 +1,29 @@
+acct k1 balance=28010 saved=28010 savings=28010 locked=false savings_mode=PART
+acct k2 balance=1117000 saved=0 savings=1117000 locked=true savings_mode=WHOLE
+acct k3 balance=80000 saved=80000 savings=80000 locked=true savings_mode=PART
+acct cash balance=15600 saved=5000 savings=5000 locked=false savings_mode=PART
+acct tr balance=263125 saved=0 savings=0 locked=true savings_mode=NONE
+acct cc balance=0 saved=0 savings=0 locked=false savings_mode=NONE
+acct k4 balance=5000 saved=0 savings=0 locked=false savings_mode=PART
+acct yen balance=17593 saved=0 savings=0 locked=false savings_mode=PART
+acct usd balance=56296 saved=0 savings=0 locked=false savings_mode=PART
+acct old balance=0 saved=0 savings=0 locked=false savings_mode=PART
+total 1582624
+spendable 89489
+savingsTotal 1230010
+openOwed 81800
+openPlanned 37900
+txs 84
+hidden [o:o167, p:p168, t:181]
+learned {baeckerei mueller=groc, zum ochsen=eat}
+recurring 3
+planned 3
+owed 5
+goal g183 Japan progress=80000 pot=0
+goal g186 Fahrrad progress=0 pot=0
+goal g190 Monatlich progress=30000 pot=0
+goal g196 Notgroschen progress=1117000 pot=0
+goalheld g183 80000
+goalheld g186 0
+goalheld g190 8000
+goalheld g196 0

@@ -1,0 +1,287 @@
+package app.simplewallet.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.simplewallet.WalletViewModel
+import app.simplewallet.core.Coming
+import app.simplewallet.core.MoneyListStyle
+import app.simplewallet.core.Ops
+import app.simplewallet.core.TxKind
+import app.simplewallet.core.Upcoming
+import app.simplewallet.core.UpcomingGroup
+import app.simplewallet.core.UpcomingFilter
+import app.simplewallet.core.UpcomingKind
+import app.simplewallet.core.upcoming
+import java.time.LocalDate
+import java.time.YearMonth
+
+/** Its own page: everything ahead in date order, opened from Home's "See all". */
+@Composable
+fun ComingUpScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    Column(
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        PageHeader(tr("Coming up"), trailing = { ComingUpAdd(vm, ui) }) { ui.page = null }
+        ComingUpBody(vm, ui, fmt, vm.data.settings.showOwed)
+    }
+}
+
+/** "+ Add": asks which kind, then opens that kind's own form. */
+@Composable
+fun ComingUpAdd(vm: WalletViewModel, ui: Ui) {
+    val p = P
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Pill(tr("+ Add"), true) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(p.surface2)) {
+            val acct = vm.data.settings.defaultAccountId
+            val choices = listOf<Triple<String, String, () -> Unit>>(
+                Triple(tr("Planned payment"), tr("I'll pay"), { ui.itemForm = ItemForm.new(acct) }),
+                Triple(tr("Expected money"), tr("I'll get"), { ui.itemForm = ItemForm.new(acct).copy(owed = true) }),
+                Triple(tr("Recurring"), tr("every month…"), { ui.recurringForm = RecurringForm.new(acct, vm.today) }),
+                Triple(tr("Owed to you"), tr("I lent"), { ui.entry = Entry.New(TxKind.LEND) })
+            )
+            choices.forEach { (label, hint, go) ->
+                DropdownMenuItem(
+                    text = { Text(label, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1) },
+                    trailingIcon = { Text(hint, color = p.muted, fontSize = 13.sp, maxLines = 1) },
+                    onClick = { open = false; go() }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The Coming up list: All / To pay / To get pills, the next 30 days in one line, then everything ahead grouped by
+ * This week, Later this month, month and No date. Each thing shows once: planned payments carry their Paid button,
+ * money owed or expected its Got it (UX-006). Used on its own page and in the Money tab. [owed]: list money owed
+ * to you too. Holding a planned, owed or dated row hides it (still counted).
+ */
+@Composable
+fun ComingUpBody(vm: WalletViewModel, ui: Ui, fmt: Fmt, owed: Boolean) {
+    val p = P
+    val d = vm.data
+    val l = vm.ledger
+    val today = vm.today
+    var filter by rememberSaveable { mutableStateOf(UpcomingFilter.ALL) }
+    val all = l.upcoming(Coming.until(today), owed, ui.showHidden)
+    // Hidden things that would be in the list: "N hidden · Show" brings them back for a look.
+    val hiddenN = d.hidden.count { k ->
+        when {
+            k.startsWith("p:") -> l.openPlanned.any { "p:${it.id}" == k }
+            k.startsWith("o:") -> owed && l.openOwed.any { "o:${it.id}" == k && l.owedLeft(it) > 0 }
+            k.startsWith("t:") -> l.scheduled.any { "t:${it.id}" == k }
+            else -> false
+        }
+    }
+    if (all.isEmpty()) {
+        Card { EvenText(tr("Nothing coming up. Use + Add for a planned payment, money you expect or a recurring payment."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
+        if (hiddenN > 0) ComingHiddenToggle(hiddenN, ui)
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pill(tr("All"), filter == UpcomingFilter.ALL) { filter = UpcomingFilter.ALL }
+        Pill(tr("To pay"), filter == UpcomingFilter.PAY) { filter = UpcomingFilter.PAY }
+        Pill(tr("To get"), filter == UpcomingFilter.GET) { filter = UpcomingFilter.GET }
+    }
+    val (outSum, inSum) = Coming.totals(all, today)
+    Card(padding = 0.dp) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Next 30 days"), color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("−" + fmt.small(outSum), style = num(14.sp, FontWeight.SemiBold, p.moneyOut), maxLines = 1, softWrap = false)
+            Text(" · ", color = p.muted, fontSize = 14.sp)
+            Text("+" + fmt.small(inSum), style = num(14.sp, FontWeight.SemiBold, p.moneyIn), maxLines = 1, softWrap = false)
+        }
+    }
+    val items = Coming.filter(all, filter)
+    if (items.isEmpty()) {
+        Card { EvenText(if (filter == UpcomingFilter.PAY) tr("Nothing to pay coming up.") else tr("Nothing coming in."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
+    } else Card(padding = 0.dp) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp)) {
+            Coming.grouped(items, today).forEach { (g, rows) ->
+                Text(groupName(g, today), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+                rows.forEachIndexed { i, u ->
+                    if (i > 0) Divider()
+                    UpcomingRow(u, vm, ui, fmt)
+                }
+            }
+        }
+    }
+    if (hiddenN > 0) ComingHiddenToggle(hiddenN, ui)
+    // Hiding used to be an eye on each row; it is now a long press, so say so once under the list.
+    else if (items.any { it.kind != UpcomingKind.RECURRING }) Text(tr("Hold a row to hide it. It still counts."), color = p.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp))
+}
+
+@Composable
+private fun ComingHiddenToggle(n: Int, ui: Ui) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        TextButtonSmall(if (ui.showHidden) tr("Hide the %1\$s again", n) else tr("%1\$s hidden · Show", n), color = P.muted) { ui.showHidden = !ui.showHidden }
+    }
+}
+
+private fun groupName(g: UpcomingGroup, today: LocalDate): String = when (g) {
+    UpcomingGroup.Overdue -> tr("Overdue")
+    UpcomingGroup.ThisWeek -> tr("This week")
+    UpcomingGroup.LaterThisMonth -> tr("Later this month")
+    UpcomingGroup.NoDate -> tr("No date")
+    is UpcomingGroup.Month -> {
+        val name = g.month.month.getDisplayName(java.time.format.TextStyle.FULL, appLocale()).replaceFirstChar { it.uppercase() }
+        // The year only when the same month name could mean this year's.
+        if (g.month.isAfter(YearMonth.from(today).plusMonths(10))) "$name ${g.month.year}" else name
+    }
+}
+
+private fun kindLabel(k: UpcomingKind): String = when (k) {
+    UpcomingKind.PLANNED -> tr("Planned")
+    UpcomingKind.RECURRING -> tr("Recurring")
+    UpcomingKind.EXPECTED -> tr("Expected")
+    UpcomingKind.OWED -> tr("Owed to you")
+    UpcomingKind.ENTRY -> tr("Entry")
+}
+
+/**
+ * One thing ahead: icon, name, day and a small kind label, amount. Tapping opens its own sheet. A planned payment
+ * has Paid next to its amount, money owed or expected Got it (with "Tick off" in Settings › Look: a tick on the
+ * left instead). Holding a planned, owed or dated row hides or shows it.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val p = P
+    val d = vm.data
+    val l = vm.ledger
+    val today = vm.today
+    val rec = if (u.kind == UpcomingKind.RECURRING) d.recurring.firstOrNull { it.id == u.id } else null
+    val planned = if (u.kind == UpcomingKind.PLANNED) d.planned.firstOrNull { it.id == u.id } else null
+    val owedItem = if (u.kind == UpcomingKind.OWED || u.kind == UpcomingKind.EXPECTED) d.owed.firstOrNull { it.id == u.id } else null
+    val name = when {
+        owedItem != null && owedItem.lent -> tr("%1\$s owes you", owedItem.name)
+        else -> u.name.ifBlank { tr("Entry") }
+    }
+    fun openIt() {
+        when (u.kind) {
+            UpcomingKind.ENTRY -> u.id.toLongOrNull()?.let { ui.entry = Entry.Edit(it) }
+            UpcomingKind.RECURRING -> ui.recurringOpen = u.id
+            UpcomingKind.PLANNED -> planned?.let { ui.itemForm = ItemForm.edit(it) }
+            UpcomingKind.EXPECTED, UpcomingKind.OWED -> owedItem?.let { ui.itemForm = ItemForm.edit(it) }
+        }
+    }
+    // Paid / Got it, the same as the planned and owed rows had before.
+    val settle: (() -> Unit)? = when {
+        planned != null -> { { vm.update(tr("Paid −%1\$s · %2\$s", fmt.plain(planned.amountCents), l.account(planned.accountId)?.name)) { Ops.payPlanned(it, planned.id, today) } } }
+        owedItem != null -> { { vm.update(tr("Got +%1\$s · %2\$s", fmt.plain(l.owedLeft(owedItem)), l.account(owedItem.accountId)?.name ?: "")) { Ops.settleOwed(it, owedItem.id, today) } } }
+        else -> null
+    }
+    val settleLabel = if (planned != null) tr("Paid") else trAs("btn.gotit", "Got it")
+    val hideKey = when (u.kind) {
+        UpcomingKind.PLANNED -> "p:${u.id}"
+        UpcomingKind.OWED, UpcomingKind.EXPECTED -> "o:${u.id}"
+        UpcomingKind.ENTRY -> "t:${u.id}"
+        UpcomingKind.RECURRING -> null
+    }
+    val hidden = hideKey != null && hideKey in d.hidden
+    val tick = settle != null && d.settings.moneyListStyle == MoneyListStyle.TICK
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .combinedClickable(
+                onClick = { openIt() },
+                onLongClick = hideKey?.let { k -> { val n = u.name.ifBlank { tr("Entry") }; vm.update(if (hidden) tr("Showing %1\$s again", n) else tr("%1\$s hidden · still counted", n)) { Ops.toggleHidden(it, k) } } }
+            )
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        val cat = l.category(u.categoryId)
+        Box(Modifier.alpha(if (hidden) 0.55f else 1f)) {
+            when {
+                tick -> Box(Modifier.size(36.dp).clip(CircleShape).tap { settle?.invoke() }.semanticsLabel("$settleLabel: $name"), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(26.dp).clip(CircleShape).border(2.dp, if (p.dark) p.dash else Color(0xFF9AA1AD), CircleShape))
+                }
+                rec != null -> {
+                    val c = p.tone(Color(rec.color))
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c).border(1.dp, p.line, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                        Text(rec.name.take(1).uppercase(), color = inkOn(c), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                u.kind == UpcomingKind.ENTRY && cat != null -> p.cat(cat.color).let { col -> Chip(cat.icon, col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp) }
+                u.kind == UpcomingKind.ENTRY -> Chip("calendar", p.surface2, p.muted, 36.dp, 18.dp)
+                u.kind == UpcomingKind.PLANNED -> Chip("gift", p.surface2, p.muted, 36.dp, 18.dp)
+                else -> Chip(if (u.kind == UpcomingKind.OWED) "user" else "receipt", p.posSoft, p.pos, 36.dp, 18.dp, 18.dp)
+            }
+        }
+        Column(Modifier.weight(1f).alpha(if (hidden) 0.55f else 1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                u.date?.let { day ->
+                    val wd = day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, appLocale()).removeSuffix(".")
+                    Text("$wd " + dateText(day, today), color = p.muted, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                }
+                if (hidden) Text(tr("Hidden"), color = p.muted, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                else KindTag(u.kind)
+            }
+        }
+        val amount = rec?.let { recAmount(it, fmt) } ?: fmt.small(u.cents)
+        // Moves and savings that are only dated later are neither in nor out.
+        val sign = if (!u.counts) "" else if (u.income) "+" else "−"
+        val tone = if (!u.counts) p.muted else if (u.income) p.moneyIn else p.moneyOut
+        Text(sign + amount, style = num(15.sp, FontWeight.SemiBold, tone), maxLines = 1, softWrap = false, modifier = Modifier.alpha(if (hidden) 0.55f else 1f))
+        if (settle != null && !tick) {
+            Box(Modifier.touch48().height(36.dp).clip(CircleShape).background(p.accSoft).tap(settle).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Text(settleLabel, color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+/** The small coloured label saying what kind of thing it is. */
+@Composable
+private fun KindTag(k: UpcomingKind) {
+    val p = P
+    val (bg, fg) = when (k) {
+        UpcomingKind.RECURRING -> p.cat(0xFFDB2777).let { it.copy(alpha = if (p.dark) 0.18f else 0.12f) to it }
+        UpcomingKind.EXPECTED -> p.posSoft to p.pos
+        UpcomingKind.OWED -> p.accSoft to p.acc
+        UpcomingKind.PLANNED, UpcomingKind.ENTRY -> p.surface2 to p.muted
+    }
+    Box(Modifier.clip(CircleShape).background(bg).padding(horizontal = 7.dp, vertical = 1.dp)) {
+        Text(kindLabel(k), color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+    }
+}

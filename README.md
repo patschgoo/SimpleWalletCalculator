@@ -1,15 +1,281 @@
-# SimpleWallet
+<p align="center">
+  <img src="docs/store/feature-graphic.png" alt="SimpleWallet: know what's left to spend" width="820">
+</p>
 
-A simple Android wallet calculator: log what you spend, see what's left of your monthly limit, keep balances per account and your savings. In English and German, with other currencies, travel mode, goals, reminders and an app lock.
+<h1 align="center">SimpleWallet</h1>
 
-Made by patschgo.
+<p align="center">
+  <b>Know what's left to spend.</b><br>
+  A simple, private money tracker for Android.
+</p>
+
+<p align="center">
+  <a href="../../releases/tag/latest"><img alt="Download the newest APK" src="https://img.shields.io/badge/Download-newest%20APK-9AA7FF?style=for-the-badge&labelColor=17191D"></a>
+</p>
+
+<p align="center">
+  <sub>Android 8.0 and newer &nbsp;·&nbsp; English and Deutsch &nbsp;·&nbsp; Light and dark &nbsp;·&nbsp; No account, no ads</sub>
+</p>
+
+<br>
+
+<p align="center">
+  <a href="docs/store/simplewallet-preview.mp4"><img src="docs/store/preview.gif" alt="A short tour of SimpleWallet" width="820"></a><br>
+  <sub>A short tour. <a href="docs/store/simplewallet-preview.mp4">Watch the full two-minute video.</a></sub>
+</p>
+
+## Why SimpleWallet
+
+It replaces the notes app, the spreadsheet and the mental arithmetic. You log what you spend in a few taps, and the app answers the one question that matters during the month: **how much can I still spend?**
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><a href="#user-content-budget"><b>🎯 One number</b></a><br><sub>What is left of your month, with a fair amount per day.</sub></td>
+    <td width="33%" valign="top"><a href="#user-content-logging"><b>✏️ Seconds to log</b></a><br><sub>Type a name and the category is picked for you.</sub></td>
+    <td width="33%" valign="top"><a href="#user-content-accounts"><b>🏦 All your money</b></a><br><sub>Accounts, savings, cash and stocks in one net worth.</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><a href="#user-content-goals"><b>🚩 Goals</b></a><br><sub>Set money aside and fill goals on payday.</sub></td>
+    <td valign="top"><a href="#user-content-recurring"><b>🔁 Bills on autopilot</b></a><br><sub>Subscriptions, rent and salary booked on their day.</sub></td>
+    <td valign="top"><a href="#user-content-travel"><b>✈️ Travel mode</b></a><br><sub>A trip budget in the local currency.</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><a href="#user-content-look"><b>🎨 Yours</b></a><br><sub>Light or dark, accent colours and display styles.</sub></td>
+    <td valign="top"><a href="#your-data-stays-yours"><b>🔒 Private</b></a><br><sub>One file on your phone. No sign-up, no bank login.</sub></td>
+    <td valign="top"><a href="#user-content-look"><b>🌍 Two languages</b></a><br><sub>English and Deutsch, switchable any time.</sub></td>
+  </tr>
+</table>
+
+## Screens
+
+| | | | |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/store/01-home.png" width="200"> | <img src="docs/store/02-add.png" width="200"> | <img src="docs/store/03-budget.png" width="200"> | <img src="docs/store/04-chart.png" width="200"> |
+| <img src="docs/store/05-money.png" width="200"> | <img src="docs/store/06-goals.png" width="200"> | <img src="docs/store/07-recurring.png" width="200"> | <img src="docs/store/08-trip.png" width="200"> |
+
+<p align="center"><sub>The pictures and the video are rendered from the app's code with example data.</sub></p>
+
+## Everything it can do
+
+Tap a topic to open it. The tiles above jump to their topic.
+
+<details>
+<summary><b>✏️&nbsp; Logging</b></summary>
+<a name="logging"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-logging.png" alt="" width="760"></p>
+
+Tap **+**, type the amount and what it was for. The category is guessed from the name (Lidl is groceries, Shell is fuel) and the app learns from your corrections.
+
+- Spent, Received, Move between accounts, and Lent, all from one **+** sheet with a big number pad
+- Category guessed from the name in English and German; learns from your corrections; a Learned words page to move or forget words
+- Entries for a later day or with no date yet wait under Coming up
+- Received money can be split between spending and savings, and the app remembers your last split
+- Refunds lower the spending of the category they belong to instead of counting as income
+- Money-in categories such as income, side job, tax back, gifts and things you sold
+- Search and category filters in Recent; edit or hide any entry
+- **+** can open on the type you used last
+
+</details>
+
+<details>
+<summary><b>🎯&nbsp; Budget</b></summary>
+<a name="budget"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-budget.png" alt="" width="760"></p>
+
+Home opens on what is left of your month, with a bar that drains as you spend and a marker for where you should be today. Any category can have its own limit.
+
+- "Spend up to" a monthly amount, or "Keep at least" an amount of all your money
+- Daily pace, days left, and what stays free after bills still due
+- A limit for any category, with a warning dot near the limit and a clear over-budget state
+- Choose whether recurring payments count toward your limit
+- List, Chart and Calendar views; past months stay readable
+- Month-to-month comparison for money out and money in
+- When a month ends, a wrap-up card offers to set the leftover aside
+
+</details>
+
+<details>
+<summary><b>🏦&nbsp; Accounts and net worth</b></summary>
+<a name="accounts"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-accounts.png" alt="" width="760"></p>
+
+Every account you have adds up to one net worth, and SimpleWallet keeps apart what is free to spend and what is set aside.
+
+- Everyday, savings, cash, stock depot and credit card accounts, as many as you need
+- Net worth, savings total, stocks total, and the total after planned payments and money owed
+- Set money aside inside an account; lock accounts so they don't count as spendable
+- Cash counted by notes and coins, in two pockets (to spend and set aside); cash in other currencies
+- Stocks with depot cash and each position on its own, prices refreshed online
+- Credit cards: debt comes off the paying account at once, Pay off, and an optional monthly pay day
+- Correct a balance to the real figure and say what the difference was
+- Choose which accounts show on Home, and sort or archive them
+
+</details>
+
+<details>
+<summary><b>🚩&nbsp; Goals</b></summary>
+<a name="goals"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-goals.png" alt="" width="760"></p>
+
+Save for something you want to buy, for a fixed amount every month, or grow a savings account to a target.
+
+- Something to buy, a fixed amount every month, or a savings account target
+- Set aside by hand or fill automatically on payday
+- Buying from a goal is tagged "from goal" and stays out of the monthly budget
+- Done goals are kept in their own list
+
+</details>
+
+<details>
+<summary><b>🔁&nbsp; Recurring, planned and owed</b></summary>
+<a name="recurring"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-recurring.png" alt="" width="760"></p>
+
+Subscriptions, rent and your salary are booked on their day by themselves. Everything still ahead sits in one Coming up list.
+
+- Payments and income every N weeks, months or years, booked on their day
+- "Ask me first": the app asks whether your pay arrived before booking it, and takes a different amount if needed
+- Totals per month and per year, days until the next payment, sort by date or price
+- Share a payment with others so only your part counts
+- Planned one-off payments, money you expect, and money people owe you
+- Coming up list with All / To pay / To get filters and the next 30 days at a glance
+
+</details>
+
+<details>
+<summary><b>✈️&nbsp; Travel mode and currencies</b></summary>
+<a name="travel"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-travel.png" alt="" width="760"></p>
+
+Start a trip and get a budget in the local currency, with every amount shown in your own currency next to it. Your monthly budget comes back when the trip ends.
+
+- Travel mode with its own trip budget and a choice of which set-aside money the trip may use
+- A trip currency: **+** opens in it, and amounts show in both currencies
+- Pay in any listed currency, with an optional bank fee in percent
+- Exchange rates loaded online or typed by hand; favourite currencies on **+**
+- "Show amounts in" another currency across the app
+- Currency calculator, with optional buttons on Home and on the Travel card
+
+</details>
+
+<details>
+<summary><b>🎨&nbsp; Look and language</b></summary>
+<a name="look"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-look.png" alt="" width="760"></p>
+
+Light or dark, your accent colour, and a choice of display styles for the main lists and totals.
+
+- Light, dark, or follow the phone
+- Four accent colours or your own
+- Ready-made looks (Calm, Compact, Colourful) or customise each part
+- Display styles for Coming up, the money summary and the recurring total
+- Colours for money in, money out, over budget and minus balances
+- Coloured or plain account and category icons
+- Round everyday amounts and big totals separately; hide all amounts with one tap
+- Date style of your choice; English or Deutsch
+- Two-column layout on tablets and in landscape
+- Can remember which screen and view you were on
+
+</details>
+
+<details>
+<summary><b>🔔&nbsp; Reminders and app lock</b></summary>
+<a name="reminders"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-reminders.png" alt="" width="760"></p>
+
+Know about a payment before it is due, and keep the app behind a PIN, fingerprint or face.
+
+- Payment reminders some days ahead, also for money you expect
+- Budget warnings at 80 % and 100 %, for category limits too if you want
+- App lock with a 4-digit PIN, fingerprint or face, and a chosen delay before it locks again
+- Hide the app's content in the recent apps view; hide amounts in lock-screen reminders
+- Hide single accounts, entries or people; hidden things still count
+
+</details>
+
+<details>
+<summary><b>💾&nbsp; Backup and safety</b></summary>
+<a name="backup"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-backup.png" alt="" width="760"></p>
+
+Your wallet is one file. Back it up by hand or let the app do it every week.
+
+- Back up to a file, save it elsewhere, or send it
+- "Back up by itself" once a week into a folder you pick
+- Safety copies on the phone, and "Restore an earlier copy"
+- A recovery screen if the wallet file can't be opened
+- "Check my data" with one-tap repairs
+- Switch off all online access for rates and prices if you prefer
+- Delete all data
+
+</details>
+
+<details>
+<summary><b>📱&nbsp; Widget, shortcuts and extras</b></summary>
+<a name="extras"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-extras.png" alt="" width="760"></p>
+
+Small things that make daily use quicker.
+
+- Home screen widget, Quick Settings tile and app shortcuts
+- Optional Pay & cards: buttons that open your pay apps, and loyalty cards shown as barcodes
+- Update from inside the app
+- A short tour after setup and a Help page with questions and answers
+
+</details>
+
+## Your data stays yours
+
+- Everything is stored in one wallet file on your phone. There is no account and no server.
+- Backups are files you control.
+- The app goes online for three things only: exchange rates, stock prices, and checking this GitHub page for a new version. Rates and prices can be switched off.
+- The PIN is never part of a backup.
 
 ## Install
 
-Download the newest APK from the [latest release](../../releases/tag/latest). Settings › About › “Check for updates” updates the app from inside; your data stays.
+1. Download the newest APK from the [latest release](../../releases/tag/latest).
+2. Open it on your phone and allow the installation when Android asks.
+3. The first start asks which accounts you have and what is in them. That is all the setup there is.
 
-## Build
+<details>
+<summary><b>Updating</b></summary>
+<br>
+
+Open Settings › Backup & about and tap **Check for updates**. It checks only when you tap, downloads the new version and Android asks you to install it. Your data stays.
+
+</details>
+
+<details>
+<summary><b>Building from source</b></summary>
+<br>
 
 - `core/`: pure Kotlin money logic with unit tests (`gradle :core:test`).
 - `app/`: Jetpack Compose UI. GitHub Actions builds the APK on every push; only `main` publishes the release.
 - Every text shown in the app goes through `tr()` / `trAs()` and needs a German entry in `app/.../ui/Tr.kt`. `GermanTextTest` fails when one is missing.
+- `docs/store/`: the screenshots, feature graphic and preview video shown above.
+
+</details>
+
+---
+
+<p align="center"><sub>Made by patschgo.</sub></p>

@@ -1,0 +1,127 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="phone.css"><title>08 Confirm recurring</title>
+<style>
+.page { width: max-content; }
+.tag { white-space: nowrap; }
+.col { flex: none; }
+.eye { width: 44px; height: 44px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.tiles2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.accts { display: flex; gap: 10px; margin: 0 -16px; padding: 0 16px; }
+.acct { width: 148px; flex: none; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 20px; padding: 12px 14px; }
+.acct .ic { width: 32px; height: 32px; border-radius: 10px; font-size: 14px; }
+.dh { font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 0 2px; }
+.rr { display: flex; align-items: center; gap: 12px; min-height: 50px; border-bottom: 1px solid var(--line); }
+.rr:last-child { border-bottom: 0; }
+.rr .ci { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; flex: none; }
+.rr .n { font-size: 15px; font-weight: 500; flex: 1; }
+.rr .a { font-size: 15px; font-weight: 600; }
+.auto { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--surface2); border-radius: 99px; padding: 2px 7px; margin-left: 6px; vertical-align: 1px; }
+.reccard { border-radius: 22px; background: #137A38; color: #fff; padding: 18px; }
+.dl { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.dl:last-child { border-bottom: 0; }
+.mpick { display: flex; align-items: center; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 99px; height: 40px; font-size: 13px; font-weight: 600; }
+.mpick span { width: 36px; text-align: center; color: var(--muted); font-size: 16px; }
+.sheet2 { position: absolute; left: 0; right: 0; bottom: 0; top: 190px; background: var(--bg); border-radius: 28px 28px 0 0; padding: 10px 18px 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 -6px 24px rgba(0,0,0,.5); border-top: 1px solid var(--edge); }
+</style></head><body><div class="page">
+<h1>8 · Ask before booking salary and bills that can change</h1>
+<p class="lead">Today every recurring payment is booked by itself on its date at the fixed amount, even if your salary came two days late or was a different amount. Proposal: for money in, ask "Did it arrive?" first, or at least mark automatic bookings so you can check them.</p>
+<div class="refs">Fixes <b>PROD-9</b> · context <b>LOG-6</b> (a paused payment goes missing from Budget in the month it restarts) · Files: core Ops.kt:195-225 (processRecurring), core Model.kt:157-182, app/.../Reminders.kt:120, ui/HomeScreen.kt, ui/RecurringScreen.kt</div>
+<div class="row">
+ <div class="col"><span class="tag today">Today</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="flex between"><div><div class="s13 muted" style="font-weight:500">Total balance</div><div style="font-size:30px;font-weight:500">10.342,18 €</div></div><div class="eye">👁</div></div>
+    <div class="card" style="padding:20px">
+     <div class="flex between"><span class="s14 muted" style="font-weight:500">Left to spend in December</span><span class="ic" style="width:40px;height:40px">✎</span></div>
+     <div style="margin:2px 0 10px;white-space:nowrap"><span class="big" style="font-size:38px">412,00 €</span> <span class="s15 muted">of 1.000,00 €</span></div>
+     <div class="bar"><span style="width:41%"></span></div>
+     <div class="tiles2" style="margin-top:12px"><div class="tile"><div class="b s16">≈ 34,33 €</div><div class="small muted">a day</div></div><div class="tile"><div class="b s16">12 days</div><div class="small muted">left in the month</div></div></div>
+    </div>
+    <div class="accts">
+     <div class="acct"><div class="ic">🏦</div><div class="s13 muted" style="margin-top:8px;font-weight:500">Girokonto</div><div class="b" style="font-size:18px">2.012,18 €</div></div>
+     <div class="acct"><div class="ic">🐷</div><div class="s13 muted" style="margin-top:8px;font-weight:500">Tagesgeld</div><div class="b" style="font-size:18px">8.200,00 €</div></div>
+     <div class="acct"><div class="ic">💶</div><div class="s13 muted" style="margin-top:8px;font-weight:500">Bargeld</div><div class="b" style="font-size:18px">130,00 €</div></div>
+    </div>
+    <div class="sec">Recent <a>See all</a></div>
+    <div class="card flat">
+     <div class="dh">Today</div>
+     <div class="rr"><div class="ci" style="background:rgba(74,222,128,.16)">💼</div><div class="n">Lohn</div><div class="a pos">+1.800,00 €</div></div>
+     <div class="rr"><div class="ci" style="background:rgba(244,114,182,.18)">🏠</div><div class="n">Miete</div><div class="a neg">−850,00 €</div></div>
+     <div class="rr"><div class="ci" style="background:rgba(244,114,182,.18)">▶</div><div class="n">Netflix</div><div class="a neg">−12,99 €</div></div>
+     <div class="dh">Yesterday</div>
+     <div class="rr"><div class="ci" style="background:rgba(74,222,128,.18)">🛒</div><div class="n">Rewe</div><div class="a neg">−58,00 €</div></div>
+    </div>
+   </div>
+   <div class="cut"></div><div class="nav"><div class="it on"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption"><b>Problem:</b> "Lohn +1.800,00 €" appears by itself the moment the app opens on the 20th, even if the bank shows nothing yet or the real pay was 1.842,17 €. Nothing says it was automatic; you only notice when the balance is off.</div></div>
+
+ <div class="col"><span class="tag opt rec">A · "Did it arrive?" on Home</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="flex between"><div><div class="s13 muted" style="font-weight:500">Total balance</div><div style="font-size:30px;font-weight:500">8.542,18 €</div></div><div class="eye">👁</div></div>
+    <div class="card hl" style="padding:16px">
+     <div class="flex"><div class="ic round" style="background:rgba(74,222,128,.16)">💼</div><div class="grow"><div class="b" style="font-size:17px">Did Lohn arrive?</div><div class="s13 muted">Expected today · into Girokonto</div></div></div>
+     <div class="stack" style="margin-top:12px">
+      <div class="btn green">Yes, 1.800,00 €</div>
+      <div class="flex" style="gap:8px"><div class="btn soft grow sm" style="height:48px">Different amount</div><div class="btn soft grow sm" style="height:48px">Not yet</div></div>
+     </div>
+    </div>
+    <div class="card" style="padding:20px">
+     <div class="flex between"><span class="s14 muted" style="font-weight:500">Left to spend in December</span><span class="ic" style="width:40px;height:40px">✎</span></div>
+     <div style="margin:2px 0 10px;white-space:nowrap"><span class="big" style="font-size:38px">412,00 €</span> <span class="s15 muted">of 1.000,00 €</span></div>
+     <div class="bar"><span style="width:41%"></span></div>
+    </div>
+    <div class="sec">Recent <a>See all</a></div>
+    <div class="card flat">
+     <div class="dh">Today</div>
+     <div class="rr"><div class="ci" style="background:rgba(244,114,182,.18)">🏠</div><div class="n">Miete</div><div class="a neg">−850,00 €</div></div>
+     <div class="rr"><div class="ci" style="background:rgba(244,114,182,.18)">▶</div><div class="n">Netflix</div><div class="a neg">−12,99 €</div></div>
+    </div>
+   </div>
+   <div class="cut"></div><div class="nav"><div class="it on"><i></i>Home</div><div class="it"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">Salary is <b>not booked yet</b>. A card on top asks. "Yes" books 1.800 €, "Different amount" opens + with the amount ready to change, "Not yet" asks again tomorrow. Rent and Netflix still book by themselves.</div></div>
+
+ <div class="col"><span class="tag opt rec">A · Switch per payment</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll nonav"><h2 class="t">Recurring</h2></div>
+   <div class="scrim"></div>
+   <div class="sheet2"><div class="handle" style="width:36px;height:4px;border-radius:4px;background:var(--track);margin:0 auto"></div>
+    <div class="reccard"><div style="font-size:20px;font-weight:600">Lohn</div><div style="font-size:34px;font-weight:500">+1.800,00 €</div><div class="s13" style="opacity:.9">Every month · on the 20th</div></div>
+    <div class="card flat">
+     <div class="dl"><span class="muted">Next</span><span class="b">Sat 20.12. · today</span></div>
+     <div class="dl"><span class="muted">Into</span><span class="b">Girokonto</span></div>
+     <div class="dl"><span class="muted">Category</span><span class="b">Salary</span></div>
+    </div>
+    <div class="card hl" style="padding:14px 16px">
+     <div class="flex"><div class="grow"><div class="s16" style="font-weight:500">Ask me first</div><div class="small muted" style="line-height:1.4">Books it only after you say it arrived. On for money in, off for subscriptions.</div></div><span class="sw on"></span></div>
+    </div>
+    <div class="flex" style="gap:8px"><div class="btn soft grow">Skip next</div><div class="btn soft grow">Pause</div></div>
+    <div class="flex" style="gap:8px"><div class="btn soft grow" style="color:var(--warn)">End</div><div class="btn accsoft grow">Edit</div></div>
+   </div>
+  </div>
+  <div class="caption">Each recurring item gets <b>Ask me first</b>. New money-in items start with it on, subscriptions and rent with it off. A waiting item stays in Coming up as "Waiting · today", so every screen agrees on what is still due.</div></div>
+
+ <div class="col"><span class="tag opt">B · Book, but mark it "auto"</span>
+  <div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div>
+   <div class="scroll">
+    <div class="flex between"><h2 class="t" style="margin:0">Budget</h2><div class="mpick"><span>‹</span>December<span>›</span></div></div>
+    <div class="seg"><span class="on">List</span><span>Chart</span><span>Calendar</span></div>
+    <div class="card hl" style="padding:14px 16px">
+     <div class="flex between"><span class="b s15">Check 3 automatic bookings</span><span class="acc b s14">All OK</span></div>
+     <div class="rr"><div class="ci" style="background:rgba(74,222,128,.16)">💼</div><div class="grow"><div class="s15" style="font-weight:500">Lohn<span class="auto">auto</span></div><div class="small muted">Girokonto · today</div></div><div class="a pos">+1.800,00 €</div></div>
+     <div class="rr"><div class="ci" style="background:rgba(244,114,182,.18)">🏠</div><div class="grow"><div class="s15" style="font-weight:500">Miete<span class="auto">auto</span></div><div class="small muted">Girokonto · today</div></div><div class="a neg">−850,00 €</div></div>
+     <div class="rr"><div class="ci" style="background:rgba(244,114,182,.18)">▶</div><div class="grow"><div class="s15" style="font-weight:500">Netflix<span class="auto">auto</span></div><div class="small muted">Girokonto · today</div></div><div class="a neg">−12,99 €</div></div>
+     <div class="small muted" style="padding-top:8px">Tap one to fix the amount or date. "All OK" removes the marks.</div>
+    </div>
+    <div class="card" style="padding:18px">
+     <div class="flex between"><span class="s14 muted" style="font-weight:500">Left this month</span><span class="ic" style="width:40px;height:40px">✎</span></div>
+     <div class="big" style="margin:2px 0 10px">412,00 €</div>
+     <div class="bar" style="height:12px"><span style="width:41%"></span></div>
+     <div class="flex between s14" style="margin-top:10px"><span><span class="muted">Spent</span> <b>588,00 €</b></span><span><span class="muted">Limit</span> <b>1.000,00 €</b></span></div>
+    </div>
+   </div>
+   <div class="nav"><div class="it"><i></i>Home</div><div class="it on"><i></i>Budget</div><div class="plus">+</div><div class="it"><i></i>Money</div><div class="it"><i></i>Settings</div></div>
+  </div>
+  <div class="caption">Nothing changes in how booking works. Automatic entries get a small <b>auto</b> badge (also in Recent) and Budget lists them until you tap <b>All OK</b>. Cheaper to build, but the wrong amount still counts until you check.</div></div>
+</div></div></body></html>

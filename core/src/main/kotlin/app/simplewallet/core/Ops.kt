@@ -108,8 +108,10 @@ object Ops {
      * Books money owed to you as received: a repayment (not income) for lent money, income otherwise.
      * With [amount] below what is left, it is a partial payback and the rest stays open.
      */
-    fun settleOwed(d: WalletData, owedId: String, date: LocalDate, amount: Cents? = null): WalletData {
-        val o = d.owed.firstOrNull { it.id == owedId } ?: return d
+    fun settleOwed(d: WalletData, owedId: String, date: LocalDate, amount: Cents? = null, intoAccount: String? = null): WalletData {
+        val o0 = d.owed.firstOrNull { it.id == owedId } ?: return d
+        // Paid back on + into another account than the one it was lent from: booked where the money arrived.
+        val o = intoAccount?.takeIf { id -> d.accounts.any { it.id == id } }?.let { o0.copy(accountId = it) } ?: o0
         if (o.done) return d
         val left = Ledger(d, date).owedLeft(o)
         val pay = amount?.coerceIn(0, left) ?: left
@@ -118,10 +120,39 @@ object Ops {
         val tx = if (o.lent) Tx(0, TxKind.REPAY, pay, if (part) "${o.name} paid back part" else "${o.name} paid back", o.accountId, date, sourceId = o.id)
         else Tx(0, TxKind.IN, pay, if (part) "${o.name} (part)" else o.name, o.accountId, date,
             // A refund goes back to its spending category (lowers what was spent), like one booked on +.
-                        // Expected money gets its money-in category (picked, else guessed from the name).
-            categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guess(d, o.name)?.categoryId ?: MoneyIn.SALARY, sourceId = o.id)
+            // Expected money gets its category picked, else guessed from the name like received money on +
+            // ("Hans" -> Family & friends, "Rückerstattung Zalando" -> money back), else Income.
+            categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guessReceived(d, o.name)?.categoryId ?: MoneyIn.SALARY, sourceId = o.id)
         val d2 = if (pay > 0) addTx(d, tx).first else d
         return if (part) d2 else d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
+    }
+
+    /**
+     * The open "owes you" item whose person is named in what you typed for money received on + (PROD-103):
+     * "Lena", "Lena paid back" or "von lena" all find Lena. Whole words only; the oldest one when several match.
+     */
+    fun owedFor(d: WalletData, text: String, today: LocalDate): Owed? {
+        val words = text.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return null
+        val l = Ledger(d, today)
+        return l.openOwed.filter { o ->
+            val name = o.name.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+            name.isNotEmpty() && name.joinToString(" ").length >= 2 && words.windowed(name.size).any { it == name } && l.owedLeft(o) > 0
+        }.minByOrNull { it.since }
+    }
+
+    /**
+     * Money received on + that pays back [owedId]: up to what is still owed closes (or partly pays) the item,
+     * anything above it is booked as ordinary money received ([receive], with its savings part).
+     */
+    fun receivePayback(d: WalletData, owedId: String, t: Tx, saveCents: Cents = 0, saveTo: String? = null): WalletData {
+        val o = d.owed.firstOrNull { it.id == owedId } ?: return receive(d, t, saveCents, saveTo)
+        val left = Ledger(d, t.date).owedLeft(o)
+        val back = min(left, t.amountCents)
+        if (back <= 0) return receive(d, t, saveCents, saveTo)
+        val d1 = settleOwed(d, owedId, t.date, back, intoAccount = t.accountId)
+        val rest = t.amountCents - back
+        return if (rest > 0) receive(d1, t.copy(amountCents = rest), min(saveCents, rest), saveTo) else d1
     }
 
     /** Undoes the last payment of an item (earlier part payments stay) and opens it again. */
@@ -164,13 +195,54 @@ object Ops {
      * For a depot, [target] is the cash in the depot: stocks have their own prices.
      */
     fun setBalance(d: WalletData, accountId: String, target: Cents, date: LocalDate): WalletData {
-        val l = Ledger(d)
-        val a = l.account(accountId) ?: return d
-        // In the account's own currency, so an account kept in dollars is set to an exact dollar amount.
-        val current = if (a.kind == AccountKind.DEPOT) l.nativeCash(accountId) else l.nativeBalance(accountId)
-        val diff = target - current
+        val diff = balanceGap(d, accountId, target) ?: return d
         if (diff == 0L) return d
         return addTx(d, nativeTx(d, TxKind.ADJ, diff, "Balance corrected", accountId, date)).first
+    }
+
+    /** Title of spending found when correcting a balance (the bank shows less). */
+    const val UNLOGGED_OUT = "Unlogged spending"
+    /** Title of money in found when correcting a balance (the bank shows more). */
+    const val UNLOGGED_IN = "Unlogged money in"
+
+    /**
+     * The real balance [target] minus what the app has now, in the account's own currency (a depot: its cash).
+     * Goal money is set aside inside the account, so it is already part of what the app has (never counted twice).
+     * Negative: the bank shows less. Null for an unknown account.
+     */
+    fun balanceGap(d: WalletData, accountId: String, target: Cents): Cents? {
+        val l = Ledger(d)
+        val a = l.account(accountId) ?: return null
+        // In the account's own currency, so an account kept in dollars is set to an exact dollar amount.
+        val current = if (a.kind == AccountKind.DEPOT) l.nativeCash(accountId) else l.nativeBalance(accountId)
+        return target - current
+    }
+
+    /** Whether Correct balance asks what the difference was (not for a depot, whose cash is only corrected). */
+    fun asksAboutGap(d: WalletData, accountId: String): Boolean =
+        d.accounts.any { it.id == accountId && it.kind != AccountKind.DEPOT }
+
+    /** Whether Correct balance asks what you owe (a plain number, no sign) instead of a signed balance: credit cards. */
+    fun asksOwed(d: WalletData, accountId: String): Boolean =
+        d.accounts.any { it.id == accountId && it.kind == AccountKind.CARD }
+
+    /** What is owed on a card, as its balance: always minus (typing 280 owed sets the card to −280). */
+    fun owedToBalance(owedCents: Cents): Cents = -kotlin.math.abs(owedCents)
+
+    /**
+     * Correct balance with an answer to "What was the difference?". [asEntry] true: a lower balance becomes
+     * spending in [categoryId] (else Other) and a higher one money in (else Income), dated [date], so the month's
+     * budget sees it, like "Count my cash". False (or a depot): a plain correction, as [setBalance].
+     */
+    fun correctBalance(d: WalletData, accountId: String, target: Cents, date: LocalDate, asEntry: Boolean, categoryId: String? = null): WalletData {
+        val diff = balanceGap(d, accountId, target) ?: return d
+        if (diff == 0L) return d
+        if (!asEntry || !asksAboutGap(d, accountId)) return setBalance(d, accountId, target, date)
+        val spent = diff < 0
+        val cat = categoryId?.takeIf { c -> d.categories.any { it.id == c && (if (spent) Cats.canSpend(it) && !it.isIncome else Cats.canReceive(it)) } }
+            ?: if (spent) (d.categories.firstOrNull { it.id == "other" && !it.isIncome } ?: d.categories.firstOrNull { !it.isIncome })?.id else MoneyIn.SALARY
+        val t = nativeTx(d, if (spent) TxKind.OUT else TxKind.IN, kotlin.math.abs(diff), if (spent) UNLOGGED_OUT else UNLOGGED_IN, accountId, date)
+        return addTx(d, t.copy(categoryId = cat)).first
     }
 
     /** Puts money aside (positive) or takes it out of savings (negative) inside a PART account. */
@@ -180,41 +252,31 @@ object Ops {
         return addTx(d, nativeTx(d, TxKind.SAVE, amount, title, accountId, date)).first
     }
 
-    /** How much can be put aside / taken out right now, in the account's own currency (like [putAside]). */
+    /**
+     * How much can be set aside (the free money) / released (the plain set-aside part, goals not included) right
+     * now, in the account's own currency (like [putAside]).
+     */
     fun asideRoom(d: WalletData, accountId: String): Pair<Cents, Cents> {
         val l = Ledger(d)
         val bal = l.nativeBalance(accountId)
         val saved = max(0, min(l.nativeSavedPart(accountId), bal))
-        return max(0, bal - saved) to saved
+        // Money a card paid from here owes is as good as gone, so it can't be set aside (RED-01).
+        return max(0, bal - saved - l.nativeGoalIn(accountId) + l.nativeCardDebtOf(accountId)) to saved
     }
 
     /**
      * Books every recurring payment that is due up to [today] as a BILL entry on its date,
-     * then moves its next date forward. Safe to call often.
+     * then moves its next date forward. Safe to call often. One with "Ask me first" ([Recurring.ask]) is not
+     * booked: it waits until you confirm it ([AskFirst.confirm]); its next date stays where it is.
      */
     fun processRecurring(d: WalletData, today: LocalDate): WalletData {
         var out = d
         val recs = d.recurring.map { r ->
+            if (r.ask) return@map r
             var next = r.nextDate
             var guard = 0
             while (!next.isAfter(today) && guard < 1000) {
-                out = if (r.income) {
-                    // Income kept in another currency (e.g. after a main-currency switch) is converted like bills.
-                    val l = Ledger(out, today)
-                    val code = r.currency?.takeIf { it != out.settings.currency }
-                    val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it) } }
-                    bookReceived(out, Tx(0, TxKind.IN, l.mainAmount(r), r.name, r.accountId, next, categoryId = MoneyIn.valid(out, r.categoryId) ?: MoneyIn.SALARY, sourceId = r.id, fx = fx), r.saveCents, r.saveTo)
-                } else {
-                    // Billed in another currency: converted at the rate saved when it is booked.
-                    val l = Ledger(out, today)
-                    val code = r.currency?.takeIf { it != out.settings.currency }
-                    val main = l.mainAmount(r)
-                    val fee = if (code != null) l.feeFor(r.accountId, main, code) else 0L
-                    val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it, fee) } }
-                    val booked = addTx(out, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, next, categoryId = r.categoryId?.takeIf { c -> out.categories.any { it.id == c && !it.isIncome } }, sourceId = r.id, fx = fx)).first
-                    // Shared with others: each one's part is money they owe you, expected on the payment day.
-                    r.shares.fold(booked) { acc, sh -> addShareOwed(acc, r, sh, next) }
-                }
+                out = bookRecurring(out, r, next, today)
                 next = Recur.after(r, next)
                 guard++
             }
@@ -222,6 +284,29 @@ object Ops {
         }
         return out.copy(recurring = recs)
     }
+
+    /**
+     * Books one payment of [r] on [date], the way it's booked on its day: money in with its savings part,
+     * a payment (converted if billed in another currency) with the shares others owe you. Doesn't move [r] on.
+     */
+    internal fun bookRecurring(d: WalletData, r: Recurring, date: LocalDate, today: LocalDate): WalletData =
+        if (r.income) {
+            // Income kept in another currency (e.g. after a main-currency switch) is converted like bills.
+            val l = Ledger(d, today)
+            val code = r.currency?.takeIf { it != d.settings.currency }
+            val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it) } }
+            bookReceived(d, Tx(0, TxKind.IN, l.mainAmount(r), r.name, r.accountId, date, categoryId = MoneyIn.valid(d, r.categoryId) ?: MoneyIn.SALARY, sourceId = r.id, fx = fx), r.saveCents, r.saveTo)
+        } else {
+            // Billed in another currency: converted at the rate saved when it is booked.
+            val l = Ledger(d, today)
+            val code = r.currency?.takeIf { it != d.settings.currency }
+            val main = l.mainAmount(r)
+            val fee = if (code != null) l.feeFor(r.accountId, main, code) else 0L
+            val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it, fee) } }
+            val booked = addTx(d, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, date, categoryId = r.categoryId?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } }, sourceId = r.id, fx = fx)).first
+            // Shared with others: each one's part is money they owe you, expected on the payment day.
+            r.shares.fold(booked) { acc, sh -> addShareOwed(acc, r, sh, date) }
+        }
 
     /** One person's part of a shared payment, as money they owe you (paying back is not income). */
     private fun addShareOwed(d: WalletData, r: Recurring, sh: Share, date: LocalDate): WalletData {
@@ -495,12 +580,19 @@ object Ops {
      * Replaces the starting accounts with the ones the user named, with their balances as opening balances,
      * and stores the budget choice. Only used before anything was entered.
      */
-    fun finishSetup(d: WalletData, accounts: List<SetupAccount>, mode: LimitMode, amountCents: Cents): WalletData {
+    fun finishSetup(
+        d: WalletData, accounts: List<SetupAccount>, mode: LimitMode, amountCents: Cents,
+        monthly: List<SetupMonthly> = emptyList(), today: LocalDate? = null
+    ): WalletData {
         var out = d
         val made = ArrayList<Account>()
-        for (a in accounts.filter { it.name.isNotBlank() }) {
+        // Index in [accounts] -> id of the account made from it (for [SetupMonthly.accountIndex]).
+        val idOf = HashMap<Int, String>()
+        for ((i, a) in accounts.withIndex()) {
+            if (a.name.isBlank()) continue
             val (id, d1) = out.takeId()
             out = d1
+            idOf[i] = "a$id"
             made += Account("a$id", a.name.trim(), a.kind, if (a.kind == AccountKind.DEPOT || a.kind == AccountKind.CARD) SavingsMode.NONE else a.savings, openingCents = a.balanceCents)
         }
         if (made.isEmpty()) return d
@@ -513,7 +605,38 @@ object Ops {
             monthlyLimitCents = if (mode == LimitMode.SPEND) amountCents else out.settings.monthlyLimitCents,
             keepCents = if (mode == LimitMode.KEEP) amountCents else out.settings.keepCents
         )
-        return out.copy(accounts = made, settings = s)
+        out = out.copy(accounts = made, settings = s)
+        if (today != null) for (m in monthly) out = addSetupMonthly(out, m, idOf[m.accountIndex], everyday.id, today)
+        return out
+    }
+
+    /**
+     * Setup step 3 (optional): pay, rent and subscriptions as "every month on day [day]".
+     * [accountIndex] points into the accounts given to [finishSetup] (-1 = the everyday account).
+     */
+    data class SetupMonthly(val name: String, val amountCents: Cents, val day: Int, val income: Boolean, val accountIndex: Int = -1)
+
+    /**
+     * One step-3 row as a monthly [Recurring], with the same defaults as a new one from the Recurring form
+     * (colour, category guessed from the name, "Ask me first" on for money in, off for payments).
+     * Balances were typed as they are now, so the first payment is the first one after [today].
+     */
+    private fun addSetupMonthly(d: WalletData, m: SetupMonthly, accountId: String?, everydayId: String, today: LocalDate): WalletData {
+        val name = m.name.trim()
+        if (name.isBlank() || m.amountCents <= 0) return d
+        val day = m.day.coerceIn(1, 31)
+        val acct = d.accounts.firstOrNull { it.id == accountId && it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT }?.id ?: everydayId
+        // Start in the latest month that has this day (a 31st starts in a 31-day month), so later months keep it.
+        var ym = YearMonth.from(today)
+        while (ym.lengthOfMonth() < day) ym = ym.minusMonths(1)
+        val start = ym.atDay(day)
+        val cat = if (m.income) MoneyIn.guess(d, name)?.categoryId ?: MoneyIn.incomeCats(d).firstOrNull()?.id ?: MoneyIn.SALARY
+            else Recognition.guess(name, d.learned, Cats.guessIds(d, received = false), Recognition.peopleOf(d))?.categoryId
+        val r0 = Recurring(
+            "", name, m.amountCents, 1, RepeatUnit.MONTH, start, acct,
+            if (m.income) 0xFF16A34A else 0xFFE91E63, startDate = start, income = m.income, categoryId = cat, ask = m.income
+        )
+        return addRecurring(d, r0.copy(nextDate = Recur.after(r0, today)))
     }
 
     /** Moves an account up (-1) or down (+1) in the list; Home shows accounts in this order. */
@@ -582,7 +705,8 @@ object Ops {
             txs = d.txs.map { if (it.categoryId == id) it.copy(categoryId = into) else it },
             planned = d.planned.map { if (it.categoryId == id) it.copy(categoryId = "other") else it },
             recurring = d.recurring.map { if (it.categoryId == id) it.copy(categoryId = if (it.income) MoneyIn.SALARY else null) else it },
-            owed = d.owed.map { if (it.refundCat == id) it.copy(refundCat = null) else it },
+            // Money still expected keeps its kind: a refund stays money back (into Other), never becomes income.
+            owed = d.owed.map { if (it.refundCat == id) it.copy(refundCat = into) else it },
             learned = d.learned.filterValues { it != id }
         )
     }

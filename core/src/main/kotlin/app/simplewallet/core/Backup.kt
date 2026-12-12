@@ -6,7 +6,7 @@ import java.time.LocalDate
 object Backup {
     /**
      * A backup without the history of single entries, for privacy. Each account keeps its balance and saved
-     * part as of [today] (baked into its opening amounts), so a restore shows the same money. Entries dated
+     * part as of [today] (baked into its opening amounts), and each goal its money, so a restore shows the same money. Entries dated
      * after today stay, as do recurring payments, categories and settings. Past budget months, trip spending
      * are left out; learned shop words stay (user choice). Open planned payments and money owed stay when [keepUpcoming]
      * (a partly paid-back amount becomes what is still open); finished ones are dropped.
@@ -21,7 +21,14 @@ object Backup {
                 openingSavedCents = if (a.savings == SavingsMode.PART && a.kind != AccountKind.DEPOT) l.nativeSavedPart(a.id) else a.openingSavedCents
             )
         }
-        val txs = d.txs.filter { it.date.isAfter(cut) }
+        // Goal money is set aside inside the accounts (already in the baked balances); each goal keeps its slice per
+        // account as one GOAL entry (no balance effect), dated when money last went in, so nothing is lost (INT-1).
+        val goalSlices = d.txs.filter { it.kind == TxKind.GOAL && !it.date.isAfter(cut) }.groupBy { it.sourceId to it.accountId }
+            .mapNotNull { (_, ts) ->
+                val net = ts.sumOf { it.amountCents }
+                if (net <= 0) null else ts.maxBy { it.id }.copy(amountCents = net, date = ts.filter { it.amountCents > 0 }.maxOf { it.date }, fx = null, toFx = null)
+            }
+        val txs = (goalSlices + d.txs.filter { it.date.isAfter(cut) }).sortedBy { it.id }
         val keptIds = txs.map { it.id }.toSet()
         val owed = if (!keepUpcoming) emptyList() else d.owed.filter { !it.done }.mapNotNull { o ->
             // Paybacks after the cut stay as entries, so only earlier ones are taken off here (else they count twice).
@@ -52,4 +59,34 @@ object Backup {
         everyDays >= 30 -> java.time.YearMonth.from(last) != java.time.YearMonth.from(today)
         else -> !last.plusDays(everyDays.toLong()).isAfter(today)
     }
+}
+
+/**
+ * "Back up by itself": once a week a backup file (the same as Back up makes) goes into a folder you picked, and
+ * only the newest [KEEP] of these files stay there. The Android side writes the file; this says when and which.
+ */
+object AutoBackup {
+    const val EVERY_DAYS = 7
+    const val KEEP = 5
+    const val PREFIX = "simplewallet-auto-"
+
+    /**
+     * Is a backup due? After a good one on [lastOk], every [EVERY_DAYS] days; never tried yet: now. A failed try
+     * is not repeated on the same day ([lastTry]) by itself.
+     */
+    fun due(lastOk: LocalDate?, lastTry: LocalDate?, today: LocalDate): Boolean {
+        if (lastTry != null && !lastTry.isBefore(today) && (lastOk == null || lastOk.isBefore(lastTry))) return false
+        return lastOk == null || !lastOk.plusDays(EVERY_DAYS.toLong()).isAfter(today)
+    }
+
+    /** The file name for a backup made at [at]: names sort by time. */
+    fun fileName(at: java.time.LocalDateTime): String =
+        PREFIX + at.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss", java.util.Locale.ROOT)) + ".json"
+
+    /** Of the files in the folder, the automatic backups to delete so only the newest [keep] stay. Other files are never touched. */
+    fun toDelete(names: List<String>, keep: Int = KEEP): List<String> =
+        names.filter { it.startsWith(PREFIX) && it.endsWith(".json") }.sortedDescending().drop(keep.coerceAtLeast(1))
+
+    /** When the next one is due, after a good one on [lastOk] (null: as soon as possible). */
+    fun next(lastOk: LocalDate?): LocalDate? = lastOk?.plusDays(EVERY_DAYS.toLong())
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_spend">Ausgabe erfassen</string>
+    <string name="shortcut_cash">Bargeld erfassen</string>
+    <string name="shortcut_received">Geld erhalten</string>
+    <string name="widget_description">Was diesen Monat übrig ist, mit +-Taste</string>
+</resources>

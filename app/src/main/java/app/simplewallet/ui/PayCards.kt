@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -98,7 +97,7 @@ fun PayCardsSection(vm: WalletViewModel, ui: Ui) {
             Gap(4.dp)
             EvenText(tr("Open your pay app in one tap, and show loyalty cards as a barcode at the till."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp)
             Gap(4.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton(tr("+ Pay app"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { ui.payAdd = 1 }
                 SoftButton(tr("+ Loyalty card"), Modifier.weight(1f)) { ui.cardForm = CardForm() }
             }
@@ -190,16 +189,19 @@ fun CardShowScreen(vm: WalletViewModel, ui: Ui) {
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(card.color)).padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) { Text(card.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                Spacer(Modifier.weight(1f))
                 val square = card.format in SQUARE
                 val matrix = remember(card.number, card.format) { encode(card.number, card.format) }
-                if (matrix != null) {
-                    val m = if (square) Modifier.fillMaxWidth(0.8f).widthIn(max = 320.dp).aspectRatio(1f) else Modifier.fillMaxWidth().height(150.dp)
-                    Box(Modifier.background(Color.White).padding(if (square) 8.dp else 12.dp)) { Bars(matrix, m) }
-                } else EvenText(tr("This number can't be drawn as a code. Show the number instead."), color = grey, fontSize = 14.sp, textAlign = TextAlign.Center)
+                // The code takes the space that's left, so the number below it is never pushed off a short or sideways screen.
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (matrix != null) {
+                        val pad = if (square) 8.dp else 12.dp
+                        val room = (maxHeight - pad * 2).coerceAtLeast(40.dp)
+                        val m = if (square) Modifier.size(minOf(maxWidth * 0.8f, 320.dp, room)) else Modifier.fillMaxWidth().height(minOf(150.dp, room))
+                        Box(Modifier.background(Color.White).padding(pad)) { Bars(matrix, m) }
+                    } else EvenText(tr("This number can't be drawn as a code. Show the number instead."), color = grey, fontSize = 14.sp, textAlign = TextAlign.Center)
+                }
                 Text(Cards.spaced(card.number), color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp, textAlign = TextAlign.Center)
                 Text(tr("Screen at full brightness"), color = grey, fontSize = 13.sp)
-                Spacer(Modifier.weight(1f))
             }
         }
         if (cards.size > 1) {
@@ -327,7 +329,7 @@ fun CardFormSheet(vm: WalletViewModel, ui: Ui) {
         if (f.editId != null) {
             val id = f.editId
             val i = vm.data.cards.indexOfFirst { it.id == id }
-            if (vm.data.cards.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (vm.data.cards.size > 1) ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton(tr("Move up"), Modifier.weight(1f), fg = if (i > 0) p.text else p.muted) { if (i > 0) vm.remember { Cards.move(it, id, -1) } }
                 SoftButton(tr("Move down"), Modifier.weight(1f), fg = if (i < vm.data.cards.size - 1) p.text else p.muted) { if (i < vm.data.cards.size - 1) vm.remember { Cards.move(it, id, 1) } }
             }

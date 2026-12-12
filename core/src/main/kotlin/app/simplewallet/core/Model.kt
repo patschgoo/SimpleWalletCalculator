@@ -181,7 +181,14 @@ data class Recurring(
     /** Its category: a spending one for a payment, a money-in one for money coming in. Null = none picked. */
     val categoryId: String? = null,
     /** A payment shared with others (Spotify Family): each person's part becomes money they owe you each time it's paid. */
-    val shares: List<Share> = emptyList()
+    val shares: List<Share> = emptyList(),
+    /**
+     * "Ask me first": a due payment is not booked by itself; it waits on Home ("Did it arrive?") until you say
+     * it did (see [AskFirst]). New money in starts with it on, payments with it off.
+     */
+    val ask: Boolean = false,
+    /** "Not yet" was tapped: Home doesn't ask again before this day. */
+    val askAgain: LocalDate? = null
 )
 
 /** One person's part of a shared recurring payment. */
@@ -287,12 +294,17 @@ data class Settings(
     /** Travel mode › Trip budget switch (off by default). */
     val tripBudgetOn: Boolean = false,
     val travelStartDate: java.time.LocalDate? = null,
+    /**
+     * The set-aside money this trip uses ([Trip.sources] keys, picked when the trip starts). Null = a trip started
+     * before this choice existed: all savings count, goal money stays (the old rule).
+     */
+    val tripUses: List<String>? = null,
     /** The last split of received money, offered again next time. */
     val lastSaveCents: Cents = 0,
     val lastSaveTo: String? = null,
     /** + opens on the type you used last (Spent, Received, Move, Lent) instead of always Spent. */
     val plusRemembers: Boolean = false,
-    /** + adds what fits the page: a recurring payment on Recurring, a planned payment or money owed on Money. */
+    /** No longer used: + always logs spending. Kept so older files still read and write the same. */
     val plusFollowsPage: Boolean = true,
     /** Recurring payments and income are listed in the Budget tab instead of on their own page. */
     val recurringInBudget: Boolean = false,
@@ -347,6 +359,15 @@ data class Settings(
     val backupRemind: Int = 30,
     /** When a backup file was last made, as local date-time. */
     val lastBackupAt: String? = null,
+    /**
+     * "Back up by itself": a backup file once a week into a folder you picked ([autoBackupUri], a document tree
+     * the app may write to; [autoBackupFolder] its name to show). How it went is kept on the phone, not here.
+     */
+    val autoBackupOn: Boolean = false,
+    val autoBackupUri: String? = null,
+    val autoBackupFolder: String? = null,
+    /** "Check my data": problems (see [HealthIssue.key]) put off with "Not now" on Home. */
+    val healthIgnored: Set<String> = emptySet(),
     /** Other currencies also for recurring payments, money lent and moves (each can be turned off). */
     val fxRecurring: Boolean = false,
     val fxLent: Boolean = false,
@@ -386,7 +407,13 @@ data class Settings(
     /** Money tab › "Pay & cards": Pay buttons that open your tap-to-pay apps, and your loyalty cards (off by default). */
     val payCards: Boolean = false,
     /** The pay apps added on the Money tab (package names), in the order their Pay buttons show. */
-    val payApps: List<String> = emptyList()
+    val payApps: List<String> = emptyList(),
+    /** Settings › Look › Style: the ready-made look picked (Calm is the default look), or Custom. See [LookStyles]. */
+    val lookStyle: LookStyle = LookStyle.CALM,
+    /** Budget warnings (Settings › Reminders): a note at 80 % and/or 100 % of the month's limit (0 both, 80, 100), and for category limits. */
+    val budgetWarnOn: Boolean = true,
+    val budgetWarnAt: Int = 0,
+    val budgetWarnCats: Boolean = false
 )
 
 /**

@@ -126,7 +126,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val over = st.over
         val frac = if (st.limitCents > 0) (st.leftCents.toFloat() / st.limitCents).coerceIn(0f, 1f) else 0f
         val drain by animateFloatAsState(frac, tween(600), label = "drain")
-        val limitLabel = if (d.settings.travelMode) tr("Travel mode") else if (d.settings.limitMode == LimitMode.KEEP) tr("Keeping") else tr("Limit")
+        val limitLabel = if (d.settings.travelMode) tr("Travel mode") else if (d.settings.limitMode == LimitMode.KEEP) tr("Keep at least") else tr("Limit")
         val limitValue = if (d.settings.travelMode) tr("All money") else if (d.settings.limitMode == LimitMode.KEEP) fmt.plain(d.settings.keepCents) else fmt.plain(st.limitCents)
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (over) p.overSoft else p.surface)
@@ -146,7 +146,11 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val spentText = fmt.small(st.spentCents) + if (st.countsRecurring && st.recurringCents + st.recurringDueCents > 0) " + " + fmt.small(st.recurringCents + st.recurringDueCents) + " ↻" else ""
             // Every month goals (main currency), added into one "saved this month" number between Spent and Keeping.
             val monthlyGoals = d.goals.filter { it.monthly && Goals.currencyOf(l, it) == null }
-            if (monthlyGoals.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+            // "Keep at least": two small stats, label above the number (fits in German on small phones).
+            if (monthlyGoals.isEmpty() && d.settings.limitMode == LimitMode.KEEP && !d.settings.travelMode) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Stat(tr("Spent"), spentText, p.text, Modifier.weight(1f), 14.sp)
+                Stat(limitLabel, limitValue, p.text, Modifier.weight(1f), 14.sp, Alignment.End)
+            } else if (monthlyGoals.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                 EvenText(tr("Spent "), color = p.muted, fontSize = 14.sp)
                 Text(spentText, style = num(14.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
                 Text("${limitLabel} ", color = p.muted, fontSize = 14.sp)

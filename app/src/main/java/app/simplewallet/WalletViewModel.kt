@@ -26,16 +26,42 @@ import java.time.LocalDate
 /** A short note at the bottom; [undo] shows "Undo", or [action] with its own label (e.g. "Open"). */
 data class Toast(val id: Long, val text: String, val undo: (() -> Unit)?, val action: Pair<String, () -> Unit>? = null)
 
+/**
+ * The wallet couldn't be opened (unreadable, or some of it couldn't be read): nothing is saved and setup isn't
+ * shown until you pick what to do on the recovery screen.
+ */
+class Recovery(
+    /** Entries that couldn't be read; 0 = the whole file couldn't be read. */
+    val skipped: Int,
+    /** The newest copy that reads without problems (a safety copy or the copy from before the last change). */
+    val copy: RecoveryCopy?,
+    /** A copy of the file that couldn't be read (kept, never removed by itself). */
+    val broken: File?
+)
+
+/** A copy the wallet can come back from, with what is in it. */
+class RecoveryCopy(val file: File, val at: java.time.LocalDateTime, val accounts: Int, val entries: Int)
+
 /** Holds the wallet, saves every change to a JSON file in the app's private storage. */
 class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private val file = File(app.filesDir, "wallet.json")
     private val backup = File(app.filesDir, "wallet.json.bak")
-    /** Entries that couldn't be read at start; said once, so a gap doesn't go unnoticed. (Before [data], which sets it.) */
-    private var skippedOnLoad = 0
     private val saveLock = Mutex()
     // One writer at a time, in order, so an older version can never land on disk after a newer one.
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val io = Dispatchers.IO.limitedParallelism(1)
+    /** The newest version still to be written; back-to-back changes are written once (only the newest). */
+    private val pending = java.util.concurrent.atomic.AtomicReference<WalletData?>(null)
+
+    /** The last change couldn't be saved (e.g. phone storage full): Home shows a banner with Try again. */
+    var saveFailed: Boolean by mutableStateOf(false)
+        private set
+
+    /** Set when the wallet couldn't be opened: the recovery screen shows instead of the app (or setup). (Before [data], which sets it.) */
+    var recovery: Recovery? by mutableStateOf(null)
+        private set
+    /** Said once after opening, e.g. that the copy from before the last change was used. */
+    private var loadNote: String? = null
 
     var today: LocalDate by mutableStateOf(LocalDate.now())
         private set
@@ -45,6 +71,12 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     var toast: Toast? by mutableStateOf(null)
         private set
+
+    /** "Back up by itself": how the last weekly backup into the picked folder went (Settings › Backup & about). Before init, which reads it. */
+    var autoBackup: AutoBackupFolder.Status by mutableStateOf(AutoBackupFolder.status(app))
+        private set
+    /** A backup into the folder is being written right now. */
+    private var autoRunning = false
 
     private var cachedLedger: app.simplewallet.core.Ledger? = null
 
@@ -74,7 +106,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         refreshDay()
-        if (skippedOnLoad > 0) showToast(tr("%1\$s entries couldn't be read · the original file is kept", skippedOnLoad))
+        loadNote?.let { showToast(it) }
     }
 
     /** Categories added by an update (e.g. money-in ones) come with English names: in German, they get German ones. */
@@ -83,26 +115,129 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun load(): WalletData {
         val now = LocalDate.now()
+        copyBeforeUpdate()
         // The last good version is kept as a backup in case the main file was cut off mid-write.
         if (!file.exists() || file.length() == 0L) {
-            if (backup.exists()) try { return WalletJson.read(backup.readText(), now) } catch (_: Exception) {}
-            if (!file.exists()) {
-                // A phone set to German starts in German.
-                val fresh = WalletData.fresh(now)
-                return if (java.util.Locale.getDefault().language != "de") fresh
-                else app.simplewallet.ui.withCategoryLanguage(fresh.copy(settings = fresh.settings.copy(language = app.simplewallet.core.Lang.DE)), app.simplewallet.core.Lang.DE)
+            if (backup.exists()) {
+                val r = try { WalletJson.readReport(backup.readText(), now) } catch (_: Exception) { null }
+                if (r != null && r.skipped == 0) return r.data
+                // Neither the file nor its backup can be read: never start setup over it.
+                return needsRecovery(r?.data, r?.skipped ?: 0, keepBroken(backup, "unreadable"), now)
             }
+            if (!file.exists()) return freshWallet(now)
         }
         return try {
             val r = WalletJson.readReport(file.readText(), now)
-            // Some entries could not be read: keep the original file so nothing is lost for good.
-            if (r.skipped > 0) { file.copyTo(File(file.parentFile, "wallet.partly-read-${System.currentTimeMillis()}.json"), overwrite = true); skippedOnLoad = r.skipped }
-            namedNewCategories(r.data)
+            // Some entries (or whole parts) could not be read: keep the original and ask what to do.
+            if (r.skipped > 0) needsRecovery(namedNewCategories(r.data), r.skipped, keepBroken(file, "partly-read"), now)
+            else namedNewCategories(r.data)
         } catch (e: Exception) {
             // Never overwrite data we could not read: keep a copy next to it.
-            file.copyTo(File(file.parentFile, "wallet.unreadable-${System.currentTimeMillis()}.json"), overwrite = true)
-            try { WalletJson.read(backup.readText(), now) } catch (_: Exception) { WalletData.fresh(now) }
+            val kept = keepBroken(file, "unreadable")
+            val b = try { WalletJson.readReport(backup.readText(), now) } catch (_: Exception) { null }
+            if (b != null && b.skipped == 0) { loadNote = tr("The newest file couldn't be read · opened the copy from before the last change"); b.data }
+            else needsRecovery(null, 0, kept, now)
         }
+    }
+
+    /** A new, empty wallet; a phone set to German starts in German. */
+    private fun freshWallet(now: LocalDate): WalletData {
+        val fresh = WalletData.fresh(now)
+        return if (java.util.Locale.getDefault().language != "de") fresh
+        else app.simplewallet.ui.withCategoryLanguage(fresh.copy(settings = fresh.settings.copy(language = app.simplewallet.core.Lang.DE)), app.simplewallet.core.Lang.DE)
+    }
+
+    /**
+     * Keeps a copy of a file that couldn't be (fully) read: next to the wallet, and among the safety copies so it
+     * shows under Settings › Backup & about. Returns the kept copy (null if even that failed).
+     */
+    private fun keepBroken(src: File, tag: String): File? = try {
+        // Opening again before anything was picked: the copy kept last time is used, not made again.
+        val bytes = src.readBytes()
+        val same = src.parentFile?.listFiles { f -> f.name.startsWith("wallet.$tag-") && f.length() == bytes.size.toLong() }
+            ?.firstOrNull { it.readBytes().contentEquals(bytes) }
+        if (same != null) same else keepNew(src, tag)
+    } catch (_: Exception) { null }
+
+    private fun keepNew(src: File, tag: String): File? = try {
+        val kept = File(src.parentFile, "wallet.$tag-${System.currentTimeMillis()}.json")
+        src.copyTo(kept, overwrite = true)
+        try {
+            safetyDir.mkdirs()
+            val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss"))
+            src.copyTo(File(safetyDir, "copy-${stamp}_before-$tag.json"), overwrite = true)
+        } catch (_: Exception) {}
+        kept
+    } catch (_: Exception) { null }
+
+    /** Opens the recovery screen instead of the app; [partial] is what could be read (shown only if you pick it). */
+    private fun needsRecovery(partial: WalletData?, skipped: Int, broken: File?, now: LocalDate): WalletData {
+        recovery = Recovery(skipped, goodCopy(now, broken), broken)
+        return partial ?: freshWallet(now)
+    }
+
+    /** The newest safety copy (or the copy from before the last change) that reads without any problem. */
+    private fun goodCopy(now: LocalDate, broken: File?): RecoveryCopy? {
+        val stampFormat = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss")
+        fun at(f: File): java.time.LocalDateTime = if (f == backup) lastModified(f)
+            else runCatching { java.time.LocalDateTime.parse(f.name.removePrefix("copy-").take(17), stampFormat) }.getOrNull() ?: lastModified(f)
+        val candidates = (safetyCopies() + listOfNotNull(backup.takeIf { it.exists() && it.length() > 0 }))
+            .filter { broken == null || it.name != broken.name }
+            .sortedByDescending { at(it) }
+        for (f in candidates.take(12)) {
+            val r = try { WalletJson.readReport(f.readText(), now) } catch (_: Exception) { continue }
+            if (r.skipped > 0 || !r.data.settings.setupDone) continue
+            return RecoveryCopy(f, at(f), r.data.accounts.count { !it.archived }, r.data.txs.size)
+        }
+        return null
+    }
+
+    private fun lastModified(f: File): java.time.LocalDateTime =
+        java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(f.lastModified()), java.time.ZoneId.systemDefault())
+
+    /** Recovery: "Use the copy from …". False if it couldn't be read after all. */
+    fun recoverFromCopy(): Boolean {
+        val c = recovery?.copy ?: return false
+        val text = try { c.file.readText() } catch (_: Exception) { return false }
+        return recoverWith(text)
+    }
+
+    /** Recovery: a backup file you picked (or a copy). Saving starts again only once it worked. */
+    fun recoverWith(text: String): Boolean {
+        val keep = recovery ?: return importText(text)
+        recovery = null
+        val ok = importText(text, fromSetup = true)
+        if (!ok) { recovery = keep; return false }
+        // Undo would bring back the wallet that couldn't be opened, so it isn't offered.
+        toast?.let { if (it.undo != null) toast = it.copy(undo = null) }
+        refreshDay()
+        return true
+    }
+
+    /** Recovery, only after some entries couldn't be read: carry on with what could be read. */
+    fun recoverOpenAnyway() {
+        val r = recovery ?: return
+        recovery = null
+        set(data)
+        refreshDay()
+        showToast(tr("%1\$s entries couldn't be read · the original file is kept", r.skipped))
+    }
+
+    /** Recovery: an empty wallet and setup. The file that couldn't be read stays where it was kept. */
+    fun recoverFresh() {
+        if (recovery == null) return
+        recovery = null
+        set(freshWallet(LocalDate.now()))
+    }
+
+    /** Recovery: the file that couldn't be read, put where it can be shared (FileProvider "exports"). Null if there is none. */
+    fun brokenForSharing(): File? {
+        val src = recovery?.broken?.takeIf { it.exists() } ?: return null
+        return try {
+            val dir = File(getApplication<Application>().cacheDir, "exports").apply { mkdirs() }
+            dir.listFiles()?.forEach { it.delete() }
+            File(dir, "simplewallet-unreadable-$today.json").also { src.copyTo(it, overwrite = true) }
+        } catch (_: Exception) { null }
     }
 
     /**
@@ -249,6 +384,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called on start and whenever the app comes back: books due recurring payments. */
     fun refreshDay() {
+        // Nothing runs or is saved over a wallet that couldn't be opened, until you pick what to do.
+        if (recovery != null) return
+        // A save that failed is tried again when you come back to the app.
+        if (saveFailed) retrySave()
         refreshRates()
         refreshStocks()
         today = LocalDate.now()
@@ -258,10 +397,32 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (next != data) set(next)
         goalMsg?.let { showToast(it) }
         makeSafetyCopy()
+        autoBackupIfDue()
         remindBackup()
     }
 
     // ---------- safety copies (kept inside the app, never removed by Delete all data) ----------
+
+    /**
+     * The first start after an app update keeps the file exactly as the older version wrote it, before this version
+     * reads and changes it (SYN-01). Stays 90 days, shown with the other safety copies.
+     */
+    private fun copyBeforeUpdate() {
+        try {
+            val ctx = getApplication<Application>()
+            val prefs = ctx.getSharedPreferences("app", android.content.Context.MODE_PRIVATE)
+            @Suppress("DEPRECATION")
+            val now = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
+            val last = prefs.getLong("lastVersion", -1L)
+            if (last == now) return
+            if (last != -1L && file.exists() && file.length() > 0) {
+                safetyDir.mkdirs()
+                val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss"))
+                file.copyTo(File(safetyDir, "copy-${stamp}_before-update-$last.json"), overwrite = true)
+            }
+            prefs.edit().putLong("lastVersion", now).apply()
+        } catch (_: Exception) {}
+    }
 
     private val safetyDir get() = File(getApplication<Application>().filesDir, "safety")
 
@@ -272,7 +433,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** Makes a copy when one is due (or always with [force]), then keeps only the newest ones. */
     fun makeSafetyCopy(force: Boolean = false, label: String = "") {
         val s = data.settings
-        if (!s.setupDone || (!force && !s.safetyOn)) return
+        if (recovery != null || !s.setupDone || (!force && !s.safetyOn)) return
         val last = safetyCopies().firstOrNull { !it.name.contains("_before-") }?.name?.removePrefix("copy-")?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         if (!force && !app.simplewallet.core.Backup.safetyDue(last, s.safetyEvery, today)) return
         // Copies right before a restore or delete-all always keep everything, whatever routine copies keep.
@@ -286,7 +447,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 val regular = safetyCopies().filter { !it.name.contains("_before-") }
                 regular.drop(s.safetyKeep.coerceAtLeast(1)).forEach { it.delete() }
                 val cutoff = System.currentTimeMillis() - 30L * 24 * 3600 * 1000
-                safetyCopies().filter { it.name.contains("_before-") && it.lastModified() < cutoff }.forEach { it.delete() }
+                val updateCutoff = System.currentTimeMillis() - 90L * 24 * 3600 * 1000
+                safetyCopies().filter { it.name.contains("_before-") && it.lastModified() < (if (it.name.contains("_before-update")) updateCutoff else cutoff) }.forEach { it.delete() }
             } catch (_: Exception) {}
         }
     }
@@ -299,16 +461,92 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     private var remindedToday: LocalDate? = null
 
-    /** A gentle note when no backup file was made for a while (Settings › Backup › Remind me). */
+    /**
+     * A gentle note when no backup file was made for a while, with "Back up now". With "Back up by itself" on,
+     * it only comes when that didn't work.
+     */
     private fun remindBackup() {
         val s = data.settings
-        if (!s.setupDone || s.backupRemind <= 0 || remindedToday == today) return
+        if (!s.setupDone || remindedToday == today || autoRunning) return
+        if (s.autoBackupOn && s.autoBackupUri != null) {
+            if (!autoBackup.failed) return
+            remindedToday = today
+            showToast(tr("Automatic backup didn't work"), action = tr("Back up now") to { backupNow() })
+            return
+        }
+        if (s.backupRemind <= 0) return
         val last = s.lastBackupAt?.let { runCatching { java.time.LocalDateTime.parse(it).toLocalDate() }.getOrNull() }
         if (last != null && last.plusDays(s.backupRemind.toLong()).isAfter(today)) return
         remindedToday = today
-        showToast(if (last == null) app.simplewallet.ui.tr("No backup yet · Settings › Backup › Back up")
-            else java.time.temporal.ChronoUnit.DAYS.between(last, today).let { n -> if (n == 1L) app.simplewallet.ui.tr("Last backup yesterday · Settings › Backup") else app.simplewallet.ui.tr("Last backup %1\$s days ago · Settings › Backup", n) })
+        showToast(if (last == null) tr("No backup yet")
+            else java.time.temporal.ChronoUnit.DAYS.between(last, today).let { n -> if (n == 1L) tr("Last backup yesterday") else tr("Last backup %1\$s days ago", n) },
+            action = tr("Back up now") to { backupNow() })
     }
+
+    /** "Back up now" on the reminder: into the picked folder when "Back up by itself" has one, else to Downloads. */
+    fun backupNow() {
+        val s = data.settings
+        if (s.autoBackupOn && AutoBackupFolder.canWrite(getApplication(), s.autoBackupUri)) { runAutoBackup(showResult = true); return }
+        val name = saveToDownloads()
+        showToast(if (name != null) tr("Saved to Downloads · %1\$s", name) else tr("Couldn't save the backup"))
+    }
+
+    /** Makes the weekly backup into the picked folder when one is due (on start and coming back to the app). */
+    private fun autoBackupIfDue() {
+        val app = getApplication<Application>()
+        autoBackup = AutoBackupFolder.status(app)
+        // A backup made by the morning check counts as backed up (it can't write the wallet file itself).
+        autoBackup.lastOk?.withSecond(0)?.withNano(0)?.let { ok ->
+            val known = data.settings.lastBackupAt?.let { runCatching { java.time.LocalDateTime.parse(it) }.getOrNull() }
+            if (recovery == null && (known == null || known.isBefore(ok))) remember { it.copy(settings = it.settings.copy(lastBackupAt = ok.toString())) }
+        }
+        if (recovery == null && AutoBackupFolder.due(app, data, today)) runAutoBackup(showResult = false)
+    }
+
+    /**
+     * Writes a backup into the picked folder now. [showResult]: says how it went (tapped by the user); if the folder
+     * didn't work, the file goes to Downloads instead. Run by itself, only a failure is said.
+     */
+    fun runAutoBackup(showResult: Boolean) {
+        if (autoRunning) return
+        autoRunning = true
+        val d = data
+        val day = today
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = try { AutoBackupFolder.write(app, d, day) } catch (e: Exception) { false }
+            withContext(Dispatchers.Main) {
+                autoRunning = false
+                autoBackup = AutoBackupFolder.status(app)
+                if (ok) markBackedUp()
+                when {
+                    ok && showResult -> showToast(tr("Backup saved to %1\$s", d.settings.autoBackupFolder ?: ""))
+                    ok -> Unit
+                    showResult -> {
+                        val name = saveToDownloads()
+                        showToast(if (name != null) tr("The folder didn't work · saved to Downloads · %1\$s", name) else tr("Couldn't save the backup"))
+                    }
+                    else -> { remindedToday = today; showToast(tr("Automatic backup didn't work"), action = tr("Back up now") to { backupNow() }) }
+                }
+            }
+        }
+    }
+
+    /** A folder was picked for "Back up by itself": keeps the right to write there, turns it on and backs up now. */
+    fun useBackupFolder(uri: android.net.Uri) {
+        val app = getApplication<Application>()
+        if (!AutoBackupFolder.keep(app, uri)) { showToast(tr("Couldn't use that folder")); return }
+        val old = data.settings.autoBackupUri
+        if (old != null && old != uri.toString()) AutoBackupFolder.release(app, old)
+        AutoBackupFolder.clearFailure(app)
+        val name = AutoBackupFolder.folderName(app, uri)
+        remember { it.copy(settings = it.settings.copy(autoBackupOn = true, autoBackupUri = uri.toString(), autoBackupFolder = name)) }
+        autoBackup = AutoBackupFolder.status(app)
+        runAutoBackup(showResult = true)
+    }
+
+    /** Turns "Back up by itself" off (the folder is remembered for turning it on again). */
+    fun stopAutoBackup() = remember { it.copy(settings = it.settings.copy(autoBackupOn = false)) }
 
     /** Notes that a backup file was just made. */
     fun markBackedUp() = remember { it.copy(settings = it.settings.copy(lastBackupAt = nowText())) }
@@ -328,18 +566,47 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun set(d: WalletData) {
         data = d
-        val text = WalletJson.write(d)
-        viewModelScope.launch(io) {
+        // While the recovery screen is up, the file that couldn't be read is never overwritten.
+        if (recovery != null) return
+        save(d)
+    }
+
+    /**
+     * Writes [d] in the background: turned into JSON off the main thread, and when changes come quickly only the
+     * newest is written. A failed write (e.g. storage full) doesn't crash: [saveFailed] shows a banner.
+     */
+    private fun save(d: WalletData) {
+        if (pending.getAndSet(d) != null) return
+        val day = today
+        // ATOMIC: the save starts even when the screen closes while it still waits behind another write; NonCancellable
+        // then carries it to the end (PERF-2: a queued save was dropped when the scope was cancelled before it started).
+        viewModelScope.launch(io, start = kotlinx.coroutines.CoroutineStart.ATOMIC) {
             // Finishes even if the screen closes, and is flushed to disk before it replaces the old file.
             withContext(NonCancellable) {
                 saveLock.withLock {
-                    val tmp = File(file.parentFile, "wallet.json.tmp")
-                    FileOutputStream(tmp).use { out -> out.write(text.toByteArray()); out.fd.sync() }
-                    if (file.exists() && file.length() > 0) file.copyTo(backup, overwrite = true)
-                    if (!tmp.renameTo(file)) { file.writeText(text); tmp.delete() }
+                    val latest = pending.getAndSet(null)
+                    if (latest != null) {
+                        val ok = try { writeAtomically(WalletJson.write(latest)); true } catch (e: Exception) { false }
+                        withContext(Dispatchers.Main.immediate) { saveFailed = !ok }
+                        // Home-screen widget and budget warnings (QuickAdd.kt), only for data that is on disk.
+                        if (ok) QuickAdd.saved(getApplication<Application>(), latest, day)
+                    }
                 }
             }
         }
+    }
+
+    private fun writeAtomically(text: String) {
+        val tmp = File(file.parentFile, "wallet.json.tmp")
+        FileOutputStream(tmp).use { out -> out.write(text.toByteArray()); out.fd.sync() }
+        if (file.exists() && file.length() > 0) file.copyTo(backup, overwrite = true)
+        if (!tmp.renameTo(file)) { file.writeText(text); tmp.delete() }
+    }
+
+    /** "Try again" on the save banner (and when coming back to the app): saves what is in the app now. */
+    fun retrySave() {
+        if (recovery != null) return
+        save(data)
     }
 
     /** Applies a change. With [message], shows a toast that can undo it. */
@@ -363,9 +630,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             val (kind, a, b) = m.split("|").let { Triple(it[0], it.getOrElse(1) { "" }, it.getOrElse(2) { "0" }.toLongOrNull() ?: 0L) }
             val money = app.simplewallet.core.Money.format(b)
             when (kind) {
-                "monthEnd" -> app.simplewallet.ui.tr("Month over · %1\$s of %2\$s went into keeping", money, name(a))
-                "payday" -> if (a == "1") app.simplewallet.ui.tr("%1\$s went into a goal", money) else app.simplewallet.ui.tr("%1\$s went into %2\$s goals", money, a)
-                "autoKeep" -> app.simplewallet.ui.tr("%1\$s full · %2\$s went into keeping", name(a), money)
+                "monthEnd" -> app.simplewallet.ui.tr("Month over · %1\$s of %2\$s stays set aside", money, name(a))
+                "payday" -> if (a == "1") app.simplewallet.ui.tr("%1\$s set aside for a goal", money) else app.simplewallet.ui.tr("%1\$s set aside for %2\$s goals", money, a)
+                "autoKeep" -> app.simplewallet.ui.tr("%1\$s full · %2\$s kept set aside", name(a), money)
                 "autoFinish" -> app.simplewallet.ui.tr("%1\$s reached · moved to Done goals", name(a))
                 else -> null
             }
