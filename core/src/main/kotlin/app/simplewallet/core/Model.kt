@@ -464,6 +464,8 @@ data class Settings(
     val remindIncome: Boolean = false,
     /** Money tab › "Pay & cards": Pay buttons that open your tap-to-pay apps, and your loyalty cards (off by default). */
     val payCards: Boolean = false,
+    /** Money tab › Documents: passport / licence photos, encrypted and kept only on this phone (13 Dec picks). Off by default. */
+    val documents: Boolean = false,
     /** The pay apps added on the Money tab (package names), in the order their Pay buttons show. */
     val payApps: List<String> = emptyList(),
     /** Settings › Look › Style: the ready-made look picked (Calm is the default look), or Custom. See [LookStyles]. */

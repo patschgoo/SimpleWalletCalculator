@@ -79,7 +79,7 @@ object WalletJson {
             .put("ratesTyped", JSONObject(s.ratesTyped as Map<*, *>)).put("pinnedRates", JSONArray(s.pinnedRates.sorted())).put("rateOldMonths", s.rateOldMonths)
             .put("quickCurrencies", JSONArray(s.quickCurrencies.sorted())).put("overColor", s.overColor.name).put("minusColor", s.minusColor.name)
             .putOpt("showIn", s.showIn).put("plusFollowsShown", s.plusFollowsShown).put("plusMoreOpen", s.plusMoreOpen).put("tourSeen", s.tourSeen).putOpt("dateStyle", s.dateStyle).put("calcTravel", s.calcTravel).put("calcHome", s.calcHome).put("calcList", s.calcList).putOpt("calcFrom", s.calcFrom).putOpt("calcTo", s.calcTo)
-            .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("payCards", s.payCards).put("moneyIn", true).put("moneyIn2", true).put("cats3", true)
+            .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("payCards", s.payCards).put("documents", s.documents).put("moneyIn", true).put("moneyIn2", true).put("cats3", true)
             .put("payApps", JSONArray(s.payApps)).put("look", s.lookStyle.name)
             .put("warnOn", s.budgetWarnOn).put("warnAt", s.budgetWarnAt).put("warnCats", s.budgetWarnCats)
             .put("abOn", s.autoBackupOn).putOpt("abUri", s.autoBackupUri).putOpt("abName", s.autoBackupFolder).put("healthNot", JSONArray(s.healthIgnored.sorted())))
@@ -236,7 +236,7 @@ object WalletJson {
             overColor = enumOr(so.str("overColor"), def.overColor), minusColor = enumOr(so.str("minusColor"), def.minusColor),
             showIn = so.str("showIn")?.takeIf { Currency.known(it) }, plusFollowsShown = so.optBoolean("plusFollowsShown", true), plusMoreOpen = so.optBoolean("plusMoreOpen", false), tourSeen = so.optBoolean("tourSeen", true), dateStyle = so.str("dateStyle")?.takeIf { it in listOf("dmy", "mdy", "name") }, calcTravel = so.optBoolean("calcTravel", false), calcHome = so.optBoolean("calcHome", false), calcList = so.optBoolean("calcList", false),
             calcFrom = so.str("calcFrom")?.takeIf { Currency.known(it) }, calcTo = so.str("calcTo")?.takeIf { Currency.known(it) },
-            remindOn = so.optBoolean("remindOn", true), remindDays = so.optInt("remindDays", 1).takeIf { it in listOf(0, 1, 3) } ?: 1, remindIncome = so.optBoolean("remindIncome", false), payCards = so.optBoolean("payCards", false),
+            remindOn = so.optBoolean("remindOn", true), remindDays = so.optInt("remindDays", 1).takeIf { it in listOf(0, 1, 3) } ?: 1, remindIncome = so.optBoolean("remindIncome", false), payCards = so.optBoolean("payCards", false), documents = so.optBoolean("documents", false),
             payApps = so.optJSONArray("payApps")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.distinct() } ?: emptyList(),
             budgetWarnOn = so.optBoolean("warnOn", true), budgetWarnAt = so.optInt("warnAt", 0).takeIf { it in listOf(0, 80, 100) } ?: 0, budgetWarnCats = so.optBoolean("warnCats", false),
             autoBackupOn = so.optBoolean("abOn", false), autoBackupUri = so.str("abUri"), autoBackupFolder = so.str("abName"),

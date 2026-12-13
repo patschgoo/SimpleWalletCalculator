@@ -126,6 +126,10 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     /** Money › Pay & cards: the card form, and the card shown full screen. */
     var cardForm by mutableStateOf<CardForm?>(null)
     var cardShow by mutableStateOf<String?>(null)
+    /** Money › Documents: the list (read once), the add sheet, and the unlocked document (pictures in memory only). */
+    var docs by mutableStateOf<List<app.simplewallet.SavedDoc>?>(null)
+    var docForm by mutableStateOf<DocForm?>(null)
+    var docOpen by mutableStateOf<DocOpen?>(null)
     /** Pay apps: the add sheet (0 closed, 1 pay apps, 2 any app) and Edit mode (remove, drag to reorder). */
     var payAdd by mutableStateOf(0)
     var payEdit by mutableStateOf(false)
@@ -355,8 +359,10 @@ fun WalletApp(vm: WalletViewModel) {
                 CardFormSheet(vm, ui)
                 PayAppSheet(vm, ui)
                 CardShowScreen(vm, ui)
+                DocFormSheet(vm, ui)
+                DocShowScreen(vm, ui)
                 // While a sheet is open, messages show at the top so they don't cover its buttons or the number pad.
-                val sheetOpen = ui.entry != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null || ui.stockPage != null || ui.trade != null || ui.cardForm != null || ui.payAdd != 0
+                val sheetOpen = ui.entry != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null || ui.stockPage != null || ui.trade != null || ui.cardForm != null || ui.payAdd != 0 || ui.docForm != null
                 ToastBar(vm, top = sheetOpen)
                 // Guessed bills to check right away, and bills a goal moved (13 Dec picks 1A, 6A).
                 GuessedBillsHost(vm, ui)

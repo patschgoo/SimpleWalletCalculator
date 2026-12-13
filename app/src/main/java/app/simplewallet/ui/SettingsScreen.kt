@@ -306,6 +306,8 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 NavRow(tr("Accounts"), "${d.accounts.size}", tr("Rename, add, choose the default")) { ui.openPage(Page.ACCOUNTS) }
                 Divider()
                 ToggleRow(tr("Pay & cards"), tr("On the Money tab: buttons that open your pay apps (Google Wallet, PayPal…), and your loyalty cards shown as a barcode at the till."), s.payCards, { set { it.copy(payCards = !it.payCards) } })
+                Divider()
+                ToggleRow(tr("Documents"), tr("On the Money tab: photos of your passport, driving licence or ID card, locked with your fingerprint and kept only on this phone. Never in backups."), s.documents, { set { it.copy(documents = !it.documents) } })
             }
         }
 
