@@ -87,7 +87,7 @@ object AutoBackupFolder {
             val dir = DocumentsContract.buildDocumentUriUsingTree(tree, treeId)
             val doc = DocumentsContract.createDocument(cr, dir, "application/json", AutoBackup.fileName(now)) ?: throw java.io.IOException("not created")
             val written = try {
-                cr.openOutputStream(doc, "w")?.use { it.write(Backup.text(d, today).toByteArray(Charsets.UTF_8)) } != null
+                cr.openOutputStream(doc, "w")?.use { it.write(BackupLockStore.backupText(ctx, d, today).toByteArray(Charsets.UTF_8)) } != null
             } catch (e: Exception) { false }
             if (!written) {
                 try { DocumentsContract.deleteDocument(cr, doc) } catch (e: Exception) { }

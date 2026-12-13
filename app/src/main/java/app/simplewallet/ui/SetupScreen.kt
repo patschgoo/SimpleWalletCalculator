@@ -123,7 +123,7 @@ fun SetupScreen(vm: WalletViewModel) {
     if (step == 1) BackHandler { step = 0 }
     if (step == 2) BackHandler { step = 1 }
     // Nothing is in the app yet, so a backup is restored straight away without asking.
-    val restore = rememberBackupPicker(vm) { if (!vm.importText(it, fromSetup = true)) vm.showToast(tr("That file isn't a SimpleWallet backup")) }
+    val restore = rememberBackupPicker(vm) { t, _ -> if (!vm.importText(t, fromSetup = true)) vm.showToast(tr("That file isn't a SimpleWallet backup")) }
 
     val balances = rows.map { it.cents() }
     val names = rows.map { it.finalName(rows) }

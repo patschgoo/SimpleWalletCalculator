@@ -40,6 +40,8 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger
     val prevSt = l.monthStats(pm)
     val recCol = p.muted
     val openRec = { openRecurring(ui, vm.data.settings) }
+    // Month review / Year review (13 Dec pick 4C: only from here).
+    ReviewButtons(vm, fmt, m)
 
     // ---- money out: everyday categories plus one grey Recurring slice ----
     val cats = st.byCategory.filter { it.spentCents > 0 }.sortedByDescending { it.spentCents }

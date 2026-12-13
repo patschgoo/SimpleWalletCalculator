@@ -4,4 +4,6 @@
     <string name="shortcut_cash">Bargeld erfassen</string>
     <string name="shortcut_received">Geld erhalten</string>
     <string name="widget_description">Was diesen Monat übrig ist, mit +-Taste</string>
+    <string name="widget_ring_description">Übrig als Ring, mit Ausgabe und +</string>
+    <string name="widget_ring_name">SimpleWallet Ring</string>
 </resources>
