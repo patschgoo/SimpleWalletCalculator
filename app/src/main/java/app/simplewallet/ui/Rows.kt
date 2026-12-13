@@ -97,6 +97,12 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
         TxKind.SAVE -> TxLook("piggy", p.cat(0xFF16A34A), tr("%1\$s · set aside in %2\$s", date, acct), (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.GOAL -> TxLook("move", p.cat(0xFF64748B), if (t.amountCents >= 0) tr("%1\$s · set aside in %2\$s", date, acct) else tr("%1\$s · free again in %2\$s", date, acct), fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.MOVE -> TxLook("move", p.cat(0xFF64748B), "${date} · ${acct} → ${l.account(t.toAccountId)?.name ?: "?"}", fmt.small(t.amountCents), p.muted)
+        // A buy or sale of shares (pick 5A): neither spending nor money in.
+        TxKind.TRADE -> {
+            val sold = (t.trade?.shares ?: 0.0) < 0
+            TxLook(if (sold) "bank" else "trend", p.cat(0xFF4338CA), "${date} · ${if (sold) tr("Stock sale") else tr("Stock bought")} · ${acct}",
+                (if (t.amountCents >= 0) "+" else "−") + fmt.small(kotlin.math.abs(t.amountCents)), if (sold) p.moneyIn else p.muted)
+        }
         TxKind.ADJ -> TxLook("adjust", p.cat(0xFF64748B), "${date} · ${acct}", (if (t.amountCents > 0) "+" else "−") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.BILL -> {
             val rec = l.data.recurring.firstOrNull { it.id == t.sourceId }
@@ -176,14 +182,14 @@ fun sysTitle(title: String): String {
 fun lentName(title: String): String = title.removePrefix("Lent to ").removePrefix(tr("Lent to ")).trim()
 
 /** An entry's name; without one, its category (e.g. "Tanken", "Family & friends"), else its kind. */
-fun txName(t: Tx, l: Ledger): String = if (t.kind == TxKind.GOAL) (if (t.amountCents >= 0) tr("Set aside for %1\$s", t.title) else tr("Released from %1\$s", t.title)) else sysTitle(t.title).ifBlank {
+fun txName(t: Tx, l: Ledger): String = tradeName(t, l) ?: if (t.kind == TxKind.GOAL) (if (t.amountCents >= 0) tr("Set aside for %1\$s", t.title) else tr("Released from %1\$s", t.title)) else sysTitle(t.title).ifBlank {
     (if (t.kind == TxKind.OUT || t.kind == TxKind.IN) t.categoryId?.let { l.category(it)?.name } else null) ?: kindName(t.kind)
 }
 
 fun kindName(k: TxKind): String = when (k) {
     TxKind.OUT -> tr("Spent"); TxKind.IN -> tr("Received"); TxKind.MOVE -> tr("Moved"); TxKind.LEND -> tr("Lent")
     TxKind.REPAY -> tr("Paid back"); TxKind.SAVE -> tr("Savings"); TxKind.ADJ -> tr("Balance corrected"); TxKind.BILL -> tr("Payment")
-    TxKind.GOAL -> tr("Goal")
+    TxKind.GOAL -> tr("Goal"); TxKind.TRADE -> tr("Stock trade")
 }
 
 /** One-line entry row for Recent: round icon, title, amount (and the account under it if wanted). */
@@ -223,6 +229,18 @@ const val GOAL_TAG_ICON = "flag"
 /** Something bought with a goal's money: its icon gets a small flag badge in the goal's colour on the corner. */
 @Composable
 fun GoalBadged(t: Tx, l: Ledger, icon: @Composable () -> Unit) {
+    // Linked to a stock (pick 5A): a small link mark; tapping the entry opens the stock.
+    if (t.trade != null) {
+        Box(Modifier.semanticsLabel(tr("linked to a stock"))) {
+            icon()
+            Box(
+                Modifier.align(Alignment.BottomEnd).offset(5.dp, 5.dp).size(18.dp).clip(RoundedCornerShape(9.dp)).background(P.surface).padding(1.5.dp)
+                    .clip(RoundedCornerShape(8.dp)).background(P.acc),
+                contentAlignment = Alignment.Center
+            ) { LineIcon("link", P.accInk, 10.dp) }
+        }
+        return
+    }
     if (!app.simplewallet.core.Goals.isGoalSpend(t)) { icon(); return }
     val col = P.cat(l.data.goals.firstOrNull { app.simplewallet.core.Goals.spendSource(it.id) == t.sourceId }?.color ?: 0xFFDB2777)
     Box(Modifier.semanticsLabel(tr("from goal"))) {

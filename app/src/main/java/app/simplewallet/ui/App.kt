@@ -120,6 +120,9 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     var recurringForm by mutableStateOf<RecurringForm?>(null)
     var itemForm by mutableStateOf<ItemForm?>(null)
     var stockForm by mutableStateOf<StockForm?>(null)
+    /** A stock's own page, and its Buy / Sell / Dividend sheet (13 Dec picks 4C, 6A, 7B, 9A). */
+    var stockPage by mutableStateOf<StockRef?>(null)
+    var trade by mutableStateOf<TradeForm?>(null)
     /** Money › Pay & cards: the card form, and the card shown full screen. */
     var cardForm by mutableStateOf<CardForm?>(null)
     var cardShow by mutableStateOf<String?>(null)
@@ -345,13 +348,15 @@ fun WalletApp(vm: WalletViewModel) {
                 RecurringDetailSheet(vm, ui, fmt)
                 RecurringFormSheet(vm, ui)
                 ItemFormSheet(vm, ui)
+                StockPageSheet(vm, ui, fmt)
+                TradeSheet(vm, ui, fmt)
                 StockFormSheet(vm, ui)
                 EntrySheet(vm, ui, fmt)
                 CardFormSheet(vm, ui)
                 PayAppSheet(vm, ui)
                 CardShowScreen(vm, ui)
                 // While a sheet is open, messages show at the top so they don't cover its buttons or the number pad.
-                val sheetOpen = ui.entry != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null || ui.cardForm != null || ui.payAdd != 0
+                val sheetOpen = ui.entry != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null || ui.stockPage != null || ui.trade != null || ui.cardForm != null || ui.payAdd != 0
                 ToastBar(vm, top = sheetOpen)
                 // Guessed bills to check right away, and bills a goal moved (13 Dec picks 1A, 6A).
                 GuessedBillsHost(vm, ui)

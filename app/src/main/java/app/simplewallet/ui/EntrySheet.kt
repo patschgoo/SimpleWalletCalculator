@@ -140,6 +140,8 @@ internal class Form {
     var arrived by mutableStateOf("")
     /** Correct balance: the difference was spent (or got), booked as an entry; false: just correct it. */
     var gapEntry by mutableStateOf(true)
+    /** Received into a depot as Interest & dividends: the stock it came from (pick 4C shortcut). */
+    var stock by mutableStateOf<String?>(null)
     /** Correct balance: the category the difference goes to (null: Other, or Income for money in). */
     var gapCat by mutableStateOf<String?>(null)
     /** Correct balance: the difference question was answered by hand (a card owing less has no answer picked first). */
@@ -217,6 +219,15 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val f = remember { Form() }
     val d = vm.data
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    // A buy or sale of shares opens its stock's page instead (pick 4C): there it can be deleted, which puts the shares back.
+    val tradeTx = (e as? Entry.Edit)?.let { ed -> d.txs.firstOrNull { it.id == ed.txId && it.kind == TxKind.TRADE } }
+    if (tradeTx != null) {
+        LaunchedEffect(e) {
+            ui.entry = null
+            tradeTx.trade?.let { r -> app.simplewallet.core.Stocks.depotOf(d, r.stockId)?.let { a -> ui.stockPage = StockRef(a.id, r.stockId) } }
+        }
+        return
+    }
     // Fill the form whenever a new request opens the sheet.
     LaunchedEffect(e) {
         if (e == null) return@LaunchedEffect
@@ -227,6 +238,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.setInCat(d, MoneyIn.SALARY); f.inCatTouched = false
         f.cat = d.categories.firstOrNull { it.id == "other" && !it.isIncome }?.id ?: d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def && !it.archived }?.id ?: def
+        f.stock = null
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.payback = true; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
             is Entry.New -> {
@@ -769,6 +781,20 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             else -> tr("Money in, not income")
         }
         MoneyInChips(d, MoneyIn.receivedCats(d, f.inCat), f.inCat, hint, off = app.simplewallet.core.Cats.receivedOff(d, f.inCat)) { id -> f.setInCat(d, id); f.inCatTouched = true; f.guess = null }
+        // Into a depot: which stock a dividend came from; a sale opens that stock's Sell sheet so the shares follow (pick 4C).
+        val depotAcct = app.simplewallet.core.Stocks.depot(d, f.acct)
+        val selling = f.inCat == "in_invest"
+        if (e is Entry.New && depotAcct != null && depotAcct.stocks.isNotEmpty() && (selling || f.inCat == app.simplewallet.core.Stocks.DIVIDEND_CAT)) {
+            EvenText(if (selling) tr("Which stock did you sell? Its shares follow.") else tr("Which stock? (optional)"), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 2.dp))
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                depotAcct.stocks.filter { !selling || it.shares > 0 }.forEach { st ->
+                    Pill(if (selling) st.name + " · " + sharesText(st.shares) else st.name, f.stock == st.id, "trend") {
+                        if (selling) { val tot = f.amount; ui.entry = null; ui.trade = tradeForm(TradeKind.SELL, depotAcct, st, total = tot) }
+                        else f.stock = if (f.stock == st.id) null else st.id
+                    }
+                }
+            }
+        }
         // Typed the name of someone who owes you: count it as paid back, so it stops being expected (PROD-103).
         val owes = if (e is Entry.New && f.foreign == null && !f.noDate && !f.date.isAfter(vm.today)) Ops.owedFor(d, f.note, vm.today) else null
         if (owes != null) {
@@ -1116,6 +1142,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         kind = f.kind, amountCents = amt, title = storedTitle, accountId = f.acct, date = f.date, fx = fx,
                         categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> f.inCat; else -> editTx.categoryId?.takeIf { f.kind == editTx.kind } },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null,
+                        trade = editTx.trade?.takeIf { f.kind == TxKind.IN && f.acct == editTx.accountId },
                         // Cash: the bills picked again for the new amount; an edit that changed the money without
                         // asking (no cash left in it) drops the old ones.
                         bills = if (asked) bills else if (editTx.kind == f.kind && editTx.amountCents == amt && editTx.accountId == f.acct && (f.kind != TxKind.MOVE || editTx.toAccountId == f.to)) editTx.bills else null
@@ -1143,7 +1170,8 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     val tx = Tx(
                         0, f.kind, amt, title, f.acct, f.date,
                         categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> f.inCat; else -> null },
-                        toAccountId = if (f.kind == TxKind.MOVE) f.to else null, fx = fx, bills = bills
+                        toAccountId = if (f.kind == TxKind.MOVE) f.to else null, fx = fx, bills = bills,
+                        trade = f.stock?.takeIf { f.kind == TxKind.IN && f.inCat == app.simplewallet.core.Stocks.DIVIDEND_CAT && app.simplewallet.core.Stocks.stock(vm.data, f.acct, it) != null }?.let { app.simplewallet.core.Trade(it) }
                     )
                     val laterNote = if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else ""
                     val msg = when (f.kind) {

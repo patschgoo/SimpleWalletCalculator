@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -129,6 +130,8 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }) { ownPicker = false }
                 }
                 Gap(14.dp)
+                DirectionCards(vm, c)
+                Gap(14.dp)
                 if (moneyIn) {
                     EvenText(tr("Counts as"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     Gap(6.dp)
@@ -192,46 +195,96 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 }
 
 /**
- * Every category once, with a Spent and a Received switch: off only hides it from + (old entries, Budget
- * and Chart keep it). One-way categories have just the switch that fits (Tax back: Received only).
+ * Settings › Categories › On + (pick 1E): the categories exactly as + shows them, for spending and for money coming
+ * in. Tapping one hides or shows it there; hidden ones stay on old entries and in Budget, and "More…" on + can still
+ * use one.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun CategorySwitches(vm: WalletViewModel) {
     val p = P
     val d = vm.data
-    EvenText(tr("Pick which categories show on +. Switched off ones stay on old entries and in Budget, and \"More…\" on + can still use one."),
+    var receive by remember { mutableStateOf(false) }
+    EvenText(tr("Looks just like +. Tap a category to hide or show it there; old entries and Budget keep it."),
         color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
-    @Composable fun Head(title: String) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            EvenText(title, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(tr("Spent"), color = p.muted, fontSize = 11.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
-            Text(tr("Received"), color = p.muted, fontSize = 11.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        }
-    }
-    @Composable fun SwitchCell(can: Boolean, on: Boolean, label: String, flip: () -> Unit) {
-        Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
-            if (can) Box(Modifier.semantics(mergeDescendants = true) { role = Role.Switch; toggleableState = ToggleableState(on); contentDescription = label }.tap(flip).padding(vertical = 6.dp)) { Switch(on) }
-            else Text("–", color = p.dash, fontSize = 14.sp)
-        }
-    }
-    listOf(tr("Spending") to d.categories.filter { !it.isIncome }, tr("Money in") to d.categories.filter { it.isIncome }).forEach { (title, list) ->
-        Card(padding = 12.dp) {
-            Head(title)
+    Segmented(listOf(false to tr("When I spend"), true to tr("When money comes in")), receive, { receive = it }, fitLabels = true)
+    @Composable fun Label(text: String, c: Color) =
+        Text(text, color = c, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+    @Composable fun Group(list: List<app.simplewallet.core.Category>, received: Boolean, back: Boolean = false) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             list.forEach { c ->
                 val col = p.cat(c.color)
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Chip(catIcon(c), col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 34.dp, 18.dp, 10.dp)
-                    EvenText(c.name, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    // Other always shows for spending: entries without a match go there.
-                    SwitchCell(app.simplewallet.core.Cats.canSpend(c), c.onSpent || c.id == "other", tr("%1\$s on Spent", c.name)) {
-                        vm.update { app.simplewallet.core.Cats.setOn(it, c.id, received = false, on = !c.onSpent) }
-                    }
-                    SwitchCell(app.simplewallet.core.Cats.canReceive(c), c.onReceived, tr("%1\$s on Received", c.name)) {
-                        vm.update { app.simplewallet.core.Cats.setOn(it, c.id, received = true, on = !c.onReceived) }
-                    }
+                // Other always shows for spending: entries without a match go there.
+                val fixed = !received && c.id == "other"
+                val on = if (received) c.onReceived else c.onSpent || fixed
+                Row(
+                    Modifier.height(36.dp).alpha(if (on) 1f else 0.5f).clip(RoundedCornerShape(12.dp)).background(p.surface)
+                        .semantics(mergeDescendants = true) { role = Role.Switch; toggleableState = ToggleableState(on); contentDescription = c.name }
+                        .tap { if (!fixed) vm.update { app.simplewallet.core.Cats.setOn(it, c.id, received = received, on = !on) } }
+                        .padding(start = 9.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    LineIcon(catIcon(c), col, 16.dp)
+                    Text(c.name, color = p.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    if (back) Text("↩", color = p.pos, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    if (!on) LineIcon("eyeOff", p.muted, 14.dp)
                 }
             }
         }
     }
+    val other = d.categories.filter { it.id == "other" && !it.isIncome }
+    if (!receive) {
+        Label("↑ " + tr("Spending"), p.moneyOut)
+        Group(d.categories.filter { !it.isIncome && app.simplewallet.core.Cats.canSpend(it) && it.id != "other" }, false)
+        val only = d.categories.filter { !it.isIncome && it.spendOnly }
+        if (only.isNotEmpty()) EvenText(tr("%1\$s are only for spending.", only.joinToString(", ") { it.name }), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        if (other.isNotEmpty()) { Label("⇅ " + tr("Both ways"), p.acc); Group(other, false) }
+    } else {
+        Label("↓ " + tr("Money in"), p.pos)
+        Group(d.categories.filter { it.isIncome || it.id in app.simplewallet.core.MoneyIn.IN_SPENDING }, true)
+        val income = d.categories.filter { it.isIncome && it.asIncome }
+        if (income.isNotEmpty()) EvenText(tr("%1\$s count as income.", income.joinToString(", ") { it.name }), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        Label("↩ " + tr("Money back (refunds)"), p.pos)
+        Group(d.categories.filter { !it.isIncome && app.simplewallet.core.Cats.canReceive(it) && it.id != "other" && it.id !in app.simplewallet.core.MoneyIn.IN_SPENDING }, true, back = true)
+        EvenText(tr("A refund lowers what you spent there."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        if (other.isNotEmpty()) { Label("⇅ " + tr("Both ways"), p.acc); Group(other, true) }
+    }
+}
+
+/**
+ * Edit sheet cards (pick 2A): which ways a category is used on +. Lit up = shown there.
+ */
+@Composable
+private fun DirectionCards(vm: WalletViewModel, c: app.simplewallet.core.Category) {
+    val p = P
+    @Composable fun RowScope.DirCard(arrow: String, col: Color, title: String, sub: String, on: Boolean, can: Boolean, flip: () -> Unit) {
+        Column(
+            Modifier.weight(1f).alpha(if (can) 1f else 0.4f).clip(RoundedCornerShape(16.dp)).background(if (on && can) col.copy(alpha = 0.16f) else p.surface2)
+                .border(2.dp, if (on && can) col else Color.Transparent, RoundedCornerShape(16.dp))
+                .semantics(mergeDescendants = true) { role = Role.Switch; toggleableState = ToggleableState(on && can); contentDescription = title }
+                .tap { if (can) flip() }.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(arrow, color = col, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            Text(title, color = p.text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+            EvenText(sub, color = p.muted, fontSize = 12.sp)
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (c.isIncome) {
+            DirCard("↑", p.moneyOut, tr("Spent"), tr("Money in can't be spent"), false, false) {}
+            DirCard("↓", p.pos, tr("Received"), tr("Shows when money comes in"), c.onReceived, true) {
+                vm.update { app.simplewallet.core.Cats.setOn(it, c.id, received = true, on = !c.onReceived) }
+            }
+        } else {
+            val fixed = c.id == "other"
+            DirCard("↑", p.moneyOut, tr("Spent"), if (fixed) tr("Always shows when you pay") else tr("Shows when you pay"), c.onSpent || fixed, true) {
+                if (!fixed) vm.update { app.simplewallet.core.Cats.setOn(it, c.id, received = false, on = !c.onSpent) }
+            }
+            DirCard("↩", p.pos, tr("Refunds"), if (c.spendOnly) tr("Only for spending") else tr("Money back lowers %1\$s", c.name), c.onReceived, app.simplewallet.core.Cats.canReceive(c)) {
+                vm.update { app.simplewallet.core.Cats.setOn(it, c.id, received = true, on = !c.onReceived) }
+            }
+        }
+    }
+    EvenText(tr("Lit up = shown on + for that. Off only hides it there."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
 }

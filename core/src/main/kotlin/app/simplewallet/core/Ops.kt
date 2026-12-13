@@ -92,7 +92,8 @@ object Ops {
         val t = d.txs.firstOrNull { it.id == id } ?: return d
         // Cash: the bills of everything that goes come back (pick 4A).
         val gone = d.txs.filter { it.id == id || it.sourceId == "in:$id" || (t.kind == TxKind.LEND && t.sourceId != null && it.sourceId == t.sourceId && it.kind == TxKind.REPAY) }
-        val d0 = undoBills(d, gone)
+        // A trade's shares go back (a buy's come off, a sale's come back on).
+        val d0 = undoBills(Stocks.undo(d, t), gone)
         // Money received takes its savings part (tagged "in:<id>") with it.
         var out = d0.copy(txs = d0.txs.filter { it.id != id && it.sourceId != "in:$id" }, hidden = d0.hidden - "t:$id")
         val src = t.sourceId
@@ -332,7 +333,9 @@ object Ops {
      * a payment (converted if billed in another currency) with the shares others owe you. Doesn't move [r] on.
      */
     internal fun bookRecurring(d: WalletData, r: Recurring, date: LocalDate, today: LocalDate): WalletData =
-        if (r.income) {
+        // A savings plan: moves the money to the depot and buys the stock (pick 10B).
+        if (!r.income && r.stockId != null && r.depotId != null) Stocks.bookPlan(d, r, date)
+        else if (r.income) {
             // Income kept in another currency (e.g. after a main-currency switch) is converted like bills.
             val l = Ledger(d, today)
             val code = r.currency?.takeIf { it != d.settings.currency }

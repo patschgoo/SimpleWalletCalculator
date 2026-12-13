@@ -26,7 +26,13 @@ enum class TxKind {
      * Money put into a goal ([Tx.sourceId] = the goal's id), signed: positive leaves the account and is then only
      * in the goal (not in any balance or the total), negative comes back. Not spending.
      */
-    GOAL
+    GOAL,
+    /**
+     * A buy or sale of shares in a depot ([Tx.trade]), signed: positive is money into the depot's cash (a sale,
+     * after fee and tax), negative money out of it (a buy, with its fee). Neither spending nor money in; its fee
+     * and tax count as spending (Fees & bank, Taxes paid).
+     */
+    TRADE
 }
 
 /** How an account counts towards savings. */
@@ -57,7 +63,9 @@ data class Stock(
     /** When the price last came from online (local "2026-12-10T08:00"); null once you type your own. */
     val priceAt: String? = null,
     /** The price at [priceAt] was typed by you; the next online price (a newer one) replaces it. */
-    val priceTyped: Boolean = false
+    val priceTyped: Boolean = false,
+    /** What you paid for the shares you hold now, fees included (average cost); 0 = not known, so no gain is shown. */
+    val costCents: Cents = 0
 ) {
     val valueCents: Cents get() = Math.round(shares * priceCents)
 }
@@ -155,7 +163,23 @@ data class Tx(
     /** A move touching two other currencies: the amount in the one [fx] doesn't cover. */
     val toFx: Fx? = null,
     /** Cash only: the bills and coins this entry moved ([Cash.applyBills]); null = not tracked (older entries, banks). */
-    val bills: CashBills? = null
+    val bills: CashBills? = null,
+    /** A buy or sale ([TxKind.TRADE]), or the stock a dividend ([TxKind.IN]) came from. */
+    val trade: Trade? = null
+)
+
+/**
+ * One trade of a stock in a depot. [shares] is signed (+ bought, − sold; 0 for a dividend). [priceCents] is the price
+ * per share, [feeCents] and [taxCents] what the broker took, and [costCents] the buy cost that left with the sold
+ * shares (to put back if the sale is deleted). All in the depot's own currency.
+ */
+data class Trade(
+    val stockId: String,
+    val shares: Double = 0.0,
+    val priceCents: Cents = 0,
+    val feeCents: Cents = 0,
+    val taxCents: Cents = 0,
+    val costCents: Cents = 0
 )
 
 /** How sure the app is about an entry's bills: you picked them, it guessed them (check on Home), or none yet. */
@@ -204,7 +228,10 @@ data class Recurring(
      */
     val ask: Boolean = false,
     /** "Not yet" was tapped: Home doesn't ask again before this day. */
-    val askAgain: LocalDate? = null
+    val askAgain: LocalDate? = null,
+    /** A savings plan (Sparplan): each time, the money moves to [depotId] and buys this stock at its latest price. */
+    val stockId: String? = null,
+    val depotId: String? = null
 )
 
 /** One person's part of a shared recurring payment. */
