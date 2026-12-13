@@ -32,7 +32,7 @@ It replaces the notes app, the spreadsheet and the mental arithmetic. You log wh
   <tr>
     <td width="33%" valign="top"><a href="#user-content-budget"><b>🎯 One number</b></a><br><sub>What is left of your month, with a fair amount per day.</sub></td>
     <td width="33%" valign="top"><a href="#user-content-logging"><b>✏️ Seconds to log</b></a><br><sub>Type a name and the category is picked for you.</sub></td>
-    <td width="33%" valign="top"><a href="#user-content-accounts"><b>🏦 All your money</b></a><br><sub>Accounts, savings, cash and stocks in one net worth.</sub></td>
+    <td width="33%" valign="top"><a href="#user-content-accounts"><b>🏦 All your money</b></a><br><sub>Accounts, savings, cash by the bill and stocks in one net worth.</sub></td>
   </tr>
   <tr>
     <td valign="top"><a href="#user-content-goals"><b>🚩 Goals</b></a><br><sub>Set money aside and fill goals on payday.</sub></td>
@@ -49,9 +49,9 @@ It replaces the notes app, the spreadsheet and the mental arithmetic. You log wh
 ## Screens
 
 | | | | |
-|:-:|:-:|:-:|:-:|
-| <img src="docs/store/01-home.png" width="200"> | <img src="docs/store/02-add.png" width="200"> | <img src="docs/store/03-budget.png" width="200"> | <img src="docs/store/04-chart.png" width="200"> |
-| <img src="docs/store/05-money.png" width="200"> | <img src="docs/store/06-goals.png" width="200"> | <img src="docs/store/07-recurring.png" width="200"> | <img src="docs/store/08-trip.png" width="200"> |
+|:-:|:-:|:-:|:-:|:-:|
+| <img src="docs/store/01-home.png" width="200"> | <img src="docs/store/02-add.png" width="200"> | <img src="docs/store/10-cash.png" width="200"> | <img src="docs/store/03-budget.png" width="200"> | <img src="docs/store/04-chart.png" width="200"> |
+| <img src="docs/store/05-money.png" width="200"> | <img src="docs/store/09-stocks.png" width="200"> | <img src="docs/store/06-goals.png" width="200"> | <img src="docs/store/07-recurring.png" width="200"> | <img src="docs/store/08-trip.png" width="200"> |
 
 <p align="center"><sub>The pictures and the video are rendered from the app's code with example data.</sub></p>
 
@@ -74,6 +74,9 @@ Tap **+**, type the amount and what it was for. The category is guessed from the
 - Received money can be split between spending and savings, and the app remembers your last split
 - Refunds lower the spending of the category they belong to instead of counting as income
 - Money-in categories such as income, side job, tax back, gifts and things you sold
+- Settings › Categories looks like **+**: a "When I spend" and a "When money comes in" tab, with a pill per category to hide it there
+- Paying cash asks which bills and coins you used and works out the change, so your counted cash never drifts (skip it any time)
+- When the app has to guess the bills (a recurring payment booked from cash, a goal), it says so in a short pop-up: Later · Change · Looks right
 - Search and category filters in Recent; edit or hide any entry
 - **+** can open on the type you used last
 
@@ -110,8 +113,12 @@ Every account you have adds up to one net worth, and SimpleWallet keeps apart wh
 - Everyday, savings, cash, stock depot and credit card accounts, as many as you need
 - Net worth, savings total, stocks total, and the total after planned payments and money owed
 - Set money aside inside an account; lock accounts so they don't count as spendable
-- Cash counted by notes and coins, in two pockets (to spend and set aside); cash in other currencies
-- Stocks with depot cash and each position on its own, prices refreshed online
+- Cash counted by notes and coins, in two pockets (to spend and set aside); every cash entry keeps the bills right, and a Home card lists entries still missing their bills (can be switched off)
+- Cash in other currencies
+- Stocks with depot cash and each position on its own page: value, gain since you bought, Buy · Sell · Dividend and its history
+- Buying takes the money from the depot cash, selling puts it back with fee and tax, dividends land in the depot cash; the trade price becomes the stock price
+- Savings plans: a recurring move that buys shares on its day
+- Prices refreshed online; with live data off, selling shows the last price and a "Pull current price" button
 - Credit cards: debt comes off the paying account at once, Pay off, and an optional monthly pay day
 - Correct a balance to the real figure and say what the difference was
 - Choose which accounts show on Home, and sort or archive them
@@ -131,6 +138,7 @@ Save for something you want to buy, for a fixed amount every month, or grow a sa
 - Set aside by hand or fill automatically on payday
 - Buying from a goal is tagged "from goal" and stays out of the monthly budget
 - Done goals are kept in their own list
+- Deleting a goal also removes the money it had marked, so nothing is left behind in Recent
 
 </details>
 
@@ -147,6 +155,7 @@ Subscriptions, rent and your salary are booked on their day by themselves. Every
 - "Ask me first": the app asks whether your pay arrived before booking it, and takes a different amount if needed
 - Totals per month and per year, days until the next payment, sort by date or price
 - Share a payment with others so only your part counts
+- A recurring move into a stock depot can be a savings plan that buys shares each time
 - Planned one-off payments, money you expect, and money people owe you
 - Coming up list with All / To pay / To get filters and the next 30 days at a glance
 
@@ -184,7 +193,9 @@ Light or dark, your accent colour, and a choice of display styles for the main l
 - Ready-made looks (Calm, Compact, Colourful) or customise each part
 - Display styles for Coming up, the money summary and the recurring total
 - Colours for money in, money out, over budget and minus balances
+- Category icons as solid shapes, or as 3D pictures
 - Coloured or plain account and category icons
+- Money in in white, grey or green; goal amounts in white, grey or a colour
 - Round everyday amounts and big totals separately; hide all amounts with one tap
 - Date style of your choice; English or Deutsch
 - Two-column layout on tablets and in landscape
@@ -239,7 +250,7 @@ Small things that make daily use quicker.
 
 - Home screen widget, Quick Settings tile and app shortcuts
 - Optional Pay & cards: buttons that open your pay apps, and loyalty cards shown as barcodes
-- Update from inside the app
+- Update from inside the app: one tap and it installs by itself
 - A short tour after setup and a Help page with questions and answers
 
 </details>
@@ -261,7 +272,9 @@ Small things that make daily use quicker.
 <summary><b>Updating</b></summary>
 <br>
 
-Open Settings › Backup & about and tap **Check for updates**. It checks only when you tap, downloads the new version and Android asks you to install it. Your data stays.
+Open Settings › Backup & about and tap **Check for updates**. It checks only when you tap, then downloads and installs the new version by itself, without Android's install box. Your data stays.
+
+Coming from version 1.0.337 or older, Android still asks once, because the old version does that install.
 
 </details>
 
