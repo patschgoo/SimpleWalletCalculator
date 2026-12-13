@@ -36,7 +36,7 @@ class LookStyleTest {
         assertEquals(LookStyle.COLOURFUL, s.lookStyle)
         assertTrue(s.colorAcctIcons)
         assertTrue(s.colorCatIcons)
-        assertTrue(s.goalAmountsColored)
+        assertEquals(GoalAmtColor.COLOR, s.goalAmounts)
         assertEquals(ComingStyle.TILES, s.comingStyle)
         assertEquals(LookStyle.COLOURFUL, LookStyles.matching(s))
     }

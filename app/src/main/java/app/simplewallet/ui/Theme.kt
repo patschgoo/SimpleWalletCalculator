@@ -107,9 +107,16 @@ val Palette.moneyGrey: Color get() = if (dark) Color(0xFF737983) else Color(0xFF
 
 /** Applies the money in/out colours chosen in Settings. */
 fun Palette.withMoney(inc: InColor, out: OutColor): Palette = copy(
-    moneyIn = when (inc) { InColor.GREEN -> pos; InColor.BLUE -> if (dark) Color(0xFF60A5FA) else Color(0xFF1D4ED8); InColor.PLAIN -> text },
+    moneyIn = when (inc) { InColor.GREEN -> pos; InColor.GREY -> moneyGrey; InColor.PLAIN -> text },
     moneyOut = when (out) { OutColor.PLAIN -> text; OutColor.RED -> if (dark) Color(0xFFF87171) else Color(0xFFB91C1C); OutColor.GREY -> moneyGrey }
 )
+
+/** Colour of an amount made by a goal (Settings › Colours › Goal amounts); [goalColor] is used when the pick is "each goal's own". */
+fun Palette.goalAmount(s: app.simplewallet.core.Settings, goalColor: Long): Color = when (s.goalAmounts) {
+    app.simplewallet.core.GoalAmtColor.PLAIN -> text
+    app.simplewallet.core.GoalAmtColor.GREY -> muted
+    app.simplewallet.core.GoalAmtColor.COLOR -> cat(if (s.goalAmtColor == 0L) goalColor else s.goalAmtColor)
+}
 
 /** The colour of a warning choice ([WarnColor]); orange is the app's own warning colour. */
 fun Palette.warnColor(w: app.simplewallet.core.WarnColor): Color = when (w) {
