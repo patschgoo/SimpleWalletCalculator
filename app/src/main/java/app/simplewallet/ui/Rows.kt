@@ -81,8 +81,8 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
     val goal = if (t.kind == TxKind.GOAL || t.kind == TxKind.SAVE || t.kind == TxKind.MOVE) l.data.goals.firstOrNull { it.id == t.sourceId } else null
     if (goal != null) {
         val gc = p.cat(goal.color)
-        // Amount: goal colour or plain grey (Settings › Colours › Goal amounts); the flag always has the goal colour.
-        val ac = if (l.data.settings.goalAmountsColored) gc else p.muted
+        // Amount: white, grey or a colour (Settings › Colours › Goal amounts); the flag always has the goal colour.
+        val ac = p.goalAmount(l.data.settings, goal.color)
         val gl = when (t.kind) {
             TxKind.SAVE -> TxLook(GOAL_TAG_ICON, gc, tr("%1\$s · set aside in %2\$s", date, acct), (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), ac)
             TxKind.MOVE -> TxLook(GOAL_TAG_ICON, gc, "${date} · ${acct} → ${l.account(t.toAccountId)?.name ?: "?"}", fmt.small(t.amountCents), ac)

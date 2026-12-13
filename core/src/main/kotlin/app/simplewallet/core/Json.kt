@@ -62,7 +62,7 @@ object WalletJson {
         }))
         val s = d.settings
         o.put("settings", JSONObject().put("theme", s.theme.name).put("accent", s.accent).put("accentHue", s.accentHue.toDouble()).put("accentBright", s.accentBright.toDouble()).put("hide", s.hideAmounts)
-            .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("showOwed", s.showOwed).put("homeGoals", s.homeGoals).put("goalAmts", s.goalAmountsColored)
+            .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("showOwed", s.showOwed).put("homeGoals", s.homeGoals).put("goalAmts", s.goalAmounts == GoalAmtColor.COLOR).put("goalAmts2", s.goalAmounts.name).put("goalAmtColor", s.goalAmtColor)
             .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents).put("limitRec", s.limitCountsRecurring)
             .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
             .put("plusRemembers2", s.plusRemembers).put("cashBillsCard", s.cashBillsCard).put("guessMode", s.guessMode.name).put("plusFollowsPage", s.plusFollowsPage).put("recurringInBudget", s.recurringInBudget)
@@ -202,7 +202,7 @@ object WalletJson {
         val settings = Settings(
             theme = enumOr(so.str("theme"), def.theme), accent = so.optString("accent", def.accent), accentHue = so.optDouble("accentHue", def.accentHue.toDouble()).toFloat().coerceIn(0f, 360f), accentBright = so.optDouble("accentBright", def.accentBright.toDouble()).toFloat().coerceIn(0f, 1f),
             hideAmounts = so.optBoolean("hide", def.hideAmounts), recognise = so.optBoolean("recognise", def.recognise),
-            homeShows = enumOr(so.str("homeShows"), def.homeShows), showOwed = so.optBoolean("showOwed", def.showOwed), homeGoals = so.optBoolean("homeGoals", def.homeGoals), goalAmountsColored = so.optBoolean("goalAmts", def.goalAmountsColored),
+            homeShows = enumOr(so.str("homeShows"), def.homeShows), showOwed = so.optBoolean("showOwed", def.showOwed), homeGoals = so.optBoolean("homeGoals", def.homeGoals), goalAmounts = so.str("goalAmts2")?.let { enumOr(it, def.goalAmounts) } ?: (if (so.optBoolean("goalAmts", false)) GoalAmtColor.COLOR else def.goalAmounts), goalAmtColor = if (so.has("goalAmts2")) so.optLong("goalAmtColor", def.goalAmtColor) else if (so.optBoolean("goalAmts", false)) 0L else def.goalAmtColor,
             roundSmall = enumOr(so.str("roundSmall"), def.roundSmall), roundBig = enumOr(so.str("roundBig"), def.roundBig),
             monthlyLimitCents = so.optLong("limit", def.monthlyLimitCents), limitCountsRecurring = so.optBoolean("limitRec", def.limitCountsRecurring),
             limitMode = enumOr(so.str("limitMode"), def.limitMode), keepCents = so.optLong("keep", def.keepCents),
@@ -219,7 +219,7 @@ object WalletJson {
             lastKind = enumOr<TxKind>(so.str("lastKind"), TxKind.OUT).takeIf { it in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE, TxKind.LEND) } ?: TxKind.OUT,
             comingStyle = enumOr(so.str("comingStyle"), def.comingStyle), recurringTotalStyle = enumOr(so.str("recTotal"), def.recurringTotalStyle),
             moneySummaryStyle = enumOr(so.str("moneySummary"), def.moneySummaryStyle), moneyListStyle = enumOr(so.str("moneyList"), def.moneyListStyle),
-            recentAccount = so.optBoolean("recentAccount", false), colorAcctIcons = so.optBoolean("colorAcctIcons", false), colorCatIcons = so.optBoolean("colorCatIcons", false), catIconStyle = enumOr(so.str("catIconStyle"), def.catIconStyle), inColor = enumOr(so.str("inColor"), def.inColor), outColor = enumOr(so.str("outColor"), def.outColor),
+            recentAccount = so.optBoolean("recentAccount", false), colorAcctIcons = so.optBoolean("colorAcctIcons", false), colorCatIcons = so.optBoolean("colorCatIcons", false), catIconStyle = enumOr(so.str("catIconStyle"), def.catIconStyle), inColor = if (so.str("inColor") == "BLUE") InColor.GREY else enumOr(so.str("inColor"), def.inColor), outColor = enumOr(so.str("outColor"), def.outColor),
             paidStyle = enumOr(so.str("paidStyle"), def.paidStyle), currency = so.str("currency") ?: def.currency, language = enumOr(so.str("language"), def.language),
             rates = so.optJSONObject("rates")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optDouble(k, 0.0).takeIf { it > 0 && it.isFinite() }?.let { k to it } }.toMap() } ?: emptyMap(),
             lastForeign = so.str("lastForeign"),

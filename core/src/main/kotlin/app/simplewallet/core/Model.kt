@@ -267,7 +267,11 @@ enum class WarnColor { PLAIN, GREY, RED }
 /** App language. */
 enum class Lang { EN, DE }
 /** Colour of money coming in and going out. */
-enum class InColor { PLAIN, BLUE, GREEN }
+enum class InColor { PLAIN, GREY, GREEN }
+/** Colour of amounts made by a goal: white (plain text), grey, or a colour ([Settings.goalAmtColor]). */
+enum class GoalAmtColor { PLAIN, GREY, COLOR }
+/** Default goal amount colour: golden yellow. 0 means each goal's own colour. */
+const val GOAL_GOLD: Long = 0xFFFBBF24L
 enum class OutColor { PLAIN, GREY, RED }
 
 /** How the monthly budget is worked out. */
@@ -290,8 +294,10 @@ data class Settings(
     val showOwed: Boolean = true,
     /** Home: the small "money in goals" line under the total. */
     val homeGoals: Boolean = true,
-    /** Rows made by a goal show their amount in the goal's colour (true) or plain grey (false). */
-    val goalAmountsColored: Boolean = false,
+    /** Rows made by a goal show their amount white, grey, or in a colour (Settings › Colours › Goal amounts). */
+    val goalAmounts: GoalAmtColor = GoalAmtColor.GREY,
+    /** The colour for [GoalAmtColor.COLOR]: golden by default, your own pick, or 0 = each goal's own colour. */
+    val goalAmtColor: Long = GOAL_GOLD,
     val roundSmall: Rounding = Rounding.EXACT,
     val roundBig: Rounding = Rounding.EXACT,
     val limitMode: LimitMode = LimitMode.SPEND,

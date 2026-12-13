@@ -19,7 +19,7 @@ data class LookBundle(
     val minusColor: WarnColor,
     val colorAcctIcons: Boolean,
     val colorCatIcons: Boolean,
-    val goalAmountsColored: Boolean,
+    val goalAmounts: GoalAmtColor,
 )
 
 object LookStyles {
@@ -34,20 +34,20 @@ object LookStyles {
         LookStyle.COMPACT -> LookBundle(
             ComingStyle.COMPACT, RecurringTotalStyle.SPLIT, MoneySummaryStyle.SPLIT, MoneyListStyle.TICK, PaidStyle.BRACKETS,
             InColor.GREEN, OutColor.RED, WarnColor.RED, WarnColor.RED,
-            colorAcctIcons = false, colorCatIcons = false, goalAmountsColored = false,
+            colorAcctIcons = false, colorCatIcons = false, goalAmounts = GoalAmtColor.GREY,
         )
         // Coloured icons, coloured bars and goal colours; tiles and buttons like Calm.
         LookStyle.COLOURFUL -> LookBundle(
             ComingStyle.TILES, RecurringTotalStyle.SPLIT, MoneySummaryStyle.SPLIT, MoneyListStyle.BUTTONS, PaidStyle.TWO_LINES,
             InColor.GREEN, OutColor.RED, WarnColor.RED, WarnColor.RED,
-            colorAcctIcons = true, colorCatIcons = true, goalAmountsColored = true,
+            colorAcctIcons = true, colorCatIcons = true, goalAmounts = GoalAmtColor.COLOR,
         )
         LookStyle.CUSTOM -> null
     }
 
     fun bundleOf(s: Settings): LookBundle = LookBundle(
         s.comingStyle, s.recurringTotalStyle, s.moneySummaryStyle, s.moneyListStyle, s.paidStyle,
-        s.inColor, s.outColor, s.overColor, s.minusColor, s.colorAcctIcons, s.colorCatIcons, s.goalAmountsColored,
+        s.inColor, s.outColor, s.overColor, s.minusColor, s.colorAcctIcons, s.colorCatIcons, s.goalAmounts,
     )
 
     /** The first ready-made style whose bundle is what [s] has now, else [LookStyle.CUSTOM]. */
@@ -67,6 +67,6 @@ fun applyStyle(settings: Settings, style: LookStyle): Settings {
         comingStyle = b.comingStyle, recurringTotalStyle = b.recurringTotalStyle, moneySummaryStyle = b.moneySummaryStyle,
         moneyListStyle = b.moneyListStyle, paidStyle = b.paidStyle, inColor = b.inColor, outColor = b.outColor,
         overColor = b.overColor, minusColor = b.minusColor, colorAcctIcons = b.colorAcctIcons, colorCatIcons = b.colorCatIcons,
-        goalAmountsColored = b.goalAmountsColored, lookStyle = style,
+        goalAmounts = b.goalAmounts, lookStyle = style,
     )
 }
