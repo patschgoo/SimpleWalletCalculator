@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Small ring (fixed 2×2, 13 Dec pick 1A): the ring and the days left. No resizing: other sizes would add nothing. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="90dp"
+    android:minHeight="110dp"
+    android:resizeMode="none"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="21600000"
+    android:initialLayout="@layout/widget_ring_small"
+    android:description="@string/widget_smallring_description" />

@@ -79,6 +79,12 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ring_info" />
         </receiver>
         <!-- The extra widgets (13 Dec "more widgets" picks, see MoreWidgets.kt). -->
+        <receiver android:name=".SmallRingWidget" android:exported="false" android:label="@string/widget_smallring_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_smallring_info" />
+        </receiver>
         <receiver android:name=".CatRingWidget" android:exported="false" android:label="@string/widget_catring_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

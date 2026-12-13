@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Goals: 2×2 one goal ring, one row one goal with Set aside, 2 rows the list. No target cells: launchers with narrow cells size it from the dp values. -->
+<!-- Goals: 2×2 one goal ring, one row one goal with Set aside, 2 rows the list. At most 2 rows high. No target cells: launchers with narrow cells size it from the dp values. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="110dp"
     android:minResizeWidth="90dp"
     android:minResizeHeight="40dp"
+    android:maxResizeHeight="170dp"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="21600000"

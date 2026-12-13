@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Currency: one row the rate, 2 rows the converter (trip budget while a trip runs). No target cells: launchers with narrow cells size it from the dp values. -->
+<!-- Currency (4 cells or wider, at most 2 rows): one row the rate, 2 rows the converter (trip budget while a trip runs). No target cells: launchers with narrow cells size it from the dp values. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="110dp"
-    android:minResizeWidth="150dp"
+    android:minResizeWidth="200dp"
     android:minResizeHeight="40dp"
+    android:maxResizeHeight="170dp"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="21600000"

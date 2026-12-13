@@ -51,17 +51,17 @@ class WalletBigWidget : AppWidgetProvider() {
     }
 }
 
-/**
- * The ring widget (pick 1C): 4×2 a ring of what's left, the days, "≈ 21 € a day", Spend and +;
- * pulled small (2×2, 13 Dec "more widgets" pick 1A) just the ring and the days.
- */
+/** The ring widget, fixed 4×2 (pick 1C): a ring of what's left, the days, "≈ 21 € a day", Spend and +. */
 class WalletRingWidget : SwWidget()
+
+/** The small ring, fixed 2×2 (13 Dec "more widgets" pick 1A): the ring and the days. */
+class SmallRingWidget : SwWidget()
 
 object Widget {
     private fun ids(ctx: Context, cls: Class<*>): IntArray =
         AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, cls))
 
-    private fun anyPlaced(ctx: Context) = listOf(WalletWidget::class.java, WalletBigWidget::class.java, WalletRingWidget::class.java).any { ids(ctx, it).isNotEmpty() } || MoreWidgets.anyPlaced(ctx)
+    private fun anyPlaced(ctx: Context) = listOf(WalletWidget::class.java, WalletBigWidget::class.java, WalletRingWidget::class.java, SmallRingWidget::class.java).any { ids(ctx, it).isNotEmpty() } || MoreWidgets.anyPlaced(ctx)
 
     /** App lock on: the widget shows no amount (Settings › Privacy). */
     private fun locked(ctx: Context): Boolean =
@@ -140,15 +140,9 @@ object Widget {
         val bigIds = ids(ctx, WalletBigWidget::class.java)
         if (bigIds.isNotEmpty()) mgr.updateAppWidget(bigIds, sized(ctx, R.layout.widget_big, s))
         val ringIds = ids(ctx, WalletRingWidget::class.java)
-        if (ringIds.isNotEmpty()) {
-            val wide = ringViews(ctx, s)
-            val small = ringSmall(ctx, s)
-            if (Build.VERSION.SDK_INT >= 31) mgr.updateAppWidget(ringIds, RemoteViews(mapOf(SizeF(90f, 110f) to small, SizeF(220f, 110f) to wide)))
-            else ringIds.forEach { id ->
-                val w = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
-                mgr.updateAppWidget(id, if (w < 220) ringSmall(ctx, s) else ringViews(ctx, s))
-            }
-        }
+        if (ringIds.isNotEmpty()) mgr.updateAppWidget(ringIds, ringViews(ctx, s))
+        val smallRing = ids(ctx, SmallRingWidget::class.java)
+        if (smallRing.isNotEmpty()) mgr.updateAppWidget(smallRing, ringSmall(ctx, s))
         val l = d?.takeIf { it.settings.setupDone }?.let { Ledger(it, today) }
         MoreWidgets.draw(ctx, l, today, locked(ctx),
             ring = { left, over, size, stroke, color -> ring(ctx, left, over, size, stroke, color) },
@@ -164,7 +158,7 @@ object Widget {
         v.setImageViewBitmap(R.id.widget_ring, ring(ctx, if (s.bar) 1f - s.used else 0f, s.over))
     }
 
-    /** The ring widget pulled small (2×2): the ring and the days left. */
+    /** The small ring widget (2×2): the ring and the days left. */
     private fun ringSmall(ctx: Context, s: Shown): RemoteViews {
         val v = RemoteViews(ctx.packageName, R.layout.widget_ring_small)
         amountViews(v, s)

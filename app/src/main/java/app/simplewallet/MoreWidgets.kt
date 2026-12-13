@@ -50,11 +50,11 @@ open class SwWidget : AppWidgetProvider() {
 class CatRingWidget : SwWidget()
 /** 13 Dec pick 1C: the ring plus this week's spending per day. */
 class WeekRingWidget : SwWidget()
-/** Picks 2A+B+C: one goal ring (2×2), one goal with Set aside (one row), or the goals list (2 rows). */
+/** Picks 2A+B+C: one goal ring (2×2), one goal with Set aside (one row), or the goals list (2 rows); never taller. */
 class GoalsWidget : SwWidget()
-/** Picks 3A+B+C: the rate (one row), or the converter (2 rows), which turns into the trip budget while a trip runs. */
+/** Picks 3A+B+C, 4 cells or wider: the rate (one row), or the converter (2 rows), the trip budget instead while a trip runs. */
 class CurrencyWidget : SwWidget()
-/** Picks 4A+B+C: the next charge (one row), the next three (2 rows), and the week on top (3 rows or more). */
+/** Picks 4A+B+C, 4 cells or wider: the next charge (one row), the next three (2 rows), the week on top (3 rows). */
 class ComingWidget : SwWidget()
 /** Pick 6A: the last three entries and +. */
 class RecentWidget : SwWidget()
@@ -250,15 +250,16 @@ object MoreWidgets {
                 setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.goal(main.id)))
             }
         }
-        val strip = {
+        fun strip(button: Boolean) =
             RemoteViews(c.ctx.packageName, R.layout.widget_goal_strip).apply {
                 setTextViewText(R.id.goal_name, goalName(main) + " · ${pct(main)} %")
                 setImageViewBitmap(R.id.goal_bar, bar(c, pct(main) / 100f, R.color.widget_pos))
                 setTextViewText(R.id.goal_aside, tr("Set aside"))
+                // Narrow and one row high: no room for the button, the whole strip opens the goal instead.
+                setViewVisibility(R.id.goal_aside_btn, if (button) View.VISIBLE else View.GONE)
                 setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.goal(main.id)))
                 setOnClickPendingIntent(R.id.goal_aside_btn, c.pi(QuickAdd.goal(main.id)))
             }
-        }
         val list = {
             RemoteViews(c.ctx.packageName, R.layout.widget_goal_list).apply {
                 setTextViewText(R.id.goal_title, tr("Goals"))
@@ -279,7 +280,7 @@ object MoreWidgets {
                 setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.MONEY))
             }
         }
-        put(c.ctx, GoalsWidget::class.java, listOf(SizeF(90f, 110f) to one, SizeF(180f, 40f) to strip, SizeF(220f, 110f) to list))
+        put(c.ctx, GoalsWidget::class.java, listOf(SizeF(90f, 40f) to { strip(false) }, SizeF(90f, 110f) to one, SizeF(180f, 40f) to { strip(true) }, SizeF(200f, 110f) to list))
     }
 
     /** A thin rounded bar, [f] of it filled. */
@@ -347,7 +348,7 @@ object MoreWidgets {
                 setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.MONEY))
             }
         }
-        put(c.ctx, CurrencyWidget::class.java, listOf(SizeF(150f, 40f) to strip, SizeF(220f, 110f) to if (trip) tripViews else conv))
+        put(c.ctx, CurrencyWidget::class.java, listOf(SizeF(200f, 40f) to strip, SizeF(200f, 110f) to if (trip) tripViews else conv))
     }
 
     // ---------------------------------------------------------------- coming up
@@ -401,7 +402,7 @@ object MoreWidgets {
             }
             setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.COMING))
         }
-        put(c.ctx, ComingWidget::class.java, listOf(SizeF(150f, 40f) to next, SizeF(220f, 110f) to { list(false) }, SizeF(240f, 200f) to { list(true) }))
+        put(c.ctx, ComingWidget::class.java, listOf(SizeF(200f, 40f) to next, SizeF(200f, 110f) to { list(false) }, SizeF(200f, 200f) to { list(true) }))
     }
 
     /** The next seven days: weekday letter, day number, and what is due that day under it. */

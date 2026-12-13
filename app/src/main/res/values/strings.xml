@@ -10,6 +10,8 @@
     <string name="widget_ring_name">SimpleWallet ring</string>
     <string name="widget_big_description">Left to spend this month, with Spend, Cash and Received buttons</string>
     <string name="widget_big_name">SimpleWallet buttons</string>
+    <string name="widget_smallring_name">SimpleWallet small ring</string>
+    <string name="widget_smallring_description">Left to spend in a small ring, with the days left</string>
     <string name="widget_catring_name">SimpleWallet categories</string>
     <string name="widget_catring_description">Left to spend in a ring split by your top categories</string>
     <string name="widget_weekring_name">SimpleWallet week</string>
