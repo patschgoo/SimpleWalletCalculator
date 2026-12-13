@@ -35,6 +35,8 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         applySecure()
+        // A camera photo for Documents left behind by a crash; kept while a pending camera result may still need it.
+        if (savedInstanceState == null) DocVault.cleanCamera(this)
         vm.lock.onUnlock = { pendingPay?.let { pendingPay = null; payNow(it) } }
         setContent { WalletApp(vm) }
         handle(intent)
@@ -59,8 +61,11 @@ class MainActivity : FragmentActivity() {
     }
 
     /** Blank preview in the app switcher (and no screenshots) while the app lock is on with that switch. */
+    /** Screens showing a document (or its photos) that need FLAG_SECURE whatever the app lock says. */
+    var secureHold = 0
+
     fun applySecure() {
-        if (vm.lock.on && vm.lock.hideRecents) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (secureHold > 0 || (vm.lock.on && vm.lock.hideRecents)) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 

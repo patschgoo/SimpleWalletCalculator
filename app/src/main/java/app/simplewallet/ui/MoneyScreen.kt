@@ -162,6 +162,8 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         // ---- Pay button and loyalty cards (Settings switch, off by default) ----
         if (d.settings.payCards) PayCardsSection(vm, ui)
+        // ---- Documents: passport / licence photos, encrypted on this phone only (Settings switch, off by default) ----
+        if (d.settings.documents) DocumentsSection(vm, ui)
 
         // ---- money in: each job or source on its own (salary, Kindergeld, rent you get…) ----
         val incomes = d.recurring.filter { it.income }.sortedBy { it.nextDate }
