@@ -161,6 +161,9 @@ data class Tx(
 /** How sure the app is about an entry's bills: you picked them, it guessed them (check on Home), or none yet. */
 enum class BillsMark { OK, GUESS, NONE }
 
+/** Settings › When the app guesses bills: ask right away (a short pop-up), only show them on Home, or trust the guess. */
+enum class GuessMode { ASK, HOME, TRUST }
+
 /**
  * The bills and coins of one cash entry, as counts per piece (in cents). [paid] is what went the entry's way (out
  * for spending, in for money received), [change] what came back the other way (the change you got at the till).
@@ -319,6 +322,8 @@ data class Settings(
     val plusRemembers: Boolean = false,
     /** Home shows a card while cash entries have no bills yet or guessed ones to check. */
     val cashBillsCard: Boolean = true,
+    /** What happens when the app guesses the bills of a cash entry (pick 4A). */
+    val guessMode: GuessMode = GuessMode.ASK,
     /** No longer used: + always logs spending. Kept so older files still read and write the same. */
     val plusFollowsPage: Boolean = true,
     /** Recurring payments and income are listed in the Budget tab instead of on their own page. */

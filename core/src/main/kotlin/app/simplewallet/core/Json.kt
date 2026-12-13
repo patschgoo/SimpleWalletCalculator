@@ -65,7 +65,7 @@ object WalletJson {
             .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("showOwed", s.showOwed).put("homeGoals", s.homeGoals).put("goalAmts", s.goalAmountsColored)
             .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents).put("limitRec", s.limitCountsRecurring)
             .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
-            .put("plusRemembers2", s.plusRemembers).put("cashBillsCard", s.cashBillsCard).put("plusFollowsPage", s.plusFollowsPage).put("recurringInBudget", s.recurringInBudget)
+            .put("plusRemembers2", s.plusRemembers).put("cashBillsCard", s.cashBillsCard).put("guessMode", s.guessMode.name).put("plusFollowsPage", s.plusFollowsPage).put("recurringInBudget", s.recurringInBudget)
             .put("views", JSONObject().put("remember", s.views.remember).put("pins", JSONArray(s.views.pins.sorted())).put("defaults", JSONObject(s.views.defaults))).put("lastKind", s.lastKind.name)
             .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("tripBudget", s.travelBudgetCents).put("tripBudgetOn", s.tripBudgetOn).putOpt("tripStart", s.travelStartDate?.toString()).putOpt("tripUses", s.tripUses?.let { JSONArray(it) }).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
             .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId)
@@ -209,7 +209,7 @@ object WalletJson {
             setupDone = so.optBoolean("setupDone", true),
             // A new key: the first version of this switch was on by default, now it starts off.
             plusRemembers = so.optBoolean("plusRemembers2", false),
-            cashBillsCard = so.optBoolean("cashBillsCard", true),
+            cashBillsCard = so.optBoolean("cashBillsCard", true), guessMode = enumOr(so.str("guessMode"), GuessMode.ASK),
             plusFollowsPage = so.optBoolean("plusFollowsPage", true), recurringInBudget = so.optBoolean("recurringInBudget", false),
             views = so.optJSONObject("views")?.let { v -> ViewPrefs(
                 remember = v.optBoolean("remember", false),

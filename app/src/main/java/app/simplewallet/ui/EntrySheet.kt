@@ -1023,7 +1023,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             onDone = { b -> asking = false; save(vm, ui, e, f, editTx, amt ?: 0, b, asked = true) },
             onSkip = { asking = false; save(vm, ui, e, f, editTx, amt ?: 0, if (ca.cashCounted) CashBills(mark = BillsMark.NONE) else null, asked = true) },
             onCount = { asking = false; save(vm, ui, e, f, editTx, amt ?: 0, null, asked = true); ui.accountOpen = ca.id },
-            onClose = { asking = false })
+            onClose = { asking = false },
+            same = if (editTx?.bills != null) null else app.simplewallet.core.Cash.lastSame(vm.data, ca, f.note, native, dir, editTx?.id ?: -1))
     }
     if (toComingUp) EvenText(
         (if (f.noDate) tr("No date yet.") else tr("Due %1\$s.", dateText(f.date, vm.today))) + tr(" It waits under Coming up and doesn't touch your balance until you mark it ") + (if (f.kind == TxKind.IN) tr("received.") else tr("paid.")),

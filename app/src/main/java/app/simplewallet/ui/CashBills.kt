@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,7 +77,7 @@ internal fun billsQuestion(kind: TxKind, dir: Int): String = when {
 @Composable
 internal fun CashBillsDialog(
     a: Account, amount: Long, dir: Int, kind: TxKind, sub: String, button: String, initial: CashBills?,
-    onDone: (CashBills) -> Unit, onSkip: (() -> Unit)?, onCount: (() -> Unit)?, onClose: () -> Unit
+    onDone: (CashBills) -> Unit, onSkip: (() -> Unit)?, onCount: (() -> Unit)?, onClose: () -> Unit, same: Tx? = null
 ) {
     val p = P
     val cc = Cash.currencyOf(a)
@@ -91,7 +93,7 @@ internal fun CashBillsDialog(
             return@BottomForm
         }
         val start = remember(a.id, amount, dir) {
-            initial?.takeIf { it.paid.isNotEmpty() && Cash.total(it.paid) - Cash.total(it.change) == amount } ?: Cash.guess(a, amount, dir) ?: CashBills()
+            initial?.takeIf { it.paid.isNotEmpty() && Cash.total(it.paid) - Cash.total(it.change) == amount } ?: same?.bills ?: Cash.guess(a, amount, dir) ?: CashBills()
         }
         var paid by remember(a.id, amount, dir) { mutableStateOf(start.paid) }
         var change by remember(a.id, amount, dir) { mutableStateOf(start.change) }
@@ -139,6 +141,11 @@ internal fun CashBillsDialog(
                     }
                 }
             }
+        }
+        // Pick 5A: the bills you used last time for the same thing, said so.
+        if (same != null && Cash.sameBills(CashBills(paid, change), same)) {
+            Gap(6.dp)
+            EvenText(tr("Same as last time (%1\$s)", shortDate(same.date)), color = p.muted, fontSize = 12.sp)
         }
         Gap(10.dp)
         val net = Cash.total(paid) - Cash.total(change)
@@ -213,3 +220,113 @@ internal fun unsureTitle(n: Int): String = if (n == 1) tr("1 cash entry needs it
 internal fun BillsDialogHost(vm: WalletViewModel, txId: Long?, onClose: () -> Unit) {
     if (txId != null) TxBillsDialog(vm, txId, onClose)
 }
+
+/** "Paid with 20 € + 5 € · 50 ct back" or "Got 50 € + 2 × 20 €": the bills of an entry as one line. */
+internal fun billsText(b: CashBills, a: Account, dir: Int): String {
+    val cc = Cash.currencyOf(a)
+    fun list(m: Map<Int, Int>) = m.entries.sortedByDescending { it.key }.joinToString(" + ") { (v, k) -> (if (k > 1) "$k × " else "") + pieceLabel(v, cc) }
+    if (b.paid.isEmpty()) return tr("No bills yet")
+    val main = if (dir > 0) tr("Got %1\$s", list(b.paid)) else tr("Paid with %1\$s", list(b.paid))
+    return if (b.change.isEmpty()) main else main + " · " + tr("%1\$s back", list(b.change))
+}
+
+/** One row of three buttons: Later (plain) · Change · Looks right (filled, on the right). 13 Dec layout A. */
+@Composable
+private fun GuessButtons(onLater: () -> Unit, onChange: () -> Unit, onOk: () -> Unit) {
+    val p = P
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DialogChoice(tr("Later"), Modifier.weight(1f), androidx.compose.ui.graphics.Color.Transparent, p.muted, onLater)
+        DialogChoice(tr("Change"), Modifier.weight(1f), p.surface2, p.text, onChange)
+        DialogChoice(tr("Looks right"), Modifier.weight(1.2f), p.acc, p.accInk, onOk)
+    }
+}
+
+/**
+ * 13 Dec picks 1A, 3A, 5A, 6A: right after a tap that books cash without asking (Got it / Paid in Coming up, "Did it
+ * arrive?", Mark paid, goal Keep) a short pop-up shows the bills the app guessed. Later keeps it on Home and as
+ * "to check" on Bargeld. Shown only with Settings › When the app guesses bills = Ask me right away.
+ */
+@Composable
+internal fun GuessedBillsHost(vm: WalletViewModel, ui: Ui) {
+    val p = P
+    val d = vm.data
+    val hide = d.settings.hideAmounts
+    // Entries undone or already checked since are skipped.
+    val queue = vm.billsAsk.filter { id -> d.txs.any { it.id == id && it.bills?.mark == BillsMark.GUESS } }
+    val id = queue.firstOrNull()
+    val t = id?.let { i -> d.txs.firstOrNull { it.id == i } }
+    val side = t?.let { Cash.sideOf(d, it) }
+    if (vm.billsChange == null && t != null && side != null) {
+        val (a, dir) = side
+        val b = t.bills!!
+        fun next() { vm.billsAsk = vm.billsAsk - t.id }
+        val same = Cash.lastSame(d, a, t.title, Cash.nativeAmount(d, t, a), dir, t.id)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { next() },
+            title = { EvenText(tr("I guessed the bills"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold) },
+            text = {
+                Column(Modifier.dialogScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EvenText(maskAmounts(entryLabel(t, a), hide) + " · " + dateText(t.date, vm.today), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    EvenText(tr("Check them so your counted cash stays right."), color = p.muted, fontSize = 13.sp)
+                    if (!hide) BillChips(b, a, dir)
+                    if (Cash.sameBills(b, same)) EvenText(tr("Same as last time (%1\$s)", shortDate(same!!.date)), color = p.muted, fontSize = 12.sp)
+                    if (queue.size > 1) EvenText(tr("%1\$s more to check after this", queue.size - 1), color = p.muted, fontSize = 12.sp)
+                    Gap(4.dp)
+                    GuessButtons(
+                        onLater = { next(); vm.showToast(tr("Kept to check on Home and in %1\$s", a.name)) },
+                        onChange = { next(); vm.billsChange = t.id },
+                        onOk = { next(); vm.update(tr("Bills checked")) { Ops.setBills(it, t.id, b.copy(mark = BillsMark.OK)) } }
+                    )
+                }
+            },
+            confirmButton = {},
+            containerColor = p.surface
+        )
+    } else if (vm.billsChange == null && queue.isEmpty() && vm.movedAsk.isNotEmpty()) {
+        MovedBillsDialog(vm, ui)
+    }
+    vm.billsChange?.let { cid -> TxBillsDialog(vm, cid) { vm.billsChange = null } }
+}
+
+/** Goal Keep (or a goal by itself) moved bills nobody picked: which ones, with Later · Change · Looks right (pick 6A). */
+@Composable
+private fun MovedBillsDialog(vm: WalletViewModel, ui: Ui) {
+    val p = P
+    val d = vm.data
+    val s = vm.movedAsk.first()
+    val a = d.accounts.firstOrNull { it.id == s.accountId }
+    fun next() { vm.movedAsk = vm.movedAsk.drop(1) }
+    if (a == null) { next(); return }
+    val cc = Cash.currencyOf(a)
+    fun list(m: Map<Int, Int>) = m.entries.sortedByDescending { it.key }.joinToString(" + ") { (v, k) -> (if (k > 1) "$k × " else "") + pieceLabel(v, cc) }
+    val lines = buildList {
+        s.saved.filterValues { it > 0 }.takeIf { it.isNotEmpty() }?.let { add(tr("Into Set aside: %1\$s", list(it))) }
+        s.saved.filterValues { it < 0 }.mapValues { -it.value }.takeIf { it.isNotEmpty() }?.let { add(tr("Out of Set aside: %1\$s", list(it))) }
+        s.spend.filterValues { it > 0 }.takeIf { it.isNotEmpty() }?.let { add(tr("Into To spend: %1\$s", list(it))) }
+        s.spend.filterValues { it < 0 }.mapValues { -it.value }.takeIf { it.isNotEmpty() }?.let { add(tr("Out of To spend: %1\$s", list(it))) }
+    }
+    val hide = d.settings.hideAmounts
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { next() },
+        title = { EvenText(tr("I moved these bills"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column(Modifier.dialogScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                EvenText(tr("A goal moved money in %1\$s. The app picked which bills.", a.name), color = p.muted, fontSize = 13.sp)
+                lines.forEach { EvenText(maskAmounts(it, hide), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                Gap(4.dp)
+                GuessButtons(
+                    onLater = { next(); vm.showToast(tr("You can move bills any time in %1\$s", a.name)) },
+                    onChange = { next(); ui.accountOpen = a.id },
+                    onOk = { next() }
+                )
+            }
+        },
+        confirmButton = {},
+        containerColor = p.surface
+    )
+}
+
+/** Long text in a small dialog scrolls instead of being cut (big font, small screens). */
+@Composable
+private fun Modifier.dialogScroll(): Modifier =
+    this.heightIn(max = 460.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())

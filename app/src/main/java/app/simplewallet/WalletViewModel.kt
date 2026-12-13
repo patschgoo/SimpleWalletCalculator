@@ -72,6 +72,26 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     var toast: Toast? by mutableStateOf(null)
         private set
 
+    /** Cash entries whose bills the app just guessed, asked one at a time in a short pop-up (13 Dec pick 1A). */
+    var billsAsk: List<Long> by mutableStateOf(emptyList())
+    /** Bills goals moved between pockets without a picker (Keep, or by themselves), shown once to check (pick 6A). */
+    var movedAsk: List<app.simplewallet.core.Cash.Shift> by mutableStateOf(emptyList())
+    /** A guessed entry whose bills to change, opened from the pop-up or the notification. */
+    var billsChange: Long? by mutableStateOf(null)
+
+    /** Settings › When the app guesses bills = Ask me right away: new guesses get the pop-up. */
+    private fun askGuesses(before: WalletData, after: WalletData) {
+        if (after.settings.guessMode != app.simplewallet.core.GuessMode.ASK) return
+        val ids = app.simplewallet.core.Cash.newGuesses(before, after).map { it.id }
+        if (ids.isNotEmpty()) billsAsk = (billsAsk + ids).distinct()
+    }
+
+    private fun askMoves(before: WalletData, after: WalletData) {
+        if (after.settings.guessMode != app.simplewallet.core.GuessMode.ASK) return
+        val s = app.simplewallet.core.Cash.shifts(before, after)
+        if (s.isNotEmpty()) movedAsk = movedAsk + s
+    }
+
     /** "Back up by itself": how the last weekly backup into the picked folder went (Settings › Backup & about). Before init, which reads it. */
     var autoBackup: AutoBackupFolder.Status by mutableStateOf(AutoBackupFolder.status(app))
         private set
@@ -392,9 +412,14 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         refreshStocks()
         today = LocalDate.now()
         // A broken entry must never stop the app from opening.
+        val before = data
         val booked = try { Ops.processCards(Ops.processRecurring(data, today), today) } catch (e: Exception) { data }
         val (next, goalMsg) = protectGoals(booked)
         if (next != data) set(next)
+        // Cash payments booked while you were away: a note on the phone says which bills the app guessed (pick 2B).
+        if (next.settings.guessMode == app.simplewallet.core.GuessMode.ASK) try {
+            app.simplewallet.core.Cash.newGuesses(before, next).forEach { BillsNote.post(getApplication<Application>(), next, it, today) }
+        } catch (e: Exception) { }
         goalMsg?.let { showToast(it) }
         makeSafetyCopy()
         autoBackupIfDue()
@@ -610,21 +635,27 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Applies a change. With [message], shows a toast that can undo it. */
-    fun update(message: String? = null, undoable: Boolean = true, change: (WalletData) -> WalletData) {
+    fun update(message: String? = null, undoable: Boolean = true, watchMoves: Boolean = false, change: (WalletData) -> WalletData) {
         val before = data
-        val (after, goalMsg) = protectGoals(change(before))
+        val changed = change(before)
+        val (after, goalMsg) = protectGoals(changed)
         if (after == before) { if (message != null) showToast(message, null); return }
         // An older undo would also throw away this change, so it is no longer offered.
         toast?.let { if (it.undo != null) toast = it.copy(undo = null) }
         set(after)
+        askGuesses(before, after)
+        // Goal Keep moves bills without asking which: say which ones moved.
+        if (watchMoves) askMoves(before, changed)
         val msg = listOfNotNull(message, goalMsg).joinToString(" · ").ifEmpty { null }
-        if (msg != null) showToast(msg, if (undoable && message != null) ({ set(before) }) else null)
+        if (msg != null) showToast(msg, if (undoable && message != null) ({ set(before); movedAsk = emptyList() }) else null)
     }
 
     /** What goals do by themselves (month end, payday filling, keep when full); returns the data and a message. */
     private fun protectGoals(d: WalletData): Pair<WalletData, String?> {
         val (out, msgs) = try { app.simplewallet.core.Goals.automatic(d, today) } catch (e: Exception) { return d to null }
         if (msgs.isEmpty()) return d to null
+        // Goals that kept or filled by themselves moved bills nobody picked (pick 6A).
+        askMoves(d, out)
         fun name(id: String) = out.goals.firstOrNull { it.id == id }?.let { app.simplewallet.ui.goalName(it) } ?: ""
         val text = msgs.mapNotNull { m ->
             val (kind, a, b) = m.split("|").let { Triple(it[0], it.getOrElse(1) { "" }, it.getOrElse(2) { "0" }.toLongOrNull() ?: 0L) }

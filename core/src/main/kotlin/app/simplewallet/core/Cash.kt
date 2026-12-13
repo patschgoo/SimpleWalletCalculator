@@ -284,8 +284,52 @@ object Cash {
     fun guessFor(d: WalletData, t: Tx): CashBills? {
         val (a, dir) = sideOf(d, t) ?: return null
         if (!a.cashCounted) return null
-        return guess(a, nativeAmount(d, t, a), dir)?.copy(mark = BillsMark.GUESS) ?: CashBills(mark = BillsMark.NONE)
+        val amount = nativeAmount(d, t, a)
+        val b = (lastSame(d, a, t.title, amount, dir, t.id)?.bills ?: guess(a, amount, dir))?.copy(mark = BillsMark.GUESS)
+            ?: return CashBills(mark = BillsMark.NONE)
+        return if (d.settings.guessMode == GuessMode.TRUST) b.copy(mark = BillsMark.OK) else b
     }
+
+    /**
+     * The latest checked entry like this one (same name, same cash, same way, same amount) whose bills fit again:
+     * the app reuses how you paid last time (pick 5A), e.g. always 20 € + 5 € for the haircut.
+     */
+    fun lastSame(d: WalletData, a: Account, title: String, amount: Cents, dir: Int, exceptId: Long = -1): Tx? {
+        val name = title.trim().lowercase()
+        if (name.isEmpty() || amount <= 0) return null
+        val have = pocketOf(a, Pocket.SPEND)
+        return d.txs.asSequence()
+            .filter { it.id != exceptId && it.bills?.mark == BillsMark.OK && it.bills.paid.isNotEmpty() && it.title.trim().lowercase() == name }
+            .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
+            .firstOrNull { t ->
+                val b = t.bills!!
+                val side = sides(d, t).firstOrNull { it.first.id == a.id }
+                side != null && side.second == dir && nativeAmount(d, t, a) == amount &&
+                    total(b.paid) - total(b.change) == amount && (dir > 0 || b.paid.all { (v, k) -> (have[v] ?: 0) >= k })
+            }
+    }
+
+    /** Entries in [after] whose bills the app has just guessed (new, or guessed again): to confirm in the pop-up (pick 1A). */
+    fun newGuesses(before: WalletData, after: WalletData): List<Tx> {
+        val was = before.txs.associateBy { it.id }
+        return after.txs.filter { t -> t.bills?.mark == BillsMark.GUESS && was[t.id]?.bills?.mark != BillsMark.GUESS }.sortedBy { it.id }
+    }
+
+    /** Bills that moved in one cash account without anyone picking them: [spend] and [saved] are signed counts per piece. */
+    data class Shift(val accountId: String, val spend: Map<Int, Int>, val saved: Map<Int, Int>)
+
+    /** How the counted pockets changed from [before] to [after] (goal Keep, goals filling by themselves: pick 6A). */
+    fun shifts(before: WalletData, after: WalletData): List<Shift> = after.accounts.mapNotNull { a ->
+        if (a.kind != AccountKind.CASH || !a.cashCounted) return@mapNotNull null
+        val b = before.accounts.firstOrNull { it.id == a.id && it.cashCounted } ?: return@mapNotNull null
+        fun diff(x: Map<Int, Int>, y: Map<Int, Int>) = (x.keys + y.keys).associateWith { (y[it] ?: 0) - (x[it] ?: 0) }.filterValues { it != 0 }
+        val sp = diff(pocketOf(b, Pocket.SPEND), pocketOf(a, Pocket.SPEND)); val sv = if (a.savings == SavingsMode.PART) diff(pocketOf(b, Pocket.SAVED), pocketOf(a, Pocket.SAVED)) else emptyMap()
+        if (sp.isEmpty() && sv.isEmpty()) null else Shift(a.id, sp, sv)
+    }
+
+    /** True when [b] is exactly the bills of [same] (the label "Same as last time"). */
+    fun sameBills(b: CashBills?, same: Tx?): Boolean =
+        b != null && same?.bills != null && clean(b.paid) == clean(same.bills.paid) && clean(b.change) == clean(same.bills.change)
 
     /** Entries in this cash that still need their bills: none picked yet, or guessed and not checked. */
     fun unsure(d: WalletData, accountId: String? = null): List<Tx> = d.txs.filter { t ->

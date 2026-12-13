@@ -141,6 +141,10 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 if (a.locked && a.kind != AccountKind.CARD && !d.settings.travelMode) LineIcon("lock", p.muted, 13.dp)
+                                // Cash entries whose bills still need a look (13 Dec pick 3A).
+                                val toCheck = if (a.kind == AccountKind.CASH) app.simplewallet.core.Cash.unsure(d, a.id).size else 0
+                                if (toCheck > 0) Text(tr("%1\$s to check", toCheck), color = p.warn, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                                    modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(p.warnSoft).padding(horizontal = 8.dp, vertical = 2.dp))
                                 Text(fmt.acctShown(l, a), style = num(16.sp, FontWeight.SemiBold, if (bal < 0) p.minus else p.text), maxLines = 1, softWrap = false)
                             }
                             fmt.acctReal(l, a)?.let { Text(tr("Holds %1\$s", it), color = p.muted, fontSize = 13.sp, maxLines = 1) }

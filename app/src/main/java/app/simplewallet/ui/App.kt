@@ -353,6 +353,8 @@ fun WalletApp(vm: WalletViewModel) {
                 // While a sheet is open, messages show at the top so they don't cover its buttons or the number pad.
                 val sheetOpen = ui.entry != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null || ui.cardForm != null || ui.payAdd != 0
                 ToastBar(vm, top = sheetOpen)
+                // Guessed bills to check right away, and bills a goal moved (13 Dec picks 1A, 6A).
+                GuessedBillsHost(vm, ui)
                 vm.confirm?.let { q ->
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { vm.confirm = null },
