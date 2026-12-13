@@ -483,7 +483,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(start = 32.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 chips.forEach { c ->
                     val on = c.id == gapCatShown?.id
-                    Pill(c.name, on, c.icon, if (on) p.cat(c.color) else null) { f.gapCat = c.id }
+                    Pill(c.name, on, catIcon(c), if (on) p.cat(c.color) else null) { f.gapCat = c.id }
                 }
                 Pill(tr("More…"), false) { gapPick = true }
             }
@@ -715,7 +715,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(col.copy(alpha = if (p.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) {
-                    LineIcon(c.icon, col, 18.dp)
+                    LineIcon(catIcon(c), col, 18.dp)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(c.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1256,7 +1256,7 @@ private fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: 
                             ) {
                                 Box(Modifier.size(50.dp).then(if (on) Modifier.border(2.dp, col, RoundedCornerShape(17.dp)) else Modifier).padding(3.dp)
                                     .clip(RoundedCornerShape(14.dp)).background(col.copy(alpha = if (faded) 0.08f else if (p.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) {
-                                    LineIcon(c.icon, if (faded) col.copy(alpha = 0.7f) else col, 22.dp)
+                                    LineIcon(catIcon(c), if (faded) col.copy(alpha = 0.7f) else col, 22.dp)
                                 }
                                 WholeWordText(c.name, color = if (on) p.text else p.muted, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, textAlign = TextAlign.Center)
                             }

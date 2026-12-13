@@ -55,7 +55,7 @@ private fun AskCard(vm: WalletViewModel, w: AskFirst.Waiting, fmt: Fmt, onOther:
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(if (r.income) p.posSoft else p.surface2), contentAlignment = Alignment.Center) {
-                if (cat != null) LineIcon(cat.icon, if (r.income) p.pos else p.text, 20.dp)
+                if (cat != null) LineIcon(catIcon(cat), if (r.income) p.pos else p.text, 20.dp)
                 else Text(r.name.take(1).uppercase(), color = if (r.income) p.pos else p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

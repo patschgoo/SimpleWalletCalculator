@@ -8,6 +8,7 @@ import app.simplewallet.core.PlusStart as PS
 import app.simplewallet.core.InColor
 import app.simplewallet.core.MoneyListStyle
 import app.simplewallet.core.PaidStyle
+import app.simplewallet.core.CatIconStyle
 import app.simplewallet.core.Lang
 import app.simplewallet.core.Currency
 import androidx.compose.foundation.layout.FlowRow
@@ -679,6 +680,11 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(8.dp)
             QuickSwitch(tr("Coloured category icons"), s.colorCatIcons, { look = "catIcons" }) { set { it.copy(colorCatIcons = !it.colorCatIcons) } }
             EvenText(tr("On the category buttons, e.g. in planned payments. Off: grey."), color = p.muted, fontSize = 12.sp)
+            Gap(16.dp)
+            TitleInfo(tr("Category icons")) { look = "catStyle" }
+            Segmented(listOf(CatIconStyle.SOLID to tr("Solid"), CatIconStyle.PICTURE to tr("3D pictures")), s.catIconStyle, { v -> set { it.copy(catIconStyle = v) } })
+            Gap(6.dp)
+            EvenText(tr("Solid: shapes in each category's colour. 3D pictures: colourful pictures on a tile in that colour."), color = p.muted, fontSize = 12.sp)
         }
 
         SectionLabel(tr("Home and lists"))
@@ -743,7 +749,14 @@ private fun LookDialog(vm: WalletViewModel, which: String?, onClose: () -> Unit)
         "acctIcons" -> LookPreviewDialog(tr("Coloured account icons"), listOf(false to tr("Off"), true to tr("On")), s.colorAcctIcons, { v -> set { it.copy(colorAcctIcons = v) } }, onClose) { on ->
             d.accounts.filter { !it.archived }.take(4).forEach { a -> MiniChip(a.icon, a.name, if (on) P.accountColor(d, a.id) else P.muted) } }
         "catIcons" -> LookPreviewDialog(tr("Coloured category icons"), listOf(false to tr("Off"), true to tr("On")), s.colorCatIcons, { v -> set { it.copy(colorCatIcons = v) } }, onClose) { on ->
-            d.categories.filter { !it.isIncome }.take(4).forEach { c -> MiniChip(c.icon, c.name, if (on) P.cat(c.color) else P.muted) } }
+            d.categories.filter { !it.isIncome }.take(4).forEach { c -> MiniChip(catIcon(c), c.name, if (on) P.cat(c.color) else P.muted) } }
+        "catStyle" -> LookPreviewDialog(tr("Category icons"), listOf(CatIconStyle.SOLID to tr("Solid"), CatIconStyle.PICTURE to tr("3D pictures")), s.catIconStyle, { v -> set { it.copy(catIconStyle = v) } }, onClose) { v ->
+            androidx.compose.runtime.CompositionLocalProvider(LocalCatIconStyle provides v) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    d.categories.filter { !it.isIncome }.take(4).forEach { c -> P.cat(c.color).let { col -> Chip(catIcon(c), col.copy(alpha = if (P.dark) 0.18f else 0.12f), col, 30.dp, 15.dp, 9.dp) } }
+                }
+            }
+        }
         "calcHome" -> LookPreviewDialog(tr("Button on Home"), listOf(false to tr("Off"), true to tr("On")), s.calcHome, { v -> set { it.copy(calcHome = v) } }, onClose) { DrawCalcHome(it) }
         "paid" -> LookPreviewDialog(tr("“Paid” button"), listOf(PaidStyle.BRACKETS to tr("In brackets"), PaidStyle.TWO_LINES to tr("Two lines")), s.paidStyle, { v -> set { it.copy(paidStyle = v) } }, onClose) { DrawPaid(it) }
     }

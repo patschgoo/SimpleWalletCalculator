@@ -241,7 +241,7 @@ private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         Text(rec.name.take(1).uppercase(), color = inkOn(c), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                u.kind == UpcomingKind.ENTRY && cat != null -> p.cat(cat.color).let { col -> Chip(cat.icon, col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp) }
+                u.kind == UpcomingKind.ENTRY && cat != null -> p.cat(cat.color).let { col -> Chip(catIcon(cat), col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp) }
                 u.kind == UpcomingKind.ENTRY -> Chip("calendar", p.surface2, p.muted, 36.dp, 18.dp)
                 u.kind == UpcomingKind.PLANNED -> Chip("gift", p.surface2, p.muted, 36.dp, 18.dp)
                 else -> Chip(if (u.kind == UpcomingKind.OWED) "user" else "receipt", p.posSoft, p.pos, 36.dp, 18.dp, 18.dp)

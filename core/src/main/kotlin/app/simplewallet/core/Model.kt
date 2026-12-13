@@ -252,6 +252,9 @@ enum class MoneyListStyle { BUTTONS, TICK }
 /** The "paid" / "got it" button in a planned payment or money owed: amount in brackets, or a second line saying what happens. */
 enum class PaidStyle { BRACKETS, TWO_LINES }
 
+/** How category icons are drawn: solid shapes in the category colour, or 3D pictures on a tile in that colour. */
+enum class CatIconStyle { SOLID, PICTURE }
+
 /** How an entry paid in another currency shows in lists: both amounts, or the main one with a small currency badge. */
 enum class FxStyle { BOTH, BADGE }
 
@@ -342,6 +345,8 @@ data class Settings(
     /** Account / category icons on chips in their own colour instead of grey. */
     val colorAcctIcons: Boolean = false,
     val colorCatIcons: Boolean = false,
+    /** Settings › Look › Category icons. */
+    val catIconStyle: CatIconStyle = CatIconStyle.SOLID,
     val inColor: InColor = InColor.GREEN,
     val outColor: OutColor = OutColor.RED,
     val paidStyle: PaidStyle = PaidStyle.TWO_LINES,

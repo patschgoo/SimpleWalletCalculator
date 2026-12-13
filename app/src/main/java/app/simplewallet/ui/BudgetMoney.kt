@@ -55,7 +55,7 @@ fun RecurringByCategory(l: Ledger, st: Ledger.MonthStats, items: List<Ledger.Mon
         val col = if (cat != null) p.cat(cat.color) else p.muted
         val allDue = list.none { it.done }
         Row(Modifier.fillMaxWidth().tap(onOpen).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Chip(cat?.icon ?: "repeat", col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp, 11.dp)
+            Chip(cat?.let { catIcon(it) } ?: "repeat", col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp, 11.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(cat?.name ?: tr("Recurring"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -105,7 +105,7 @@ fun MoneyInCard(l: Ledger, items: List<Ledger.MonthItem>, today: LocalDate, fmt:
                 val cat = l.category(i.categoryId)?.takeIf { it.isIncome || it.id in app.simplewallet.core.MoneyIn.IN_SPENDING }
                 val col = if (cat != null) p.cat(cat.color) else p.moneyIn
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).alpha(if (i.done) 1f else 0.7f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Chip(cat?.icon ?: "arrowIn", col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp, 11.dp)
+                    Chip(cat?.let { catIcon(it) } ?: "arrowIn", col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp, 11.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(i.name.ifBlank { cat?.name ?: tr("Money in") }, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text((cat?.name?.let { "$it · " } ?: "") + whenText(i, today, true), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

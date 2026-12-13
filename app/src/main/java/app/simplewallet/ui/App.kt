@@ -264,7 +264,7 @@ fun WalletApp(vm: WalletViewModel) {
         )
     }
     MaterialTheme(colorScheme = scheme, typography = typography) {
-        CompositionLocalProvider(LocalPalette provides pal) {
+        CompositionLocalProvider(LocalPalette provides pal, LocalCatIconStyle provides d.settings.catIconStyle) {
             val fmt = Fmt(d.settings)
             // The wallet couldn't be opened: say so and offer the newest good copy, never setup over it.
             val rec = vm.recovery

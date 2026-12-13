@@ -59,9 +59,9 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger
         val rows = ArrayList<BarRow>()
         if (st.recurringCents > 0 || prevSt.recurringCents > 0) rows.add(BarRow(tr("Recurring"), "repeat", recCol, st.recurringCents, prevSt.recurringCents, true, openRec))
         // Categories this month first (biggest first), then ones only spent on the month before.
-        cats.forEach { c -> rows.add(BarRow(c.category.name, c.category.icon, p.cat(c.category.color), c.spentCents, prevById[c.category.id]?.spentCents ?: 0L, false) { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(m), categoryId = c.category.id, from = m.atDay(1), to = m.atEndOfMonth())) }) }
+        cats.forEach { c -> rows.add(BarRow(c.category.name, catIcon(c.category), p.cat(c.category.color), c.spentCents, prevById[c.category.id]?.spentCents ?: 0L, false) { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(m), categoryId = c.category.id, from = m.atDay(1), to = m.atEndOfMonth())) }) }
         prevById.values.filter { pc -> cats.none { it.category.id == pc.category.id } }.sortedByDescending { it.spentCents }.forEach { c ->
-            rows.add(BarRow(c.category.name, c.category.icon, p.cat(c.category.color), 0L, c.spentCents, false) { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(m), categoryId = c.category.id, from = m.atDay(1), to = m.atEndOfMonth())) })
+            rows.add(BarRow(c.category.name, catIcon(c.category), p.cat(c.category.color), 0L, c.spentCents, false) { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(m), categoryId = c.category.id, from = m.atDay(1), to = m.atEndOfMonth())) })
         }
         BarsCard(rows, m, pm, fmt, moreIsGood = false)
     }
@@ -82,8 +82,8 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger
         if (expected > 0) tr("+%1\$s still expected", fmt.small(expected)) else null,
         inTotal - prevInTotal, prevInTotal > 0, pm, fmt, moreIsGood = true,
         label = tr("Money in by category: %1\$s", ins.joinToString(", ") { "${it.category.name} ${fmt.small(it.spentCents)}" }))
-    val inRows = ins.map { c -> BarRow(c.category.name, c.category.icon, p.cat(c.category.color), c.spentCents, prevIn[c.category.id]?.spentCents ?: 0L, false, null) } +
-        prevIn.values.filter { pc -> ins.none { it.category.id == pc.category.id } }.sortedByDescending { it.spentCents }.map { c -> BarRow(c.category.name, c.category.icon, p.cat(c.category.color), 0L, c.spentCents, false, null) }
+    val inRows = ins.map { c -> BarRow(c.category.name, catIcon(c.category), p.cat(c.category.color), c.spentCents, prevIn[c.category.id]?.spentCents ?: 0L, false, null) } +
+        prevIn.values.filter { pc -> ins.none { it.category.id == pc.category.id } }.sortedByDescending { it.spentCents }.map { c -> BarRow(c.category.name, catIcon(c.category), p.cat(c.category.color), 0L, c.spentCents, false, null) }
     if (inRows.isNotEmpty()) BarsCard(inRows, m, pm, fmt, moreIsGood = true)
 }
 

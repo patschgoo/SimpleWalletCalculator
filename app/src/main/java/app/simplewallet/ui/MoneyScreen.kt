@@ -172,7 +172,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 incomes.forEach { r ->
                     Row(Modifier.fillMaxWidth().tap { ui.recurringOpen = r.id }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val cat = recCategory(d, r)
-                        if (cat != null) p.cat(cat.color).let { col -> Chip(cat.icon, col.copy(alpha = if (p.dark) 0.18f else 0.12f), col) } else Chip("arrowIn", p.posSoft, p.pos)
+                        if (cat != null) p.cat(cat.color).let { col -> Chip(catIcon(cat), col.copy(alpha = if (p.dark) 0.18f else 0.12f), col) } else Chip("arrowIn", p.posSoft, p.pos)
                         Column(Modifier.weight(1f)) {
                             Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text((cat?.let { it.name + " · " } ?: "") + shortEvery(r.every, r.unit) + " · " + dateText(r.nextDate, today), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

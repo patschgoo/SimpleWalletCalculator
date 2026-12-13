@@ -60,7 +60,7 @@ fun LearnedScreen(vm: WalletViewModel, ui: Ui) {
             groups.forEachIndexed { i, (c, words) ->
                 if (i > 0) { Gap(10.dp); Divider(); Gap(10.dp) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (c != null) Chip(c.icon, p.cat(c.color).copy(alpha = 0.18f), p.cat(c.color), 28.dp, 16.dp, 8.dp)
+                    if (c != null) Chip(catIcon(c), p.cat(c.color).copy(alpha = 0.18f), p.cat(c.color), 28.dp, 16.dp, 8.dp)
                     EvenText(c?.name ?: tr("Removed category"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Text("${words.size}", color = p.muted, fontSize = 13.sp)
                 }
@@ -99,7 +99,7 @@ fun LearnedScreen(vm: WalletViewModel, ui: Ui) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // A word for received money picks from money-in categories, a spending word from spending ones.
                     val inWord = d.categories.any { it.id == now && it.isIncome }
-                    d.categories.filter { it.isIncome == inWord }.forEach { c -> Pill(c.name, c.id == now, c.icon, catColor(d, c)) { vm.update { it.copy(learned = it.learned + (w to c.id)) }; picked = null } }
+                    d.categories.filter { it.isIncome == inWord }.forEach { c -> Pill(c.name, c.id == now, catIcon(c), catColor(d, c)) { vm.update { it.copy(learned = it.learned + (w to c.id)) }; picked = null } }
                 }
                 Gap(16.dp)
                 Row(verticalAlignment = Alignment.CenterVertically) {

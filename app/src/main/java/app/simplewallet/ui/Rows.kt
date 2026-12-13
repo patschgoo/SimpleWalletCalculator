@@ -101,17 +101,17 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
             val rec = l.data.recurring.firstOrNull { it.id == t.sourceId }
             // A recurring payment with a category shows its picture and colour.
             val rc = rec?.let { recCategory(l.data, it) } ?: l.category(t.categoryId)?.takeIf { !it.isIncome }
-            TxLook(rc?.icon ?: if (rec != null) "repeat" else "receipt", rc?.let { p.cat(it.color) } ?: if (rec != null) Color(rec.color).let { if (it.luminance() > 0.85f) p.muted else it } else p.cat(0xFF64748B),
+            TxLook(rc?.let { catIcon(it) } ?: if (rec != null) "repeat" else "receipt", rc?.let { p.cat(it.color) } ?: if (rec != null) Color(rec.color).let { if (it.luminance() > 0.85f) p.muted else it } else p.cat(0xFF64748B),
                 "${date} · ${if (rec != null) tr("Recurring") else tr("Planned")}${rc?.let { " · " + it.name } ?: ""} · ${acct}", "−" + fmt.small(t.amountCents), p.moneyOut)
         }
         TxKind.IN -> {
             val c = l.category(t.categoryId) ?: l.category(app.simplewallet.core.MoneyIn.SALARY)
-            TxLook(c?.icon ?: "arrowIn", p.cat(c?.color ?: 0xFF16A34A), if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.let { if (app.simplewallet.core.MoneyIn.isBack(l.data, it.id)) tr("%1\$s · money back", it.name) else it.name } ?: tr("Money in")} · ${acct}", "+" + fmt.small(t.amountCents), p.moneyIn)
+            TxLook(c?.let { catIcon(it) } ?: "arrowIn", p.cat(c?.color ?: 0xFF16A34A), if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.let { if (app.simplewallet.core.MoneyIn.isBack(l.data, it.id)) tr("%1\$s · money back", it.name) else it.name } ?: tr("Money in")} · ${acct}", "+" + fmt.small(t.amountCents), p.moneyIn)
         }
         TxKind.OUT -> {
             val c = l.category(t.categoryId) ?: l.category("other")
             val fromGoal = if (app.simplewallet.core.Goals.isGoalSpend(t)) " · " + tr("from goal") else ""
-            TxLook(c?.icon ?: "grid", p.cat(c?.color ?: 0xFF64748B), (if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.name ?: tr("Other")} · ${acct}") + fromGoal, "−" + fmt.small(t.amountCents), p.moneyOut)
+            TxLook(c?.let { catIcon(it) } ?: "grid", p.cat(c?.color ?: 0xFF64748B), (if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.name ?: tr("Other")} · ${acct}") + fromGoal, "−" + fmt.small(t.amountCents), p.moneyOut)
         }
     }
 }

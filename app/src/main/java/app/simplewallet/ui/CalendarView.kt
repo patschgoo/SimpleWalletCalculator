@@ -210,7 +210,7 @@ private fun DayList(items: List<CalItem>, d: LocalDate, today: LocalDate, fmt: F
                 val cat = cats.firstOrNull { c -> c.id == it.categoryId }
                     ?: if (it.income && it.source == "tx") cats.firstOrNull { c -> c.isIncome } else null
                 val (icon, tint) = when {
-                    cat != null -> cat.icon to p.cat(cat.color)
+                    cat != null -> catIcon(cat) to p.cat(cat.color)
                     it.source == "recurring" -> "repeat" to p.cat(0xFF0D9488)
                     it.income -> "arrowIn" to p.cat(0xFF16A34A)
                     else -> "grid" to p.cat(0xFF64748B)
