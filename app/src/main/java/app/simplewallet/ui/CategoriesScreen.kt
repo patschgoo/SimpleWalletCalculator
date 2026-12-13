@@ -73,7 +73,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val col = p.cat(c.color)
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Chip(c.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 48.dp, 24.dp, 14.dp)
+                    Chip(catIcon(c), col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 48.dp, 24.dp, 14.dp)
                     Box(Modifier.weight(1f)) {
                         // Saved a moment after typing stops (not on every letter); an empty name is never saved.
                         var name by remember(c.id) { mutableStateOf(c.name) }
@@ -96,7 +96,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                 Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) col.copy(alpha = 0.18f) else p.surface2)
                                     .tap { vm.update { Ops.updateCategory(it, c.copy(icon = icon)) } },
                                 contentAlignment = Alignment.Center
-                            ) { LineIcon(icon, if (on) col else p.muted, 20.dp) }
+                            ) { LineIcon(CatArt.choiceKey(c, icon), if (on) col else p.muted, 20.dp) }
                         }
                     }
                 }
@@ -178,7 +178,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                 .tap { sel = cat.id }.padding(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Chip(cat.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 36.dp, 19.dp, 11.dp)
+                            Chip(catIcon(cat), col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 36.dp, 19.dp, 11.dp)
                             Text(cat.name, color = p.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             EvenText(if (!shown) tr("Off on +") else if (moneyIn) (if (cat.asIncome) tr("Income") else tr("Other money in")) else if (cat.limitCents > 0) fmt.plain(cat.limitCents) else tr("No limit"), color = p.muted, fontSize = 11.sp)
                         }
@@ -221,7 +221,7 @@ private fun CategorySwitches(vm: WalletViewModel) {
             list.forEach { c ->
                 val col = p.cat(c.color)
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Chip(c.icon, col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 34.dp, 18.dp, 10.dp)
+                    Chip(catIcon(c), col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 34.dp, 18.dp, 10.dp)
                     EvenText(c.name, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     // Other always shows for spending: entries without a match go there.
                     SwitchCell(app.simplewallet.core.Cats.canSpend(c), c.onSpent || c.id == "other", tr("%1\$s on Spent", c.name)) {

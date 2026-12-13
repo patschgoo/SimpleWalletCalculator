@@ -109,5 +109,6 @@ object Ic {
 
 @Composable
 fun LineIcon(name: String, tint: Color, size: Dp = 20.dp, modifier: Modifier = Modifier) {
+    if (name.startsWith("cat:")) return CatGlyph(name.removePrefix("cat:"), tint, size, modifier)
     Icon(imageVector = Ic.vector(name), contentDescription = null, tint = tint, modifier = modifier.size(size))
 }

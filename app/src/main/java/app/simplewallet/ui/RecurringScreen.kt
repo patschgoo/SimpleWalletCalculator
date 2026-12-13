@@ -174,7 +174,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 val box = p.tone(c)
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(box)
                     .then(p.edgeFor(box)?.let { Modifier.border(1.dp, it, RoundedCornerShape(13.dp)) } ?: Modifier), contentAlignment = Alignment.Center) {
-                    if (cat != null) LineIcon(cat.icon, inkOn(box), 22.dp)
+                    if (cat != null) LineIcon(catIcon(cat), inkOn(box), 22.dp)
                     else Text(r.name.take(1).uppercase(), color = inkOn(box), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.weight(1f)) {

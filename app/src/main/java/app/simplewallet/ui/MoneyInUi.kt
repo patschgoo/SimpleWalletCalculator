@@ -52,14 +52,14 @@ internal fun CatPills(d: WalletData, on: List<Category>, off: List<Category>, pi
     val p = P
     var more by remember { mutableStateOf(false) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        on.forEach { c -> Pill(c.name, c.id == picked, c.icon, catColor(d, c) ?: if (c.id == picked) p.cat(c.color) else null) { onPick(c.id) } }
+        on.forEach { c -> Pill(c.name, c.id == picked, catIcon(c), catColor(d, c) ?: if (c.id == picked) p.cat(c.color) else null) { onPick(c.id) } }
         extra()
         if (off.isNotEmpty()) Pill(if (more) tr("Less") else tr("More… (%1\$s off)", off.size.toString()), false, if (more) "up" else "down") { more = !more }
     }
     if (more && off.isNotEmpty()) {
         EvenText(tr("Switched off · picking one uses it just for this"), color = p.muted, fontSize = 12.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            off.forEach { c -> Pill(c.name, c.id == picked, c.icon, if (c.id == picked) p.cat(c.color) else null) { onPick(c.id); more = false } }
+            off.forEach { c -> Pill(c.name, c.id == picked, catIcon(c), if (c.id == picked) p.cat(c.color) else null) { onPick(c.id); more = false } }
         }
     }
 }

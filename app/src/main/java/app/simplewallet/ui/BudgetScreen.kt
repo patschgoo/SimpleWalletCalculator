@@ -109,7 +109,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         // Tap: the entries behind this row, for the month shown.
                         Row(Modifier.fillMaxWidth().tap { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(month), categoryId = c.category.id, from = month.atDay(1), to = month.atEndOfMonth())) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             val col = p.cat(c.category.color)
-                            Chip(c.category.icon, col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp, 11.dp)
+                            Chip(catIcon(c.category), col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp, 11.dp)
                             Text(c.category.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                             Text(fmt.small(c.spentCents), style = num(15.sp, FontWeight.SemiBold, p.text))
                         }
@@ -211,7 +211,7 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt) {
     val near = lim > 0 && !over && sp * 100 >= lim * 85
     val w by animateFloatAsState(if (lim == 0L) 0f else if (over) 1f else (lim - sp).toFloat() / lim, tween(500), label = "cat")
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Chip(c.category.icon, col.copy(alpha = if (p.dark) 0.18f else 0.12f), col)
+        Chip(catIcon(c.category), col.copy(alpha = if (p.dark) 0.18f else 0.12f), col)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // The name gets the whole top line; "left" or "over" sits in the line under the bar.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

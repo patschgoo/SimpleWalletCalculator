@@ -706,7 +706,7 @@ private fun GoalSpendDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, onClose: () 
         EvenText(tr("Category"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
         Gap(8.dp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            cats.forEach { c -> Pill(c.name, cat == c.id, c.icon, p.cat(c.color)) { cat = c.id } }
+            cats.forEach { c -> Pill(c.name, cat == c.id, catIcon(c), p.cat(c.color)) { cat = c.id } }
         }
         // Paid with goal cash (pick 6A): which bills left Set aside; the change goes to To spend.
         val src = Goals.heldBy(d, g).entries.singleOrNull()

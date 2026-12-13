@@ -187,7 +187,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     .mapNotNull { (id, _) -> l.category(id) }
                 if (used.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Pill(tr("All"), rc == null) { ui.recentCat = null }
-                    used.forEach { c -> Pill(c.name, rc == c.id, c.icon, P.cat(c.color)) { ui.recentCat = if (rc == c.id) null else c.id } }
+                    used.forEach { c -> Pill(c.name, rc == c.id, catIcon(c), P.cat(c.color)) { ui.recentCat = if (rc == c.id) null else c.id } }
                 }
             }
         }
@@ -460,7 +460,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 val sign = if (!u.counts) "" else if (u.income) "+" else "−"
                 val tone = if (!u.counts) p.muted else if (u.income) p.moneyIn else p.moneyOut
                 rows.add(Row3(u.name.ifBlank { cat?.name ?: tr("Entry") }, inDays(l.daysUntil(u.date ?: today, today)).replaceFirstChar { it.uppercase() } + " · " + acct,
-                    cat?.icon ?: "calendar", null, if (cat != null) p.cat(cat.color).copy(alpha = 0.15f) else p.surface2, if (cat != null) p.cat(cat.color) else p.muted,
+                    cat?.let { catIcon(it) } ?: "calendar", null, if (cat != null) p.cat(cat.color).copy(alpha = 0.15f) else p.surface2, if (cat != null) p.cat(cat.color) else p.muted,
                     sign + fmt.small(u.cents), tone) { u.id.toLongOrNull()?.let { ui.entry = Entry.Edit(it) } }.on(u.date, acct))
             }
             UpcomingKind.RECURRING -> d.recurring.firstOrNull { it.id == u.id }?.let { r ->
