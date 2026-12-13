@@ -70,6 +70,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var toast: Toast? by mutableStateOf(null)
+        private set
 
     /** Cash entries whose bills the app just guessed, asked one at a time in a short pop-up (13 Dec pick 1A). */
     var billsAsk: List<Long> by mutableStateOf(emptyList())
@@ -90,7 +91,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val s = app.simplewallet.core.Cash.shifts(before, after)
         if (s.isNotEmpty()) movedAsk = movedAsk + s
     }
-        private set
 
     /** "Back up by itself": how the last weekly backup into the picked folder went (Settings › Backup & about). Before init, which reads it. */
     var autoBackup: AutoBackupFolder.Status by mutableStateOf(AutoBackupFolder.status(app))
@@ -418,7 +418,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (next != data) set(next)
         // Cash payments booked while you were away: a note on the phone says which bills the app guessed (pick 2B).
         if (next.settings.guessMode == app.simplewallet.core.GuessMode.ASK) try {
-            app.simplewallet.core.Cash.newGuesses(before, next).forEach { BillsNote.post(getApplication(), next, it, today) }
+            app.simplewallet.core.Cash.newGuesses(before, next).forEach { BillsNote.post(getApplication<Application>(), next, it, today) }
         } catch (e: Exception) { }
         goalMsg?.let { showToast(it) }
         makeSafetyCopy()
