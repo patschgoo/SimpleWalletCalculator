@@ -262,6 +262,7 @@ Small things that make daily use quicker.
 
 - Home screen widget, Quick Settings tile and app shortcuts
 - Optional Pay & cards: buttons that open your pay apps, and loyalty cards shown as barcodes
+- Optional Documents: photos of your passport, driving licence or ID, locked with your fingerprint and kept only on this phone (never in backups, the cloud or your Gallery; no screenshots; the viewer closes by itself after a minute)
 - Update from inside the app: one tap and it installs by itself
 - A short tour after setup and a Help page with questions and answers
 
@@ -273,6 +274,7 @@ Small things that make daily use quicker.
 - Backups are files you control.
 - The app goes online for three things only: exchange rates, stock prices, and checking this GitHub page for a new version. Rates and prices can be switched off.
 - The PIN is never part of a backup.
+- Document photos are encrypted with a key that only your fingerprint, face or phone PIN unlocks, and they are never part of a backup.
 
 ## Install
 
