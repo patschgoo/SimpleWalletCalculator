@@ -95,6 +95,18 @@ class MainActivity : FragmentActivity() {
     private fun handle(i: Intent?) {
         // Widget, app shortcuts, Quick Settings tile, budget notes: the app opens it once unlocked (QuickAdd).
         QuickAdd.take(this, i)
+        // A note about guessed bills: Looks right keeps them, Change opens the bills (pick 2B).
+        val billsTx = i?.getLongExtra(BillsNote.EXTRA_TX, -1L) ?: -1L
+        if (billsTx >= 0) {
+            i?.removeExtra(BillsNote.EXTRA_TX)
+            BillsNote.cancel(this, billsTx)
+            val t = vm.data.txs.firstOrNull { it.id == billsTx && it.bills?.mark == app.simplewallet.core.BillsMark.GUESS }
+            if (t != null) {
+                if (i?.action == BillsNote.ACTION_OK) vm.update(tr("Bills checked")) { app.simplewallet.core.Ops.setBills(it, t.id, t.bills!!.copy(mark = app.simplewallet.core.BillsMark.OK)) }
+                else vm.billsChange = t.id
+            }
+            return
+        }
         val id = i?.getStringExtra(PaymentReminders.EXTRA_PAY_PLANNED) ?: return
         i.removeExtra(PaymentReminders.EXTRA_PAY_PLANNED)
         i.getStringExtra("tag")?.let { PaymentReminders.cancel(this, it) }

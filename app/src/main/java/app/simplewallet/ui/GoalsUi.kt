@@ -158,7 +158,7 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onOpen: (
                 if (room > 0 && accountOk) SmallButton(tr("+ Set aside"), filled = true) { onMoney(true) }
                 if (g.monthly && held > 0) SmallButton(tr("Keep"), filled = room <= 0) {
                     val inAcct = g.accountId?.let { id -> l.account(id)?.name }
-                    vm.update(if (inAcct != null) tr("%1\$s kept in %2\$s", fmt.main(held), inAcct) else tr("%1\$s kept set aside", fmt.main(held))) { Goals.keep(it, g.id, vm.today) }
+                    vm.update(if (inAcct != null) tr("%1\$s kept in %2\$s", fmt.main(held), inAcct) else tr("%1\$s kept set aside", fmt.main(held)), watchMoves = true) { Goals.keep(it, g.id, vm.today) }
                 }
                 if (Goals.isBuy(g) && held > 0) SmallButton(tr("Spent"), filled = room <= 0) { onSpend() }
                 if (Goals.isAccount(g) && reached) SmallButton(tr("Finish"), filled = true) { vm.update(tr("Goal finished")) { Goals.finish(it, g.id) } }
@@ -435,7 +435,7 @@ internal fun GoalSheet(vm: WalletViewModel, fmt: Fmt, goalId: String, from: Stri
                 Goals.isBuy(g) -> { spending = true }
                 g.monthly -> {
                     val inAcct = g.accountId?.let { id -> l.account(id)?.name }
-                    vm.update(if (inAcct != null) tr("%1\$s kept in %2\$s", fmt.main(held), inAcct) else tr("%1\$s kept set aside", fmt.main(held))) { Goals.keep(it, g.id, vm.today) }
+                    vm.update(if (inAcct != null) tr("%1\$s kept in %2\$s", fmt.main(held), inAcct) else tr("%1\$s kept set aside", fmt.main(held)), watchMoves = true) { Goals.keep(it, g.id, vm.today) }
                 }
                 else -> { vm.update(tr("Goal finished")) { Goals.finish(it, g.id) }; onClose() }
             }

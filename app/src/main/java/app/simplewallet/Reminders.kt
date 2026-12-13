@@ -194,6 +194,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 Thread { try { StockPrices.fetchInBackground(ctx) } finally { r.finish() } }.start()
             }
             PaymentReminders.ACTION_SNOOZE -> PaymentReminders.snooze(ctx, i)
+            BillsNote.ACTION_LATER -> BillsNote.cancel(ctx, i.getLongExtra(BillsNote.EXTRA_TX, -1L))
             PaymentReminders.ACTION_SHOW -> PaymentReminders.show(ctx, i.getStringExtra("title") ?: return, i.getStringExtra("body") ?: "", i.getStringExtra("tag") ?: return, i.getStringExtra("planned"), i.getStringExtra("ptitle"))
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 // The alarm is gone after a restart or update; the app sets it again (it is on unless you turned reminders off).

@@ -446,6 +446,19 @@ fun SettingsCategoriesPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Divider()
                 // Pick 7 note: the Home card about cash bills can be switched off (the cash account still shows them).
                 ToggleRow(tr("Cash bills on Home"), if (s.cashBillsCard) tr("On: Home shows cash entries that still need their bills.") else tr("Off: you see them only in the cash account."), s.cashBillsCard, { set { it.copy(cashBillsCard = !it.cashBillsCard) } })
+                Divider()
+                // 13 Dec pick 4A: how much the app asks when it guesses the bills of a cash entry.
+                Gap(10.dp)
+                EvenText(tr("When the app guesses bills"), color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Gap(6.dp)
+                Segmented(listOf(app.simplewallet.core.GuessMode.ASK to tr("Ask me"), app.simplewallet.core.GuessMode.HOME to tr("Only Home"), app.simplewallet.core.GuessMode.TRUST to tr("Trust it")), s.guessMode, { v -> set { it.copy(guessMode = v) } })
+                Gap(4.dp)
+                EvenText(when (s.guessMode) {
+                    app.simplewallet.core.GuessMode.ASK -> tr("A short pop-up right away, and a note on your phone for payments booked while you were away.")
+                    app.simplewallet.core.GuessMode.HOME -> tr("No pop-up. Guessed bills wait on Home and in the cash account.")
+                    app.simplewallet.core.GuessMode.TRUST -> tr("The guess counts as right. You can still change an entry's bills.")
+                }, color = P.muted, fontSize = 12.sp)
+                Gap(10.dp)
             }
         }
     }
