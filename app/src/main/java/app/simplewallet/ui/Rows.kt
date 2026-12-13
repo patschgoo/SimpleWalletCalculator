@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -226,11 +227,12 @@ fun GoalBadged(t: Tx, l: Ledger, icon: @Composable () -> Unit) {
     val col = P.cat(l.data.goals.firstOrNull { app.simplewallet.core.Goals.spendSource(it.id) == t.sourceId }?.color ?: 0xFFDB2777)
     Box(Modifier.semanticsLabel(tr("from goal"))) {
         icon()
+        // Mini goal tile (decision 4 C, 13 Dec): soft goal colour with a flag in the goal colour, like the goal's own rows.
         Box(
-            Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(16.dp).clip(androidx.compose.foundation.shape.CircleShape).background(P.bg).padding(1.5.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape).background(col),
+            Modifier.align(Alignment.BottomEnd).offset(5.dp, 5.dp).size(20.dp).clip(RoundedCornerShape(7.dp)).background(P.surface).padding(1.5.dp)
+                .clip(RoundedCornerShape(6.dp)).background(androidx.compose.ui.graphics.lerp(P.surface, col, 0.3f)),
             contentAlignment = Alignment.Center
-        ) { LineIcon(GOAL_TAG_ICON, P.bg, 9.dp) }
+        ) { LineIcon(GOAL_TAG_ICON, col, 11.dp) }
     }
 }
 

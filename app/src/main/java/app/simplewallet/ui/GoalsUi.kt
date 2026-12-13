@@ -95,7 +95,7 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
                         }
                         if (!g.monthly || g.done) {
                         if (Goals.isAccount(g)) SmallButton(tr("Back"), filled = false) { vm.update { Goals.finish(it, g.id, false) } }
-                        SmallButton(tr("Delete"), filled = false) { vm.ask(tr("Delete %1\$s?", goalName(g)), null, tr("Delete")) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id, vm.today) } } }
+                        SmallButton(tr("Delete"), filled = false) { vm.ask(tr("Delete %1\$s?", goalName(g)), deleteGoalText(vm, g), tr("Delete")) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id, vm.today) } } }
                         }
                     }
                 }
@@ -178,7 +178,7 @@ private fun SmallButton(text: String, filled: Boolean, onClick: () -> Unit) {
 
 /** A form that comes up from the bottom like every other form in the app (+, recurring, accounts). */
 @Composable
-internal fun BottomForm(onClose: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun BottomForm(onClose: () -> Unit, footer: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val p = P
     // Wide screens: a floating panel on the right, like every other sheet there.
     val side = isWideLayout()
@@ -188,10 +188,28 @@ internal fun BottomForm(onClose: () -> Unit, content: @Composable androidx.compo
             contentAlignment = if (side) Alignment.CenterEnd else Alignment.BottomCenter) {
             Column(
                 Modifier.then(if (side) Modifier.sidePanel(tall = true) else Modifier.widthIn(max = 560.dp).fillMaxWidth()).clip(sheetShape(side, 24.dp)).background(p.bg)
-                    .tap { }.dialogBars(WindowInsetsSides.Bottom).imePadding().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp),
-                content = content
-            )
+                    .tap { }.dialogBars(WindowInsetsSides.Bottom).imePadding()
+            ) {
+                // Taller than the screen: it scrolls, "More below" says so, and [footer] (Save) stays pinned under it.
+                val scroll = rememberScrollState()
+                Box(Modifier.weight(1f, fill = false)) {
+                    Column(Modifier.verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = if (footer != null) 10.dp else 18.dp), content = content)
+                    MoreBelow(scroll)
+                }
+                if (footer != null) PinnedFooter(footer)
+            }
         }
+    }
+}
+
+/** The Delete question's text: what happens to the money, and that the goal's Set aside entries go too (3 A, 13 Dec). */
+internal fun deleteGoalText(vm: WalletViewModel, g: app.simplewallet.core.Goal): String {
+    val money = if (Goals.held(vm.ledger, g) > 0) tr("Its money becomes free again in its accounts.") else tr("Money stays where it is; only the goal goes.")
+    val n = Goals.markerCount(vm.data, g.id)
+    return when {
+        n == 0 -> money
+        n == 1 -> money + " " + tr("Its set-aside entry goes too. It only marked money for the goal, so no balance changes.")
+        else -> money + " " + tr("Its %1\$s set-aside entries go too. They only marked money for the goal, so no balance changes.", n)
     }
 }
 
@@ -226,36 +244,62 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null,
     var pickDate by remember { mutableStateOf(false) }
     // Payday amount and colour sit under "More options" (open when the goal already fills on payday).
     var more by remember { mutableStateOf((g?.payCents ?: 0L) > 0L) }
-    BottomForm(onClose) {
+    val amount = Money.parse(target)
+    val ok = name.isNotBlank() && amount != null && amount > 0 && (!linked || acct != null)
+    // Decision 1 C (13 Dec): compact so it fits without scrolling, and Save pinned at the bottom.
+    BottomForm(onClose, footer = {
+        SaveButton(tr("Save"), ok) {
+            if (!ok) return@SaveButton
+            val a = if (linked) acct else if (mode == 2) macct else null
+            val monthly = mode == 2
+            // The default name stays untranslated in the data, so it follows the language.
+            val saveName = if (monthly && name.trim() == tr(Goals.MONTHLY_NAME)) Goals.MONTHLY_NAME else name
+            val payCents = Money.parse(pay) ?: 0L
+            val inc = payIncome?.takeIf { id -> incomes.any { it.id == id } }
+            fun extras(data: app.simplewallet.core.WalletData, id: String) = Goals.setPayday(data, id, payCents, if (payCents > 0) inc else null, if (payCents > 0) payFrom else null)
+                .let { x -> x.copy(goals = x.goals.map { if (it.id == id) it.copy(autoKeep = (monthly || linked) && autoKeep) else it }) }
+            if (g == null) { val newId = "g${vm.data.nextId}"; vm.update { val id = "g${it.nextId}"; extras(Goals.add(it, saveName, amount!!, by, a, color, monthly), id) }; onCreated(newId) }
+            else vm.update { extras(Goals.update(it, g.copy(name = saveName.trim(), targetCents = amount!!, by = if (monthly) null else by, accountId = a, color = color, monthly = monthly, protect = false), vm.today), g.id) }
+            onClose()
+        }
+    }) {
         run {
             SheetHeader(if (g == null) tr("New goal") else goalName(g), onClose = onClose)
-            Gap(14.dp)
+            Gap(12.dp)
             InputField(name, { name = it }, tr("Name, e.g. Japan trip"), bg = p.surface)
             Gap(10.dp)
             val goalCur = if (linked) d.accounts.firstOrNull { it.id == acct }?.currency?.takeIf { it != d.settings.currency } else null
-            InputField(target, { target = it }, tr("Target amount") + " (" + app.simplewallet.core.Currency.of(goalCur ?: d.settings.currency).symbol + ")", numeric = true, bg = p.surface)
-            Gap(10.dp)
-            if (mode != 2) Row(verticalAlignment = Alignment.CenterVertically) {
-                EvenText(tr("By (optional)"), color = p.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                TextButtonSmall(by?.let { shortDate(it, withYear = true) } ?: tr("Pick a date")) { pickDate = true }
-                if (by != null) TextButtonSmall("✕", p.muted) { by = null }
+            // Target and "by" date share one row.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InputField(target, { target = it }, tr("Target amount") + " (" + app.simplewallet.core.Currency.of(goalCur ?: d.settings.currency).symbol + ")", Modifier.weight(1f), numeric = true, bg = p.surface)
+                if (mode != 2) Row(
+                    Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(p.surface).tap { pickDate = true }.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    LineIcon("calendar", p.acc, 18.dp)
+                    Text(by?.let { shortDate(it, withYear = true) } ?: tr("By date"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    if (by != null) Text("✕", color = p.muted, fontSize = 14.sp, modifier = Modifier.tap { by = null })
+                }
             }
-            Gap(6.dp)
+            Gap(12.dp)
             EvenText(tr("How it fills"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
-            listOf(
-                Triple(0, tr("Something to buy"), tr("Set money aside for it in an account. It stays there, in your total, until you spend it.")),
-                Triple(1, tr("Savings account"), tr("Progress is what is set aside in that account. Set aside moves money there.")),
-                Triple(2, tr("Every month"), tr("Set money aside for it. Reached, it stays set aside in the account. Starts again each month."))
-            ).forEach { (m, title, sub) -> FillChoice(title, sub, mode == m) { mode = m }; Gap(6.dp) }
+            // The three kinds as one switch; only the picked one explains itself.
+            Segmented(listOf(0 to tr("To buy"), 1 to tr("Savings account"), 2 to tr("Every month")), mode, { mode = it }, fontSize = 12.5.sp, onSheet = true, fitLabels = true)
+            Gap(6.dp)
+            EvenText(when (mode) {
+                0 -> tr("Set money aside for it in an account. It stays there, in your total, until you spend it.")
+                1 -> tr("Progress is what is set aside in that account. Set aside moves money there.")
+                else -> tr("Set money aside for it. Reached, it stays set aside in the account. Starts again each month.")
+            }, color = p.muted, fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp))
             if (linked) {
-                Gap(8.dp)
+                Gap(10.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     savers.forEach { a -> Pill(a.name, acct == a.id, a.icon, acctColors(d)(a.id)) { acct = a.id } }
                 }
             }
             if (mode == 2) {
-                Gap(4.dp)
+                Gap(10.dp)
                 EvenText(tr("Keep it set aside in"), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -276,10 +320,19 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null,
                     Switch(autoKeep)
                 }
             }
+            Gap(12.dp)
+            // Colour sits in the form now; More options keeps only the payday amount.
+            EvenText(tr("Colour"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GOAL_COLORS.forEach { c ->
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(p.cat(c)).then(if (c == color) Modifier.padding(3.dp).clip(CircleShape).background(p.bg).padding(3.dp).clip(CircleShape).background(p.cat(c)) else Modifier).tap { color = c })
+                }
+            }
+            Gap(4.dp)
             Row(Modifier.fillMaxWidth().tap { more = !more }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("More options"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(tr("payday amount, colour"), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(tr("payday amount"), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 LineIcon(if (more) "down" else "chevron", p.muted, 16.dp)
             }
             if (more) {
@@ -303,33 +356,8 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null,
                     d.accounts.filter { !it.archived && it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT && it.kind != AccountKind.CASH && (it.currency == null || it.currency == d.settings.currency) }.forEach { a -> Pill(a.name, payFrom == a.id, a.icon, acctColors(d)(a.id)) { payFrom = a.id } }
                 }
             }
-            Gap(12.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GOAL_COLORS.forEach { c ->
-                    Box(Modifier.size(32.dp).clip(CircleShape).background(p.cat(c)).then(if (c == color) Modifier.padding(3.dp).clip(CircleShape).background(p.bg).padding(3.dp).clip(CircleShape).background(p.cat(c)) else Modifier).tap { color = c })
-                }
             }
-            }
-            Gap(16.dp)
-            val amount = Money.parse(target)
-            val ok = name.isNotBlank() && amount != null && amount > 0 && (!linked || acct != null)
-            run {
-                BigButton(tr("Save"), ok) {
-                    if (!ok) return@BigButton
-                    val a = if (linked) acct else if (mode == 2) macct else null
-                    val monthly = mode == 2
-                    // The default name stays untranslated in the data, so it follows the language.
-                    val saveName = if (monthly && name.trim() == tr(Goals.MONTHLY_NAME)) Goals.MONTHLY_NAME else name
-                    val payCents = Money.parse(pay) ?: 0L
-                    val inc = payIncome?.takeIf { id -> incomes.any { it.id == id } }
-                    fun extras(data: app.simplewallet.core.WalletData, id: String) = Goals.setPayday(data, id, payCents, if (payCents > 0) inc else null, if (payCents > 0) payFrom else null)
-                        .let { x -> x.copy(goals = x.goals.map { if (it.id == id) it.copy(autoKeep = (monthly || linked) && autoKeep) else it }) }
-                    if (g == null) { val newId = "g${vm.data.nextId}"; vm.update { val id = "g${it.nextId}"; extras(Goals.add(it, saveName, amount!!, by, a, color, monthly), id) }; onCreated(newId) }
-                    else vm.update { extras(Goals.update(it, g.copy(name = saveName.trim(), targetCents = amount!!, by = if (monthly) null else by, accountId = a, color = color, monthly = monthly, protect = false), vm.today), g.id) }
-                    onClose()
-                }
-                if (g != null) { Gap(8.dp); SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) { vm.ask(tr("Delete %1\$s?", goalName(g)), if (Goals.held(vm.ledger, g) > 0) tr("Its money becomes free again in its accounts.") else tr("Money stays where it is; only the goal goes."), tr("Delete")) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id, vm.today) }; onClose() } } }
-            }
+            if (g != null) { Gap(12.dp); SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) { vm.ask(tr("Delete %1\$s?", goalName(g)), deleteGoalText(vm, g), tr("Delete")) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id, vm.today) }; onClose() } } }
         }
     }
     if (pickDate) DatePickDialog(by ?: vm.today.plusMonths(6), { by = it }) { pickDate = false }

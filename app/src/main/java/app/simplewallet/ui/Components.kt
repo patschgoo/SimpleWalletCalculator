@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -468,7 +470,7 @@ internal fun Modifier.sheetArea(side: Boolean): Modifier = if (side) this.paddin
  * On wide screens it slides in from the right as a floating side panel instead.
  */
 @Composable
-fun Sheet(visible: Boolean, onClose: () -> Unit, full: Boolean = false, dim: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(visible: Boolean, onClose: () -> Unit, full: Boolean = false, dim: Boolean = true, footer: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = P
     val side = isWideLayout()
     if (visible) BackHandler(onBack = onClose)
@@ -486,26 +488,73 @@ fun Sheet(visible: Boolean, onClose: () -> Unit, full: Boolean = false, dim: Boo
             contentAlignment = if (side) Alignment.CenterEnd else Alignment.BottomCenter
         ) {
             val shape = sheetShape(side)
-            Column(
-                Modifier
-                    .then(
-                        if (side) Modifier.sidePanel(tall = true)
-                        else Modifier.fillMaxWidth().then(if (full) Modifier.padding(top = 12.dp).fillMaxSize() else Modifier.padding(top = 24.dp))
-                    )
-                    .clip(shape).background(p.bg)
-                    .clickable(interactionSource = MutableInteractionSource(), indication = null) { }
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .imePadding()
-                    .then(if (full) Modifier else Modifier.verticalScroll(rememberScrollState()))
-                    .padding(start = 18.dp, end = 18.dp, top = if (side) 16.dp else 8.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // The grab line belongs to a sheet from the bottom, not to the side panel.
-                if (!side) Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
-                content()
+            val outer = Modifier
+                .then(
+                    if (side) Modifier.sidePanel(tall = true)
+                    else Modifier.fillMaxWidth().then(if (full) Modifier.padding(top = 12.dp).fillMaxSize() else Modifier.padding(top = 24.dp))
+                )
+                .clip(shape).background(p.bg)
+                .clickable(interactionSource = MutableInteractionSource(), indication = null) { }
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .imePadding()
+            val pad = Modifier.padding(start = 18.dp, end = 18.dp, top = if (side) 16.dp else 8.dp, bottom = 16.dp)
+            if (full) {
+                Column(outer.then(pad), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!side) Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
+                    content()
+                }
+            } else Column(outer) {
+                // A form taller than the screen scrolls; "More below" says so, and Save can sit pinned under it (13 Dec, 1 C / 2 B).
+                val scroll = rememberScrollState()
+                Box(Modifier.weight(1f, fill = false)) {
+                    Column(Modifier.verticalScroll(scroll).then(pad), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // The grab line belongs to a sheet from the bottom, not to the side panel.
+                        if (!side) Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
+                        content()
+                    }
+                    MoreBelow(scroll)
+                }
+                if (footer != null) PinnedFooter(footer)
             }
         }
     }
+}
+
+/** In a scrolling form: a soft fade and a "More below" pill at the bottom edge while there is more to scroll to. */
+@Composable
+fun BoxScope.MoreBelow(scroll: androidx.compose.foundation.ScrollState) {
+    val p = P
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    AnimatedVisibility(scroll.canScrollForward, Modifier.align(Alignment.BottomCenter).fillMaxWidth(), enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
+        Box(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.bg.copy(alpha = 0f), p.bg))).padding(top = 24.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+            Row(
+                Modifier.touch48().clip(CircleShape).background(p.surface2).tap { scope.launch { scroll.animateScrollBy(scroll.viewportSize * 0.7f) } }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                LineIcon("down", p.text, 16.dp)
+                Text(tr("More below"), color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** Save (and friends) pinned under a scrolling form, so it is never cut off; a thin line marks where the form ends. */
+@Composable
+fun ColumnScope.PinnedFooter(content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(P.line))
+    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+}
+
+/** The smaller Save of a long form (user note 13 Dec: "save button maybe smaller"). */
+@Composable
+fun SaveButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val p = P
+    Box(
+        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (enabled) p.acc else p.surface2)
+            .then(if (enabled) Modifier.tap(onClick) else Modifier),
+        contentAlignment = Alignment.Center
+    ) { FitLabel(text, if (enabled) p.accInk else p.muted, 15.sp, FontWeight.Bold) }
 }
 
 @Composable

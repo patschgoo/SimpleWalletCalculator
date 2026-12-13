@@ -150,8 +150,8 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         }
         val amt = Money.parse(f.amount)
         val ok = f.name.isNotBlank() && amt != null && amt > 0
-        BigButton(if (f.editId != null) tr("Save") else if (f.owed) tr("Add money owed") else tr("Add planned payment"), ok) {
-            val cents = amt ?: return@BigButton
+        SaveButton(if (f.editId != null) tr("Save") else if (f.owed) tr("Add money owed") else tr("Add planned payment"), ok) {
+            val cents = amt ?: return@SaveButton
             vm.update(if (f.editId == null) tr("Added %1\$s", f.name.trim()) else trAs("toast.saved", "Saved")) { data -> saveItem(f, data, cents, vm.today) }
             ui.itemForm = null
         }
@@ -349,7 +349,7 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
         val price = Money.parse(f.price)
         val ok = f.name.isNotBlank() && shares != null && shares >= 0 && price != null
         if (ok) EvenText(tr("Worth %1\$s", Money.format(Math.round(shares!! * price!!), c = dc)), color = P.muted, fontSize = 14.sp)
-        BigButton(tr("Save"), ok) {
+        SaveButton(tr("Save"), ok) {
             val o = f.orig
             // Pulled now: an online price. Untouched: as before. Otherwise typed by you (the next morning price replaces it).
             val (at, typed) = when {

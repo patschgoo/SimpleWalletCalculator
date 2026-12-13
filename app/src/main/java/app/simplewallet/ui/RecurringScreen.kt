@@ -422,6 +422,14 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         }
         val recCat = if (f.oneTime) null else recurringCategory(d, f.income, f.name, f.category)
         if (!f.oneTime) RecurringCategoryRow(d, f.income, f.name, f.category) { ui.recurringForm = f.copy(category = it) }
+        // Decision 2 B (13 Dec): shared with, colour, note and Ask me first fold under More options, so Save is in reach.
+        var more by remember(f.editId) { mutableStateOf(f.shares.isNotEmpty() || f.note.isNotBlank()) }
+        if (!f.oneTime) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).tap { more = !more }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("More options"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(if (f.income) tr("colour, note, ask first") else tr("shared, colour, note, ask first"), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            LineIcon(if (more) "down" else "chevron", p.muted, 16.dp)
+        }
+        if (more) {
         // ---- shared with others (Spotify Family): their part is money they owe you each time ----
         if (!f.oneTime && !f.income && f.currency == null) {
             EvenText(tr("Shared with"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -463,14 +471,15 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         if (!f.oneTime) ToggleRow(tr("Ask me first"), tr("Books it only after you say it arrived. On for money in, off for subscriptions."), f.ask ?: f.income, {
             ui.recurringForm = f.copy(ask = !(f.ask ?: f.income))
         })
+        }
         val amt = Money.parse(f.amount)
         // Income can stay unnamed: it becomes Income 1, Income 2…
         val autoIncome = tr("Income %1\$s", d.recurring.count { it.income && it.id != f.editId } + 1)
         val nm = f.name.trim().ifBlank { if (f.income) autoIncome else "" }
         // Billed in another currency: needs a rate first.
         val ok = nm.isNotBlank() && amt != null && amt > 0 && (f.currency == null || f.currency == Money.currency.code || f.income || d.settings.rates[f.currency] != null)
-        BigButton(if (f.editId != null) tr("Save") else if (f.oneTime) tr("Add planned payment") else if (f.income) tr("Add recurring money in") else tr("Add recurring payment"), ok) {
-            val typedCents = amt ?: return@BigButton
+        SaveButton(if (f.editId != null) tr("Save") else if (f.oneTime) tr("Add planned payment") else if (f.income) tr("Add recurring money in") else tr("Add recurring payment"), ok) {
+            val typedCents = amt ?: return@SaveButton
             // A one-time payment typed in another currency is planned in the main one, at the saved rate.
             val cents = if (f.oneTime) f.currency?.takeIf { it != Money.currency.code }?.let { c -> d.settings.rates[c]?.let { r -> Money.convert(typedCents, r) } } ?: typedCents else typedCents
             val saveTo0 = if (f.income) app.simplewallet.core.Ops.saveTargetFor(d, f.acct, f.saveTo) else null
