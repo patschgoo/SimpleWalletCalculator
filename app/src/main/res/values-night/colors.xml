@@ -7,5 +7,8 @@
     <color name="widget_muted">#FF9BA1AB</color>
     <color name="widget_over">#FFFB923C</color>
     <color name="widget_acc">#FF9AA7FF</color>
+    <color name="widget_track">#FF30343C</color>
+    <color name="widget_btn">#FF22252B</color>
+    <color name="widget_pos">#FF4ADE80</color>
     <color name="widget_acc_ink">#FF0E0F12</color>
 </resources>

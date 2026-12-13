@@ -791,10 +791,12 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val s = d.settings
     val ctx = LocalContext.current
     fun set(change: (Settings) -> Settings) = vm.setSettings(change)
-    var pendingImport by remember { mutableStateOf<String?>(null) }
+    // The picked backup's text and, for a locked file, when it was made.
+    var pendingImport by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    var locked by remember { mutableStateOf(app.simplewallet.BackupLockStore.isOn(ctx)) }
     var safetyList by remember { mutableStateOf(false) }
     var deleteAsk by remember { mutableStateOf(false) }
-    val importer = rememberBackupPicker(vm) { pendingImport = it }
+    val importer = rememberBackupPicker(vm) { text, made -> pendingImport = text to made }
     // Older Android can't write to Downloads directly, so it asks where to save instead.
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.showToast(if (vm.saveTo(uri)) tr("Backup saved") else tr("Couldn't save the backup"))
@@ -810,9 +812,10 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // 0 = everything, 1 = balances + this month's entries, 2 = balances only.
         val scope = if (s.backupHistory) 0 else if (s.backupMonth) 1 else 2
         SectionLabel(tr("Backup"))
+        BackupLockCard(vm, locked) { locked = it }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                ToggleRow(tr("Back up by itself"), tr("Weekly, to a folder you pick. Pick a synced folder (Nextcloud, Drive) and it leaves the phone."), s.autoBackupOn, {
+                ToggleRow(tr("Back up by itself"), if (locked) tr("Weekly, locked with your password, to a folder you pick. Pick a synced folder (Nextcloud, Drive) and it leaves the phone.") else tr("Weekly, to a folder you pick. Pick a synced folder (Nextcloud, Drive) and it leaves the phone."), s.autoBackupOn, {
                     when {
                         s.autoBackupOn -> vm.stopAutoBackup()
                         app.simplewallet.AutoBackupFolder.canWrite(ctx, s.autoBackupUri) -> {
@@ -859,16 +862,17 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             NavRow(tr("Back up"), sub = if (s.backupHistory) tr("Saves a file with everything to your Downloads folder") else tr("Saves a file without your history to your Downloads folder")) {
                 val name = vm.saveToDownloads()
                 if (name != null) vm.showToast(tr("Saved to Downloads · %1\$s", name))
-                else { vm.lock.openingOwnScreen(); saver.launch("simplewallet-backup-${java.time.LocalDate.now()}.json") }
+                else { vm.lock.openingOwnScreen(); saver.launch(app.simplewallet.BackupLockStore.fileName(ctx, "simplewallet-backup-${java.time.LocalDate.now()}")) }
             }
             Divider()
             NavRow(tr("Save backup elsewhere"), sub = tr("Pick a folder or drive yourself")) {
                 vm.lock.openingOwnScreen()
-                saver.launch("simplewallet-backup-${java.time.LocalDate.now()}.json")
+                saver.launch(app.simplewallet.BackupLockStore.fileName(ctx, "simplewallet-backup-${java.time.LocalDate.now()}"))
             }
             Divider()
             NavRow(tr("Send a backup"), sub = tr("Share the file to Drive, mail or a chat")) {
-                val f = vm.exportFile()
+                val f = try { vm.exportFile() } catch (e: Exception) { null }
+                if (f == null) { vm.showToast(tr("Couldn't save the backup")); return@NavRow }
                 val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
                 val send = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 vm.lock.openingOwnScreen()
@@ -986,12 +990,17 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
     }
 
-    val text = pendingImport
-    if (text != null) AlertDialog(
+    val picked = pendingImport
+    if (picked != null) AlertDialog(
         onDismissRequest = { pendingImport = null },
         title = { EvenText(tr("Restore this backup?")) },
-        text = { EvenText(tr("Everything in the app now is replaced by the backup. You can undo right after.")) },
-        confirmButton = { TextButtonSmall(tr("Restore"), P.acc) { if (!vm.importText(text)) vm.showToast(tr("That file isn't a SimpleWallet backup")); pendingImport = null } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                BackupPreviewBox(vm, picked.first, picked.second, fmt)
+                EvenText(tr("Everything in the app now is replaced by the backup. You can undo right after."))
+            }
+        },
+        confirmButton = { TextButtonSmall(tr("Restore"), P.acc) { if (!vm.importText(picked.first)) vm.showToast(tr("That file isn't a SimpleWallet backup")); pendingImport = null } },
         dismissButton = { TextButtonSmall(tr("Cancel"), P.muted) { pendingImport = null } },
         containerColor = P.surface
     )
@@ -1003,7 +1012,7 @@ private val SETTINGS_ICONS get() = mapOf(
     tr("Recurring") to "repeat", tr("Hide amounts") to "eyeOff",
     tr("+ opens on the type you used last") to "repeat", tr("Recurring payments in the Budget tab") to "nav_budget",
     tr("Recognise category from text") to "sparkle", tr("Learned words") to "book", tr("Coloured account icons") to "card", tr("Coloured category icons") to "grid", tr("Show hidden items") to "eye",
-    tr("Include history in backups") to "eye", tr("Back up by itself") to "repeat", tr("Remember where I was") to "undo", tr("Customise…") to "adjust", tr("Help") to "book", tr("Back up") to "down", tr("Save backup elsewhere") to "move", tr("Send a backup") to "share", tr("Restore a backup") to "up"
+    tr("Include history in backups") to "eye", tr("Back up by itself") to "repeat", tr("Remember where I was") to "undo", tr("Customise…") to "adjust", tr("Help") to "book", tr("Back up") to "down", tr("Save backup elsewhere") to "move", tr("Send a backup") to "share", tr("Restore a backup") to "up", tr("Lock backups with a password") to "lock", tr("Change backup password") to "key"
 )
 
 /** One choice of the money in/out colour: the sample amount in that colour. */
@@ -1030,10 +1039,15 @@ private fun ColourChoice(sample: String, color: Color, on: Boolean, modifier: Mo
     ) { Text(sample, style = num(15.sp, FontWeight.Bold, color)) }
 }
 
-/** Opens the file picker for a backup and hands its text on; a file that can't be read shows a message. */
+/**
+ * Opens the file picker for a backup and hands its text on; a file that can't be read shows a message. A locked
+ * file first asks for its password or recovery key; then [onText] gets the opened text and when it was made.
+ */
 @Composable
-fun rememberBackupPicker(vm: WalletViewModel, onText: (String) -> Unit): () -> Unit {
+fun rememberBackupPicker(vm: WalletViewModel, onText: (String, String?) -> Unit): () -> Unit {
     val ctx = LocalContext.current
+    var lockedFile by remember { mutableStateOf<String?>(null) }
+    lockedFile?.let { f -> UnlockBackupDialog(f, { text -> lockedFile = null; onText(text, app.simplewallet.core.BackupLock.made(f) ?: "") }, { lockedFile = null }) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val text = try { ctx.contentResolver.openInputStream(uri)?.use { input ->
@@ -1043,7 +1057,11 @@ fun rememberBackupPicker(vm: WalletViewModel, onText: (String) -> Unit): () -> U
                     while (out.size() <= 20_000_000) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
                     if (out.size() > 20_000_000) null else out.toString("UTF-8")
                 } } catch (e: Exception) { null }
-            if (text == null) vm.showToast(tr("Couldn't read that file")) else onText(text)
+            when {
+                text == null -> vm.showToast(tr("Couldn't read that file"))
+                app.simplewallet.core.BackupLock.isLocked(text) -> lockedFile = text
+                else -> onText(text, null)
+            }
         }
     }
     return { vm.lock.openingOwnScreen(); launcher.launch(arrayOf("application/json", "text/plain", "*/*")) }

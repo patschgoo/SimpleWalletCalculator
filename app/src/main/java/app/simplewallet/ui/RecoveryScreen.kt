@@ -51,7 +51,7 @@ fun RecoveryScreen(vm: WalletViewModel, rec: Recovery) {
     val p = P
     val ctx = LocalContext.current
     var freshAsk by remember { mutableStateOf(false) }
-    val restore = rememberBackupPicker(vm) { if (!vm.recoverWith(it)) vm.showToast(tr("That file isn't a SimpleWallet backup")) }
+    val restore = rememberBackupPicker(vm) { t, _ -> if (!vm.recoverWith(t)) vm.showToast(tr("That file isn't a SimpleWallet backup")) }
     val copy = rec.copy
     // "14:02" for a copy from today, else with its date.
     val copyWhen = copy?.let { c ->

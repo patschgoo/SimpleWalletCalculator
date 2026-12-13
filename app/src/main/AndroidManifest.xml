@@ -64,6 +64,13 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_left_info" />
         </receiver>
+        <!-- Second widget, fixed 4×2: a ring of what's left, Spend and + (see Widget.kt). -->
+        <receiver android:name=".WalletRingWidget" android:exported="false" android:label="@string/widget_ring_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ring_info" />
+        </receiver>
         <!-- Quick Settings tile "Log spending": opens the + sheet (see QuickTile.kt). -->
         <service
             android:name=".QuickTile"

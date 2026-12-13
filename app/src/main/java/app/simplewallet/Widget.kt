@@ -4,6 +4,13 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import app.simplewallet.core.Currency
@@ -19,8 +26,25 @@ import app.simplewallet.ui.tr
 import java.io.File
 import java.time.LocalDate
 
-/** The home-screen widget (4×1): "Left to spend in December · 412 € · 12 days" and a round + for a new entry. */
+/**
+ * The home-screen widget. It changes with its size (13 Dec picks 1A, 2A, 3B): pulled small (2×1) the amount and +;
+ * 4×1 "Left to spend in December · 412 € · 12 days", the month bar and +; pulled to 4×2 also Spend · Cash · Received.
+ */
 class WalletWidget : AppWidgetProvider() {
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+        val r = goAsync()
+        Thread { try { Widget.updateFromFile(ctx) } catch (e: Exception) { } finally { r.finish() } }.start()
+    }
+
+    /** Resized (older Android picks the layout here; Android 12+ picks it from the sizes given). */
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) {
+        val r = goAsync()
+        Thread { try { Widget.updateFromFile(ctx) } catch (e: Exception) { } finally { r.finish() } }.start()
+    }
+}
+
+/** The second widget, fixed 4×2 (pick 1C): a ring of what's left, the days, "≈ 21 € a day", Spend and +. */
+class WalletRingWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         val r = goAsync()
         Thread { try { Widget.updateFromFile(ctx) } catch (e: Exception) { } finally { r.finish() } }.start()
@@ -28,8 +52,10 @@ class WalletWidget : AppWidgetProvider() {
 }
 
 object Widget {
-    private fun ids(ctx: Context): IntArray =
-        AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, WalletWidget::class.java))
+    private fun ids(ctx: Context, cls: Class<*>): IntArray =
+        AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, cls))
+
+    private fun anyPlaced(ctx: Context) = ids(ctx, WalletWidget::class.java).isNotEmpty() || ids(ctx, WalletRingWidget::class.java).isNotEmpty()
 
     /** App lock on: the widget shows no amount (Settings › Privacy). */
     private fun locked(ctx: Context): Boolean =
@@ -48,49 +74,156 @@ object Widget {
 
     /** From the widget's own update and the daily reminder check. */
     fun updateFromFile(ctx: Context) {
-        if (ids(ctx).isEmpty()) return
+        if (!anyPlaced(ctx)) return
         val today = LocalDate.now()
         draw(ctx, readWallet(ctx, today), today)
     }
 
     /** After a change in the app (data already in memory). Does nothing when no widget is placed. */
     fun update(ctx: Context, d: WalletData, today: LocalDate) {
-        if (ids(ctx).isEmpty()) return
+        if (!anyPlaced(ctx)) return
         draw(ctx, d, today)
     }
 
+    /** What every size shows, worked out once. */
+    private class Shown(
+        val title: String, val shortTitle: String, val amount: String, val over: Boolean, val days: String,
+        val perDay: String?, val bar: Boolean, val used: Float, val time: Float, val ringTitle: String
+    )
+
+    private fun shown(ctx: Context, d: WalletData?, today: LocalDate): Shown {
+        if (d == null || !d.settings.setupDone) return Shown("SimpleWallet", "SimpleWallet", "–", false, "", null, false, 0f, 0f, "SimpleWallet")
+        val i = HomeWidget.info(Ledger(d, today), today)
+        val month = monthName(i.month)
+        val over = i.over && i.limitSet
+        val lock = locked(ctx)
+        val hide = d.settings.hideAmounts
+        val amount = when {
+            lock -> tr("Unlock to see")
+            !i.limitSet -> tr("No limit set")
+            hide -> Money.withSymbol("••••")
+            else -> Money.format(i.leftCents, Rounding.EURO)
+        }
+        val days = if (i.daysLeft == 1) tr("last day") else tr("%1\$s days", i.daysLeft)
+        val perDay = if (lock || hide || !i.limitSet) null
+            else if (over || i.perDayCents <= 0) tr("Nothing left to spend") else tr("≈ %1\$s a day", Money.format(i.perDayCents, Rounding.EURO))
+        return Shown(
+            if (over) tr("Over budget in %1\$s", month) else tr("Left to spend in %1\$s", month),
+            tr("Left · %1\$s", month.take(3)),
+            amount, over && !lock, days, perDay,
+            bar = !lock && i.limitSet, used = if (over) 1f else i.usedFraction, time = i.timeFraction,
+            ringTitle = "$month · $days"
+        )
+    }
+
     private fun draw(ctx: Context, d: WalletData?, today: LocalDate) {
-        val ids = ids(ctx)
-        if (ids.isEmpty()) return
-        val v = RemoteViews(ctx.packageName, R.layout.widget_left)
-        if (d == null || !d.settings.setupDone) {
-            v.setTextViewText(R.id.widget_title, "SimpleWallet")
-            v.setTextViewText(R.id.widget_amount, "–")
-            v.setViewVisibility(R.id.widget_amount, View.VISIBLE)
-            v.setViewVisibility(R.id.widget_amount_over, View.GONE)
-            v.setTextViewText(R.id.widget_days, "")
-        } else {
-            val i = HomeWidget.info(Ledger(d, today), today)
-            val month = monthName(i.month)
-            val over = i.over && i.limitSet
-            v.setTextViewText(R.id.widget_title, if (over) tr("Over budget in %1\$s", month) else tr("Left to spend in %1\$s", month))
-            val amount = when {
-                locked(ctx) -> tr("Unlock to see")
-                !i.limitSet -> tr("No limit set")
-                d.settings.hideAmounts -> Money.withSymbol("••••")
-                else -> Money.format(i.leftCents, Rounding.EURO)
+        val mgr = AppWidgetManager.getInstance(ctx)
+        val s = shown(ctx, d, today)
+        val main = ids(ctx, WalletWidget::class.java)
+        if (main.isNotEmpty()) {
+            val small = sized(ctx, R.layout.widget_small, s)
+            val mid = sized(ctx, R.layout.widget_left, s)
+            val big = sized(ctx, R.layout.widget_big, s)
+            if (Build.VERSION.SDK_INT >= 31) {
+                // The launcher picks the biggest layout that fits as the widget is resized.
+                val views = RemoteViews(mapOf(SizeF(100f, 40f) to small, SizeF(200f, 40f) to mid, SizeF(200f, 100f) to big))
+                mgr.updateAppWidget(main, views)
+            } else main.forEach { id ->
+                val o = mgr.getAppWidgetOptions(id)
+                val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+                val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 60)
+                mgr.updateAppWidget(id, when { h >= 100 && w >= 200 -> big; w < 200 -> small; else -> mid })
             }
-            // Over the limit: the amount in the warning colour (both views are coloured in the layout, light and dark).
-            val shown = over && !locked(ctx)
-            v.setTextViewText(R.id.widget_amount, amount)
-            v.setTextViewText(R.id.widget_amount_over, amount)
-            v.setViewVisibility(R.id.widget_amount, if (shown) View.GONE else View.VISIBLE)
-            v.setViewVisibility(R.id.widget_amount_over, if (shown) View.VISIBLE else View.GONE)
-            v.setTextViewText(R.id.widget_days, "· " + if (i.daysLeft == 1) tr("last day") else tr("%1\$s days", i.daysLeft))
+        }
+        val ring = ids(ctx, WalletRingWidget::class.java)
+        if (ring.isNotEmpty()) mgr.updateAppWidget(ring, ringViews(ctx, s))
+    }
+
+    private fun amountViews(v: RemoteViews, s: Shown) {
+        v.setTextViewText(R.id.widget_amount, s.amount)
+        v.setTextViewText(R.id.widget_amount_over, s.amount)
+        // Over the limit: the amount in the warning colour (both views are coloured in the layout, light and dark).
+        v.setViewVisibility(R.id.widget_amount, if (s.over) View.GONE else View.VISIBLE)
+        v.setViewVisibility(R.id.widget_amount_over, if (s.over) View.VISIBLE else View.GONE)
+    }
+
+    /** One of the three sizes of the main widget. */
+    private fun sized(ctx: Context, layout: Int, s: Shown): RemoteViews {
+        val v = RemoteViews(ctx.packageName, layout)
+        amountViews(v, s)
+        if (layout == R.layout.widget_small) v.setTextViewText(R.id.widget_title, s.shortTitle)
+        else {
+            v.setTextViewText(R.id.widget_title, s.title)
+            v.setTextViewText(R.id.widget_days, if (s.days.isEmpty()) "" else "· " + s.days)
+            if (s.bar) {
+                v.setImageViewBitmap(R.id.widget_bar, monthBar(ctx, s.used, s.time, s.over))
+                v.setViewVisibility(R.id.widget_bar, View.VISIBLE)
+                v.setContentDescription(R.id.widget_bar, tr("%1\$s of the limit used", "${(s.used * 100).toInt()} %"))
+            } else v.setViewVisibility(R.id.widget_bar, View.GONE)
+        }
+        if (layout == R.layout.widget_big) {
+            v.setTextViewText(R.id.widget_spend_text, tr("Spend"))
+            v.setTextViewText(R.id.widget_cash_text, tr("Cash"))
+            v.setTextViewText(R.id.widget_received_text, tr("Received"))
+            v.setOnClickPendingIntent(R.id.widget_spend, QuickAdd.pendingIntent(ctx, QuickAdd.SPEND))
+            v.setOnClickPendingIntent(R.id.widget_cash, QuickAdd.pendingIntent(ctx, QuickAdd.CASH))
+            v.setOnClickPendingIntent(R.id.widget_received, QuickAdd.pendingIntent(ctx, QuickAdd.RECEIVED))
         }
         v.setContentDescription(R.id.widget_plus, tr("New entry"))
         v.setOnClickPendingIntent(R.id.widget_root, QuickAdd.pendingIntent(ctx, QuickAdd.BUDGET))
         v.setOnClickPendingIntent(R.id.widget_plus, QuickAdd.pendingIntent(ctx, QuickAdd.PLUS))
-        AppWidgetManager.getInstance(ctx).updateAppWidget(ids, v)
+        return v
+    }
+
+    private fun ringViews(ctx: Context, s: Shown): RemoteViews {
+        val v = RemoteViews(ctx.packageName, R.layout.widget_ring)
+        amountViews(v, s)
+        v.setTextViewText(R.id.widget_left_word, if (s.bar) tr("left") else "")
+        v.setTextViewText(R.id.widget_title, s.ringTitle)
+        v.setTextViewText(R.id.widget_days, s.perDay ?: "")
+        v.setImageViewBitmap(R.id.widget_ring, ring(ctx, if (s.bar) 1f - s.used else 0f, s.over))
+        v.setTextViewText(R.id.widget_spend_text, tr("Spend"))
+        v.setOnClickPendingIntent(R.id.widget_spend, QuickAdd.pendingIntent(ctx, QuickAdd.SPEND))
+        v.setContentDescription(R.id.widget_plus, tr("New entry"))
+        v.setOnClickPendingIntent(R.id.widget_root, QuickAdd.pendingIntent(ctx, QuickAdd.BUDGET))
+        v.setOnClickPendingIntent(R.id.widget_plus, QuickAdd.pendingIntent(ctx, QuickAdd.PLUS))
+        return v
+    }
+
+    private fun dp(ctx: Context, v: Float) = v * ctx.resources.displayMetrics.density
+
+    /** The month bar (pick 3B): what's used of the limit, and a tick for how far through the month today is. */
+    private fun monthBar(ctx: Context, used: Float, time: Float, over: Boolean): Bitmap {
+        val w = dp(ctx, 280f).toInt(); val h = dp(ctx, 10f).toInt()
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val track = dp(ctx, 6f); val top = (h - track) / 2f
+        p.color = ctx.getColor(R.color.widget_track)
+        c.drawRoundRect(RectF(0f, top, w.toFloat(), top + track), track / 2, track / 2, p)
+        if (used > 0f) {
+            p.color = ctx.getColor(if (over) R.color.widget_over else R.color.widget_acc)
+            c.drawRoundRect(RectF(0f, top, (w * used).coerceAtLeast(track), top + track), track / 2, track / 2, p)
+        }
+        p.color = ctx.getColor(R.color.widget_text)
+        val x = (w * time).coerceIn(dp(ctx, 1f), w - dp(ctx, 1f))
+        c.drawRoundRect(RectF(x - dp(ctx, 1f), 0f, x + dp(ctx, 1f), h.toFloat()), dp(ctx, 1f), dp(ctx, 1f), p)
+        return b
+    }
+
+    /** The ring of the 4×2 ring widget: the part of the limit still left. */
+    private fun ring(ctx: Context, left: Float, over: Boolean): Bitmap {
+        val s = dp(ctx, 104f).toInt(); val stroke = dp(ctx, 10f)
+        val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND }
+        val r = RectF(stroke / 2, stroke / 2, s - stroke / 2, s - stroke / 2)
+        p.color = ctx.getColor(if (over) R.color.widget_over else R.color.widget_track)
+        c.drawArc(r, 0f, 360f, false, p)
+        if (left > 0f) {
+            p.color = ctx.getColor(R.color.widget_acc)
+            c.drawArc(r, -90f, 360f * left.coerceIn(0f, 1f), false, p)
+        }
+        return b
     }
 }

@@ -6,4 +6,6 @@
     <string name="shortcut_cash">Log cash</string>
     <string name="shortcut_received">Received money</string>
     <string name="widget_description">Left to spend this month, with a + button</string>
+    <string name="widget_ring_description">Left to spend in a ring, with Spend and +</string>
+    <string name="widget_ring_name">SimpleWallet ring</string>
 </resources>

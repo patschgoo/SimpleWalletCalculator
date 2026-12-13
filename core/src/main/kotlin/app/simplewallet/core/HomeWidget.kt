@@ -13,14 +13,26 @@ object HomeWidget {
         /** False when there is no limit (or nothing above what you keep). */
         val limitSet: Boolean,
         /** Days left in the month, today included. */
-        val daysLeft: Int
-    )
+        val daysLeft: Int,
+        /** The month's limit and what came off it so far (the month bar). */
+        val limitCents: Cents = 0,
+        val countedCents: Cents = 0,
+        /** "≈ 21 € a day": what is left shared over the days left (0 when nothing is left). */
+        val perDayCents: Cents = 0,
+        /** How far through the month today is, 0..1 (the tick on the month bar). */
+        val timeFraction: Float = 0f
+    ) {
+        /** How much of the limit is used, 0..1 (1 when over). */
+        val usedFraction: Float get() = if (limitCents <= 0) 0f else (countedCents.toFloat() / limitCents).coerceIn(0f, 1f)
+    }
 
     fun info(l: Ledger, today: LocalDate): Info {
         val m = YearMonth.from(today)
         val st = l.monthStats(m)
         val limitSet = st.limitCents > 0 || st.countedCents > 0 && l.data.settings.limitMode == LimitMode.KEEP
-        return Info(m, st.leftCents, st.over, limitSet, m.lengthOfMonth() - today.dayOfMonth + 1)
+        val daysLeft = m.lengthOfMonth() - today.dayOfMonth + 1
+        return Info(m, st.leftCents, st.over, limitSet, daysLeft, st.limitCents, st.countedCents,
+            if (st.leftCents > 0) st.leftCents / daysLeft else 0, (today.dayOfMonth - 0.5f) / m.lengthOfMonth())
     }
 
     /** "Log cash" (app shortcut): the default account when it is cash, otherwise the first cash account still in use. */
