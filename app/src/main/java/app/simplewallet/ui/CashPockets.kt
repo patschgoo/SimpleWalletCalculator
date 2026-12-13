@@ -49,14 +49,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 
-private val PIECE_COLORS = mapOf(
+internal val PIECE_COLORS = mapOf(
     500 to 0xFF64748BL, 1000 to 0xFFDC2626L, 2000 to 0xFF2563EBL, 5000 to 0xFFEA580CL,
     10000 to 0xFF16A34AL, 20000 to 0xFFCA8A04L, 50000 to 0xFF7C3AEDL,
     200 to 0xFFA8A29EL, 100 to 0xFFA8A29EL, 50 to 0xFFCA8A04L, 20 to 0xFFCA8A04L, 10 to 0xFFCA8A04L,
     5 to 0xFFB45309L, 2 to 0xFFB45309L, 1 to 0xFFB45309L
 )
 
-private fun pieceLabel(v: Int, c: app.simplewallet.core.CurrencyInfo): String {
+internal fun pieceLabel(v: Int, c: app.simplewallet.core.CurrencyInfo): String {
     return when {
         v % 100 == 0 -> Money.withSymbol("%,d".format(java.util.Locale.GERMANY, v / 100).replace('.', if (c.group == ' ') '\u00A0' else c.group), c)
         c.minor != null -> "$v\u00A0${c.minor}"
@@ -129,6 +129,19 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
                 }
             }
         }
+        // Cash entries that still need their bills (skipped on +, or guessed for a payment the app booked).
+        val unsure = Cash.unsure(vm.data, a.id)
+        var pickTx by remember(a.id) { mutableStateOf<Long?>(null) }
+        if (unsure.isNotEmpty()) Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(p.warnSoft), contentAlignment = Alignment.Center) { LineIcon("adjust", p.warn, 16.dp) }
+                    EvenText(unsureTitle(unsure.size), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                }
+                unsure.take(5).forEach { t -> UnsureRow(vm, t) { pickTx = it } }
+            }
+        }
+        BillsDialogHost(vm, pickTx) { pickTx = null }
         ToggleRow(tr("Keep my last count"), if (keep) tr("Adjust starts from it") else tr("Counting starts at 0 each time"), keep, {
             vm.update(if (keep) tr("Counting starts at 0") else tr("Last count kept")) { Cash.setKeepCount(it, a.id, !keep) }
         })
@@ -140,7 +153,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
                 EvenText(if (!wasCounted) tr("Tap the bills and coins you have; Save sets your cash to it.") else maskAmounts(when {
                     countedNow > bal -> tr("Counted %1\$s · %2\$s spent since", cf(countedNow), cf(countedNow - bal))
                     countedNow < bal -> tr("Counted %1\$s · %2\$s more since", cf(countedNow), cf(bal - countedNow))
-                    else -> tr("Counted %1\$s · matches your cash", cf(countedNow))
+                    else -> tr("Counted %1\$s · bills match your cash", cf(countedNow))
                 }, hide), color = p.muted, fontSize = 13.sp)
             }
             if (wasCounted) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(p.accSoft).padding(horizontal = 10.dp, vertical = 6.dp)) {

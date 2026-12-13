@@ -25,10 +25,41 @@ object Ops {
     fun addTx(d: WalletData, t: Tx): Pair<WalletData, Tx> {
         val (id, d2) = d.takeId()
         val tx = withFx(d, t.copy(id = id))
-        return d2.copy(txs = d2.txs + tx) to tx
+        // Cash: the entry's bills go into or out of the counted pockets.
+        return Cash.applyBills(d2.copy(txs = d2.txs + tx), tx, 1) to tx
     }
 
-    fun updateTx(d: WalletData, t: Tx): WalletData { val tx = withFx(d, t); return d.copy(txs = d.txs.map { if (it.id == tx.id) tx else it }) }
+    fun updateTx(d: WalletData, t: Tx): WalletData {
+        val tx = withFx(d, t)
+        // Cash: the old bills come back, the new ones go (so editing an entry keeps the count right).
+        val old = d.txs.firstOrNull { it.id == tx.id }
+        val d1 = if (old != null) Cash.applyBills(d, old, -1) else d
+        return Cash.applyBills(d1.copy(txs = d1.txs.map { if (it.id == tx.id) tx else it }), tx, 1)
+    }
+
+    /** Sets the bills of a cash entry (picked later, or a guess checked on Home); its counts follow. */
+    fun setBills(d: WalletData, txId: Long, bills: CashBills?): WalletData {
+        val t = d.txs.firstOrNull { it.id == txId } ?: return d
+        return updateTx(d, t.copy(bills = bills))
+    }
+
+    /** Cash entries [before] didn't have yet that got no bills: the app guesses them, to check on Home (pick 5A). */
+    fun guessNew(before: WalletData, after: WalletData): WalletData {
+        var out = after
+        for (t in after.txs) if (t.id >= before.nextId && t.bills == null) Cash.guessFor(out, t)?.let { b -> out = setBills(out, t.id, b) }
+        return out
+    }
+
+    /** Entries that go away give their bills back (and a received savings part kept in the same cash moves back). */
+    private fun undoBills(d: WalletData, gone: List<Tx>): WalletData {
+        var out = d
+        for (t in gone) {
+            out = Cash.applyBills(out, t, -1)
+            if (t.kind == TxKind.SAVE && t.sourceId?.startsWith("in:") == true && t.amountCents > 0)
+                out = Cash.follow(out, t.accountId, t.amountCents, Cash.Pocket.SAVED, Cash.Pocket.SPEND)
+        }
+        return out
+    }
 
     /**
      * An entry touching an account kept in another currency gets that currency's amount at the saved rate,
@@ -59,8 +90,11 @@ object Ops {
     /** Deletes an entry and undoes what it caused (a lend removes its owed entry, a repayment reopens it). */
     fun deleteTx(d: WalletData, id: Long): WalletData {
         val t = d.txs.firstOrNull { it.id == id } ?: return d
+        // Cash: the bills of everything that goes come back (pick 4A).
+        val gone = d.txs.filter { it.id == id || it.sourceId == "in:$id" || (t.kind == TxKind.LEND && t.sourceId != null && it.sourceId == t.sourceId && it.kind == TxKind.REPAY) }
+        val d0 = undoBills(d, gone)
         // Money received takes its savings part (tagged "in:<id>") with it.
-        var out = d.copy(txs = d.txs.filter { it.id != id && it.sourceId != "in:$id" }, hidden = d.hidden - "t:$id")
+        var out = d0.copy(txs = d0.txs.filter { it.id != id && it.sourceId != "in:$id" }, hidden = d0.hidden - "t:$id")
         val src = t.sourceId
         if (src != null) {
             when (t.kind) {
@@ -91,11 +125,11 @@ object Ops {
         return d.copy(learned = learned)
     }
 
-    fun lend(d: WalletData, who: String, amount: Cents, accountId: String, date: LocalDate, fx: Fx? = null): WalletData {
+    fun lend(d: WalletData, who: String, amount: Cents, accountId: String, date: LocalDate, fx: Fx? = null, bills: CashBills? = null): WalletData {
         val (oid, d1) = d.takeId()
         val owedId = "o$oid"
         val name = who.trim()
-        val (d2, _) = addTx(d1, Tx(0, TxKind.LEND, amount, "Lent to $name", accountId, date, sourceId = owedId, fx = fx))
+        val (d2, _) = addTx(d1, Tx(0, TxKind.LEND, amount, "Lent to $name", accountId, date, sourceId = owedId, fx = fx, bills = bills))
         return d2.copy(owed = d2.owed + Owed(owedId, name, amount, accountId, lent = true, since = date))
     }
 
@@ -108,7 +142,7 @@ object Ops {
      * Books money owed to you as received: a repayment (not income) for lent money, income otherwise.
      * With [amount] below what is left, it is a partial payback and the rest stays open.
      */
-    fun settleOwed(d: WalletData, owedId: String, date: LocalDate, amount: Cents? = null, intoAccount: String? = null): WalletData {
+    fun settleOwed(d: WalletData, owedId: String, date: LocalDate, amount: Cents? = null, intoAccount: String? = null, bills: CashBills? = null): WalletData {
         val o0 = d.owed.firstOrNull { it.id == owedId } ?: return d
         // Paid back on + into another account than the one it was lent from: booked where the money arrived.
         val o = intoAccount?.takeIf { id -> d.accounts.any { it.id == id } }?.let { o0.copy(accountId = it) } ?: o0
@@ -123,7 +157,8 @@ object Ops {
             // Expected money gets its category picked, else guessed from the name like received money on +
             // ("Hans" -> Family & friends, "Rückerstattung Zalando" -> money back), else Income.
             categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guessReceived(d, o.name)?.categoryId ?: MoneyIn.SALARY, sourceId = o.id)
-        val d2 = if (pay > 0) addTx(d, tx).first else d
+        // Into cash: the bills picked on +, else the app's guess to check on Home.
+        val d2 = if (pay <= 0) d else if (bills != null) addTx(d, tx.copy(bills = bills)).first else guessNew(d, addTx(d, tx).first)
         return if (part) d2 else d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
     }
 
@@ -150,17 +185,19 @@ object Ops {
         val left = Ledger(d, t.date).owedLeft(o)
         val back = min(left, t.amountCents)
         if (back <= 0) return receive(d, t, saveCents, saveTo)
-        val d1 = settleOwed(d, owedId, t.date, back, intoAccount = t.accountId)
+        // The bills picked on + go with the payback; the rest (if any) is plain money received.
+        val d1 = settleOwed(d, owedId, t.date, back, intoAccount = t.accountId, bills = t.bills)
         val rest = t.amountCents - back
-        return if (rest > 0) receive(d1, t.copy(amountCents = rest), min(saveCents, rest), saveTo) else d1
+        return if (rest > 0) receive(d1, t.copy(amountCents = rest, bills = null), min(saveCents, rest), saveTo) else d1
     }
 
     /** Undoes the last payment of an item (earlier part payments stay) and opens it again. */
     fun unsettleOwed(d: WalletData, owedId: String): WalletData {
         val last = d.txs.filter { it.sourceId == owedId && (it.kind == TxKind.REPAY || it.kind == TxKind.IN) }.maxWithOrNull(compareBy({ it.date }, { it.id }))
-        return d.copy(
-            txs = d.txs.filter { it.id != last?.id },
-            owed = d.owed.map { if (it.id == owedId) it.copy(done = false) else it }
+        val d0 = undoBills(d, listOfNotNull(last))
+        return d0.copy(
+            txs = d0.txs.filter { it.id != last?.id },
+            owed = d0.owed.map { if (it.id == owedId) it.copy(done = false) else it }
         )
     }
 
@@ -177,15 +214,20 @@ object Ops {
         if (p.done) return d
         // A planned purchase with a category is spending once paid; without one it is a bill.
         val cat = p.categoryId?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } }
-        val (d2, _) = addTx(d, Tx(0, if (cat != null) TxKind.OUT else TxKind.BILL, p.amountCents, p.name, p.accountId, date, categoryId = cat, sourceId = p.id))
+        val (d1, _) = addTx(d, Tx(0, if (cat != null) TxKind.OUT else TxKind.BILL, p.amountCents, p.name, p.accountId, date, categoryId = cat, sourceId = p.id))
+        // Paid in cash: the app guesses the bills, to check on Home.
+        val d2 = guessNew(d, d1)
         return d2.copy(planned = d2.planned.map { if (it.id == plannedId) it.copy(done = true) else it })
     }
 
-    fun unpayPlanned(d: WalletData, plannedId: String): WalletData =
-        d.copy(
-            txs = d.txs.filter { !(it.sourceId == plannedId && (it.kind == TxKind.BILL || it.kind == TxKind.OUT)) },
-            planned = d.planned.map { if (it.id == plannedId) it.copy(done = false) else it }
+    fun unpayPlanned(d: WalletData, plannedId: String): WalletData {
+        val gone = { t: Tx -> t.sourceId == plannedId && (t.kind == TxKind.BILL || t.kind == TxKind.OUT) }
+        val d0 = undoBills(d, d.txs.filter(gone))
+        return d0.copy(
+            txs = d0.txs.filter { !gone(it) },
+            planned = d0.planned.map { if (it.id == plannedId) it.copy(done = false) else it }
         )
+    }
 
     fun deletePlanned(d: WalletData, plannedId: String): WalletData =
         d.copy(planned = d.planned.filter { it.id != plannedId }, hidden = d.hidden - "p:$plannedId")
@@ -295,7 +337,8 @@ object Ops {
             val l = Ledger(d, today)
             val code = r.currency?.takeIf { it != d.settings.currency }
             val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it) } }
-            bookReceived(d, Tx(0, TxKind.IN, l.mainAmount(r), r.name, r.accountId, date, categoryId = MoneyIn.valid(d, r.categoryId) ?: MoneyIn.SALARY, sourceId = r.id, fx = fx), r.saveCents, r.saveTo)
+            // Into cash: the app guesses the bills, to check on Home (pick 5A).
+            guessNew(d, bookReceived(d, Tx(0, TxKind.IN, l.mainAmount(r), r.name, r.accountId, date, categoryId = MoneyIn.valid(d, r.categoryId) ?: MoneyIn.SALARY, sourceId = r.id, fx = fx), r.saveCents, r.saveTo))
         } else {
             // Billed in another currency: converted at the rate saved when it is booked.
             val l = Ledger(d, today)
@@ -303,7 +346,7 @@ object Ops {
             val main = l.mainAmount(r)
             val fee = if (code != null) l.feeFor(r.accountId, main, code) else 0L
             val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it, fee) } }
-            val booked = addTx(d, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, date, categoryId = r.categoryId?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } }, sourceId = r.id, fx = fx)).first
+            val booked = guessNew(d, addTx(d, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, date, categoryId = r.categoryId?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } }, sourceId = r.id, fx = fx)).first)
             // Shared with others: each one's part is money they owe you, expected on the payment day.
             r.shares.fold(booked) { acc, sh -> addShareOwed(acc, r, sh, date) }
         }
@@ -403,7 +446,7 @@ object Ops {
         val part = d.txs.firstOrNull { it.sourceId == link } ?: return d
         val drop = !stillIncome || (part.kind == TxKind.MOVE && part.toAccountId == acct) ||
             (part.kind == TxKind.SAVE && d.accounts.firstOrNull { it.id == acct }?.let { it.savings != SavingsMode.PART || it.kind == AccountKind.DEPOT } != false)
-        if (drop) return d.copy(txs = d.txs.filter { it.id != part.id })
+        if (drop) return undoBills(d, listOf(part)).let { d0 -> d0.copy(txs = d0.txs.filter { it.id != part.id }) }
         return updateTx(d, part.copy(amountCents = minOf(part.amountCents, amount), accountId = acct, date = date, fx = null, toFx = null))
     }
 
@@ -413,7 +456,8 @@ object Ops {
         val save = saveCents.coerceIn(0, t.amountCents)
         val link = "in:${inTx.id}"
         if (save > 0 && saveTo != null && out.accounts.any { it.id == saveTo }) {
-            out = if (saveTo == t.accountId) addTx(out, Tx(0, TxKind.SAVE, save, "Saved from ${t.title.ifBlank { "income" }}", t.accountId, t.date, sourceId = link)).first
+            // Kept in the same cash: the bills of that part move into the Set aside pocket too.
+            out = if (saveTo == t.accountId) Cash.follow(addTx(out, Tx(0, TxKind.SAVE, save, "Saved from ${t.title.ifBlank { "income" }}", t.accountId, t.date, sourceId = link)).first, t.accountId, save, Cash.Pocket.SPEND, Cash.Pocket.SAVED)
             else addTx(out, Tx(0, TxKind.MOVE, save, "Saved from ${t.title.ifBlank { "income" }}", t.accountId, t.date, toAccountId = saveTo, sourceId = link)).first
         }
         return out

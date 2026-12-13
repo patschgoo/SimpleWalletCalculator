@@ -153,8 +153,21 @@ data class Tx(
      */
     val fx: Fx? = null,
     /** A move touching two other currencies: the amount in the one [fx] doesn't cover. */
-    val toFx: Fx? = null
+    val toFx: Fx? = null,
+    /** Cash only: the bills and coins this entry moved ([Cash.applyBills]); null = not tracked (older entries, banks). */
+    val bills: CashBills? = null
 )
+
+/** How sure the app is about an entry's bills: you picked them, it guessed them (check on Home), or none yet. */
+enum class BillsMark { OK, GUESS, NONE }
+
+/**
+ * The bills and coins of one cash entry, as counts per piece (in cents). [paid] is what went the entry's way (out
+ * for spending, in for money received), [change] what came back the other way (the change you got at the till).
+ */
+data class CashBills(val paid: Map<Int, Int> = emptyMap(), val change: Map<Int, Int> = emptyMap(), val mark: BillsMark = BillsMark.OK) {
+    val missing: Boolean get() = mark != BillsMark.OK
+}
 
 enum class RepeatUnit { WEEK, MONTH, YEAR }
 
@@ -304,6 +317,8 @@ data class Settings(
     val lastSaveTo: String? = null,
     /** + opens on the type you used last (Spent, Received, Move, Lent) instead of always Spent. */
     val plusRemembers: Boolean = false,
+    /** Home shows a card while cash entries have no bills yet or guessed ones to check. */
+    val cashBillsCard: Boolean = true,
     /** No longer used: + always logs spending. Kept so older files still read and write the same. */
     val plusFollowsPage: Boolean = true,
     /** Recurring payments and income are listed in the Budget tab instead of on their own page. */

@@ -443,6 +443,9 @@ fun SettingsCategoriesPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Divider()
                 ToggleRow(tr("+ opens on the type you used last"), if (s.plusRemembers) tr("On: starts on Received if you last added income, Spent if you last spent.") else tr("Off: always starts on Spent."), s.plusRemembers, { set { it.copy(plusRemembers = !it.plusRemembers) } })
+                Divider()
+                // Pick 7 note: the Home card about cash bills can be switched off (the cash account still shows them).
+                ToggleRow(tr("Cash bills on Home"), if (s.cashBillsCard) tr("On: Home shows cash entries that still need their bills.") else tr("Off: you see them only in the cash account."), s.cashBillsCard, { set { it.copy(cashBillsCard = !it.cashBillsCard) } })
             }
         }
     }

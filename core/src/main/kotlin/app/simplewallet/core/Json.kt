@@ -34,6 +34,7 @@ object WalletJson {
                 .putOpt("cat", t.categoryId).putOpt("to", t.toAccountId).putOpt("src", t.sourceId)
                 .putOpt("fx", t.fx?.takeIf { it.rate > 0 && it.rate.isFinite() }?.let { JSONObject().put("code", it.code).put("amt", it.cents).put("rate", it.rate).put("fee", it.feeCents) })
                 .putOpt("toFx", t.toFx?.takeIf { it.rate > 0 && it.rate.isFinite() }?.let { JSONObject().put("code", it.code).put("amt", it.cents).put("rate", it.rate) })
+                .putOpt("bills", t.bills?.let { b -> JSONObject().put("paid", Cash.toJson(b.paid)).put("change", Cash.toJson(b.change)).put("mark", b.mark.name) })
         }))
         o.put("recurring", JSONArray(d.recurring.map { r ->
             JSONObject().put("id", r.id).put("name", r.name).put("amt", r.amountCents).put("every", r.every)
@@ -64,7 +65,7 @@ object WalletJson {
             .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("showOwed", s.showOwed).put("homeGoals", s.homeGoals).put("goalAmts", s.goalAmountsColored)
             .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents).put("limitRec", s.limitCountsRecurring)
             .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
-            .put("plusRemembers2", s.plusRemembers).put("plusFollowsPage", s.plusFollowsPage).put("recurringInBudget", s.recurringInBudget)
+            .put("plusRemembers2", s.plusRemembers).put("cashBillsCard", s.cashBillsCard).put("plusFollowsPage", s.plusFollowsPage).put("recurringInBudget", s.recurringInBudget)
             .put("views", JSONObject().put("remember", s.views.remember).put("pins", JSONArray(s.views.pins.sorted())).put("defaults", JSONObject(s.views.defaults))).put("lastKind", s.lastKind.name)
             .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("tripBudget", s.travelBudgetCents).put("tripBudgetOn", s.tripBudgetOn).putOpt("tripStart", s.travelStartDate?.toString()).putOpt("tripUses", s.tripUses?.let { JSONArray(it) }).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
             .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId)
@@ -159,7 +160,8 @@ object WalletJson {
                 toFx = t.optJSONObject("toFx")?.let { f ->
                     val code = f.str("code"); val rate = f.optDouble("rate", 0.0)
                     if (code != null && Currency.known(code) && rate > 0 && rate.isFinite()) Fx(code, f.optLong("amt"), rate) else null
-                }
+                },
+                bills = t.optJSONObject("bills")?.let { b -> CashBills(Cash.fromJson(b.optJSONObject("paid")), Cash.fromJson(b.optJSONObject("change")), enumOr(b.str("mark"), BillsMark.OK)) }
             )
         }
         val recurring = o.optJSONArray("recurring").list(c) { r ->
@@ -207,6 +209,7 @@ object WalletJson {
             setupDone = so.optBoolean("setupDone", true),
             // A new key: the first version of this switch was on by default, now it starts off.
             plusRemembers = so.optBoolean("plusRemembers2", false),
+            cashBillsCard = so.optBoolean("cashBillsCard", true),
             plusFollowsPage = so.optBoolean("plusFollowsPage", true), recurringInBudget = so.optBoolean("recurringInBudget", false),
             views = so.optJSONObject("views")?.let { v -> ViewPrefs(
                 remember = v.optBoolean("remember", false),

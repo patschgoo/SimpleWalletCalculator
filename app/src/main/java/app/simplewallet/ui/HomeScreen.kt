@@ -43,6 +43,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,6 +147,9 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
         if (healthShown) block { HealthHomeCard(vm, ui, fmt, health) }
+        // Cash entries still missing their bills, or with guessed ones to check (Settings › Cash bills on Home).
+        val unsure = if (s.cashBillsCard) app.simplewallet.core.Cash.unsure(d) else emptyList()
+        if (unsure.isNotEmpty()) block { CashBillsHomeCard(vm, ui, unsure) }
         block { HeroCard(vm, ui, fmt) }
         if (s.homeShows != HomeShows.TOTAL) {
             val accts = d.accounts.filter { it.showOnHome && !it.archived }
@@ -625,4 +630,27 @@ fun Modifier.bleed(by: androidx.compose.ui.unit.Dp): Modifier = this.layout { m,
     val extra = by.roundToPx() * 2
     val pl = m.measure(c.copy(minWidth = c.maxWidth + extra, maxWidth = c.maxWidth + extra))
     layout(c.maxWidth, pl.height) { pl.place(-extra / 2, 0) }
+}
+
+/** Home: cash entries that still need their bills (pick 5A + 7C). Looks right / Change for guesses, Pick for the rest. */
+@Composable
+private fun CashBillsHomeCard(vm: WalletViewModel, ui: Ui, unsure: List<app.simplewallet.core.Tx>) {
+    val p = P
+    var pickTx by remember { mutableStateOf<Long?>(null) }
+    Card(padding = 0.dp) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(32.dp).clip(CircleShape).background(p.warnSoft), contentAlignment = Alignment.Center) { LineIcon("cash", p.warn, 16.dp) }
+                Column(Modifier.weight(1f)) {
+                    EvenText(unsureTitle(unsure.size), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    EvenText(tr("So your counted bills and coins stay right"), color = p.muted, fontSize = 12.sp)
+                }
+            }
+            unsure.take(3).forEach { t -> UnsureRow(vm, t) { pickTx = it } }
+            if (unsure.size > 3) TextButtonSmall(tr("%1\$s more in the cash account", unsure.size - 3)) {
+                app.simplewallet.core.Cash.sideOf(vm.data, unsure[3])?.let { ui.accountOpen = it.first.id }
+            }
+        }
+    }
+    BillsDialogHost(vm, pickTx) { pickTx = null }
 }
