@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cash widget pulled small (2×1, pick 7A): what is in your wallet. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_bg"
+    android:padding="10dp"
+    android:gravity="center_vertical">
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical">
+<ImageView
+    android:layout_width="13dp"
+    android:layout_height="13dp"
+    android:importantForAccessibility="no"
+    android:src="@drawable/ic_widget_cash"
+    android:layout_marginEnd="5dp" />
+<TextView
+    android:id="@+id/cs_label"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_muted"
+    android:textSize="11sp"
+    android:maxLines="1"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="11sp"
+    android:autoSizeStepGranularity="0.5sp" />
+</LinearLayout>
+<TextView
+    android:id="@+id/cs_amt"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_text"
+    android:textSize="17sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="11sp"
+    android:autoSizeMaxTextSize="17sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:textStyle="bold" />
+</LinearLayout>

@@ -51,19 +51,17 @@ class WalletBigWidget : AppWidgetProvider() {
     }
 }
 
-/** The second widget, fixed 4×2 (pick 1C): a ring of what's left, the days, "≈ 21 € a day", Spend and +. */
-class WalletRingWidget : AppWidgetProvider() {
-    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        val r = goAsync()
-        Thread { try { Widget.updateFromFile(ctx) } catch (e: Exception) { } finally { r.finish() } }.start()
-    }
-}
+/** The ring widget, fixed 4×2 (pick 1C): a ring of what's left, the days, "≈ 21 € a day", Spend and +. */
+class WalletRingWidget : SwWidget()
+
+/** The small ring, fixed 2×2 (13 Dec "more widgets" pick 1A): the ring and the days. */
+class SmallRingWidget : SwWidget()
 
 object Widget {
     private fun ids(ctx: Context, cls: Class<*>): IntArray =
         AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, cls))
 
-    private fun anyPlaced(ctx: Context) = listOf(WalletWidget::class.java, WalletBigWidget::class.java, WalletRingWidget::class.java).any { ids(ctx, it).isNotEmpty() }
+    private fun anyPlaced(ctx: Context) = listOf(WalletWidget::class.java, WalletBigWidget::class.java, WalletRingWidget::class.java, SmallRingWidget::class.java).any { ids(ctx, it).isNotEmpty() } || MoreWidgets.anyPlaced(ctx)
 
     /** App lock on: the widget shows no amount (Settings › Privacy). */
     private fun locked(ctx: Context): Boolean =
@@ -141,8 +139,34 @@ object Widget {
         }
         val bigIds = ids(ctx, WalletBigWidget::class.java)
         if (bigIds.isNotEmpty()) mgr.updateAppWidget(bigIds, sized(ctx, R.layout.widget_big, s))
-        val ring = ids(ctx, WalletRingWidget::class.java)
-        if (ring.isNotEmpty()) mgr.updateAppWidget(ring, ringViews(ctx, s))
+        val ringIds = ids(ctx, WalletRingWidget::class.java)
+        if (ringIds.isNotEmpty()) mgr.updateAppWidget(ringIds, ringViews(ctx, s))
+        val smallRing = ids(ctx, SmallRingWidget::class.java)
+        if (smallRing.isNotEmpty()) mgr.updateAppWidget(smallRing, ringSmall(ctx, s))
+        val l = d?.takeIf { it.settings.setupDone }?.let { Ledger(it, today) }
+        MoreWidgets.draw(ctx, l, today, locked(ctx),
+            ring = { left, over, size, stroke, color -> ring(ctx, left, over, size, stroke, color) },
+            fill = { v -> ringFill(ctx, v, s) })
+    }
+
+    /** What every ring look shares: the amount and "left", the ring, the month and days, the a-day line. */
+    private fun ringFill(ctx: Context, v: RemoteViews, s: Shown) {
+        amountViews(v, s)
+        v.setTextViewText(R.id.widget_left_word, if (s.bar) tr("left") else "")
+        v.setTextViewText(R.id.widget_title, s.ringTitle)
+        v.setTextViewText(R.id.widget_days, s.perDay ?: "")
+        v.setImageViewBitmap(R.id.widget_ring, ring(ctx, if (s.bar) 1f - s.used else 0f, s.over))
+    }
+
+    /** The small ring widget (2×2): the ring and the days left. */
+    private fun ringSmall(ctx: Context, s: Shown): RemoteViews {
+        val v = RemoteViews(ctx.packageName, R.layout.widget_ring_small)
+        amountViews(v, s)
+        v.setTextViewText(R.id.widget_left_word, if (s.bar) tr("left") else "")
+        v.setTextViewText(R.id.widget_days, s.days)
+        v.setImageViewBitmap(R.id.widget_ring, ring(ctx, if (s.bar) 1f - s.used else 0f, s.over, 78f, 8f))
+        v.setOnClickPendingIntent(R.id.widget_root, QuickAdd.pendingIntent(ctx, QuickAdd.BUDGET))
+        return v
     }
 
     private fun amountViews(v: RemoteViews, s: Shown) {
@@ -183,11 +207,7 @@ object Widget {
 
     private fun ringViews(ctx: Context, s: Shown): RemoteViews {
         val v = RemoteViews(ctx.packageName, R.layout.widget_ring)
-        amountViews(v, s)
-        v.setTextViewText(R.id.widget_left_word, if (s.bar) tr("left") else "")
-        v.setTextViewText(R.id.widget_title, s.ringTitle)
-        v.setTextViewText(R.id.widget_days, s.perDay ?: "")
-        v.setImageViewBitmap(R.id.widget_ring, ring(ctx, if (s.bar) 1f - s.used else 0f, s.over))
+        ringFill(ctx, v, s)
         v.setTextViewText(R.id.widget_spend_text, tr("Spend"))
         v.setOnClickPendingIntent(R.id.widget_spend, QuickAdd.pendingIntent(ctx, QuickAdd.SPEND))
         v.setContentDescription(R.id.widget_plus, tr("New entry"))
@@ -217,9 +237,9 @@ object Widget {
         return b
     }
 
-    /** The ring of the 4×2 ring widget: the part of the limit still left. */
-    private fun ring(ctx: Context, left: Float, over: Boolean): Bitmap {
-        val s = dp(ctx, 104f).toInt(); val stroke = dp(ctx, 10f)
+    /** A ring ([sizeDp] across): the part of the limit still left (or a goal's progress, in [color]). */
+    private fun ring(ctx: Context, left: Float, over: Boolean, sizeDp: Float = 104f, strokeDp: Float = 10f, color: Int = ctx.getColor(R.color.widget_acc)): Bitmap {
+        val s = dp(ctx, sizeDp).toInt(); val stroke = dp(ctx, strokeDp)
         val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND }
@@ -227,7 +247,7 @@ object Widget {
         p.color = ctx.getColor(if (over) R.color.widget_over else R.color.widget_track)
         c.drawArc(r, 0f, 360f, false, p)
         if (left > 0f) {
-            p.color = ctx.getColor(R.color.widget_acc)
+            p.color = color
             c.drawArc(r, -90f, 360f * left.coerceIn(0f, 1f), false, p)
         }
         return b

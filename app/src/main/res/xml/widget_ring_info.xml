@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Second widget (fixed 4×2): a ring of what's left this month, the a-day amount, Spend and +. -->
+<!-- Ring widget (fixed 4×2): a ring of what's left this month, the a-day amount, Spend and +. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="110dp"

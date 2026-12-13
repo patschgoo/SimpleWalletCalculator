@@ -10,6 +10,7 @@ import app.simplewallet.core.HomeWidget
 import app.simplewallet.core.TxKind
 import app.simplewallet.core.WalletData
 import app.simplewallet.ui.Entry
+import app.simplewallet.ui.Page
 import app.simplewallet.ui.Tab
 import app.simplewallet.ui.Ui
 import app.simplewallet.ui.tr
@@ -34,6 +35,17 @@ object QuickAdd {
     const val BUDGET = "budget"
     /** "Turn off" on a budget warning. */
     const val WARN_OFF = "warnOff"
+    /** The extra widgets (13 Dec): Home, Money, the currency calculator, Coming up. */
+    const val HOME = "home"
+    const val MONEY = "money"
+    const val CALC = "calc"
+    const val COMING = "coming"
+    /** A goal's sheet (goals widget, Set aside). */
+    fun goal(id: String) = "goal:$id"
+    /** An entry, opened to edit (recent entries widget). */
+    fun edit(id: Long) = "edit:$id"
+    /** An account's sheet (cash widget, Count). */
+    fun account(id: String) = "account:$id"
 
     /** What the app opens next time it is shown unlocked. */
     var pending by mutableStateOf<String?>(null)
@@ -64,6 +76,15 @@ object QuickAdd {
             PLUS -> if (!draftOpen) ui.entry = Entry.New(fromPlus = true)
             BUDGET -> ui.go(Tab.BUDGET)
             WARN_OFF -> vm.update(tr("Budget warnings are off")) { it.copy(settings = it.settings.copy(budgetWarnOn = false)) }
+            HOME -> ui.go(Tab.HOME)
+            MONEY -> ui.go(Tab.MONEY)
+            CALC -> { ui.go(Tab.MONEY); ui.openPage(Page.CALC) }
+            COMING -> { ui.go(Tab.HOME); ui.openPage(Page.COMING) }
+            else -> when {
+                action.startsWith("goal:") -> action.removePrefix("goal:").takeIf { id -> vm.data.goals.any { it.id == id } }?.let { ui.goalSheet = it }
+                action.startsWith("edit:") -> action.removePrefix("edit:").toLongOrNull()?.takeIf { id -> vm.data.txs.any { it.id == id } }?.let { if (!draftOpen) ui.entry = Entry.Edit(it) }
+                action.startsWith("account:") -> action.removePrefix("account:").takeIf { id -> vm.data.accounts.any { it.id == id } }?.let { ui.accountOpen = it }
+            }
         }
     }
 

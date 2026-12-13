@@ -78,6 +78,55 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ring_info" />
         </receiver>
+        <!-- The extra widgets (13 Dec "more widgets" picks, see MoreWidgets.kt). -->
+        <receiver android:name=".SmallRingWidget" android:exported="false" android:label="@string/widget_smallring_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_smallring_info" />
+        </receiver>
+        <receiver android:name=".CatRingWidget" android:exported="false" android:label="@string/widget_catring_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_catring_info" />
+        </receiver>
+        <receiver android:name=".WeekRingWidget" android:exported="false" android:label="@string/widget_weekring_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_weekring_info" />
+        </receiver>
+        <receiver android:name=".GoalsWidget" android:exported="false" android:label="@string/widget_goals_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_goals_info" />
+        </receiver>
+        <receiver android:name=".CurrencyWidget" android:exported="false" android:label="@string/widget_currency_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_currency_info" />
+        </receiver>
+        <receiver android:name=".ComingWidget" android:exported="false" android:label="@string/widget_coming_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_coming_info" />
+        </receiver>
+        <receiver android:name=".RecentWidget" android:exported="false" android:label="@string/widget_recent_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_recent_info" />
+        </receiver>
+        <receiver android:name=".CashWidget" android:exported="false" android:label="@string/widget_cash_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cash_info" />
+        </receiver>
         <!-- Quick Settings tile "Log spending": opens the + sheet (see QuickTile.kt). -->
         <service
             android:name=".QuickTile"

@@ -115,6 +115,8 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     var entriesFilter by mutableStateOf<EntryFilter?>(null)
     fun showEntries(f: EntryFilter) { entriesFilter = f; page = Page.ENTRIES; accountOpen = null }
     var accountOpen by mutableStateOf<String?>(null)
+    /** A goal's sheet opened from outside the Goals list (the goals widget). */
+    var goalSheet by mutableStateOf<String?>(null)
     var recurringOpen by mutableStateOf<String?>(null)
     var tourAgain by mutableStateOf(false)
     var recurringForm by mutableStateOf<RecurringForm?>(null)
@@ -356,6 +358,7 @@ fun WalletApp(vm: WalletViewModel) {
                 TradeSheet(vm, ui, fmt)
                 StockFormSheet(vm, ui)
                 EntrySheet(vm, ui, fmt)
+                ui.goalSheet?.let { id -> GoalSheet(vm, fmt, id) { ui.goalSheet = null } }
                 CardFormSheet(vm, ui)
                 PayAppSheet(vm, ui)
                 CardShowScreen(vm, ui)

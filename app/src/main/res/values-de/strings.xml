@@ -8,4 +8,20 @@
     <string name="widget_ring_name">SimpleWallet Ring</string>
     <string name="widget_big_description">Übrig diesen Monat, mit Tasten für Ausgabe, Bargeld und Erhalten</string>
     <string name="widget_big_name">SimpleWallet Tasten</string>
+    <string name="widget_smallring_name">SimpleWallet kleiner Ring</string>
+    <string name="widget_smallring_description">Übrig als kleiner Ring, mit den restlichen Tagen</string>
+    <string name="widget_catring_name">SimpleWallet Kategorien</string>
+    <string name="widget_catring_description">Übrig als Ring, aufgeteilt nach deinen Top-Kategorien</string>
+    <string name="widget_weekring_name">SimpleWallet Woche</string>
+    <string name="widget_weekring_description">Übrig als Ring, mit den Ausgaben dieser Woche pro Tag</string>
+    <string name="widget_goals_name">SimpleWallet Ziele</string>
+    <string name="widget_goals_description">Deine Ziele: eins als Ring, eins mit Zurücklegen oder die Liste</string>
+    <string name="widget_currency_name">SimpleWallet Währung</string>
+    <string name="widget_currency_description">Kurs und Umrechner, oder das Reisebudget während einer Reise</string>
+    <string name="widget_coming_name">SimpleWallet Demnächst</string>
+    <string name="widget_coming_description">Anstehende Zahlungen: die nächste, die nächsten drei oder die Woche</string>
+    <string name="widget_recent_name">SimpleWallet Zuletzt</string>
+    <string name="widget_recent_description">Deine letzten drei Einträge, mit +</string>
+    <string name="widget_cash_name">SimpleWallet Bargeld</string>
+    <string name="widget_cash_description">Was im Geldbeutel ist, mit Zählen-Taste</string>
 </resources>
