@@ -30,7 +30,8 @@ import androidx.compose.ui.unit.sp
 import app.simplewallet.WalletViewModel
 import app.simplewallet.core.Account
 import app.simplewallet.core.AccountKind
-import app.simplewallet.core.Currency
+import app.simplewallet.core.Cash
+import app.simplewallet.core.CurrencyInfo
 import app.simplewallet.core.Money
 import app.simplewallet.core.Ops
 import app.simplewallet.core.Stock
@@ -61,7 +62,7 @@ internal fun tradeForm(kind: TradeKind, a: Account, s: Stock, total: String = ""
     priceAt = s.priceAt, into = a.id
 )
 
-private fun depotCur(a: Account): Currency = a.currency?.let { Currency.of(it) } ?: Money.currency
+private fun depotCur(a: Account): CurrencyInfo = Cash.currencyOf(a)
 
 /** "Sold 5 × Apple", "Bought 10 × Apple", "Dividend · Apple": names for linked entries. */
 fun tradeName(t: Tx, l: app.simplewallet.core.Ledger): String? {

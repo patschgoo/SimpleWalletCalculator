@@ -338,7 +338,7 @@ data class RecurringForm(
         fun edit(r: Recurring) = RecurringForm(r.id, r.name, Money.toInput(r.amountCents), r.every, r.unit, r.nextDate, r.color, r.accountId, r.note, false,
             r.income, if (r.saveCents > 0) Money.toInput(r.saveCents) else "", r.saveTo, r.currency, category = r.categoryId,
             shares = r.shares.map { it.name to Money.toInput(it.amountCents) }, ask = r.ask,
-            plan = if (r.depotId != null && r.stockId != null) r.depotId to r.stockId else null)
+            plan = r.depotId?.let { dp -> r.stockId?.let { dp to it } })
     }
 }
 
