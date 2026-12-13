@@ -1,0 +1,493 @@
+package app.simplewallet
+
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
+import android.view.View
+import android.widget.RemoteViews
+import app.simplewallet.core.Cents
+import app.simplewallet.core.Currency
+import app.simplewallet.core.Goals
+import app.simplewallet.core.HomeWidget
+import app.simplewallet.core.Ledger
+import app.simplewallet.core.Money
+import app.simplewallet.core.Rounding
+import app.simplewallet.core.TxKind
+import app.simplewallet.core.WidgetData
+import app.simplewallet.ui.appLocale
+import app.simplewallet.ui.goalName
+import app.simplewallet.ui.inDays
+import app.simplewallet.ui.shortDate
+import app.simplewallet.ui.sortedTxs
+import app.simplewallet.ui.tr
+import app.simplewallet.ui.trAs
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.TextStyle
+
+/** Every extra widget redraws from the saved wallet when Android asks, and again when it is resized. */
+open class SwWidget : AppWidgetProvider() {
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+        val r = goAsync()
+        Thread { try { Widget.updateFromFile(ctx) } catch (e: Exception) { } finally { r.finish() } }.start()
+    }
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) {
+        val r = goAsync()
+        Thread { try { Widget.updateFromFile(ctx) } catch (e: Exception) { } finally { r.finish() } }.start()
+    }
+}
+
+/** 13 Dec pick 1B: the month's spending split by top categories around what is left. */
+class CatRingWidget : SwWidget()
+/** 13 Dec pick 1C: the ring plus this week's spending per day. */
+class WeekRingWidget : SwWidget()
+/** Picks 2A+B+C: one goal ring (2×2), one goal with Set aside (one row), or the goals list (2 rows). */
+class GoalsWidget : SwWidget()
+/** Picks 3A+B+C: the rate (one row), or the converter (2 rows), which turns into the trip budget while a trip runs. */
+class CurrencyWidget : SwWidget()
+/** Picks 4A+B+C: the next charge (one row), the next three (2 rows), and the week on top (3 rows or more). */
+class ComingWidget : SwWidget()
+/** Pick 6A: the last three entries and +. */
+class RecentWidget : SwWidget()
+/** Picks 7A+B: what is in your wallet (2×1), with a Count button when wider. */
+class CashWidget : SwWidget()
+
+/** The extra widgets (13 Dec "more widgets" picks). Widget.kt draws them after its own. */
+object MoreWidgets {
+    val classes: List<Class<*>> = listOf(
+        CatRingWidget::class.java, WeekRingWidget::class.java, GoalsWidget::class.java, CurrencyWidget::class.java,
+        ComingWidget::class.java, RecentWidget::class.java, CashWidget::class.java
+    )
+
+    private fun ids(ctx: Context, cls: Class<*>): IntArray =
+        AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, cls))
+
+    fun anyPlaced(ctx: Context) = classes.any { ids(ctx, it).isNotEmpty() }
+
+    /** A widget with several looks: Android 12+ picks the biggest that fits; older Android picks here from the size. */
+    private fun put(ctx: Context, cls: Class<*>, looks: List<Pair<SizeF, () -> RemoteViews>>) {
+        val mgr = AppWidgetManager.getInstance(ctx)
+        val ids = ids(ctx, cls)
+        if (ids.isEmpty()) return
+        if (looks.size == 1) { mgr.updateAppWidget(ids, looks[0].second()); return }
+        if (Build.VERSION.SDK_INT >= 31) mgr.updateAppWidget(ids, RemoteViews(looks.associate { it.first to it.second() }))
+        else ids.forEach { id ->
+            val o = mgr.getAppWidgetOptions(id)
+            val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+            val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110)
+            val fit = looks.filter { it.first.width <= w && it.first.height <= h }.maxByOrNull { it.first.width * it.first.height }
+                ?: looks.minBy { it.first.width * it.first.height }
+            mgr.updateAppWidget(id, fit.second())
+        }
+    }
+
+    /** Locked, or no wallet yet: one line instead of amounts; a tap opens the app. */
+    private fun message(ctx: Context, title: String, text: String, action: String = QuickAdd.HOME): RemoteViews =
+        RemoteViews(ctx.packageName, R.layout.widget_message).apply {
+            setTextViewText(R.id.msg_title, title)
+            setTextViewText(R.id.msg_text, text)
+            setOnClickPendingIntent(R.id.widget_root, QuickAdd.pendingIntent(ctx, action))
+        }
+
+    private class Ctx(val ctx: Context, val l: Ledger, val today: LocalDate, val hide: Boolean) {
+        fun money(c: Cents, r: Rounding = Rounding.EXACT): String = if (hide) Money.withSymbol("••••") else Money.format(c, r)
+        fun moneyIn(c: Cents, code: String, r: Rounding = Rounding.EXACT): String =
+            if (hide) "••••" else Money.format(c, r, Currency.of(code))
+        fun pi(action: String) = QuickAdd.pendingIntent(ctx, action)
+        fun color(id: Int) = ctx.getColor(id)
+        fun dp(v: Float) = v * ctx.resources.displayMetrics.density
+    }
+
+    /** [l] null: no wallet or not set up. [locked]: App lock is on. */
+    fun draw(ctx: Context, l: Ledger?, today: LocalDate, locked: Boolean, ring: (Float, Boolean, Float, Float, Int) -> Bitmap, fill: (RemoteViews) -> Unit) {
+        if (!anyPlaced(ctx)) return
+        val names = mapOf<Class<*>, String>(
+            CatRingWidget::class.java to tr("Categories"), WeekRingWidget::class.java to tr("This week"), GoalsWidget::class.java to tr("Goals"),
+            CurrencyWidget::class.java to tr("Currency"), ComingWidget::class.java to tr("Coming up"), RecentWidget::class.java to tr("Recent"),
+            CashWidget::class.java to tr("Cash")
+        )
+        if (l == null || locked) {
+            classes.forEach { c -> put(ctx, c, listOf(SizeF(40f, 40f) to { message(ctx, names[c] ?: "SimpleWallet", if (locked) tr("Unlock to see") else tr("Open the app to start")) })) }
+            return
+        }
+        val c = Ctx(ctx, l, today, l.data.settings.hideAmounts)
+        put(ctx, CatRingWidget::class.java, listOf(SizeF(220f, 110f) to { catRing(c, ring, fill) }))
+        put(ctx, WeekRingWidget::class.java, listOf(SizeF(220f, 110f) to { weekRing(c, ring, fill) }))
+        goals(c, ring)
+        currency(c)
+        coming(c)
+        put(ctx, RecentWidget::class.java, listOf(SizeF(220f, 110f) to { recent(c) }))
+        cash(c)
+    }
+
+    // ---------------------------------------------------------------- rings
+
+    private fun catRing(c: Ctx, ring: (Float, Boolean, Float, Float, Int) -> Bitmap, fill: (RemoteViews) -> Unit): RemoteViews {
+        val v = RemoteViews(c.ctx.packageName, R.layout.widget_catring)
+        fill(v)
+        val m = YearMonth.from(c.today)
+        val st = c.l.monthStats(m)
+        val cats = WidgetData.topCats(c.l, m)
+        val whole = maxOf(st.limitCents, st.spentCents, 1L).toFloat()
+        val segs = cats.map { it.spentCents / whole to it.category.color.toInt() } +
+            listOf((st.spentCents - cats.sumOf { it.spentCents }).coerceAtLeast(0) / whole to c.color(R.color.widget_muted))
+        v.setImageViewBitmap(R.id.widget_ring, donut(c, segs, st.limitCents > 0 && st.spentCents > st.limitCents))
+        val rows = listOf(Triple(R.id.cat_row1, R.id.cat_dot1, R.id.cat_name1) to R.id.cat_amt1, Triple(R.id.cat_row2, R.id.cat_dot2, R.id.cat_name2) to R.id.cat_amt2, Triple(R.id.cat_row3, R.id.cat_dot3, R.id.cat_name3) to R.id.cat_amt3)
+        rows.forEachIndexed { i, (r, amt) ->
+            val cs = cats.getOrNull(i)
+            when {
+                cs != null -> {
+                    v.setViewVisibility(r.first, View.VISIBLE)
+                    v.setTextColor(r.second, cs.category.color.toInt())
+                    v.setTextViewText(r.third, cs.category.name)
+                    v.setTextViewText(amt, c.money(cs.spentCents, Rounding.EURO))
+                }
+                i == 0 -> {
+                    v.setViewVisibility(r.first, View.VISIBLE)
+                    v.setTextViewText(r.second, "")
+                    v.setTextViewText(r.third, tr("No spending yet"))
+                    v.setTextViewText(amt, "")
+                }
+                else -> v.setViewVisibility(r.first, View.GONE)
+            }
+        }
+        v.setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.BUDGET))
+        return v
+    }
+
+    private fun weekRing(c: Ctx, ring: (Float, Boolean, Float, Float, Int) -> Bitmap, fill: (RemoteViews) -> Unit): RemoteViews {
+        val v = RemoteViews(c.ctx.packageName, R.layout.widget_weekring)
+        fill(v)
+        v.setTextViewText(R.id.widget_title, tr("This week"))
+        val m = YearMonth.from(c.today)
+        val st = c.l.monthStats(m)
+        val perDay = if (st.limitCents > 0) st.limitCents / m.lengthOfMonth() else 0L
+        val week = WidgetData.week(c.l, c.today)
+        v.setImageViewBitmap(R.id.widget_week, weekBars(c, week, perDay))
+        v.setContentDescription(R.id.widget_week, tr("This week") + ": " + week.joinToString(", ") { (d, x) ->
+            d.dayOfWeek.getDisplayName(TextStyle.SHORT, appLocale()) + " " + c.money(x, Rounding.EURO)
+        })
+        v.setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.BUDGET))
+        return v
+    }
+
+    /** A ring split into coloured parts (fractions of the whole ring), the rest the track colour. */
+    private fun donut(c: Ctx, segs: List<Pair<Float, Int>>, over: Boolean): Bitmap {
+        val s = c.dp(104f).toInt(); val stroke = c.dp(10f)
+        val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke }
+        val r = RectF(stroke / 2, stroke / 2, s - stroke / 2, s - stroke / 2)
+        p.color = c.color(if (over) R.color.widget_over else R.color.widget_track)
+        cv.drawArc(r, 0f, 360f, false, p)
+        var at = -90f
+        val gap = 3f
+        for ((f, col) in segs) {
+            val sweep = 360f * f.coerceIn(0f, 1f)
+            if (sweep <= 0.5f) continue
+            p.color = col
+            cv.drawArc(r, at, (sweep - gap).coerceAtLeast(1f), false, p)
+            at += sweep
+            if (at >= 270f) break
+        }
+        return b
+    }
+
+    /** Seven bars, Monday first, with day letters: orange above the a-day amount, accent for today. */
+    private fun weekBars(c: Ctx, week: List<Pair<LocalDate, Cents>>, perDay: Cents): Bitmap {
+        val w = c.dp(160f).toInt(); val h = c.dp(48f).toInt()
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = c.dp(9f); textAlign = Paint.Align.CENTER }
+        val labelH = c.dp(12f)
+        val maxV = maxOf(week.maxOf { it.second }, perDay * 3 / 2, 1L).toFloat()
+        val slot = w / 7f
+        val bw = slot * 0.62f
+        week.forEachIndexed { i, (d, x) ->
+            val cx = slot * i + slot / 2
+            val bh = ((h - labelH - c.dp(2f)) * (x / maxV)).coerceAtLeast(c.dp(3f))
+            p.color = c.color(when {
+                d == c.today -> R.color.widget_acc
+                perDay > 0 && x > perDay -> R.color.widget_over
+                d.isAfter(c.today) -> R.color.widget_track
+                else -> R.color.widget_muted
+            })
+            val top = h - labelH - bh
+            cv.drawRoundRect(RectF(cx - bw / 2, top, cx + bw / 2, h - labelH), c.dp(3f), c.dp(3f), p)
+            text.color = c.color(if (d == c.today) R.color.widget_text else R.color.widget_muted)
+            cv.drawText(d.dayOfWeek.getDisplayName(TextStyle.NARROW, appLocale()), cx, h - c.dp(1.5f), text)
+        }
+        return b
+    }
+
+    // ---------------------------------------------------------------- goals
+
+    private fun goals(c: Ctx, ring: (Float, Boolean, Float, Float, Int) -> Bitmap) {
+        val open = WidgetData.openGoals(c.l)
+        val main = WidgetData.mainGoal(c.l)
+        if (main == null) {
+            put(c.ctx, GoalsWidget::class.java, listOf(SizeF(40f, 40f) to { message(c.ctx, tr("Goals"), tr("No goals yet"), QuickAdd.MONEY) }))
+            return
+        }
+        fun pct(g: app.simplewallet.core.Goal) = (Goals.progress(c.l, g) * 100 / g.targetCents.coerceAtLeast(1)).toInt().coerceIn(0, 100)
+        val one = {
+            RemoteViews(c.ctx.packageName, R.layout.widget_goal_one).apply {
+                val got = Goals.progress(c.l, main)
+                setTextViewText(R.id.goal_name, goalName(main))
+                setTextViewText(R.id.goal_pct, "${pct(main)} %")
+                setImageViewBitmap(R.id.goal_ring, ring(pct(main) / 100f, false, 70f, 8f, c.color(R.color.widget_pos)))
+                setTextViewText(R.id.goal_sub, if (Goals.reached(c.l, main)) tr("Reached") else tr("%1\$s to go", c.money(main.targetCents - got, Rounding.EURO)))
+                setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.goal(main.id)))
+            }
+        }
+        val strip = {
+            RemoteViews(c.ctx.packageName, R.layout.widget_goal_strip).apply {
+                setTextViewText(R.id.goal_name, goalName(main) + " · ${pct(main)} %")
+                setImageViewBitmap(R.id.goal_bar, bar(c, pct(main) / 100f, R.color.widget_pos))
+                setTextViewText(R.id.goal_aside, tr("Set aside"))
+                setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.goal(main.id)))
+                setOnClickPendingIntent(R.id.goal_aside_btn, c.pi(QuickAdd.goal(main.id)))
+            }
+        }
+        val list = {
+            RemoteViews(c.ctx.packageName, R.layout.widget_goal_list).apply {
+                setTextViewText(R.id.goal_title, tr("Goals"))
+                val rows = listOf(
+                    listOf(R.id.goal_row1, R.id.goal_name1, R.id.goal_amt1, R.id.goal_bar1),
+                    listOf(R.id.goal_row2, R.id.goal_name2, R.id.goal_amt2, R.id.goal_bar2),
+                    listOf(R.id.goal_row3, R.id.goal_name3, R.id.goal_amt3, R.id.goal_bar3)
+                )
+                rows.forEachIndexed { i, r ->
+                    val g = open.getOrNull(i)
+                    if (g == null) { setViewVisibility(r[0], View.GONE); return@forEachIndexed }
+                    setViewVisibility(r[0], View.VISIBLE)
+                    setTextViewText(r[1], goalName(g))
+                    setTextViewText(r[2], if (c.hide) "${pct(g)} %" else Money.format(Goals.progress(c.l, g), Rounding.EURO) + " / " + Money.format(g.targetCents, Rounding.EURO))
+                    setImageViewBitmap(r[3], bar(c, pct(g) / 100f, if (pct(g) >= 100) R.color.widget_pos else R.color.widget_acc))
+                    setOnClickPendingIntent(r[0], c.pi(QuickAdd.goal(g.id)))
+                }
+                setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.MONEY))
+            }
+        }
+        put(c.ctx, GoalsWidget::class.java, listOf(SizeF(90f, 110f) to one, SizeF(180f, 40f) to strip, SizeF(220f, 110f) to list))
+    }
+
+    /** A thin rounded bar, [f] of it filled. */
+    private fun bar(c: Ctx, f: Float, colorRes: Int): Bitmap {
+        val w = c.dp(240f).toInt(); val h = c.dp(6f).toInt()
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = c.color(R.color.widget_track)
+        cv.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), h / 2f, h / 2f, p)
+        if (f > 0f) {
+            p.color = c.color(colorRes)
+            cv.drawRoundRect(RectF(0f, 0f, (w * f.coerceIn(0f, 1f)).coerceAtLeast(h.toFloat()), h.toFloat()), h / 2f, h / 2f, p)
+        }
+        return b
+    }
+
+    // ---------------------------------------------------------------- currency
+
+    private fun currency(c: Ctx) {
+        val main = c.l.data.settings.currency
+        val code = WidgetData.fxCode(c.l)
+        val trip = WidgetData.tripBudgetShown(c.l)
+        if (code == null && !trip) {
+            put(c.ctx, CurrencyWidget::class.java, listOf(SizeF(40f, 40f) to { message(c.ctx, tr("Currency"), tr("No other currency yet"), QuickAdd.CALC) }))
+            return
+        }
+        val rate = code?.let { c.l.rate(it) }
+        val rateText = if (code != null && rate != null) Money.format(100, Rounding.EURO) + " = " + Money.format(Math.round(100 * rate), Rounding.EXACT, Currency.of(code)) else ""
+        val strip = {
+            RemoteViews(c.ctx.packageName, R.layout.widget_fx_strip).apply {
+                setTextViewText(R.id.fx_rate, rateText.ifEmpty { tr("Trip budget") })
+                setTextViewText(R.id.fx_sub, tr("Tap to convert"))
+                setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.CALC))
+            }
+        }
+        val conv = {
+            RemoteViews(c.ctx.packageName, R.layout.widget_fx_conv).apply {
+                val k = code ?: main
+                setTextViewText(R.id.fx_pair, "$k → $main")
+                setTextViewText(R.id.fx_rate, rateText)
+                listOf(Triple(R.id.fx_from1, R.id.fx_to1, 1_000L), Triple(R.id.fx_from2, R.id.fx_to2, 5_000L), Triple(R.id.fx_from3, R.id.fx_to3, 10_000L)).forEach { (from, to, cents) ->
+                    setTextViewText(from, Money.format(cents, Rounding.EURO, Currency.of(k)))
+                    setTextViewText(to, Money.format(c.l.toMain(cents, k)))
+                }
+                setTextViewText(R.id.fx_calc_text, tr("Calculator"))
+                setOnClickPendingIntent(R.id.fx_calc, c.pi(QuickAdd.CALC))
+                setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.CALC))
+            }
+        }
+        val tripViews = {
+            RemoteViews(c.ctx.packageName, R.layout.widget_fx_trip).apply {
+                val s = c.l.data.settings
+                val tc = c.l.tripCur ?: main
+                val left = maxOf(0L, c.l.tripLeftNative)
+                setTextViewText(R.id.fx_title, tr("Trip budget"))
+                setTextViewText(R.id.fx_left, tr("%1\$s left", c.moneyIn(left, tc, Rounding.EURO)))
+                setTextViewText(R.id.fx_sub, if (tc == main) tr("of %1\$s", c.moneyIn(s.travelBudgetCents, tc, Rounding.EURO))
+                    else "≈ " + c.money(c.l.toMain(left, tc), Rounding.EURO) + " · " + tr("of %1\$s", c.moneyIn(s.travelBudgetCents, tc, Rounding.EURO)))
+                setImageViewBitmap(R.id.fx_bar, bar(c, c.l.tripSpentNative.toFloat() / s.travelBudgetCents.coerceAtLeast(1), if (c.l.tripLeftNative < 0) R.color.widget_over else R.color.widget_acc))
+                setTextViewText(R.id.widget_spend_text, if (tc == main) tr("Spend") else tr("Spend in %1\$s", Currency.of(tc).symbol))
+                setOnClickPendingIntent(R.id.widget_spend, c.pi(QuickAdd.SPEND))
+                setContentDescription(R.id.widget_plus, tr("New entry"))
+                setOnClickPendingIntent(R.id.widget_plus, c.pi(QuickAdd.PLUS))
+                setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.MONEY))
+            }
+        }
+        put(c.ctx, CurrencyWidget::class.java, listOf(SizeF(150f, 40f) to strip, SizeF(220f, 110f) to if (trip) tripViews else conv))
+    }
+
+    // ---------------------------------------------------------------- coming up
+
+    private fun coming(c: Ctx) {
+        val items = WidgetData.charges(c.l, c.today)
+        val first = items.firstOrNull()
+        val next = {
+            RemoteViews(c.ctx.packageName, R.layout.widget_coming_next).apply {
+                if (first == null) {
+                    setTextViewText(R.id.cn_name, tr("Coming up"))
+                    setTextViewText(R.id.cn_when, tr("Nothing coming up"))
+                    setTextViewText(R.id.cn_amt, "")
+                } else {
+                    setTextViewText(R.id.cn_name, first.name)
+                    setTextViewText(R.id.cn_when, inDays(c.l.daysUntil(first.date!!, c.today)))
+                    setTextViewText(R.id.cn_amt, c.money(first.cents))
+                }
+                setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.COMING))
+            }
+        }
+        fun list(week: Boolean) = RemoteViews(c.ctx.packageName, R.layout.widget_coming_list).apply {
+            val month = WidgetData.chargesThisMonth(items, c.today)
+            setTextViewText(R.id.cl_title, tr("Coming up") + if (month > 0) " · " + c.money(month, Rounding.EURO) else "")
+            if (week) {
+                setViewVisibility(R.id.cl_week, View.VISIBLE)
+                setImageViewBitmap(R.id.cl_week, weekCalendar(c, items))
+            } else setViewVisibility(R.id.cl_week, View.GONE)
+            val rows = listOf(
+                listOf(R.id.cl_row1, R.id.cl_name1, R.id.cl_date1, R.id.cl_amt1),
+                listOf(R.id.cl_row2, R.id.cl_name2, R.id.cl_date2, R.id.cl_amt2),
+                listOf(R.id.cl_row3, R.id.cl_name3, R.id.cl_date3, R.id.cl_amt3)
+            )
+            rows.forEachIndexed { i, r ->
+                val u = items.getOrNull(i)
+                when {
+                    u != null -> {
+                        setViewVisibility(r[0], View.VISIBLE)
+                        setTextViewText(r[1], u.name)
+                        val day = u.date!!
+                        setTextViewText(r[2], if (day.isBefore(c.today)) tr("due") else shortDate(day, day.year != c.today.year))
+                        setTextViewText(r[3], c.money(u.cents))
+                    }
+                    i == 0 -> {
+                        setViewVisibility(r[0], View.VISIBLE)
+                        setTextViewText(r[1], tr("Nothing coming up"))
+                        setTextViewText(r[2], ""); setTextViewText(r[3], "")
+                    }
+                    else -> setViewVisibility(r[0], View.GONE)
+                }
+            }
+            setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.COMING))
+        }
+        put(c.ctx, ComingWidget::class.java, listOf(SizeF(150f, 40f) to next, SizeF(220f, 110f) to { list(false) }, SizeF(240f, 200f) to { list(true) }))
+    }
+
+    /** The next seven days: weekday letter, day number, and what is due that day under it. */
+    private fun weekCalendar(c: Ctx, items: List<app.simplewallet.core.Upcoming>): Bitmap {
+        val w = c.dp(260f).toInt(); val h = c.dp(52f).toInt()
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+        val gap = c.dp(4f)
+        val cell = (w - gap * 6) / 7f
+        for (i in 0 until 7) {
+            val d = c.today.plusDays(i.toLong())
+            val x = i * (cell + gap)
+            p.color = c.color(if (i == 0) R.color.widget_track else R.color.widget_btn)
+            cv.drawRoundRect(RectF(x, 0f, x + cell, h.toFloat()), c.dp(10f), c.dp(10f), p)
+            val cx = x + cell / 2
+            t.textSize = c.dp(9f); t.isFakeBoldText = false; t.color = c.color(R.color.widget_muted)
+            cv.drawText(d.dayOfWeek.getDisplayName(TextStyle.NARROW, appLocale()), cx, c.dp(13f), t)
+            t.textSize = c.dp(12f); t.isFakeBoldText = true; t.color = c.color(R.color.widget_text)
+            cv.drawText(d.dayOfMonth.toString(), cx, c.dp(29f), t)
+            val due = items.filter { it.date == d }.sumOf { it.cents }
+            if (due > 0) {
+                t.textSize = c.dp(8.5f); t.color = c.color(R.color.widget_over)
+                val s = if (c.hide) "•••" else Money.format(due, Rounding.EURO).replace(Money.currency.symbol, "").trim()
+                // Shrink to the cell if a big amount would not fit.
+                while (t.measureText(s) > cell - c.dp(2f) && t.textSize > c.dp(6f)) t.textSize -= c.dp(0.5f)
+                cv.drawText(s, cx, c.dp(44f), t)
+            }
+        }
+        return b
+    }
+
+    // ---------------------------------------------------------------- recent and cash
+
+    private fun recent(c: Ctx): RemoteViews = RemoteViews(c.ctx.packageName, R.layout.widget_recent).apply {
+        setTextViewText(R.id.rc_title, tr("Recent"))
+        val txs = sortedTxs(c.l, false).take(3)
+        val rows = listOf(
+            listOf(R.id.rc_row1, R.id.rc_dot1, R.id.rc_name1, R.id.rc_amt1),
+            listOf(R.id.rc_row2, R.id.rc_dot2, R.id.rc_name2, R.id.rc_amt2),
+            listOf(R.id.rc_row3, R.id.rc_dot3, R.id.rc_name3, R.id.rc_amt3)
+        )
+        rows.forEachIndexed { i, r ->
+            val t = txs.getOrNull(i)
+            when {
+                t != null -> {
+                    val cat = c.l.category(t.categoryId)
+                    setViewVisibility(r[0], View.VISIBLE)
+                    setTextColor(r[1], cat?.color?.toInt() ?: c.color(R.color.widget_muted))
+                    setTextViewText(r[1], "●")
+                    setTextViewText(r[2], t.title.ifBlank { cat?.name ?: "" })
+                    val sign = when (t.kind) { TxKind.OUT, TxKind.BILL, TxKind.LEND -> "−"; TxKind.IN, TxKind.REPAY -> "+"; else -> "" }
+                    setTextViewText(r[3], sign + c.money(kotlin.math.abs(t.amountCents)))
+                    setOnClickPendingIntent(r[0], c.pi(if (t.kind == TxKind.GOAL && t.sourceId != null) QuickAdd.goal(t.sourceId!!) else QuickAdd.edit(t.id)))
+                }
+                i == 0 -> {
+                    setViewVisibility(r[0], View.VISIBLE)
+                    setTextViewText(r[1], "")
+                    setTextViewText(r[2], tr("Nothing logged yet"))
+                    setTextViewText(r[3], "")
+                }
+                else -> setViewVisibility(r[0], View.GONE)
+            }
+        }
+        setContentDescription(R.id.widget_plus, tr("New entry"))
+        setOnClickPendingIntent(R.id.widget_plus, c.pi(QuickAdd.PLUS))
+        setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.HOME))
+    }
+
+    private fun cash(c: Ctx) {
+        val id = HomeWidget.cashAccountId(c.l.data)
+        if (id == null) {
+            put(c.ctx, CashWidget::class.java, listOf(SizeF(40f, 40f) to { message(c.ctx, tr("Cash"), tr("No cash account")) }))
+            return
+        }
+        val amount = c.money(c.l.balance(id))
+        fun views(layout: Int) = RemoteViews(c.ctx.packageName, layout).apply {
+            setTextViewText(R.id.cs_amt, amount)
+            setTextViewText(R.id.cs_label, tr("In your wallet"))
+            setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.account(id)))
+            if (layout == R.layout.widget_cash_strip) {
+                setTextViewText(R.id.cs_count, trAs("widget.count", "Count"))
+                setOnClickPendingIntent(R.id.cs_count_btn, c.pi(QuickAdd.account(id)))
+            }
+        }
+        put(c.ctx, CashWidget::class.java, listOf(SizeF(90f, 40f) to { views(R.layout.widget_cash_small) }, SizeF(180f, 40f) to { views(R.layout.widget_cash_strip) }))
+    }
+}

@@ -10,4 +10,18 @@
     <string name="widget_ring_name">SimpleWallet ring</string>
     <string name="widget_big_description">Left to spend this month, with Spend, Cash and Received buttons</string>
     <string name="widget_big_name">SimpleWallet buttons</string>
+    <string name="widget_catring_name">SimpleWallet categories</string>
+    <string name="widget_catring_description">Left to spend in a ring split by your top categories</string>
+    <string name="widget_weekring_name">SimpleWallet week</string>
+    <string name="widget_weekring_description">Left to spend in a ring, with this week\'s spending per day</string>
+    <string name="widget_goals_name">SimpleWallet goals</string>
+    <string name="widget_goals_description">Your goals: one as a ring, one with Set aside, or the list</string>
+    <string name="widget_currency_name">SimpleWallet currency</string>
+    <string name="widget_currency_description">Exchange rate and converter, or the trip budget while a trip runs</string>
+    <string name="widget_coming_name">SimpleWallet coming up</string>
+    <string name="widget_coming_description">Payments coming up: the next one, the next three or the week</string>
+    <string name="widget_recent_name">SimpleWallet recent</string>
+    <string name="widget_recent_description">Your last three entries, with +</string>
+    <string name="widget_cash_name">SimpleWallet cash</string>
+    <string name="widget_cash_description">What\'s in your wallet, with a Count button</string>
 </resources>

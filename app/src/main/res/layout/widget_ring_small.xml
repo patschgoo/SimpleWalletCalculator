@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ring widget pulled small (2×2, 13 Dec pick 1A): ring with what is left, days below. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_bg"
+    android:padding="6dp"
+    android:gravity="center">
+<FrameLayout
+    android:layout_width="78dp"
+    android:layout_height="78dp">
+<ImageView
+    android:id="@+id/widget_ring"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no" />
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:paddingStart="11dp"
+    android:paddingEnd="11dp">
+<TextView
+    android:id="@+id/widget_amount"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_text"
+    android:textSize="14sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="14sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:gravity="center"
+    android:textStyle="bold" />
+<TextView
+    android:id="@+id/widget_amount_over"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_over"
+    android:textSize="14sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="14sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:visibility="gone" />
+<TextView
+    android:id="@+id/widget_left_word"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_muted"
+    android:textSize="10sp"
+    android:maxLines="1"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="10sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:gravity="center" />
+</LinearLayout>
+</FrameLayout>
+<TextView
+    android:id="@+id/widget_days"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_muted"
+    android:textSize="11sp"
+    android:maxLines="1"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="11sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:gravity="center"
+    android:layout_marginTop="4dp" />
+</LinearLayout>

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Week ring (13 Dec pick 1C): ring of what is left plus this week's spending per day. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:background="@drawable/widget_bg"
+    android:padding="14dp"
+    android:gravity="center_vertical">
+<FrameLayout
+    android:layout_width="104dp"
+    android:layout_height="104dp">
+<ImageView
+    android:id="@+id/widget_ring"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no" />
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:paddingStart="15dp"
+    android:paddingEnd="15dp">
+<TextView
+    android:id="@+id/widget_amount"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_text"
+    android:textSize="17sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="17sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:gravity="center"
+    android:textStyle="bold" />
+<TextView
+    android:id="@+id/widget_amount_over"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_over"
+    android:textSize="17sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="17sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:visibility="gone" />
+<TextView
+    android:id="@+id/widget_left_word"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_muted"
+    android:textSize="11sp"
+    android:maxLines="1"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="11sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:gravity="center" />
+</LinearLayout>
+</FrameLayout>
+<LinearLayout
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:layout_weight="1"
+    android:layout_marginStart="14dp">
+<TextView
+    android:id="@+id/widget_title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_muted"
+    android:textSize="12sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="12sp"
+    android:autoSizeStepGranularity="0.5sp" />
+<ImageView
+    android:id="@+id/widget_week"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:importantForAccessibility="no"
+    android:layout_marginTop="4dp"
+    android:scaleType="fitXY" />
+<TextView
+    android:id="@+id/widget_days"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_text"
+    android:textSize="13sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="13sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:layout_marginTop="4dp" />
+</LinearLayout>
+</LinearLayout>

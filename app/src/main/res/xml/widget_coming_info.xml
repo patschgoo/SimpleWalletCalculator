@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Coming up: one row the next charge, 2 rows the next three, 3+ rows the week on top. No target cells: launchers with narrow cells size it from the dp values. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="150dp"
+    android:minResizeHeight="40dp"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="21600000"
+    android:initialLayout="@layout/widget_coming_list"
+    android:description="@string/widget_coming_description" />

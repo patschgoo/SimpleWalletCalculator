@@ -1,0 +1,51 @@
+package app.simplewallet.core
+
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+
+/** The numbers behind the extra home-screen widgets (13 Dec picks): category ring, week ring, goals, currency, Coming up, cash. */
+object WidgetData {
+    /** The month's top spending categories, biggest first (only ones with spending). */
+    fun topCats(l: Ledger, m: YearMonth, n: Int = 3): List<Ledger.CatSpend> =
+        l.monthStats(m).byCategory.filter { it.spentCents > 0 }.sortedByDescending { it.spentCents }.take(n)
+
+    /** Spending per day for the week of [today], Monday first (later days are 0). Refunds count back on their day. */
+    fun week(l: Ledger, today: LocalDate): List<Pair<LocalDate, Cents>> {
+        val mon = today.with(DayOfWeek.MONDAY)
+        return (0L..6L).map { i ->
+            val day = mon.plusDays(i)
+            val out = l.booked.filter { it.date == day && it.kind == TxKind.OUT }.sumOf { it.amountCents }
+            val back = l.booked.filter { it.date == day && l.isRefund(it) }.sumOf { it.amountCents }
+            day to maxOf(0L, out - back)
+        }
+    }
+
+    /** Goals the widget can show: not finished, in the order of the Goals list. */
+    fun openGoals(l: Ledger): List<Goal> = l.data.goals.filter { !it.done && it.targetCents > 0 && !Goals.doneThisMonth(l, it) }
+
+    /** The goal the small goal widgets show: the first open one that isn't reached yet, else the first open one. */
+    fun mainGoal(l: Ledger): Goal? = openGoals(l).let { gs -> gs.firstOrNull { !Goals.reached(l, it) } ?: gs.firstOrNull() }
+
+    /**
+     * The currency the currency widget converts to: the trip currency while travel mode is on, otherwise the first
+     * currency with a saved rate. Null when there is none (the widget then says how to add one).
+     */
+    fun fxCode(l: Ledger): String? {
+        val s = l.data.settings
+        val main = s.currency
+        if (s.travelMode) s.tripCurrency?.takeIf { it != main && l.rate(it) != null }?.let { return it }
+        return s.rates.keys.firstOrNull { it != main && l.rate(it) != null }
+    }
+
+    /** The trip budget widget shows while travel mode is on with a trip budget. */
+    fun tripBudgetShown(l: Ledger): Boolean = l.data.settings.travelMode && l.data.settings.tripBudgetOn && l.data.settings.travelBudgetCents > 0
+
+    /** Payments still ahead (to pay, with a date), soonest first. */
+    fun charges(l: Ledger, today: LocalDate): List<Upcoming> =
+        Coming.filter(l.upcoming(Coming.until(today)), UpcomingFilter.PAY).filter { it.date != null }.sortedBy { it.date }
+
+    /** What is still to pay this month, from [charges]. */
+    fun chargesThisMonth(items: List<Upcoming>, today: LocalDate): Cents =
+        items.filter { it.date!!.year == today.year && it.date.monthValue == today.monthValue }.sumOf { it.cents }
+}

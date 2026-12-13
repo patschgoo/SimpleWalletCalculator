@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Goals widget pulled small (2×2, pick 2A): one goal as a ring. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_bg"
+    android:padding="6dp"
+    android:gravity="center">
+<TextView
+    android:id="@+id/goal_name"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_text"
+    android:textSize="12sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="12sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:gravity="center" />
+<FrameLayout
+    android:layout_width="70dp"
+    android:layout_height="70dp"
+    android:layout_marginTop="4dp"
+    android:layout_marginBottom="4dp">
+<ImageView
+    android:id="@+id/goal_ring"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no" />
+<TextView
+    android:id="@+id/goal_pct"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:textColor="@color/widget_text"
+    android:textSize="14sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="10sp"
+    android:autoSizeMaxTextSize="14sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp" />
+</FrameLayout>
+<TextView
+    android:id="@+id/goal_sub"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_muted"
+    android:textSize="11sp"
+    android:maxLines="1"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="11sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:gravity="center" />
+</LinearLayout>
