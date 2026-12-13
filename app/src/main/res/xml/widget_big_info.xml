@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Third widget, fixed 4×2: what's left, the month bar, + and Spend · Cash · Received. Only stretches sideways, and never narrower than 250 dp, so the buttons are never cut. No target cells: launchers with narrow cells give it 5. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="250dp"
+    android:resizeMode="horizontal"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="21600000"
+    android:initialLayout="@layout/widget_big"
+    android:description="@string/widget_big_description" />

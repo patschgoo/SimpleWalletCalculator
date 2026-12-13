@@ -27,8 +27,8 @@ import java.io.File
 import java.time.LocalDate
 
 /**
- * The home-screen widget. It changes with its size (13 Dec picks 1A, 2A, 3B): pulled small (2×1) the amount and +;
- * 4×1 "Left to spend in December · 412 € · 12 days", the month bar and +; pulled to 4×2 also Spend · Cash · Received.
+ * The home-screen widget, one row high (13 Dec picks 1A, 3B; 20:41 the user removed the tall and narrow-big sizes):
+ * pulled small (2×1) the amount and +; wider "Left to spend in December · 412 € · 12 days", the month bar and +.
  */
 class WalletWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
@@ -38,6 +38,14 @@ class WalletWidget : AppWidgetProvider() {
 
     /** Resized (older Android picks the layout here; Android 12+ picks it from the sizes given). */
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) {
+        val r = goAsync()
+        Thread { try { Widget.updateFromFile(ctx) } catch (e: Exception) { } finally { r.finish() } }.start()
+    }
+}
+
+/** The buttons widget, fixed 4×2 (pick 2A): the strip and month bar, + and Spend · Cash · Received. */
+class WalletBigWidget : AppWidgetProvider() {
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         val r = goAsync()
         Thread { try { Widget.updateFromFile(ctx) } catch (e: Exception) { } finally { r.finish() } }.start()
     }
@@ -55,7 +63,7 @@ object Widget {
     private fun ids(ctx: Context, cls: Class<*>): IntArray =
         AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, cls))
 
-    private fun anyPlaced(ctx: Context) = ids(ctx, WalletWidget::class.java).isNotEmpty() || ids(ctx, WalletRingWidget::class.java).isNotEmpty()
+    private fun anyPlaced(ctx: Context) = listOf(WalletWidget::class.java, WalletBigWidget::class.java, WalletRingWidget::class.java).any { ids(ctx, it).isNotEmpty() }
 
     /** App lock on: the widget shows no amount (Settings › Privacy). */
     private fun locked(ctx: Context): Boolean =
@@ -123,18 +131,16 @@ object Widget {
         if (main.isNotEmpty()) {
             val small = sized(ctx, R.layout.widget_small, s)
             val mid = sized(ctx, R.layout.widget_left, s)
-            val big = sized(ctx, R.layout.widget_big, s)
             if (Build.VERSION.SDK_INT >= 31) {
-                // The launcher picks the biggest layout that fits as the widget is resized.
-                val views = RemoteViews(mapOf(SizeF(100f, 40f) to small, SizeF(200f, 40f) to mid, SizeF(200f, 100f) to big))
-                mgr.updateAppWidget(main, views)
+                // The launcher picks the biggest layout that fits as the widget is resized sideways.
+                mgr.updateAppWidget(main, RemoteViews(mapOf(SizeF(100f, 40f) to small, SizeF(200f, 40f) to mid)))
             } else main.forEach { id ->
-                val o = mgr.getAppWidgetOptions(id)
-                val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
-                val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 60)
-                mgr.updateAppWidget(id, when { h >= 100 && w >= 200 -> big; w < 200 -> small; else -> mid })
+                val w = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+                mgr.updateAppWidget(id, if (w < 200) small else mid)
             }
         }
+        val bigIds = ids(ctx, WalletBigWidget::class.java)
+        if (bigIds.isNotEmpty()) mgr.updateAppWidget(bigIds, sized(ctx, R.layout.widget_big, s))
         val ring = ids(ctx, WalletRingWidget::class.java)
         if (ring.isNotEmpty()) mgr.updateAppWidget(ring, ringViews(ctx, s))
     }

@@ -8,4 +8,6 @@
     <string name="widget_description">Left to spend this month, with a + button</string>
     <string name="widget_ring_description">Left to spend in a ring, with Spend and +</string>
     <string name="widget_ring_name">SimpleWallet ring</string>
+    <string name="widget_big_description">Left to spend this month, with Spend, Cash and Received buttons</string>
+    <string name="widget_big_name">SimpleWallet buttons</string>
 </resources>
