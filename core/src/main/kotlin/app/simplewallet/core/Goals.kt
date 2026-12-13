@@ -173,11 +173,32 @@ object Goals {
         return out.copy(goals = out.goals.map { if (it.id == g.id) g.copy(potCents = if (isBuy(g)) fresh.potCents else 0) else it })
     }
 
-    /** Deletes a goal; money in it goes back to the accounts it came from. */
+    /**
+     * Deletes a goal; money in it goes back to the accounts it came from. Its Set aside / Released entries only
+     * marked money for the goal, so they go too (decision 3 A, 13 Dec); real moves and spending stay.
+     */
     fun delete(d: WalletData, id: String, date: LocalDate = LocalDate.now()): WalletData {
         val g = d.goals.firstOrNull { it.id == id } ?: return d
         val out = if (holdsMoney(g)) giveBack(d, g, Long.MAX_VALUE, date, internal = false) else d
-        return out.copy(goals = out.goals.filter { it.id != id })
+        return dropLeftovers(out.copy(goals = out.goals.filter { it.id != id }))
+    }
+
+    /** How many of a goal's Set aside / Released entries [delete] takes away (for the Delete question). */
+    fun markerCount(d: WalletData, id: String): Int = d.txs.count { it.kind == TxKind.GOAL && it.sourceId == id && it.title != INTERNAL }
+
+    /**
+     * Removes the Set aside / Released entries of goals that no longer exist, where they add up to 0 in every
+     * account (they mark no money any more, so no balance or set-aside part changes). Goal money still marked
+     * in an account stays for "Check my data" to release.
+     */
+    fun dropLeftovers(d: WalletData): WalletData {
+        val ids = d.goals.map { it.id }.toSet()
+        val orphan = d.txs.filter { it.kind == TxKind.GOAL && it.sourceId != null && it.sourceId !in ids }
+        if (orphan.isEmpty()) return d
+        val gone = orphan.groupBy { it.sourceId!! }.filterValues { ts -> ts.groupBy { it.accountId }.values.all { a -> a.sumOf { it.amountCents } == 0L } }
+            .values.flatten().map { it.id }.toSet()
+        if (gone.isEmpty()) return d
+        return d.copy(txs = d.txs.filter { it.id !in gone }, hidden = d.hidden - gone.map { "t:$it" }.toSet())
     }
 
     /**

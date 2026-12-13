@@ -277,6 +277,7 @@ object WalletJson {
             !so.optBoolean("moneyIn2", false) -> MoneyIn.simplify(data)
             else -> data
         }.let { if (so.optBoolean("cats3", false)) it else Cats.migrate(it) }
-        return Report(Saving.migrate(Goals.migrateMonthly(sorted)), c.skipped)
+        // Entries of deleted goals that mark no money any more go (13 Dec, 3 A).
+        return Report(Goals.dropLeftovers(Saving.migrate(Goals.migrateMonthly(sorted))), c.skipped)
     }
 }
