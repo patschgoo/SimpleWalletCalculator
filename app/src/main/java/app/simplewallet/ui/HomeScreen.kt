@@ -147,9 +147,6 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
         if (healthShown) block { HealthHomeCard(vm, ui, fmt, health) }
-        // Cash entries still missing their bills, or with guessed ones to check (Settings › Cash bills on Home).
-        val unsure = if (s.cashBillsCard) app.simplewallet.core.Cash.unsure(d) else emptyList()
-        if (unsure.isNotEmpty()) block { CashBillsHomeCard(vm, ui, unsure) }
         block { HeroCard(vm, ui, fmt) }
         if (s.homeShows != HomeShows.TOTAL) {
             val accts = d.accounts.filter { it.showOnHome && !it.archived }
@@ -170,6 +167,10 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
+        // Cash entries still missing their bills, or with guessed ones to check (Settings › Cash bills on Home).
+        // Under the total and account cards, above Recent (user ask 13 Dec).
+        val unsure = if (s.cashBillsCard) app.simplewallet.core.Cash.unsure(d) else emptyList()
+        if (unsure.isNotEmpty()) block { CashBillsHomeCard(vm, ui, unsure) }
 
         // ---- Recent ----
         block {

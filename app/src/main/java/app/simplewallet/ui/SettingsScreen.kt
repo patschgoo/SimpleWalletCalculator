@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.Color
 import app.simplewallet.core.OutColor
 import app.simplewallet.core.PlusStart as PS
 import app.simplewallet.core.InColor
+import app.simplewallet.core.GoalAmtColor
+import app.simplewallet.core.GOAL_GOLD
 import app.simplewallet.core.MoneyListStyle
 import app.simplewallet.core.PaidStyle
 import app.simplewallet.core.Lang
@@ -654,8 +656,25 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             EvenText(tr("Goal amounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ColourChoice(Money.format(26000), p.cat(0xFFF472B6), s.goalAmountsColored, Modifier.weight(1f), tr("Goal colour")) { set { it.copy(goalAmountsColored = true) } }
-                ColourChoice(Money.format(26000), p.muted, !s.goalAmountsColored, Modifier.weight(1f), tr("Plain")) { set { it.copy(goalAmountsColored = false) } }
+                // White, grey, or a colour: golden by default, or your own pick (user ask 13 Dec).
+                ColourChoice(Money.format(26000), p.text, s.goalAmounts == GoalAmtColor.PLAIN, Modifier.weight(1f), tr("Plain")) { set { it.copy(goalAmounts = GoalAmtColor.PLAIN) } }
+                ColourChoice(Money.format(26000), p.muted, s.goalAmounts == GoalAmtColor.GREY, Modifier.weight(1f), tr("Grey")) { set { it.copy(goalAmounts = GoalAmtColor.GREY) } }
+                ColourChoice(Money.format(26000), p.goalAmount(s.copy(goalAmounts = GoalAmtColor.COLOR), 0xFFF472B6L), s.goalAmounts == GoalAmtColor.COLOR, Modifier.weight(1f), tr("Colour")) { set { it.copy(goalAmounts = GoalAmtColor.COLOR) } }
+            }
+            if (s.goalAmounts == GoalAmtColor.COLOR) {
+                Gap(10.dp)
+                // Your own colour: gold first (the default), then the goal colours, then "each goal's own".
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GOAL_AMT_COLORS.forEach { c ->
+                        val on = s.goalAmtColor == c
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(p.cat(c)).then(if (on) Modifier.border(3.dp, p.text, CircleShape) else Modifier)
+                            .tap { set { it.copy(goalAmtColor = c) } }.semanticsLabel(if (c == GOAL_GOLD) tr("Gold") else tr("Colour")))
+                    }
+                    val own = s.goalAmtColor == 0L
+                    Box(Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(99.dp)).background(if (own) p.accSoft else p.surface2).tap { set { it.copy(goalAmtColor = 0L) } }, contentAlignment = Alignment.Center) {
+                        EvenText(tr("Each goal's"), color = if (own) p.acc else p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
             Gap(16.dp)
             EvenText(tr("Over budget"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -982,6 +1001,9 @@ private fun QuickSwitch(label: String, on: Boolean, onInfo: () -> Unit, onFlip: 
     }
 }
 
+/** Own colours for goal amounts: gold (default) first. */
+private val GOAL_AMT_COLORS = listOf(GOAL_GOLD, 0xFFF472B6L, 0xFF4ADE80L, 0xFF60A5FAL, 0xFFA78BFAL)
+
 @Composable
 private fun ColourChoice(sample: String, color: Color, on: Boolean, modifier: Modifier, name: String, onClick: () -> Unit) {
     val p = P
@@ -1016,7 +1038,7 @@ private fun warnName(v: WarnColor): String = when (v) {
     WarnColor.PLAIN -> tr("Plain"); WarnColor.GREY -> tr("Grey"); WarnColor.RED -> tr("Red")
 }
 
-private fun inName(v: InColor): String = when (v) { InColor.PLAIN -> tr("Plain"); InColor.BLUE -> tr("Blue"); InColor.GREEN -> tr("Green") }
+private fun inName(v: InColor): String = when (v) { InColor.PLAIN -> tr("Plain"); InColor.GREY -> tr("Grey"); InColor.GREEN -> tr("Green") }
 private fun outName(v: OutColor): String = when (v) { OutColor.PLAIN -> tr("Plain"); OutColor.GREY -> tr("Grey"); OutColor.RED -> tr("Red") }
 
 /** "Check for updates": checks only when tapped, downloads in the app, then installs it (Android 12+: no extra tap). */
