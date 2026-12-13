@@ -1,0 +1,290 @@
+package app.simplewallet.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.simplewallet.WalletViewModel
+import app.simplewallet.core.Account
+import app.simplewallet.core.AccountKind
+import app.simplewallet.core.Cash
+import app.simplewallet.core.CurrencyInfo
+import app.simplewallet.core.Money
+import app.simplewallet.core.Ops
+import app.simplewallet.core.Stock
+import app.simplewallet.core.Stocks
+import app.simplewallet.core.Tx
+import app.simplewallet.core.TxKind
+import kotlin.math.abs
+
+/** A stock's own page (pick 4C): which depot and stock. */
+data class StockRef(val accountId: String, val stockId: String)
+
+enum class TradeKind { BUY, SELL, DIVIDEND }
+
+/**
+ * The Buy, Sell or Dividend sheet. [total] is what arrived on a sale (prefilled from shares × price until typed);
+ * [priceAt] when the price is from and [live] whether it was just fetched.
+ */
+data class TradeForm(
+    val kind: TradeKind, val accountId: String, val stockId: String,
+    val shares: String = "", val price: String = "", val total: String = "", val totalTyped: Boolean = false,
+    val fee: String = "", val tax: String = "", val more: Boolean = false,
+    val into: String? = null, val pickInto: Boolean = false,
+    val priceAt: String? = null, val live: Boolean = false, val topUp: Boolean = false
+)
+
+internal fun tradeForm(kind: TradeKind, a: Account, s: Stock, total: String = "") = TradeForm(
+    kind, a.id, s.id, price = if (s.priceCents > 0) Money.toInput(s.priceCents) else "", total = total, totalTyped = total.isNotEmpty(),
+    priceAt = s.priceAt, into = a.id
+)
+
+private fun depotCur(a: Account): CurrencyInfo = Cash.currencyOf(a)
+
+/** "Sold 5 × Apple", "Bought 10 × Apple", "Dividend · Apple": names for linked entries. */
+fun tradeName(t: Tx, l: app.simplewallet.core.Ledger): String? {
+    val r = t.trade ?: return null
+    val name = l.data.accounts.flatMap { it.stocks }.firstOrNull { it.id == r.stockId }?.name ?: t.title
+    return when {
+        t.kind == TxKind.TRADE && r.shares < 0 -> tr("Sold %1\$s × %2\$s", sharesText(-r.shares), name)
+        t.kind == TxKind.TRADE -> tr("Bought %1\$s × %2\$s", sharesText(r.shares), name)
+        t.kind == TxKind.IN -> tr("Dividend · %1\$s", name)
+        else -> null
+    }
+}
+
+/** The stock's page: value, gain, Buy · Sell · Dividend, and its history. */
+@Composable
+fun StockPageSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val ref = ui.stockPage
+    val d = vm.data
+    val a = ref?.let { Stocks.depot(d, it.accountId) }
+    val s = a?.stocks?.firstOrNull { it.id == ref.stockId }
+    Sheet(ref != null && s != null, onClose = { ui.stockPage = null }, dim = ui.accountOpen == null) {
+        if (a == null || s == null) return@Sheet
+        val p = P
+        val dc = depotCur(a)
+        fun money(c: Long) = if (fmt.hidden) Money.withSymbol("••••", dc) else Money.format(c, c = dc)
+        SheetHeader(s.name, sub = tr("%1\$s · %2\$s shares × %3\$s", a.name, sharesText(s.shares), money(s.priceCents)), icon = "trend", onClose = { ui.stockPage = null })
+        Text(money(s.valueCents), style = num(34.sp, FontWeight.Medium, p.text))
+        val g = Stocks.gain(s)
+        if (g != null) {
+            val pc = Stocks.gainPercent(s) ?: 0.0
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                EvenText(tr("Bought for %1\$s · avg %2\$s", money(s.costCents), money(Stocks.avgPrice(s) ?: 0)) + " · ", color = p.muted, fontSize = 13.sp)
+                Text((if (g >= 0) "+" else "−") + money(abs(g)) + " (" + (if (g >= 0) "+" else "−") + pct(String.format(appLocale(), "%.1f", abs(pc))) + ")",
+                    color = if (g >= 0) p.pos else p.warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        } else if (s.shares > 0) EvenText(tr("Type what you paid under Correct shares to see your gain."), color = p.muted, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SoftButton(tr("Buy"), Modifier.weight(1f)) { ui.trade = tradeForm(TradeKind.BUY, a, s) }
+            SoftButton(tr("Sell"), Modifier.weight(1f), fg = if (s.shares > 0) p.text else p.muted) {
+                if (s.shares > 0) ui.trade = tradeForm(TradeKind.SELL, a, s) else vm.showToast(tr("You hold no shares of %1\$s", s.name))
+            }
+            SoftButton(tr("Dividend"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) { ui.trade = tradeForm(TradeKind.DIVIDEND, a, s) }
+        }
+        val year = Stocks.dividendsIn(d, s.id, vm.today.year)
+        if (year > 0) EvenText(tr("Dividends this year: %1\$s", fmt.small(year)), color = p.pos, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        val hist = Stocks.history(d, s.id)
+        EvenText(tr("History"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        if (hist.isEmpty()) EvenText(tr("No buys, sales or dividends yet. Buy, Sell and Dividend keep the shares and the depot's cash right."), color = p.muted, fontSize = 13.sp)
+        else Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 2.dp)) {
+                hist.take(30).forEachIndexed { i, t ->
+                    if (i > 0) Divider()
+                    val r = t.trade!!
+                    val native = Stocks.nativeAmount(d, t)
+                    val label = when {
+                        t.kind == TxKind.IN -> tr("Dividend")
+                        r.shares < 0 -> tr("Sold %1\$s × %2\$s", sharesText(-r.shares), money(r.priceCents))
+                        else -> tr("Bought %1\$s × %2\$s", sharesText(r.shares), money(r.priceCents))
+                    }
+                    Row(Modifier.fillMaxWidth().tap {
+                        if (t.kind == TxKind.IN) ui.entry = Entry.Edit(t.id)
+                        else vm.ask(tr("Delete this entry?"), tr("The shares and the depot's cash go back to how they were before it."), tr("Delete")) {
+                            vm.update(tr("Deleted")) { Ops.deleteTx(it, t.id) }
+                        }
+                    }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(dateText(t.date, vm.today), color = p.muted, fontSize = 12.5.sp, modifier = Modifier.width(52.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(label, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val extra = listOfNotNull(r.feeCents.takeIf { it > 0 }?.let { tr("fee %1\$s", money(it)) }, r.taxCents.takeIf { it > 0 }?.let { tr("tax %1\$s", money(it)) })
+                            if (extra.isNotEmpty()) Text(extra.joinToString(" · "), color = p.muted, fontSize = 12.sp)
+                        }
+                        Text((if (native >= 0) "+" else "−") + money(abs(native)), style = num(14.sp, color = if (native >= 0) p.pos else p.text))
+                    }
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap { ui.stockForm = stockForm(a.id, s) }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+            EvenText(tr("Correct shares by hand"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** A small coloured tag: "live · 17:24" (green) or "last price · 12.12." (orange). */
+@Composable
+private fun PriceTag(text: String, c: Color) {
+    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(c.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+        Text(text, color = c, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+private fun shortAt(iso: String?): String? = iso?.let { runCatching { java.time.LocalDateTime.parse(it) }.getOrNull() }?.let { t ->
+    if (t.toLocalDate() == java.time.LocalDate.now()) t.toLocalTime().toString().take(5) else t.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))
+}
+
+/** Buy, Sell or Dividend for one stock (picks 6A, 7B, 9A). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val f = ui.trade
+    val d = vm.data
+    val a = f?.let { Stocks.depot(d, it.accountId) }
+    val s = a?.stocks?.firstOrNull { it.id == f.stockId }
+    Sheet(f != null && s != null, onClose = { ui.trade = null }, dim = ui.accountOpen == null && ui.stockPage == null) {
+        if (f == null || a == null || s == null) return@Sheet
+        val p = P
+        val dc = depotCur(a)
+        fun set(ch: (TradeForm) -> TradeForm) { ui.trade = ui.trade?.let(ch) }
+        fun money(c: Long) = Money.format(c, c = dc)
+        val title = when (f.kind) { TradeKind.BUY -> tr("Buy %1\$s", s.name); TradeKind.SELL -> tr("Sell %1\$s", s.name); TradeKind.DIVIDEND -> tr("Dividend · %1\$s", s.name) }
+        SheetHeader(title, sub = tr("%1\$s · you hold %2\$s", a.name, sharesText(s.shares)), icon = "trend", onClose = { ui.trade = null })
+        val shares = parseShares(f.shares)
+        val price = Money.parse(f.price)
+        val worth = if (shares != null && price != null) Math.round(shares * price) else null
+        // Live data on: today's price as the sheet opens. Off: nothing goes online unless you tap Pull current price.
+        var pulling by remember(f.stockId, f.kind) { mutableStateOf(false) }
+        fun pull() {
+            if (pulling) return
+            pulling = true
+            vm.pullPrice(s.symbol, s.exchange, s.name, dc.code, always = { pulling = false }) { _, cents ->
+                set { it.copy(price = Money.toInput(cents), priceAt = vm.nowText(), live = true) }
+            }
+        }
+        LaunchedEffect(f.stockId, f.kind) { if (f.kind != TradeKind.DIVIDEND && d.settings.liveRates && s.symbol != null) pull() }
+        @Composable fun priceLine(prefix: String?) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
+                if (prefix != null) Text(prefix, color = p.muted, fontSize = 12.5.sp)
+                if (f.live) PriceTag(tr("live · %1\$s", shortAt(f.priceAt) ?: ""), p.pos)
+                else PriceTag(shortAt(f.priceAt)?.let { tr("last price · %1\$s", it) } ?: tr("your price"), p.warn)
+            }
+            if (!f.live) SoftButton(if (pulling) tr("Getting the price…") else "↻  " + tr("Pull current price"), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc, height = 40.dp) { pull() }
+        }
+        when (f.kind) {
+            TradeKind.BUY -> {
+                InputField(f.shares, { v -> set { it.copy(shares = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) } }, tr("Shares, e.g. 3 or 0,5"), icon = "grid", numeric = true)
+                InputField(f.price, { v -> set { it.copy(price = v.filter { c -> c.isDigit() || c == ',' || c == '.' }, live = false, priceAt = null) } }, tr("Price per share in %1\$s", dc.symbol), icon = "cash", numeric = true)
+                priceLine(null)
+                InputField(f.fee, { v -> set { it.copy(fee = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) } }, tr("Fee, e.g. 1,00"), icon = "percent", numeric = true)
+                val fee = Money.parse(f.fee) ?: 0L
+                val total = worth?.let { it + fee }
+                if (total != null) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Total"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(money(total), style = num(20.sp, FontWeight.Bold, p.text))
+                }
+                val cash = vm.ledger.nativeCash(a.id)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("From"), color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text(tr("Cash in depot · %1\$s", money(cash)), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+                val short = if (total != null) total - cash else 0L
+                // Short in the depot: one tap moves the rest from your everyday account first (pick 6A).
+                val payer = d.accounts.firstOrNull { it.kind == AccountKind.BANK && !it.archived && !it.locked } ?: d.accounts.firstOrNull { it.kind == AccountKind.BANK && !it.archived }
+                val topUpMain = if (short > 0) vm.ledger.toMain(short, a.currency?.takeIf { it != d.settings.currency }) else 0L
+                if (short > 0) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.warnSoft).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EvenText(tr("%1\$s short in the depot.", money(short)), color = p.warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    if (payer != null) SoftButton(if (f.topUp) "✓  " + tr("Moves %1\$s from %2\$s first", Money.format(topUpMain), payer.name) else tr("Top up %1\$s from %2\$s", Money.format(topUpMain), payer.name),
+                        Modifier.fillMaxWidth(), bg = if (f.topUp) p.accSoft else p.surface2, fg = p.acc, height = 40.dp) { set { it.copy(topUp = !it.topUp) } }
+                }
+                val ok = shares != null && shares > 0 && price != null && price > 0 && (short <= 0 || (f.topUp && payer != null))
+                BigButton(tr("Buy %1\$s %2\$s", shares?.let { sharesText(it) } ?: "", s.name), enabled = ok,
+                    sub = total?.let { if (short > 0 && f.topUp) tr("Moves %1\$s first, then buys", Money.format(topUpMain)) else tr("−%1\$s from Cash in depot", money(it)) }) {
+                    if (!ok) return@BigButton
+                    vm.update(tr("Bought %1\$s × %2\$s", sharesText(shares!!), s.name)) {
+                        Stocks.buy(it, a.id, s.id, shares, price!!, fee, vm.today, f.priceAt ?: vm.nowText(), topUpFrom = if (short > 0 && f.topUp) payer?.id else null, topUpCents = topUpMain)
+                    }
+                    ui.trade = null
+                }
+            }
+            TradeKind.SELL -> {
+                InputField(f.shares, { v ->
+                    set { cur ->
+                        val sh = v.filter { c -> c.isDigit() || c == ',' || c == '.' }
+                        val w = parseShares(sh)?.let { x -> Money.parse(cur.price)?.let { Math.round(x * it) } }
+                        cur.copy(shares = sh, total = if (cur.totalTyped) cur.total else w?.let { Money.toInput(it) } ?: "")
+                    }
+                }, tr("Shares sold, up to %1\$s", sharesText(s.shares)), icon = "grid", numeric = true)
+                InputField(f.total, { v -> set { it.copy(total = v.filter { c -> c.isDigit() || c == ',' || c == '.' }, totalTyped = true) } }, tr("Got in total, e.g. 932,00"), icon = "cash", numeric = true)
+                priceLine(price?.let { pr -> "= " + (shares?.let { sharesText(it) } ?: "…") + " × " + money(pr) })
+                // Keep the total in step with a pulled price until you type your own.
+                LaunchedEffect(f.price) { if (!f.totalTyped && worth != null) set { it.copy(total = Money.toInput(worth)) } }
+                EvenText(tr("Change it to what your broker shows."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                Text(if (f.more) tr("Hide fee and tax") else tr("+ Fee and tax"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).tap { set { it.copy(more = !it.more) } }.padding(horizontal = 4.dp, vertical = 8.dp))
+                if (f.more) {
+                    InputField(f.fee, { v -> set { it.copy(fee = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) } }, tr("Fee, e.g. 1,00"), icon = "percent", numeric = true)
+                    InputField(f.tax, { v -> set { it.copy(tax = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) } }, tr("Tax withheld"), icon = "receipt", numeric = true)
+                    EvenText(tr("Fee goes to Fees & bank, tax to Taxes paid. Both count as spending."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                }
+                val net = Money.parse(f.total)
+                val ok = shares != null && shares > 0 && shares <= s.shares + 1e-9 && net != null && net >= 0
+                BigButton(tr("Sell %1\$s %2\$s", shares?.let { sharesText(it) } ?: "", s.name), enabled = ok, sub = net?.let { tr("+%1\$s into Cash in depot", money(it)) }) {
+                    if (!ok) return@BigButton
+                    vm.update(tr("Sold %1\$s × %2\$s", sharesText(shares!!), s.name)) {
+                        Stocks.sell(it, a.id, s.id, shares, net!!, Money.parse(f.fee) ?: 0L, Money.parse(f.tax) ?: 0L, vm.today, vm.nowText())
+                    }
+                    ui.trade = null
+                }
+            }
+            TradeKind.DIVIDEND -> {
+                InputField(f.total, { v -> set { it.copy(total = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) } }, tr("Amount, e.g. 2,87"), icon = "cash", numeric = true)
+                // Into the depot's cash by default, like Trade Republic; Change if your broker pays elsewhere (pick 9A).
+                val into = d.accounts.firstOrNull { it.id == f.into } ?: a
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Into"), color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text(if (into.id == a.id) tr("Cash in depot") else into.name, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Change"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp).tap { set { it.copy(pickInto = !it.pickInto) } })
+                }
+                if (f.pickInto) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (listOf(a) + d.accounts.filter { it.kind == AccountKind.BANK && !it.archived }).forEach { acc ->
+                        Pill(if (acc.id == a.id) tr("Cash in depot") else acc.name, acc.id == into.id) { set { it.copy(into = acc.id, pickInto = false) } }
+                    }
+                }
+                EvenText(tr("Counts as other money in, not income."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                val amt = Money.parse(f.total)
+                val ok = amt != null && amt > 0
+                val inMain = into.id != a.id
+                BigButton(amt?.let { tr("Add +%1\$s", if (inMain) Money.format(it) else money(it)) } ?: tr("Add"), enabled = ok,
+                    sub = tr("Interest & dividends · into %1\$s", if (into.id == a.id) tr("Cash in depot") else into.name)) {
+                    if (!ok) return@BigButton
+                    vm.update(tr("Added +%1\$s", if (inMain) Money.format(amt!!) else money(amt!!))) { Stocks.dividend(it, a.id, s.id, amt, into.id, vm.today, s.name) }
+                    ui.trade = null
+                }
+            }
+        }
+    }
+}

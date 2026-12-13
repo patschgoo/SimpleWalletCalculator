@@ -72,11 +72,16 @@ fun RecurringByCategory(l: Ledger, st: Ledger.MonthStats, items: List<Ledger.Mon
 
 /** Budget › List: money received this month and still expected, each with its money-in category. */
 @Composable
-fun MoneyInCard(l: Ledger, items: List<Ledger.MonthItem>, today: LocalDate, fmt: Fmt, onAll: () -> Unit) {
+fun MoneyInCard(l: Ledger, items: List<Ledger.MonthItem>, today: LocalDate, fmt: Fmt, onAll: () -> Unit, soldCents: Long = 0) {
     val p = P
     SectionLabel(tr("Money in")) { TextButtonSmall(tr("All")) { onAll() } }
     Card(padding = 0.dp) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            // Stock sales aren't money in: they swap stock for cash, both already in your net worth (pick 8B).
+            if (soldCents > 0) {
+                EvenText(tr("Stocks sold for %1\$s: moved inside your depot, not new money (your net worth already had it).", fmt.small(soldCents)), color = p.muted, fontSize = 13.sp)
+                Gap(8.dp)
+            }
             if (items.isEmpty()) {
                 EvenText(tr("Nothing received or expected this month."), color = p.muted, fontSize = 14.sp)
                 return@Column

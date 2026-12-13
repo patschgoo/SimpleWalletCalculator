@@ -255,10 +255,13 @@ data class StockForm(
     /** Set when "Pull current price" filled the price; cleared as soon as you type your own. */
     val pulledAt: String? = null,
     /** The stock as it was when the sheet opened, to tell a typed price from an untouched one. */
-    val orig: Stock? = null
+    val orig: Stock? = null,
+    /** What you paid for the shares in total (for the gain); empty = not known. */
+    val cost: String = ""
 )
 
-internal fun stockForm(accountId: String, s: Stock) = StockForm(accountId, s.id, s.name, sharesText(s.shares), Money.toInput(s.priceCents), s.symbol, s.exchange, orig = s)
+internal fun stockForm(accountId: String, s: Stock) = StockForm(accountId, s.id, s.name, sharesText(s.shares), Money.toInput(s.priceCents), s.symbol, s.exchange, orig = s,
+    cost = if (s.costCents > 0) Money.toInput(s.costCents) else "")
 
 /** Share counts the German way, never as 1.0E-4: 0,0001 · 2,5 · 1.500 */
 internal fun sharesText(x: Double): String {
@@ -345,6 +348,7 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
                 EvenText(listOfNotNull(f.exchange?.takeIf { it.isNotBlank() }, tr("fetched %1\$s", fetchedText(at))).joinToString(" · "), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         } else EvenText(tr("Stock search and current prices: Settings › Live data"), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        InputField(f.cost, { v -> ui.stockForm = ui.stockForm?.copy(cost = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("What you paid in total (optional, for your gain)"), icon = "receipt", numeric = true)
         val shares = parseShares(f.shares)
         val price = Money.parse(f.price)
         val ok = f.name.isNotBlank() && shares != null && shares >= 0 && price != null
@@ -359,7 +363,7 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
             }
             vm.update(tr("Saved %1\$s", f.name.trim())) { d ->
                 val (id, d1) = if (f.id != null) f.id to d else Ops.newStockId(d)
-                Ops.upsertStock(d1, f.accountId, Stock(id, f.name.trim(), shares!!, price!!, f.symbol, f.exchange?.takeIf { f.symbol != null }, at, typed))
+                Ops.upsertStock(d1, f.accountId, Stock(id, f.name.trim(), shares!!, price!!, f.symbol, f.exchange?.takeIf { f.symbol != null }, at, typed, costCents = Money.parse(f.cost)?.coerceAtLeast(0) ?: 0))
             }
             app.simplewallet.StockPrices.schedule(vm.getApplication<android.app.Application>(), vm.data.settings.liveRates && app.simplewallet.core.StockQuotes.linked(vm.data).isNotEmpty())
             ui.stockForm = null
@@ -430,6 +434,12 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         )
 
         if (a.kind == AccountKind.DEPOT) {
+            // This year's dividends and sales (pick 5A).
+            val yr = app.simplewallet.core.Stocks.year(vm.data, a, vm.today.year)
+            if (yr.dividendsCents > 0 || yr.soldCents > 0) EvenText(
+                tr("This year: dividends %1\$s · sold %2\$s", fmt.small(yr.dividendsCents), fmt.small(yr.soldCents)),
+                color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp)
+            )
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Row(Modifier.fillMaxWidth().tap { ui.entry = Entry.SetBalance(a.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -450,10 +460,17 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                     a.stocks.forEach { s ->
                         Divider()
-                        Row(Modifier.fillMaxWidth().tap { ui.stockForm = stockForm(a.id, s) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().tap { ui.stockPage = StockRef(a.id, s.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                Text(tr("%1\$s shares × %2\$s · tap to update price", sharesText(s.shares), if (fmt.hidden) Money.withSymbol("••••", a.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency) else Money.format(s.priceCents, c = a.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency)), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                // Gain and this year's dividends (pick 5A); the stock's page opens on tap.
+                                val g = app.simplewallet.core.Stocks.gain(s)
+                                val dv = app.simplewallet.core.Stocks.dividendsIn(vm.data, s.id, vm.today.year)
+                                if (!fmt.hidden && (g != null || dv > 0)) Text(listOfNotNull(
+                                    g?.let { (if (it >= 0) "+" else "−") + Money.format(kotlin.math.abs(it), c = a.currency?.let { c -> app.simplewallet.core.Currency.of(c) } ?: Money.currency) + " (" + (if (it >= 0) "+" else "−") + pct(String.format(appLocale(), "%.1f", kotlin.math.abs(app.simplewallet.core.Stocks.gainPercent(s) ?: 0.0))) + ")" },
+                                    dv.takeIf { it > 0 }?.let { tr("dividends %1\$s", fmt.small(it)) }
+                                ).joinToString(" · "), color = if ((g ?: 0) >= 0) p.pos else p.warn, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text(tr("%1\$s shares × %2\$s", sharesText(s.shares), if (fmt.hidden) Money.withSymbol("••••", a.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency) else Money.format(s.priceCents, c = a.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency)), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(fmt.big(s.valueCents), style = num(16.sp, color = p.text))
                         }

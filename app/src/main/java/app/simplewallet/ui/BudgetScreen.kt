@@ -117,7 +117,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     RecurringByCategory(l, st, recItems, vm.today, fmt) { openRecurring(ui, d.settings) }
                 }
             }
-            MoneyInCard(l, inItems, vm.today, fmt, openIn)
+            MoneyInCard(l, inItems, vm.today, fmt, openIn, app.simplewallet.core.Stocks.soldIn(l, month))
             MonthSumCard(month, st, inItems, fmt)
             return@Column
         }
@@ -188,7 +188,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 RecurringByCategory(l, st, recItems, vm.today, fmt) { openRecurring(ui, d.settings) }
             }
         }
-        MoneyInCard(l, inItems, vm.today, fmt, openIn)
+        MoneyInCard(l, inItems, vm.today, fmt, openIn, app.simplewallet.core.Stocks.soldIn(l, month))
         MonthSumCard(month, st, inItems, fmt)
     }
 }

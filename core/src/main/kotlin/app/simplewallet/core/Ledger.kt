@@ -29,7 +29,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         }
         else -> if (t.accountId != accountId) 0 else when (t.kind) {
             TxKind.OUT, TxKind.BILL, TxKind.LEND -> -t.amountCents
-            TxKind.IN, TxKind.REPAY, TxKind.ADJ -> t.amountCents
+            TxKind.IN, TxKind.REPAY, TxKind.ADJ, TxKind.TRADE -> t.amountCents
             else -> 0
         }
     }
@@ -444,7 +444,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     private fun computeMonthStats(m: YearMonth): MonthStats {
         val txs = booked.filter { inMonth(it, m) }
-        val out = txs.filter { it.kind == TxKind.OUT }
+        // A trade's fee and tax are spending (Fees & bank, Taxes paid); the trade itself is not.
+        val out = txs.filter { it.kind == TxKind.OUT } + Stocks.costsAsSpending(this, txs)
         val refunds = txs.filter { isRefund(it) }
         // Received money that isn't a refund: income (Salary, Benefits) or other money in (Tax back, Gift…).
         val moneyIn = txs.filter { it.kind == TxKind.IN && !isRefund(it) }
