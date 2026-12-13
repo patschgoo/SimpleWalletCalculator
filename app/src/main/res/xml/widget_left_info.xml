@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home-screen widget: what's left this month and a + that opens a new entry. Resizes: 2×1 small, 4×1, 4×2 with Spend · Cash · Received. Updated after each change and daily. -->
+<!-- Home-screen widget: what's left this month and a + that opens a new entry. One row high: pulled small (2×1) the amount and +, wider the full strip with the month bar. The 4×2 with buttons is its own widget (widget_big_info). Updated after each change and daily. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="40dp"
@@ -7,8 +7,8 @@
     android:targetCellHeight="1"
     android:minResizeWidth="110dp"
     android:minResizeHeight="40dp"
-    android:maxResizeHeight="200dp"
-    android:resizeMode="horizontal|vertical"
+    android:maxResizeHeight="40dp"
+    android:resizeMode="horizontal"
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="21600000"
     android:initialLayout="@layout/widget_left"
