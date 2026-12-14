@@ -79,8 +79,8 @@ fun customAccent(hue: Float, bright: Float): Accent {
     return Accent("custom", "Yours", Color.hsl(h, 0.72f, 0.22f + 0.22f * b), Color.hsl(h, 0.85f, 0.55f + 0.22f * b))
 }
 
-fun palette(dark: Boolean, accentId: String, hue: Float = 140f, bright: Float = 0.5f): Palette {
-    val a = if (accentId == "custom") customAccent(hue, bright) else ACCENTS.firstOrNull { it.id == accentId } ?: ACCENTS[0]
+fun palette(dark: Boolean, accentId: String, hue: Float = 140f, bright: Float = 0.5f, wallpaper: Accent? = null): Palette {
+    val a = if (accentId == "wallpaper" && wallpaper != null) wallpaper else if (accentId == "custom") customAccent(hue, bright) else ACCENTS.firstOrNull { it.id == accentId } ?: ACCENTS[0]
     return if (dark) {
         val acc = a.dark
         val surface = Color(0xFF17191D)
@@ -104,6 +104,22 @@ fun palette(dark: Boolean, accentId: String, hue: Float = 140f, bright: Float = 
             heroInk = Color(0xFF15171A), heroFill = acc, heroTrack = Color(0xFFE1E0DA), scrim = Color.Black.copy(alpha = 0.45f),
             warnSoft = Color(0xFFFCEEE6)
         )
+    }
+}
+
+/** Pure black dark mode (pick 17A): black background, near-black cards. */
+fun Palette.black(): Palette = if (!dark) this else copy(
+    bg = Color.Black, surface = Color(0xFF0C0D0F), surface2 = Color(0xFF17191C), line = Color(0xFF1E2024),
+    hero = Color(0xFF0C0D0F), accInk = Color.Black, heroTrack = Color(0xFF26292F), track = Color(0xFF26292F)
+)
+
+/** The wallpaper's colours (pick 18A, Android 12+): Material You primary for light and dark mode. */
+@Composable
+fun wallpaperAccent(): Accent? {
+    if (android.os.Build.VERSION.SDK_INT < 31) return null
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember(ctx) {
+        Accent("wallpaper", "Wallpaper", androidx.compose.material3.dynamicLightColorScheme(ctx).primary, androidx.compose.material3.dynamicDarkColorScheme(ctx).primary)
     }
 }
 

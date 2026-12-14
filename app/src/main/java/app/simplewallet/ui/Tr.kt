@@ -2313,5 +2313,14 @@ private val DE: Map<String, String> = hashMapOf(
     "Tags" to "Tags",
     "Totals" to "Summen",
     "Correction" to "Korrektur",
-    "Recurring or planned" to "Wiederkehrend oder geplant"
+    "Recurring or planned" to "Wiederkehrend oder geplant",
+    "Allow" to "Erlauben",
+    "Black background in dark mode. Deeper, and saves battery on OLED screens." to "Schwarzer Hintergrund im dunklen Modus. Tiefer, und spart Akku bei OLED-Bildschirmen.",
+    "From your bank app · %1\$s new" to "Aus deiner Bank-App · %1\$s neu",
+    "Notification access is off, so nothing arrives yet." to "Der Zugriff auf Benachrichtigungen ist aus, deshalb kommt noch nichts an.",
+    "Payments from bank app notifications" to "Zahlungen aus Bank-App-Benachrichtigungen",
+    "Pure black" to "Tiefschwarz",
+    "Reads only banking and wallet apps' notifications (Sparkasse, ING, DKB, N26, PayPal, Google Wallet…). Each payment waits on Home with Add / Skip; nothing is booked by itself." to "Liest nur Benachrichtigungen von Banking- und Wallet-Apps (Sparkasse, ING, DKB, N26, PayPal, Google Wallet…). Jede Zahlung wartet auf Start mit Hinzufügen / Überspringen; nichts wird von selbst gebucht.",
+    "Takes the accent colour from your wallpaper, like Android's own apps." to "Nimmt die Akzentfarbe von deinem Hintergrundbild, wie Androids eigene Apps.",
+    "Wallpaper colours" to "Farben vom Hintergrundbild"
 )
