@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Goals widget one row high (pick 2C): one goal, its bar and Set aside. -->
+<!-- Goals widget one row high (pick 2C): one goal, its bar and Set aside; 2-3 cells wide only the name, the bar and the percent. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -10,18 +10,19 @@
     android:gravity="center_vertical"
     android:paddingStart="12dp">
 <ImageView
+    android:id="@+id/goal_icon"
     android:layout_width="32dp"
     android:layout_height="32dp"
     android:importantForAccessibility="no"
     android:src="@drawable/ic_widget_flag"
     android:background="@drawable/widget_btn_bg"
-    android:padding="8dp" />
+    android:padding="8dp"
+    android:layout_marginEnd="10dp" />
 <LinearLayout
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:layout_weight="1"
-    android:layout_marginStart="10dp"
     android:layout_marginEnd="8dp">
 <TextView
     android:id="@+id/goal_name"
@@ -35,13 +36,30 @@
     android:autoSizeMinTextSize="9sp"
     android:autoSizeMaxTextSize="13sp"
     android:autoSizeStepGranularity="0.5sp" />
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:layout_marginTop="5dp">
 <ImageView
     android:id="@+id/goal_bar"
-    android:layout_width="match_parent"
+    android:layout_width="0dp"
     android:layout_height="6dp"
     android:importantForAccessibility="no"
-    android:layout_marginTop="5dp"
+    android:layout_weight="1"
     android:scaleType="fitXY" />
+<TextView
+    android:id="@+id/goal_pct2"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_muted"
+    android:textSize="11sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:layout_marginStart="6dp"
+    android:visibility="gone" />
+</LinearLayout>
 </LinearLayout>
 <LinearLayout
     android:id="@+id/goal_aside_btn"

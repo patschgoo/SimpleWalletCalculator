@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cash widget wider (pick 7B): what is in your wallet and a Count button. -->
+<!-- Cash widget wider (pick 7B): what is in your wallet and a Count button; at 3 cells without the icon. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -10,6 +10,7 @@
     android:gravity="center_vertical"
     android:paddingStart="12dp">
 <ImageView
+    android:id="@+id/cs_icon"
     android:layout_width="32dp"
     android:layout_height="32dp"
     android:importantForAccessibility="no"

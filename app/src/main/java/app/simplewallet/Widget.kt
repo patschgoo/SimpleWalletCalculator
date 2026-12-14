@@ -28,7 +28,7 @@ import java.time.LocalDate
 
 /**
  * The home-screen widget, one row high (13 Dec picks 1A, 3B; 20:41 the user removed the tall and narrow-big sizes):
- * pulled small (2×1) the amount and +; wider "Left to spend in December · 412 € · 12 days", the month bar and +.
+ * pulled small (2×1) the amount and + (3 cells: also the days); wider "Left to spend in December · 412 € · 12 days", the month bar and +.
  */
 class WalletWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
@@ -127,14 +127,16 @@ object Widget {
         val s = shown(ctx, d, today)
         val main = ids(ctx, WalletWidget::class.java)
         if (main.isNotEmpty()) {
-            val small = sized(ctx, R.layout.widget_small, s)
-            val mid = sized(ctx, R.layout.widget_left, s)
             if (Build.VERSION.SDK_INT >= 31) {
                 // The launcher picks the biggest layout that fits as the widget is resized sideways.
-                mgr.updateAppWidget(main, RemoteViews(mapOf(SizeF(100f, 40f) to small, SizeF(200f, 40f) to mid)))
+                mgr.updateAppWidget(main, RemoteViews(mapOf(
+                    SizeF(100f, 40f) to sized(ctx, R.layout.widget_small, s),
+                    SizeF(150f, 40f) to sized(ctx, R.layout.widget_small, s, days = true),
+                    SizeF(200f, 40f) to sized(ctx, R.layout.widget_left, s)
+                )))
             } else main.forEach { id ->
                 val w = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
-                mgr.updateAppWidget(id, if (w < 200) small else mid)
+                mgr.updateAppWidget(id, if (w < 150) sized(ctx, R.layout.widget_small, s) else if (w < 200) sized(ctx, R.layout.widget_small, s, days = true) else sized(ctx, R.layout.widget_left, s))
             }
         }
         val bigIds = ids(ctx, WalletBigWidget::class.java)
@@ -178,10 +180,14 @@ object Widget {
     }
 
     /** One of the three sizes of the main widget. */
-    private fun sized(ctx: Context, layout: Int, s: Shown): RemoteViews {
+    private fun sized(ctx: Context, layout: Int, s: Shown, days: Boolean = false): RemoteViews {
         val v = RemoteViews(ctx.packageName, layout)
         amountViews(v, s)
-        if (layout == R.layout.widget_small) v.setTextViewText(R.id.widget_title, s.shortTitle)
+        if (layout == R.layout.widget_small) {
+            v.setTextViewText(R.id.widget_title, s.shortTitle)
+            v.setTextViewText(R.id.widget_small_days, s.days)
+            v.setViewVisibility(R.id.widget_small_days, if (days && s.days.isNotEmpty()) View.VISIBLE else View.GONE)
+        }
         else {
             v.setTextViewText(R.id.widget_title, s.title)
             v.setTextViewText(R.id.widget_days, if (s.days.isEmpty()) "" else "· " + s.days)

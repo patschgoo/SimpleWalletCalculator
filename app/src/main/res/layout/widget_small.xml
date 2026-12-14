@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home-screen widget pulled small, 2×1: "Left · Dec", the amount and a round + (see Widget.kt). -->
+<!-- Home-screen widget pulled small, 2×1: "Left · Dec", the amount and a round +; at 3 cells also the days left (see Widget.kt). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -55,6 +55,20 @@
             android:autoSizeTextType="uniform"
             android:autoSizeMinTextSize="12sp"
             android:autoSizeMaxTextSize="20sp"
+            android:autoSizeStepGranularity="0.5sp"
+            android:visibility="gone" />
+
+        <!-- Only at 3 cells wide: the days left, so the wider small widget has no empty space. -->
+        <TextView
+            android:id="@+id/widget_small_days"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/widget_muted"
+            android:textSize="11sp"
+            android:maxLines="1"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="8sp"
+            android:autoSizeMaxTextSize="11sp"
             android:autoSizeStepGranularity="0.5sp"
             android:visibility="gone" />
     </LinearLayout>
