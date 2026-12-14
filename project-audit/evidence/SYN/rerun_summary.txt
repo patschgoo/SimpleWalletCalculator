@@ -1,0 +1,37 @@
+SYN re-run, copy /tmp/audit-run/SYN (from /tmp/audit-run/wt, baseline 16f780a), 2026-12-14
+Added probe files: AuditA03Scenario/More/Watchlist, A07PartnerSec, A10RedTeam4, A05Product, A01Probe (A12 not re-run: it writes into evidence/A12)
+total 399 tests, 25 failing
+product tests: 335, failing 0
+  A01ProbeTest: 5 run, 0 failing
+  A05ProductTest: 5 run, 0 failing
+  A07PartnerSecTest: 9 run, 0 failing
+  A10RedTeam4Test: 7 run, 0 failing
+  AuditA03MoreTest: 6 run, 4 failing
+  AuditA03ScenarioTest: 26 run, 19 failing
+  AuditA03WatchlistTest: 6 run, 2 failing
+failing (each asserts the correct behaviour = a reproduced finding):
+  AuditA03MoreTest.partnerEntryIntoSharedCountedCash
+  AuditA03MoreTest.cashIncomeSavedToBankKeepsCount
+  AuditA03MoreTest.bulkDeleteOfReadOnlyEntryDoesNotDeletePartnersLend
+  AuditA03MoreTest.monthlyGoalWithPaydayStart
+  AuditA03ScenarioTest.refundOfRecurringPaymentLowersCounted
+  AuditA03ScenarioTest.reviewVsBudget
+  AuditA03ScenarioTest.partnerBudgetFollowsMySharedCategories
+  AuditA03ScenarioTest.deleteCashIncomeWithSavedPartKeepsCounts
+  AuditA03ScenarioTest.exportCsvEscapesAllCells
+  AuditA03ScenarioTest.splitEdges
+  AuditA03ScenarioTest.notificationAmounts
+  AuditA03ScenarioTest.tradeUndoOrderDoesNotCreateShares
+  AuditA03ScenarioTest.exportTradeSigns
+  AuditA03ScenarioTest.csvImportSkipsIncomingMove
+  AuditA03ScenarioTest.savingsPlanDoesNotJumpLeftToSpend
+  AuditA03ScenarioTest.csvFormats
+  AuditA03ScenarioTest.categoryRowsAddUpToSpent
+  AuditA03ScenarioTest.bulkMoveOfIncomeKeepsSavingsPartConsistent
+  AuditA03ScenarioTest.untrackedCashEntriesAreListed
+  AuditA03ScenarioTest.deletingBorrowRemovesPayback
+  AuditA03ScenarioTest.favouritePriceAfterCurrencySwitch
+  AuditA03ScenarioTest.partnerBillOutsideSharedCategoriesNotCounted
+  AuditA03ScenarioTest.budgetAlertSentOncePerMonthWithPaydayStart
+  AuditA03WatchlistTest.w3_refundsAndImportedMoneyDoNotFillPaydayGoals
+  AuditA03WatchlistTest.w3b_partnerSalaryFillsMyPaydayGoal

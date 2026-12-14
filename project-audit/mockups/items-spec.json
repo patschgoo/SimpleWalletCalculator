@@ -1,0 +1,1011 @@
+[
+ {
+  "n": 1,
+  "area": "Partner sharing",
+  "title": "Stop sharing one account cleanly",
+  "context": "Switching a shared account back to 'Only on this phone' makes the next sync copy all its entries into a second account. Really broken today.",
+  "findings": [
+   "SEC-001"
+  ],
+  "screen": "Settings › Share with a partner",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Partner page: account list with 'Girokonto · Shared' and 'Gemeinsam · Shared'. User switched Girokonto to 'Only on this phone'. Next to it, Money tab after the next sync: a new account 'Girokonto (2)' appears with 48 entries, Girokonto shows 0,00 €, total unchanged but split over two cards. No message.",
+    "caption": "Tapping 'Only on this phone' silently splits the account at the next sync."
+   },
+   {
+    "key": "A",
+    "label": "Partner's copy disappears",
+    "shows": "Same switch. After tapping it a dialog: 'Stop sharing Girokonto? Anna's copy will be removed at the next sync. Your entries stay here.' [Cancel] [Stop sharing]. Money tab after sync: one Girokonto 2.340,50 €, no '(2)' account. Circle the dialog text.",
+    "caption": "Clean on both phones; Anna loses her view of the account (her own entries in it come back to her as read-only history).",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Partner keeps a frozen copy",
+    "shows": "Same dialog, text: 'Anna keeps a copy that no longer updates.' Anna's Money tab shows 'Girokonto (Paul) · not shared any more' greyed, amount 2.340,50 € frozen. Circle the grey label.",
+    "caption": "Nothing vanishes on Anna's phone, but an old copy stays in her total until she deletes it."
+   }
+  ]
+ },
+ {
+  "n": 2,
+  "area": "Partner sharing",
+  "title": "Pairing again keeps one account",
+  "context": "After 'Remove partner' and pairing again (or after a failed pairing) the shared account and all its entries appear twice and the total counts them twice. Really broken today.",
+  "findings": [
+   "DATA-003",
+   "SEC-004",
+   "UX-008"
+  ],
+  "screen": "Settings › Share with a partner",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Money tab after pairing again: two cards 'Gemeinsam 1.710,00 €' and 'Gemeinsam 1.710,00 €', total 'Everything 7.770,00 €' (was 5.910,00 €). No message.",
+    "caption": "Pairing again doubles the joint account."
+   },
+   {
+    "key": "A",
+    "label": "Reconnect the old account",
+    "shows": "Pairing screen after scanning: 'You shared Gemeinsam with Anna before. Reconnect it?' [Reconnect] (preselected). Money tab afterwards: one 'Gemeinsam 1.710,00 €', total 5.910,00 €. Circle the reconnect line.",
+    "caption": "The app recognises the account and merges instead of copying.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Remove asks what to keep",
+    "shows": "'Remove partner' sheet: radio 'Keep Anna's entries as my own' / 'Delete Anna's entries from this phone'. Pairing again later starts fresh. Circle the two radio rows.",
+    "caption": "Simpler to build, but a repeat pairing still needs the user to choose correctly."
+   }
+  ]
+ },
+ {
+  "n": 3,
+  "area": "Partner sharing",
+  "title": "Restoring a backup while paired",
+  "context": "Restoring a 'This month' or older backup while paired makes the partner's phone delete shared history or overwrite a private entry at the next sync. Really broken today.",
+  "findings": [
+   "DATA-001",
+   "DATA-002"
+  ],
+  "screen": "dialog",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Toast 'Backup restored'. Then Anna's phone after the next sync: Gemeinsam history shows only December, 4 entries gone, balance 140,00 € different. No message on either phone.",
+    "caption": "The restore silently deletes history on the other phone."
+   },
+   {
+    "key": "A",
+    "label": "Pause sharing after a restore",
+    "shows": "After restore a card on the Partner page: 'Sharing paused after a restore. Next sync compares everything first; nothing is deleted on Anna's phone.' [Sync now]. Circle the card.",
+    "caption": "Restores are safe; one extra tap to resume.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Only full backups while paired",
+    "shows": "Restore picker with 'This month' and 'Balances' backups greyed: 'While you share with Anna, only full backups can be restored.' Circle the grey rows.",
+    "caption": "Blocks the main trigger, but an older full backup can still overwrite a private entry."
+   }
+  ]
+ },
+ {
+  "n": 4,
+  "area": "Partner sharing",
+  "title": "Partner's entries can't be deleted here",
+  "context": "Edit many lets you select and delete Anna's read-only entries, and the delete also removes her own lend on her phone. Really broken today.",
+  "findings": [
+   "LOGIC-101"
+  ],
+  "screen": "Entries list (Edit many)",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Entries list in select mode, 3 rows ticked incl. 'Paul lent 50,00 € · from Gemeinsam' (Anna's phone shows it as read-only). Bottom bar 'Delete 3'. After sync on Paul's phone: the lend and 'Anna owes you 50,00 €' are gone.",
+    "caption": "Edit many ignores 'not changeable here'."
+   },
+   {
+    "key": "A",
+    "label": "Partner rows locked",
+    "shows": "Same list; Paul's rows show a small lock and can't be ticked; bottom bar 'Delete 2 · 1 from Paul can't be changed here'. Circle the lock and the bar text.",
+    "caption": "Matches the single-entry rule.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Delete only on this phone",
+    "shows": "Paul's row can be ticked; confirm text 'Paul's entry is hidden here only.' Circle the text.",
+    "caption": "Keeps flexibility, but the two phones then show different totals."
+   }
+  ]
+ },
+ {
+  "n": 5,
+  "area": "Partner sharing",
+  "title": "Clear pairing pictures and errors",
+  "context": "The German picture words on the safety check are cut off, and three failure states only say it didn't work. Really broken today (cut words) and preventive (errors).",
+  "findings": [
+   "UX-001",
+   "UX-008",
+   "SEC-007"
+  ],
+  "screen": "Settings › Share with a partner (pairing)",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Pairing check: row of 4 grey 68 dp tiles: sunflower 'Sonnenblu', rainbow 'Regenbo', butterfly 'Schmetterli', owl 'Eule'. Below: 'Same pictures on both phones?' [No] [Yes]. Second phone frame: error 'Sync didn't work' with only [OK].",
+    "caption": "Words cut; errors give no way forward."
+   },
+   {
+    "key": "A",
+    "label": "2×2 picture grid + clear errors",
+    "shows": "Pairing: 2×2 grid of 140 dp tiles, emoji 34 sp, words whole on one line (Sonnenblume, Regenbogen, Schmetterling, Eule). Error frame: 'Anna's phone isn't nearby. Turn on Bluetooth on both phones, or use the shared folder.' [Try again] [Use folder]. Circle grid and error buttons.",
+    "caption": "Bigger check, room in German, every error has a next step.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Shrinking words + clear errors",
+    "shows": "Same row of 4 tiles, words shrink to fit (Schmetterling at about 10 sp). Same error frame as A.",
+    "caption": "Smallest change; words get small."
+   }
+  ]
+ },
+ {
+  "n": 6,
+  "area": "Partner sharing",
+  "title": "Partner's salary and my goals",
+  "context": "Anna's salary into the joint account fills Paul's payday goals and sets money aside there. Your choice (today's behaviour looks broken).",
+  "findings": [
+   "LOGIC-103",
+   "DATA-006"
+  ],
+  "screen": "Home",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Paul's Home: toast 'Put aside 200,00 € for Urlaub from salary' after Anna's 2.400,00 € salary arrived in Gemeinsam. Goal Urlaub 1.200,00 → 1.400,00 €; Gemeinsam shows 'Set aside 200,00 €'.",
+    "caption": "Paul's goals react to Anna's income."
+   },
+   {
+    "key": "A",
+    "label": "Only my own pay fills my goals",
+    "shows": "Same Home, no toast; Gemeinsam entry 'Anna · Salary 2.400,00 €' with Anna's name tag; Urlaub stays 1.200,00 €. Circle the name tag and unchanged goal.",
+    "caption": "Goals follow only your own money in.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Ask each time",
+    "shows": "Card on Home: 'Anna's salary arrived in Gemeinsam. Fill your payday goals from it?' [No] [Yes]. Circle the card.",
+    "caption": "Flexible, one more question per payday."
+   }
+  ]
+ },
+ {
+  "n": 7,
+  "area": "Partner sharing",
+  "title": "Joint account: show money set aside",
+  "context": "Goal money and set-aside on a joint account stay on one phone, so the partner sees it as free and can spend it. Your choice.",
+  "findings": [
+   "PROD-203",
+   "DATA-011"
+  ],
+  "screen": "Money › account sheet (joint account)",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Anna's sheet for Gemeinsam: 'Free to spend 2.400,00 €'. Paul's phone, same account: 'Free 1.800,00 € · Set aside 600,00 € (Urlaub)'.",
+    "caption": "The two phones disagree on what is free."
+   },
+   {
+    "key": "A",
+    "label": "Send set-aside totals",
+    "shows": "Anna's sheet: 'Free 1.800,00 € · Paul set aside 600,00 €' in a grey line. Circle the grey line.",
+    "caption": "Both phones agree; Anna can't change Paul's goals.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Keep entries only, add a hint",
+    "shows": "Anna's sheet: 'Free to spend 2.400,00 €' and small grey line 'Paul may have set money aside on his phone'. Circle the hint.",
+    "caption": "No new data travels; still two different numbers."
+   }
+  ]
+ },
+ {
+  "n": 8,
+  "area": "Partner sharing",
+  "title": "Shared cash: bills stay right",
+  "context": "In a shared cash account, Anna's entries and edits change the balance but not the counted bills, without a word. Really broken today.",
+  "findings": [
+   "DATA-009",
+   "PROD-202",
+   "LOGIC-108"
+  ],
+  "screen": "Home (cash bills card)",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Home cash card 'Bargeld 50,00 € counted' while the account shows 30,00 € after Anna's 20,00 € spend. No warning.",
+    "caption": "Count and balance drift apart silently."
+   },
+   {
+    "key": "A",
+    "label": "Ask to check after partner entries",
+    "shows": "Cash card: 'Anna spent 20,00 € from Bargeld. Which bills?' [Check bills]. Circle the card.",
+    "caption": "Keeps counts right; one tap per partner cash entry.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Cash can't be shared",
+    "shows": "Partner page: Bargeld row greyed 'Cash stays on this phone'. Circle the row.",
+    "caption": "Simplest; couples can't share a cash box."
+   }
+  ]
+ },
+ {
+  "n": 9,
+  "area": "Money in and imports",
+  "title": "Money in without a category",
+  "context": "Bank import and bank notifications store unknown money in with no category, which counts as Income and fills payday goals once per line. Really broken today.",
+  "findings": [
+   "LOGIC-102",
+   "DATA-007",
+   "SYN-101"
+  ],
+  "screen": "Budget (top card) + import list",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Import list row 'XY Treuhand · Ruecklastschrift +35,00 € · Money in'. Budget afterwards: 'Income 2.435,00 €' (was 2.400,00), toast 'Put aside 50,00 € for Urlaub'.",
+    "caption": "A returned direct debit counts as salary."
+   },
+   {
+    "key": "A",
+    "label": "Unknown = other money in",
+    "shows": "Row 'XY Treuhand +35,00 € · Other money in'. Budget Income 2.400,00 € unchanged, no goal toast. Circle the row label.",
+    "caption": "Only real income fills goals; user can change the category later.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Ask a category per unknown line",
+    "shows": "Import list: unknown lines get a red 'Pick a category' chip and Add stays off until all are picked. Circle the chip.",
+    "caption": "Exact, but slow for a long statement."
+   }
+  ]
+ },
+ {
+  "n": 10,
+  "area": "Money in and imports",
+  "title": "Bank import: see and untick lines",
+  "context": "The import list shows only 40 lines, nothing can be unticked, and a transfer you already booked is added again. Really broken today.",
+  "findings": [
+   "SYN-101",
+   "LOGIC-104"
+  ],
+  "screen": "Settings › Import from your bank (preview)",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Preview: '63 entries found · 61 new · 2 already in the app', 40 rows, then 'and 23 more', button 'Add 61 entries'. Row '+500,00 € Umbuchung Tagesgeld' not marked.",
+    "caption": "You import lines you never saw; a Move is booked twice."
+   },
+   {
+    "key": "A",
+    "label": "Full list with ticks",
+    "shows": "Scrolling list of all 63 rows, each with a tick box; '+500,00 € Umbuchung · Already booked as a move · skipped' unticked; button 'Add 60 entries'. Circle a tick box and the skipped move.",
+    "caption": "Full control; slightly longer screen.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Full list, no ticks",
+    "shows": "All 63 rows visible, the known move marked skipped, no tick boxes.",
+    "caption": "Fixes the duplicate, but no way to leave out a line."
+   }
+  ]
+ },
+ {
+  "n": 11,
+  "area": "Money in and imports",
+  "title": "Bank app payments: which account",
+  "context": "'Add' on a payment from the bank app always books into the default account. Your choice (preventive).",
+  "findings": [
+   "PROD-206",
+   "SEC-008"
+  ],
+  "screen": "Home (bank notification card)",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Home card 'From Sparkasse: REWE −23,45 €' [Skip] [Add]. Add books into 'Girokonto (default)' even though the card is from the DKB app.",
+    "caption": "Every payment lands in the default account."
+   },
+   {
+    "key": "A",
+    "label": "Remember account per bank app",
+    "shows": "Card 'From DKB: REWE −23,45 € · into DKB Visa ▾' [Skip] [Add]. Circle the account chip.",
+    "caption": "One-time pick per bank app (not per shop, which you declined).",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Pick each time",
+    "shows": "Card with account chip always empty: 'Choose account ▾'; Add off until chosen.",
+    "caption": "Never wrong, one tap more each time."
+   }
+  ]
+ },
+ {
+  "n": 12,
+  "area": "Month and budget numbers",
+  "title": "Month start used everywhere",
+  "context": "With 'My month starts' on payday, wrap-up, goals, month review, export, 'This month' backups and budget warnings still use the calendar month. Really broken today (only if you set a payday start).",
+  "findings": [
+   "LOGIC-106",
+   "PROD-204",
+   "ARC-009",
+   "DATA-010",
+   "ARC-001",
+   "LOGIC-105",
+   "ARC-007"
+  ],
+  "screen": "Budget › Chart › Month review",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Month review 'December' (25 Nov–24 Dec): 'Out 910,00 €' but 'Your biggest buy: Bread 10,00 €' (the 900,00 € TV is missing). Wrap-up card appears on 1 Jan for a month that ended 24 Dec. Budget warning '80 % of your limit' shown again after every save.",
+    "caption": "Two month definitions mix."
+   },
+   {
+    "key": "A",
+    "label": "Everything follows my month",
+    "shows": "Review 'December · 25 Nov–24 Dec': Out 910,00 €, 'Your biggest buy: TV 900,00 €'. Wrap-up card on 25 Dec. One warning per month. Circle the date range and biggest buy.",
+    "caption": "One month everywhere, incl. export and partial backups.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Money follows my month, calendar views stay",
+    "shows": "Review, wrap-up, goals, warnings follow the payday month; the calendar page and Excel export keep calendar months, labelled 'Calendar month'. Circle the label.",
+    "caption": "Calendar stays familiar; two kinds of month remain visible."
+   }
+  ]
+ },
+ {
+  "n": 13,
+  "area": "Month and budget numbers",
+  "title": "Setup tells the truth",
+  "context": "Setup says recurring payments are not counted, but they are by default, so a new user with rent starts on 'Over budget'. Really broken today (new installs, e.g. your partner's phone).",
+  "findings": [
+   "PROD-201"
+  ],
+  "screen": "Setup step 2",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Setup: 'Spend up to' – 'A fixed amount you may spend each month. Recurring payments are not counted.' Limit 800 €, rent 900 €. Home after setup: 'Over budget −113,99 €' in red.",
+    "caption": "The promise and the number contradict."
+   },
+   {
+    "key": "A",
+    "label": "Say they count, show the result",
+    "shows": "Text 'Recurring payments like rent count in this amount.' Under the field: 'After rent 900 €: you'd have −100 € · raise it?' [Raise to 1.700 €]. Circle the line.",
+    "caption": "Honest and helps pick a real limit.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "New installs start with recurring off",
+    "shows": "Same old text; on new installs 'Count recurring payments in my limit' starts off. Circle the setting.",
+    "caption": "Text becomes true, but this reverses your 14 Dec default (D-07) for new users."
+   }
+  ]
+ },
+ {
+  "n": 14,
+  "area": "Month and budget numbers",
+  "title": "One number for 'this week'",
+  "context": "Week view says 'Paid this week 60 €', the week ring widget says 30 €, Budget agrees with the widget. Really broken today (the rule is your choice).",
+  "findings": [
+   "LOGIC-121",
+   "ARC-005"
+  ],
+  "screen": "Budget › Calendar › Week + widget 2x2 ring",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Week view 'Paid this week 60,00 €' (shop 50, Spotify 10, refund ignored). Widget ring 'This week 30,00 €'.",
+    "caption": "Same week, two numbers."
+   },
+   {
+    "key": "A",
+    "label": "Everyday spending only",
+    "shows": "Both show 'Spent this week 30,00 €'; week view lists bills separately 'Bills 10,00 €'. Circle both numbers.",
+    "caption": "Matches Budget; bills shown apart.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Everything paid",
+    "shows": "Both show 'Paid this week 60,00 €' incl. bills, refund netted to 40,00 €.",
+    "caption": "Shows all money out; differs from Budget's spent."
+   }
+  ]
+ },
+ {
+  "n": 15,
+  "area": "Month and budget numbers",
+  "title": "Refund: which month it lowers",
+  "context": "A refund for last month's purchase lowers this month's Spent but not the category rows, so rows don't add up (20 € vs 100 €). Your choice.",
+  "findings": [
+   "LOGIC-113",
+   "LOGIC-123"
+  ],
+  "screen": "Budget (category rows)",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Budget December: 'Spent 20,00 €'; rows: Groceries 100,00 €, Clothes 0,00 €. (Jacket 80 € bought in November, refunded 3 Dec.)",
+    "caption": "Total and rows disagree."
+   },
+   {
+    "key": "A",
+    "label": "Lowers the month it arrives",
+    "shows": "December: Spent 20,00 €; rows Groceries 100,00 €, Clothes −80,00 € shown as 'refund −80,00 €'. Circle Clothes row.",
+    "caption": "Rows add up; this month looks cheaper.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Lowers the purchase's month",
+    "shows": "December: Spent 100,00 €, rows add up; November drops to 'Spent 1.120 € (−80 refund in Dec)'. Circle November.",
+    "caption": "True to the purchase; changes a closed month."
+   }
+  ]
+ },
+ {
+  "n": 16,
+  "area": "Month and budget numbers",
+  "title": "Shared bills and savings plans",
+  "context": "With recurring counted in the limit, a savings plan makes 'Left' jump when it books, and a shared Spotify Family counts at full price. Really broken today (part of the rule is your choice).",
+  "findings": [
+   "LOGIC-112"
+  ],
+  "screen": "Home (hero)",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Home 15 Dec 'Left to spend 400,00 €'; 21 Dec after the 100 € ETF plan booked 'Left to spend 500,00 €'. Spotify Family 17,99 € counted fully although 4 people pay a part.",
+    "caption": "Left jumps up after a payment."
+   },
+   {
+    "key": "A",
+    "label": "Your part only, plans steady",
+    "shows": "15 and 21 Dec both 'Left 400,00 €'; Budget line 'Recurring 4,50 € Spotify (your part)'. Circle the two numbers.",
+    "caption": "Steady number, counts only what you pay.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Steady plans, full price for shared",
+    "shows": "Plan fixed as A; Spotify still 17,99 €.",
+    "caption": "Simpler, but shared bills look bigger."
+   }
+  ]
+ },
+ {
+  "n": 17,
+  "area": "Month and budget numbers",
+  "title": "Paying back borrowed money",
+  "context": "Paying back on + counts as spending and leaves 'Pay back Anna' open; deleting the borrow leaves it too (Free after bills −500 €). Really broken today.",
+  "findings": [
+   "PROD-205",
+   "LOGIC-111"
+  ],
+  "screen": "+ sheet Spent",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "+ Spent 'Anna 200,00 €'. Afterwards Budget Spent +200,00 € and Coming up still 'Pay back Anna 500,00 €'.",
+    "caption": "Paying back is double-counted."
+   },
+   {
+    "key": "A",
+    "label": "Pay-back switch like lending",
+    "shows": "+ Spent to Anna shows 'You owe Anna 500,00 € · count this as paying back' (on). After: Coming up 'Pay back Anna 300,00 €', Spent unchanged. Circle the switch.",
+    "caption": "Same as 'owes you' for lending; part payments work.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Only from Coming up",
+    "shows": "Coming up item 'Pay back Anna 500,00 €' gets [Pay part]; + Spent unchanged.",
+    "caption": "Less on +, but paying on + stays wrong."
+   }
+  ]
+ },
+ {
+  "n": 18,
+  "area": "Cash and backups",
+  "title": "Cash count says when it's unsure",
+  "context": "Deleting an old cash entry, saving to the bank, or bulk moves change the cash balance but not the bills, silently. Really broken today.",
+  "findings": [
+   "DATA-008",
+   "LOGIC-107",
+   "LOGIC-108",
+   "RED-106"
+  ],
+  "screen": "Home (cash bills card)",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Home: Bargeld balance 10,00 €, bills card 'Counted 60,00 € · 1×50, 1×10'. No hint.",
+    "caption": "Count and balance differ by 50 € with no word."
+   },
+   {
+    "key": "A",
+    "label": "Card asks to check",
+    "shows": "Cash card: 'Bills don't match by 50,00 € · Check'. Circle the line.",
+    "caption": "Uses the existing card; nothing guessed silently.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Fix quietly by guessing",
+    "shows": "Card shows 'Counted 10,00 € · I guessed the bills' in grey.",
+    "caption": "Numbers agree, but may be wrong bills."
+   }
+  ]
+ },
+ {
+  "n": 19,
+  "area": "Cash and backups",
+  "title": "Backups with receipt photos restore",
+  "context": "Backups carry every receipt photo, but restore refuses files over 20 MB: after about 40-100 photos a backup can't be restored on a new phone. Preventive.",
+  "findings": [
+   "SEC-002",
+   "DATA-014"
+  ],
+  "screen": "Settings › Backup & about",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Backup row 'Last backup today · 24,3 MB'. New phone, Restore: toast 'This file can't be restored'.",
+    "caption": "Grows silently past the restore limit."
+   },
+   {
+    "key": "A",
+    "label": "Restore any size",
+    "shows": "Backup row 'Last backup today · 24,3 MB · 87 receipts'; restore works. Circle the size line.",
+    "caption": "Fix in restore; photos stay in one file.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Photos in their own file",
+    "shows": "Two rows: 'Backup 0,9 MB' and 'Receipt photos 23,4 MB · save separately'.",
+    "caption": "Small backups; two files to keep."
+   },
+   {
+    "key": "C",
+    "label": "Warn near the limit",
+    "shows": "Backup row red at 15 MB: 'Backup getting large · photos make it hard to restore'.",
+    "caption": "Cheapest; doesn't fix the limit."
+   }
+  ]
+ },
+ {
+  "n": 20,
+  "area": "Fixes without new choices",
+  "title": "Fix the wrong numbers",
+  "context": "Wrong amounts on existing screens that will just show the right number. Really broken today: trip end takes another goal's purchase and the partner's spending from the trip goal; year review calls an ETF buy a loss; deleting buy then sale makes 10 ghost shares; export shows buys as money in; Coming up widget ignores date style; partner's buys shown as 'your biggest buy'; favourite price not converted after a currency switch; shares field reads 0.125 as 125.",
+  "findings": [
+   "RED-101",
+   "RED-102",
+   "LOGIC-109",
+   "LOGIC-115",
+   "ARC-006",
+   "RED-103",
+   "LOGIC-114",
+   "LOGIC-120",
+   "RED-107",
+   "DATA-012",
+   "RED-105"
+  ],
+  "screen": "several (before/after pairs)",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Four small frames: Japan trip goal after trip end '300,00 €' (should be 800,00 €); Year review 'Your money went down by 500,00 €'; Stock 'iShares 10 shares · 1.000,00 €' after deleting both trades; Export row 'Buy ETF +100,00 €'.",
+    "caption": "Each number is wrong today."
+   },
+   {
+    "key": "A",
+    "label": "Fix all",
+    "shows": "Same frames with right numbers: Japan trip 800,00 €; 'Your money grew by 0,00 € · 500,00 € moved into shares'; Stock 0 shares; Export 'Buy ETF −100,00 €'. Circle each number.",
+    "caption": "All corrected.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Fix only the really broken ones",
+    "shows": "Trip, review, ghost shares and export fixed; widget date style, partner biggest buy and favourite price stay.",
+    "caption": "Less work now; small errors stay."
+   }
+  ]
+ },
+ {
+  "n": 21,
+  "area": "Fixes without new choices",
+  "title": "Fix the hidden bugs",
+  "context": "Behind-the-scenes fixes, nothing to see: budget warning repeats with payday month start; bank switch stored twice; morning auto backup of a damaged file; other apps can trigger 'Mark paid'/'Looks right' (even while locked); Edit many account move leaves the savings part; split silently dropped; fuel payments ('Tankstelle') ignored by bank notifications; one wrong clock freezes the shared budget; moved-out entries come back; damaged locked backup crashes; CSV export formula escaping; widget taps dropped with a draft open; TalkBack gaps.",
+  "findings": [
+   "ARC-001",
+   "ARC-003",
+   "ARC-004",
+   "SEC-005",
+   "ARC-012",
+   "ARC-002",
+   "LOGIC-110",
+   "LOGIC-119",
+   "SEC-008",
+   "LOGIC-118",
+   "SEC-006",
+   "DATA-004",
+   "DATA-005",
+   "SEC-010",
+   "SEC-009",
+   "UX-018",
+   "UX-014"
+  ],
+  "screen": "list card",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "A list card titled 'What goes wrong today' with the 13 problems in plain words, each marked 'Really broken' or 'Preventive'.",
+    "caption": "Nothing visible to choose."
+   },
+   {
+    "key": "A",
+    "label": "Fix all",
+    "shows": "Same list, all ticked green.",
+    "caption": "Everything fixed with tests.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Fix only the really broken ones",
+    "shows": "Only rows marked 'Really broken' ticked; preventive ones left grey.",
+    "caption": "Less work; risks stay."
+   }
+  ]
+ },
+ {
+  "n": 22,
+  "area": "Settings, Help and look",
+  "title": "Help knows the new features",
+  "context": "Help has no answer for partner sharing, favourites, split, borrowed, month start, export, bank import, Edit many; long-press actions can't be found. Preventive.",
+  "findings": [
+   "PROD-208",
+   "UX-002"
+  ],
+  "screen": "Settings › Help",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Help search 'Partner' → 'No answers found'. Recent list with no hint.",
+    "caption": "New features are invisible."
+   },
+   {
+    "key": "A",
+    "label": "New answers + long-press hint",
+    "shows": "Help search 'Partner' → 'How do I share with my partner?'. Under Recent, once: 'Hold an entry to select several' [Got it]. Circle both.",
+    "caption": "Finds features; one-time hint.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "New answers only",
+    "shows": "Help answers added; no hint under Recent.",
+    "caption": "Less on screen; Edit many stays hidden."
+   }
+  ]
+ },
+ {
+  "n": 23,
+  "area": "Settings, Help and look",
+  "title": "Where bank features live",
+  "context": "Bank import and reading bank notifications are filed under 'Backup & about'. Your choice (you like many settings, D-03).",
+  "findings": [
+   "PROD-210",
+   "UX-016"
+  ],
+  "screen": "Settings tab",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Settings › Backup & about › Export & import: Export, Import from your bank, Payments from bank app notifications.",
+    "caption": "Bank features sit with backups."
+   },
+   {
+    "key": "A",
+    "label": "'From your bank' under Accounts",
+    "shows": "Settings › Accounts & currency gets section 'From your bank' with Import and Notifications; Export stays in Backup. Circle the section.",
+    "caption": "Found where accounts are.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "New top row 'Bank & export'",
+    "shows": "Settings tab gets an 8th row 'Bank & export'.",
+    "caption": "Most visible; one more row."
+   },
+   {
+    "key": "C",
+    "label": "Keep as is",
+    "shows": "Unchanged.",
+    "caption": "No change."
+   }
+  ]
+ },
+ {
+  "n": 24,
+  "area": "Settings, Help and look",
+  "title": "A lighter + sheet",
+  "context": "The + sheet grew: favourites row, five extra chips on three lines in German, and 'Refund for a purchase?' on every Received entry (cut with '…'). Preventive.",
+  "findings": [
+   "PROD-212",
+   "UX-011",
+   "UX-005"
+  ],
+  "screen": "+ sheet Spent / Received",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "+ Received: 'Erstattung für einen Kauf? Auswäh… ›' row always shown. + Spent chips: 'Notiz · Tag · Beleg' / 'Favorit · Immer gleicher Preis' / 'Aufteilen' (3 lines).",
+    "caption": "Taller sheet, cut text."
+   },
+   {
+    "key": "A",
+    "label": "Two chip rows, refund row fits",
+    "shows": "Chips 'Notiz · Tag · Beleg' / 'Favorit · Aufteilen'; 'Same price each time' becomes a small switch under the amount once starred. Received: 'Erstattung zu einem Kauf? Wählen ›' on one line, only when the category isn't Income. Circle both.",
+    "caption": "Shorter sheet, nothing cut.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "3×2 chip grid",
+    "shows": "Equal chips in a 3×2 grid; refund row on two lines 'Refund for a purchase?' / 'Pick it'.",
+    "caption": "Tidy grid; sheet stays tall."
+   }
+  ]
+ },
+ {
+  "n": 25,
+  "area": "Settings, Help and look",
+  "title": "German labels fit, buttons equal",
+  "context": "Cut-off and wrong German words: 'Einstellungen'/'Backups' instead of your words, Settings summaries ending in '…', '1 Einträge', month-start pills on two lines, recovery-key buttons shrunk, unequal button rows, an empty gap above the Home number. Really broken today (your rules).",
+  "findings": [
+   "UX-003",
+   "UX-006",
+   "UX-007",
+   "UX-010",
+   "UX-013",
+   "UX-004",
+   "UX-009",
+   "UX-019",
+   "UX-020",
+   "PROD-207"
+  ],
+  "screen": "Settings tab + dialogs",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Settings tab 'Budget · 1.500 € im Monat · mit Wiederkehrend…'; month start pills 'Am 1. des / Monats', 'An einem / Tag', 'Wenn Gehalt / kommt'; recovery key dialog buttons 'Kopieren' 'Als Datei speichern' at 10 sp; bank card 'Überspringen' and 'Hinzufügen' different widths; '1 Einträge'; Home with an empty 16 dp band above 'Left to spend'.",
+    "caption": "Breaks your text rules."
+   },
+   {
+    "key": "A",
+    "label": "Short words, one line, equal",
+    "shows": "'Budget · 1.500 € im Monat'; pills 'Am 1.' · 'Fester Tag' · 'Zahltag'; buttons 'Kopieren' · 'Als Datei' at 14 sp; bank buttons equal and full width; '1 Eintrag'; 'Optionen', 'Sicherungen'; no gap above the Home number. Circle each fix.",
+    "caption": "Your glossary, nothing cut; a test keeps it so.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Allow two lines",
+    "shows": "Summaries on two lines, month start as a 3-row radio list with full text, buttons stacked full width.",
+    "caption": "Full wording; taller screens."
+   }
+  ]
+ },
+ {
+  "n": 26,
+  "area": "Settings, Help and look",
+  "title": "Pure black outlines",
+  "context": "In pure black, outlines of unselected pills and dividers are almost invisible (1.3:1). Polish.",
+  "findings": [
+   "UX-015"
+  ],
+  "screen": "Budget (pills) in pure black",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Pure black screen; unselected pills 'Week · Month · Year' outlines #1E2024, barely visible.",
+    "caption": "Hard to see what can be tapped."
+   },
+   {
+    "key": "A",
+    "label": "Soft grey outlines",
+    "shows": "Outlines #3A3D44 (about 1.9:1). Circle the pills.",
+    "caption": "Visible, still quiet.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Clear grey outlines",
+    "shows": "Outlines #5A5F69 (about 3:1).",
+    "caption": "Clearly visible, less 'black'."
+   }
+  ]
+ },
+ {
+  "n": 27,
+  "area": "Ideas and questions",
+  "title": "Quick log widget with favourites",
+  "context": "The Quick log widget offers categories; favourites (name, account, price) could make logging one tap. Your choice (upgrade idea).",
+  "findings": [
+   "PROD-211",
+   "UX-017"
+  ],
+  "screen": "widget 5x2 Quick log",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Quick log 5x2: 8 category tiles 'Lebensmittel', 'Familie & Fr…', 'Tanken', …; tap opens + with the category.",
+    "caption": "Category first, then typing."
+   },
+   {
+    "key": "A",
+    "label": "Favourites first",
+    "shows": "Tiles show starred favourites 'Bäcker 3,50 €', 'Kaffee 2,80 €', 'Tanken', with categories after. Tap with a fixed price books at once and shows 'Logged · Undo'. Circle a price tile.",
+    "caption": "One tap for repeat buys.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Keep categories, fix names",
+    "shows": "Categories as today, long names on two lines 'Familie &' / 'Freunde'.",
+    "caption": "Your current pick, nothing cut."
+   }
+  ]
+ },
+ {
+  "n": 28,
+  "area": "Ideas and questions",
+  "title": "Number style in other currencies",
+  "context": "Your profile says German number style for every currency; the app shows $1,234.50, 1'234.50 CHF, ¥1,235, and 'Rounding 1 €' shows 0,40 € as '0 €'. Your choice.",
+  "findings": [
+   "LOGIC-122"
+  ],
+  "screen": "Money (accounts list)",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Accounts: 'USD Konto $1,234.50', 'Schweiz 1'234.50 CHF', 'Bargeld 0 €' (really 0,40 €).",
+    "caption": "Mixed styles; small amount shown as 0."
+   },
+   {
+    "key": "A",
+    "label": "German style everywhere",
+    "shows": "'USD Konto 1.234,50 $', 'Schweiz 1.234,50 CHF', 'Bargeld ≈ 0,40 €'. Circle all three.",
+    "caption": "One style, small amounts never 0.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Each currency its own style",
+    "shows": "As today, but 'Bargeld ≈ 0,40 €'.",
+    "caption": "Bank-like per currency."
+   }
+  ]
+ },
+ {
+  "n": 29,
+  "area": "Ideas and questions",
+  "title": "Play Store or GitHub only",
+  "context": "If the app should go to the Play Store, the self-updater, a privacy policy and permission notes are needed. Your choice.",
+  "findings": [
+   "PROD-209"
+  ],
+  "screen": "Settings › Backup & about (Updates)",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "'Update available 1.97 · Install' (from GitHub).",
+    "caption": "GitHub only."
+   },
+   {
+    "key": "A",
+    "label": "Stay on GitHub",
+    "shows": "Unchanged; README updated. Circle 'Install'.",
+    "caption": "No extra work.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Add a Play build",
+    "shows": "Play build: no Install row, 'Updates come from Google Play'; new 'Privacy' row.",
+    "caption": "Reach more people; extra build and policy work."
+   }
+  ]
+ },
+ {
+  "n": 30,
+  "area": "Ideas and questions",
+  "title": "Phone test before new features",
+  "context": "Nothing since mid-December has been tried on a phone; 25 core bugs were found this round. Your choice (process).",
+  "findings": [
+   "PROD-214",
+   "SYN-102"
+  ],
+  "screen": "checklist screen",
+  "options": [
+   {
+    "key": "Today",
+    "label": "Current app",
+    "shows": "Flow: feature merged → next feature. No phone check.",
+    "caption": "Bugs found by audits, not by use."
+   },
+   {
+    "key": "A",
+    "label": "One test round now",
+    "shows": "A 20-minute checklist on the phone (Home, +, cash, partner with two phones, backup restore) after the P0/P1 fixes, before the next feature. Circle the checklist.",
+    "caption": "Catches what tests can't; one evening.",
+    "rec": true
+   },
+   {
+    "key": "B",
+    "label": "Test after every 5 PRs",
+    "shows": "Same checklist, every 5 merged PRs.",
+    "caption": "Regular, lighter."
+   }
+  ]
+ }
+]
