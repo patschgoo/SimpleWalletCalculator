@@ -1,0 +1,360 @@
+package app.simplewallet.ui
+
+import android.content.Context
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.simplewallet.WalletViewModel
+import app.simplewallet.core.AccountKind
+import app.simplewallet.core.BankCsv
+import app.simplewallet.core.Bulk
+import app.simplewallet.core.Cats
+import app.simplewallet.core.Export
+import app.simplewallet.core.Lang
+import app.simplewallet.core.Money
+import java.time.LocalDate
+import java.time.YearMonth
+
+// ---------------------------------------------------------------- edit many at once (pick 16A)
+
+/** Replaces the bottom bar while entries are selected: the count and sum, then Category, Account, Delete. */
+@Composable
+fun SelectBar(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val p = P
+    val d = vm.data
+    // Entries that went away (deleted, undone) drop out of the selection.
+    val ids = ui.selTx.filter { id -> d.txs.any { it.id == id } }.toSet()
+    if (ids.isEmpty()) { androidx.compose.runtime.LaunchedEffect(Unit) { ui.selTx = emptySet() }; return }
+    var catPick by remember { mutableStateOf(false) }
+    var acctPick by remember { mutableStateOf(false) }
+    val (out, inn) = Bulk.sums(d, ids)
+    Column(Modifier.fillMaxWidth().background(p.bg)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+        Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(64.dp).padding(start = 8.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            IconButtonBox("close", tr("Clear selection"), bg = p.surface2, size = 40.dp) { ui.selTx = emptySet() }
+            Column(Modifier.weight(1f).padding(start = 6.dp)) {
+                Text(tr("%1\$s selected", ids.size), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(listOfNotNull(if (out > 0) "−" + fmt.small(out) else null, if (inn > 0) "+" + fmt.small(inn) else null).joinToString(" · ").ifEmpty { " " },
+                    color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            SelAction("grid", tr("Category")) { catPick = true }
+            SelAction("bank", tr("Account")) { acctPick = true }
+            SelAction("trash", tr("Delete")) {
+                vm.ask(tr("Delete %1\$s entries?", ids.size), tr("Balances change back as if they were never added. You can undo it right after."), tr("Delete")) {
+                    val n = Bulk.delete(vm.data, ids).second
+                    vm.update(tr("%1\$s entries deleted", n)) { Bulk.delete(it, ids).first }
+                    ui.selTx = emptySet()
+                }
+            }
+        }
+    }
+    if (catPick) CategoryPicker(Cats.spent(d), "", off = Cats.spentOff(d), onPick = { id ->
+        catPick = false
+        val n = Bulk.setCategory(vm.data, ids, id).second
+        val skipped = ids.size - n
+        vm.update(tr("Category changed on %1\$s entries", n) + if (skipped > 0) " · " + tr("%1\$s left as they were", skipped) else "") { Bulk.setCategory(it, ids, id).first }
+        ui.selTx = emptySet()
+    }, onClose = { catPick = false })
+    if (acctPick) BottomPanel(tr("Move to account"), onClose = { acctPick = false }) {
+        val l = vm.ledger
+        val list = d.accounts.filter { !it.archived && it.kind != AccountKind.DEPOT && l.curOf(it) == null }
+        list.forEach { a ->
+            NavRow(a.name) {
+                acctPick = false
+                val n = Bulk.setAccount(vm.data, ids, a.id).second
+                val skipped = ids.size - n
+                vm.update(tr("%1\$s entries moved to %2\$s", n, a.name) + if (skipped > 0) " · " + tr("%1\$s left as they were", skipped) else "") { Bulk.setAccount(it, ids, a.id).first }
+                ui.selTx = emptySet()
+            }
+        }
+        EvenText(tr("Moves, set-asides, goals, trades and entries in another currency stay where they are."), color = p.muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun SelAction(icon: String, label: String, onClick: () -> Unit) {
+    val p = P
+    Column(Modifier.clip(RoundedCornerShape(12.dp)).tap(onClick).padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        LineIcon(icon, p.text, 20.dp)
+        Text(label, color = p.muted, fontSize = 11.sp, maxLines = 1)
+    }
+}
+
+// ---------------------------------------------------------------- export (pick 3A)
+
+private fun names(d: app.simplewallet.core.WalletData) = Export.Names({ tr(it) }, { it.name }, d.settings.language == Lang.DE)
+
+/** Backup & about › Export entries: which months, Excel / CSV / PDF report, hidden entries or not. */
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+fun ExportSheet(vm: WalletViewModel, fmt: Fmt, onClose: () -> Unit) {
+    val p = P
+    val ctx = LocalContext.current
+    val d = vm.data
+    val now = YearMonth.from(vm.today)
+    // 0 this month, 1 last month, 2 this year, 3 everything, 4 a picked month
+    var range by remember { mutableStateOf(2) }
+    var picked by remember { mutableStateOf(now) }
+    var monthList by remember { mutableStateOf(false) }
+    var format by remember { mutableStateOf(0) }
+    var hidden by remember { mutableStateOf(false) }
+    val (from, to) = when (range) {
+        0 -> now to now
+        1 -> now.minusMonths(1) to now.minusMonths(1)
+        2 -> YearMonth.of(now.year, 1) to YearMonth.of(now.year, 12)
+        4 -> picked to picked
+        else -> null to null
+    }
+    val rows = remember(d, range, picked, hidden) { Export.rows(d, from, to, hidden, names(d)) }
+    val ext = listOf("xlsx", "csv", "pdf")[format]
+    val mime = listOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv", "application/pdf")[format]
+    val label = when (range) { 3 -> tr("all"); 2 -> now.year.toString(); else -> (from ?: now).toString() }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(mime)) { uri ->
+        if (uri != null) {
+            val ok = runCatching {
+                val bytes = when (format) {
+                    0 -> Export.xlsx(rows, d.settings.currency, names(d))
+                    1 -> Export.csv(rows, d.settings.currency, names(d))
+                    else -> PdfReport.make(rows, Export.totals(rows, names(d)), periodText(from, to), fmt)
+                }
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("no stream")
+            }.isSuccess
+            vm.showToast(if (ok) tr("Exported %1\$s entries", rows.size) else tr("Couldn't save the file"))
+            if (ok) onClose()
+        }
+    }
+    BottomPanel(tr("Export entries"), onClose = onClose) {
+        EvenText(tr("A file you can open in Excel or print"), color = p.muted, fontSize = 13.sp)
+        EvenText(tr("Which months"), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Pill(monthName(now), range == 0) { range = 0 }
+            Pill(monthName(now.minusMonths(1)), range == 1) { range = 1 }
+            Pill(now.year.toString(), range == 2) { range = 2 }
+            Pill(tr("Everything"), range == 3) { range = 3 }
+            Pill(if (range == 4) monthName(picked) else tr("Pick…"), range == 4) { monthList = true }
+        }
+        EvenText(tr("Format"), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Segmented(listOf(0 to "Excel", 1 to "CSV", 2 to tr("PDF report")), format, { format = it }, onSheet = true)
+        EvenText(
+            when (format) {
+                2 -> tr("%1\$s entries · totals per month and category first, then every entry.", rows.size)
+                1 -> tr("%1\$s entries · one row each: date, what for, category, account, amount, currency.", rows.size)
+                else -> tr("%1\$s entries · one row each: date, what for, category, account, amount, currency. A second sheet has totals per month and category.", rows.size)
+            },
+            color = p.muted, fontSize = 13.sp, lineHeight = 18.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(12.dp)
+        )
+        Row { Pill(tr("Include hidden entries"), hidden) { hidden = !hidden } }
+        SaveButton(tr("Export %1\$s entries", rows.size), rows.isNotEmpty()) {
+            vm.lock.openingOwnScreen()
+            saver.launch("simplewallet-$label.$ext")
+        }
+    }
+    if (monthList) BottomPanel(tr("Pick a month"), onClose = { monthList = false }) {
+        val months = d.txs.map { YearMonth.from(it.date) }.distinct().sortedDescending()
+        if (months.isEmpty()) EvenText(tr("No entries here yet."), color = p.muted, fontSize = 14.sp)
+        months.forEach { m -> NavRow(monthName(m) + " " + m.year) { picked = m; range = 4; monthList = false } }
+    }
+}
+
+private fun monthName(m: YearMonth): String =
+    m.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, if (Tr.lang == Lang.DE) java.util.Locale.GERMAN else java.util.Locale.ENGLISH)
+
+private fun periodText(from: YearMonth?, to: YearMonth?): String = when {
+    from == null || to == null -> tr("All entries")
+    from == to -> monthName(from) + " " + from.year
+    from.year == to.year && from.monthValue == 1 && to.monthValue == 12 -> from.year.toString()
+    else -> monthName(from) + " " + from.year + " – " + monthName(to) + " " + to.year
+}
+
+/** A plain A4 report: totals, money out by category, then every entry. Drawn offline with Android's PdfDocument. */
+object PdfReport {
+    private const val W = 595
+    private const val H = 842
+    private const val M = 40f
+
+    fun make(rows: List<Export.Row>, totals: List<Export.Total>, period: String, fmt: Fmt): ByteArray {
+        val doc = PdfDocument()
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f; color = 0xFF111111.toInt() }
+        val muted = Paint(text).apply { color = 0xFF666666.toInt() }
+        val bold = Paint(text).apply { typeface = Typeface.DEFAULT_BOLD }
+        val big = Paint(bold).apply { textSize = 18f }
+        val right = Paint(text).apply { textAlign = Paint.Align.RIGHT }
+        val rightBold = Paint(bold).apply { textAlign = Paint.Align.RIGHT }
+        val line = Paint().apply { color = 0xFFDDDDDD.toInt(); strokeWidth = 0.7f }
+        var pageNo = 0
+        var page: PdfDocument.Page? = null
+        var y = 0f
+        fun newPage() {
+            page?.let { doc.finishPage(it) }
+            pageNo++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageNo).create())
+            y = M
+            page!!.canvas.drawText("SimpleWallet · $period", M, H - 20f, muted)
+            page!!.canvas.drawText("$pageNo", W - M, H - 20f, Paint(muted).apply { textAlign = Paint.Align.RIGHT })
+        }
+        fun need(h: Float) { if (page == null || y + h > H - 40f) newPage() }
+        fun cut(s: String, p: Paint, w: Float): String { if (p.measureText(s) <= w) return s; var t = s; while (t.isNotEmpty() && p.measureText("$t…") > w) t = t.dropLast(1); return "$t…" }
+        fun money(c: Long) = (if (c < 0) "−" else "") + Money.format(Math.abs(c))
+
+        newPage()
+        val c = page!!.canvas
+        c.drawText(tr("Money report"), M, y + 18f, big); y += 28f
+        c.drawText(period + " · " + tr("%1\$s entries", rows.size) + " · " + tr("made %1\$s", shortDate(LocalDate.now(), true)), M, y + 10f, muted); y += 26f
+        val outSum = totals.sumOf { it.out }; val inSum = totals.sumOf { it.inn }
+        c.drawText(tr("Money out"), M, y + 10f, text); c.drawText(money(-outSum), W - M, y + 10f, rightBold); y += 16f
+        c.drawText(tr("Money in"), M, y + 10f, text); c.drawText(money(inSum), W - M, y + 10f, rightBold); y += 16f
+        c.drawLine(M, y + 4f, W - M, y + 4f, line); y += 10f
+        c.drawText(tr("Left over"), M, y + 10f, bold); c.drawText(money(inSum - outSum), W - M, y + 10f, rightBold); y += 28f
+
+        // Money out per category over the whole period.
+        val byCat = totals.groupBy { it.category }.map { (k, v) -> k to v.sumOf { it.out } }.filter { it.second > 0 }.sortedByDescending { it.second }
+        if (byCat.isNotEmpty()) {
+            need(30f); page!!.canvas.drawText(tr("Money out by category"), M, y + 12f, Paint(bold).apply { textSize = 13f }); y += 22f
+            for ((cat, sum) in byCat) {
+                need(16f)
+                val cv = page!!.canvas
+                cv.drawText(cut(cat, text, 200f), M, y + 10f, text)
+                val share = if (outSum > 0) sum.toFloat() / outSum else 0f
+                cv.drawRect(M + 210f, y + 3f, M + 210f + 200f * share, y + 11f, Paint().apply { color = 0xFF3447D4.toInt() })
+                cv.drawText(money(sum), W - M, y + 10f, right)
+                y += 15f
+            }
+            y += 14f
+        }
+        // Per month when the report covers more than one.
+        val months = totals.groupBy { it.month }
+        if (months.size > 1) {
+            need(30f); page!!.canvas.drawText(tr("Per month"), M, y + 12f, Paint(bold).apply { textSize = 13f }); y += 22f
+            for ((m, ts) in months) {
+                need(16f)
+                val cv = page!!.canvas
+                cv.drawText(monthName(m) + " " + m.year, M, y + 10f, text)
+                cv.drawText("+" + Money.format(ts.sumOf { it.inn }), W - M - 110f, y + 10f, right)
+                cv.drawText(money(-ts.sumOf { it.out }), W - M, y + 10f, right)
+                y += 15f
+            }
+            y += 14f
+        }
+        // Every entry.
+        need(40f); page!!.canvas.drawText(tr("Entries"), M, y + 12f, Paint(bold).apply { textSize = 13f }); y += 22f
+        for (r in rows) {
+            need(15f)
+            val cv = page!!.canvas
+            cv.drawText(shortDate(r.date, true), M, y + 10f, muted)
+            cv.drawText(cut(r.title, text, 170f), M + 70f, y + 10f, text)
+            cv.drawText(cut(r.category.ifBlank { r.type }, muted, 110f), M + 250f, y + 10f, muted)
+            cv.drawText(cut(r.account, muted, 80f), M + 365f, y + 10f, muted)
+            cv.drawText(money(r.cents), W - M, y + 10f, right)
+            y += 14f
+        }
+        page?.let { doc.finishPage(it) }
+        val out = java.io.ByteArrayOutputStream()
+        doc.writeTo(out); doc.close()
+        return out.toByteArray()
+    }
+}
+
+// ---------------------------------------------------------------- bank CSV import (pick 4A)
+
+/** Reads a picked file as text: UTF-8, or Windows-1252 when it isn't (older Sparkasse and Volksbank files). */
+fun readCsv(ctx: Context, uri: Uri): String? = runCatching {
+    val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+    if (bytes.size > 5_000_000) return null
+    val utf = String(bytes, Charsets.UTF_8)
+    if ('�' in utf) String(bytes, charset("windows-1252")) else utf
+}.getOrNull()
+
+/** Import from your bank: preview of what's new, what's skipped, which account, then Add N entries. */
+@Composable
+fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit) {
+    val p = P
+    val d = vm.data
+    val l = vm.ledger
+    val parsed = remember(text) { BankCsv.parse(text) }
+    val accounts = d.accounts.filter { !it.archived && it.kind != AccountKind.DEPOT && l.curOf(it) == null }
+    var acct by remember { mutableStateOf(accounts.firstOrNull { it.id == d.settings.defaultAccountId }?.id ?: accounts.firstOrNull()?.id) }
+    BottomPanel(tr("Import from your bank"), onClose = onClose) {
+        if (parsed.error != null || acct == null) {
+            EvenText(tr("This file doesn't look like a bank export. Download the account statement as CSV in your banking app or website and pick that file."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp)
+            SoftButton(tr("Close"), Modifier.fillMaxWidth()) { onClose() }
+            return@BottomPanel
+        }
+        val items = remember(d, acct) { BankCsv.plan(d, parsed.lines, acct!!) }
+        val add = items.count { it.skip == BankCsv.Skip.NONE }
+        val dup = items.count { it.skip == BankCsv.Skip.DUPLICATE }
+        val rec = items.count { it.skip == BankCsv.Skip.RECURRING }
+        AccountPills(tr("Into"), accounts.map { it.id to it.name }, acct) { acct = it }
+        EvenText(
+            (parsed.bank?.let { tr("%1\$s format", it) + " · " } ?: "") + tr("%1\$s entries found", items.size),
+            color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+        )
+        EvenText(
+            listOfNotNull(
+                tr("%1\$s new", add),
+                if (dup > 0) tr("%1\$s already in the app", dup) else null,
+                if (rec > 0) tr("%1\$s already booked as recurring", rec) else null
+            ).joinToString(" · ") + " · " + tr("categories guessed from the names"),
+            color = p.muted, fontSize = 13.sp, lineHeight = 18.sp
+        )
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 14.dp)) {
+                items.sortedByDescending { it.line.date }.take(40).forEachIndexed { i, it ->
+                    if (i > 0) Divider()
+                    val skip = it.skip != BankCsv.Skip.NONE
+                    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(it.title, color = if (skip) p.muted else p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(shortDate(it.line.date) + " · " + when (it.skip) {
+                                BankCsv.Skip.DUPLICATE -> tr("Looks like one you typed · skipped")
+                                BankCsv.Skip.RECURRING -> tr("Already booked as recurring · skipped")
+                                else -> l.category(it.categoryId)?.name ?: if (it.line.cents > 0) tr("Money in") else tr("Other")
+                            }, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text((if (it.line.cents < 0) "−" else "+") + fmt.small(Math.abs(it.line.cents)), style = num(14.sp, FontWeight.SemiBold, if (skip) p.muted else if (it.line.cents < 0) p.moneyOut else p.moneyIn))
+                    }
+                }
+                if (items.size > 40) EvenText(tr("and %1\$s more", items.size - 40), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 10.dp))
+            }
+        }
+        SaveButton(if (add == 1) tr("Add 1 entry") else tr("Add %1\$s entries", add), add > 0) {
+            val a = acct ?: return@SaveButton
+            vm.update(tr("Added %1\$s entries from your bank", add)) { BankCsv.apply(it, BankCsv.plan(it, parsed.lines, a), a).first }
+            onClose()
+        }
+    }
+}

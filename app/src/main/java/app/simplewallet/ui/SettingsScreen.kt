@@ -830,6 +830,13 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (uri != null) { vm.useBackupFolder(uri); (ctx as? app.simplewallet.MainActivity)?.reminders() }
     }
     fun pickFolder() { vm.lock.openingOwnScreen(); folderPicker.launch(null) }
+    var exportOpen by remember { mutableStateOf(false) }
+    var importText by remember { mutableStateOf<String?>(null) }
+    val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { val t = readCsv(ctx, uri); if (t == null) vm.showToast(tr("Couldn't read that file")) else importText = t }
+    }
+    if (exportOpen) ExportSheet(vm, fmt) { exportOpen = false }
+    importText?.let { t -> ImportSheet(vm, fmt, t) { importText = null } }
     SettingsPage(tr("Backup & about"), ui) {
         // "Check my data": what looks off in the money, each with a one-tap repair (the same list as Home's card).
         HealthSettingsCard(vm, ui, fmt)
@@ -917,6 +924,18 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Segmented(listOf(0 to tr("Off"), 7 to tr("Weekly"), 30 to tr("Monthly")), s.backupRemind, { v -> set { it.copy(backupRemind = v) } })
         }
 
+        // Export to Excel / CSV / PDF and import a bank's CSV (14 Dec picks 3A, 4A).
+        SectionLabel(tr("Export & import"))
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                NavRow(tr("Export entries"), sub = tr("Excel, CSV or a PDF report")) { exportOpen = true }
+                Divider()
+                NavRow(tr("Import from your bank"), sub = tr("A CSV file from your banking app or website")) {
+                    vm.lock.openingOwnScreen()
+                    csvPicker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"))
+                }
+            }
+        }
         // Safety copies: made by themselves inside the app.
         Card {
             ToggleRow(tr("Safety copies on this phone"), tr("Made by themselves, kept inside the app. Delete all data never removes them."), s.safetyOn, { set { it.copy(safetyOn = !it.safetyOn) } })

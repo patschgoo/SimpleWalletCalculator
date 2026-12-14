@@ -1,6 +1,7 @@
 package app.simplewallet.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -196,13 +197,17 @@ fun kindName(k: TxKind): String = when (k) {
 
 /** One-line entry row for Recent: round icon, title, amount (and the account under it if wanted). */
 @Composable
-fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, showAccount: Boolean, onClick: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, showAccount: Boolean, selected: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val look = txLook(t, l, fmt, today)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).alpha(if (hidden) 0.55f else 1f).tap(onClick).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).alpha(if (hidden) 0.55f else 1f)
+            .then(if (onLongClick != null) Modifier.combinedClickable(onLongClick = onLongClick, onClick = onClick) else Modifier.tap(onClick)).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        GoalBadged(t, l) { Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color, 34.dp, 17.dp, 17.dp) }
+        // Selected for "edit many at once" (pick 16A): a tick takes the picture's place.
+        if (selected) Chip("check", P.acc, P.accInk, 34.dp, 17.dp, 17.dp)
+        else GoalBadged(t, l) { Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color, 34.dp, 17.dp, 17.dp) }
         // The account (if shown) sits under the title, so the amount stays alone on the right and nothing gets squeezed.
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
