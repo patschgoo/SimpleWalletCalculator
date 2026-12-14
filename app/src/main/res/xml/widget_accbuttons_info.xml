@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accounts with buttons (14 Dec pick F), fixed 4×2, stretches sideways only. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="250dp"
+    android:resizeMode="horizontal"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="21600000"
+    android:initialLayout="@layout/widget_accounts_buttons"
+    android:description="@string/widget_accbuttons_description" />

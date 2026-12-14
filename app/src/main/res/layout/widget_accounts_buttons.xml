@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accounts widget with buttons (14 Dec pick F, total/spendable look B): two small tiles (total, spendable now), two accounts, Move and Cash; fixed 4×2. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_bg"
+    android:padding="10dp"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp">
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal">
+<LinearLayout
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:layout_weight="1"
+    android:background="@drawable/widget_btn_bg"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
+<TextView
+    android:id="@+id/acc_total_label"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_muted"
+    android:textSize="10sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="10sp"
+    android:autoSizeStepGranularity="0.5sp" />
+<TextView
+    android:id="@+id/acc_total"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_text"
+    android:textSize="13.5sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="13.5sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:textStyle="bold" />
+</LinearLayout>
+<LinearLayout
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:layout_weight="1"
+    android:layout_marginStart="6dp"
+    android:background="@drawable/widget_btn_bg"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
+<TextView
+    android:id="@+id/acc_spend_label"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_muted"
+    android:textSize="10sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="10sp"
+    android:autoSizeStepGranularity="0.5sp" />
+<TextView
+    android:id="@+id/acc_spend"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_pos"
+    android:textSize="13.5sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="13.5sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:textStyle="bold" />
+</LinearLayout>
+</LinearLayout>
+<LinearLayout
+    android:id="@+id/acc_row1"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:layout_marginTop="4dp">
+<ImageView
+    android:id="@+id/acc_ic1"
+    android:layout_width="14dp"
+    android:layout_height="14dp"
+    android:importantForAccessibility="no"
+    android:layout_marginEnd="8dp" />
+<TextView
+    android:id="@+id/acc_name1"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_text"
+    android:textSize="12.5sp"
+    android:maxLines="1"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="12.5sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:layout_weight="1" />
+<TextView
+    android:id="@+id/acc_amt1"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_text"
+    android:textSize="12.5sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:layout_marginStart="6dp" />
+</LinearLayout>
+<LinearLayout
+    android:id="@+id/acc_row2"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:layout_marginTop="4dp">
+<ImageView
+    android:id="@+id/acc_ic2"
+    android:layout_width="14dp"
+    android:layout_height="14dp"
+    android:importantForAccessibility="no"
+    android:layout_marginEnd="8dp" />
+<TextView
+    android:id="@+id/acc_name2"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_text"
+    android:textSize="12.5sp"
+    android:maxLines="1"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="9sp"
+    android:autoSizeMaxTextSize="12.5sp"
+    android:autoSizeStepGranularity="0.5sp"
+    android:layout_weight="1" />
+<TextView
+    android:id="@+id/acc_amt2"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_text"
+    android:textSize="12.5sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:layout_marginStart="6dp" />
+</LinearLayout>
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:orientation="horizontal"
+    android:layout_weight="1"
+    android:gravity="bottom">
+<LinearLayout
+    android:id="@+id/acc_move"
+    android:layout_width="0dp"
+    android:layout_height="30dp"
+    android:orientation="horizontal"
+    android:gravity="center"
+    android:background="@drawable/widget_btn_bg"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
+    android:layout_weight="1">
+<ImageView
+    android:layout_width="14dp"
+    android:layout_height="14dp"
+    android:importantForAccessibility="no"
+    android:src="@drawable/ic_widget_move"
+    android:layout_marginEnd="5dp" />
+<TextView
+    android:id="@+id/acc_move_text"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_text"
+    android:textSize="12sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:gravity="center" />
+</LinearLayout>
+<LinearLayout
+    android:id="@+id/acc_cash"
+    android:layout_width="0dp"
+    android:layout_marginStart="6dp"
+    android:layout_height="30dp"
+    android:orientation="horizontal"
+    android:gravity="center"
+    android:background="@drawable/widget_btn_bg"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
+    android:layout_weight="1">
+<ImageView
+    android:layout_width="14dp"
+    android:layout_height="14dp"
+    android:importantForAccessibility="no"
+    android:src="@drawable/ic_widget_cash"
+    android:layout_marginEnd="5dp" />
+<TextView
+    android:id="@+id/acc_cash_text"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:textColor="@color/widget_text"
+    android:textSize="12sp"
+    android:maxLines="1"
+    android:fontFamily="sans-serif-medium"
+    android:gravity="center" />
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>

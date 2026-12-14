@@ -12,6 +12,10 @@
     <string name="widget_big_name">SimpleWallet buttons</string>
     <string name="widget_smallring_name">SimpleWallet small ring</string>
     <string name="widget_smallring_description">Left to spend in a small ring, with the days left</string>
+    <string name="widget_accounts_name">SimpleWallet accounts</string>
+    <string name="widget_accounts_description">Your accounts as tiles</string>
+    <string name="widget_accbuttons_name">SimpleWallet accounts + buttons</string>
+    <string name="widget_accbuttons_description">Total, spendable, your accounts, with Move and Cash</string>
     <string name="widget_catring_name">SimpleWallet categories</string>
     <string name="widget_catring_description">Left to spend in a ring split by your top categories</string>
     <string name="widget_weekring_name">SimpleWallet week</string>
