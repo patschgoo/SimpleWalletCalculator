@@ -1,0 +1,42 @@
+===== A01ProbeTest tests 5 failures 0
+===== A05ProductTest tests 5 failures 0
+===== A07FuzzTest tests 3 failures 0
+===== A07ParseTest tests 3 failures 0
+===== A07PartnerSecTest tests 9 failures 0
+===== A10RedTeam4Test tests 7 failures 0
+===== A12BackupTest tests 1 failures 0
+===== A12ForwardTest tests 1 failures 0
+===== A12MigrationTest tests 1 failures 0
+===== A12MonthStartBackupTest tests 1 failures 0
+===== A12PartnerTest tests 1 failures 0
+===== A12ReproTest tests 1 failures 0
+===== A12SimTest tests 1 failures 0
+===== A12WriteCurrentTest tests 1 failures 0
+===== AuditA03MoreTest tests 6 failures 4
+  FAIL(bug shown) partnerEntryIntoSharedCountedCash | java.lang.AssertionError: partner cash entry changes the balance but not the count, and nothing asks for bills
+  FAIL(bug shown) cashIncomeSavedToBankKeepsCount | java.lang.AssertionError
+  FAIL(bug shown) bulkDeleteOfReadOnlyEntryDoesNotDeletePartnersLend | java.lang.AssertionError: deleting a read-only partner entry with Edit many deletes the partner's own lend on their phone expected:<1> but was:<0>
+  FAIL(bug shown) monthlyGoalWithPaydayStart | java.lang.AssertionError: monthly goal asks again inside the same budget month expected:<true> but was:<false>
+===== AuditA03ScenarioTest tests 26 failures 19
+  FAIL(bug shown) refundOfRecurringPaymentLowersCounted | java.lang.AssertionError: refund of a recurring payment does not lower what counts against the limit expected:<0> but was:<1799>
+  FAIL(bug shown) reviewVsBudget | org.junit.ComparisonFailure: Month review's biggest buy comes from the calendar month, not the budget month it reviews expected:<[TV]> but was:<[Bread]>
+  FAIL(bug shown) partnerBudgetFollowsMySharedCategories | java.lang.AssertionError: partner budget list counted although groceries are not shared on this phone expected:<0> but was:<12000>
+  FAIL(bug shown) deleteCashIncomeWithSavedPartKeepsCounts | java.lang.AssertionError: counted bills drift from the balance after deleting cash income with a savings part expected:<1000> but was:<6000>
+  FAIL(bug shown) exportCsvEscapesAllCells | java.lang.AssertionError: account name starting with = is written unescaped
+  FAIL(bug shown) splitEdges | java.lang.AssertionError: split whose parts take the whole amount is saved as one entry, parts dropped expected:<3> but was:<1>
+  FAIL(bug shown) notificationAmounts | java.lang.AssertionError: English-format amount over 1.000 read as 1,23 € expected:<-123456> but was:<-123>
+  FAIL(bug shown) tradeUndoOrderDoesNotCreateShares | java.lang.AssertionError: shares appear although no trade is left expected:<0.0> but was:<10.0>
+  FAIL(bug shown) exportTradeSigns | java.lang.AssertionError: export shows a buy as money in
+  FAIL(bug shown) csvImportSkipsIncomingMove | java.lang.AssertionError: incoming Move is imported again as money in expected:<DUPLICATE> but was:<NONE>
+  FAIL(bug shown) savingsPlanDoesNotJumpLeftToSpend | java.lang.AssertionError: left to spend jumps when the savings plan is booked expected:<40000> but was:<50000>
+  FAIL(bug shown) csvFormats | java.lang.AssertionError: comdirect file ("Umsatz in EUR") is not recognised expected null, but was:<noHeader>
+  FAIL(bug shown) categoryRowsAddUpToSpent | java.lang.AssertionError: Budget total and its category rows disagree after a refund for last month's purchase expected:<2000> but was:<10000>
+  FAIL(bug shown) bulkMoveOfIncomeKeepsSavingsPartConsistent | java.lang.AssertionError: k1 goes below 0: the savings move still leaves k1 after the income moved away
+  FAIL(bug shown) untrackedCashEntriesAreListed | java.lang.AssertionError: a cash entry with no bills (null) silently drifts the count and is never listed
+  FAIL(bug shown) deletingBorrowRemovesPayback | java.lang.AssertionError: pay-back item stays after the borrowed entry is deleted
+  FAIL(bug shown) favouritePriceAfterCurrencySwitch | java.lang.AssertionError: favourite fixed price stays 58 although the main currency is now USD expected:<6380> but was:<5800>
+  FAIL(bug shown) partnerBillOutsideSharedCategoriesNotCounted | java.lang.AssertionError: partner BILL outside shared categories counts in my limit expected:<0> but was:<9000>
+  FAIL(bug shown) budgetAlertSentOncePerMonthWithPaydayStart | java.lang.AssertionError: 80 % note repeats after every save while the budget month name differs from the calendar month
+===== AuditA03WatchlistTest tests 6 failures 2
+  FAIL(bug shown) w3_refundsAndImportedMoneyDoNotFillPaydayGoals | java.lang.AssertionError: an imported bank line with no category counts as income and fills payday goals
+  FAIL(bug shown) w3b_partnerSalaryFillsMyPaydayGoal | java.lang.AssertionError: partner's salary fills my payday goal

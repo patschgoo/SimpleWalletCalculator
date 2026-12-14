@@ -1,0 +1,257 @@
+===== app.simplewallet.core.A12BackupTest
+=== Everything (scope 0 / backupHistory on): skipped=0 txs 99->99 share kept=true (stamps 60)
+  differences other than history: none
+  restored->save->load idempotent: true
+  contains: share=true photo-name=true documents-flag=true abUri=false
+  delete goal 'Urlaub' afterwards: original {10000=1, 2000=2, 1000=2, 500=1, 5000=1}/{} bal=12900 | restored {10000=1, 2000=2, 500=1, 1000=2, 5000=1}/{} bal=12900 | total 2200385 vs 2200385
+=== This month (scope 1 / history off + keep month): skipped=0 txs 99->25 share kept=true (stamps 60)
+  differences other than history: 
+    .months.2026-12.n: before=29 after=24
+    .months.2026-12.spent: before=55566 after=44026
+  restored->save->load idempotent: true
+  contains: share=true photo-name=true documents-flag=true abUri=false
+  delete goal 'Urlaub' afterwards: original {10000=1, 2000=2, 1000=2, 500=1, 5000=1}/{} bal=12900 | restored {10000=1, 2000=2, 500=1, 1000=2, 5000=1}/{} bal=12900 | total 2200385 vs 2200385
+=== Balances (scope 2 / history off, month off): skipped=0 txs 99->3 share kept=true (stamps 60)
+  differences other than history: 
+    .months.2026-12.bills: before=96481 after=0
+    .months.2026-12.income: before=320000 after=0
+    .months.2026-12.n: before=29 after=2
+    .months.2026-12.otherIn: before=345 after=0
+    .months.2026-12.saved: before=40000 after=0
+    .months.2026-12.spent: before=55566 after=0
+  restored->save->load idempotent: true
+  contains: share=true photo-name=false documents-flag=true abUri=false
+  delete goal 'Urlaub' afterwards: original {10000=1, 2000=2, 1000=2, 500=1, 5000=1}/{} bal=12900 | restored {10000=1, 2000=2, 500=1, 1000=2, 5000=1}/{} bal=12900 | total 2200385 vs 2200385
+=== safety scope 1: skipped=0 txs 99->25 share kept=true (stamps 60)
+  differences other than history: 
+    .months.2026-12.n: before=29 after=24
+    .months.2026-12.spent: before=55566 after=44026
+  restored->save->load idempotent: true
+  contains: share=true photo-name=true documents-flag=true abUri=false
+  delete goal 'Urlaub' afterwards: original {10000=1, 2000=2, 1000=2, 500=1, 5000=1}/{} bal=12900 | restored {10000=1, 2000=2, 500=1, 1000=2, 5000=1}/{} bal=12900 | total 2200385 vs 2200385
+=== safety scope 2: skipped=0 txs 99->3 share kept=true (stamps 60)
+  differences other than history: 
+    .months.2026-12.bills: before=96481 after=0
+    .months.2026-12.income: before=320000 after=0
+    .months.2026-12.n: before=29 after=2
+    .months.2026-12.otherIn: before=345 after=0
+    .months.2026-12.saved: before=40000 after=0
+    .months.2026-12.spent: before=55566 after=0
+  restored->save->load idempotent: true
+  contains: share=true photo-name=false documents-flag=true abUri=false
+  delete goal 'Urlaub' afterwards: original {10000=1, 2000=2, 1000=2, 500=1, 5000=1}/{} bal=12900 | restored {10000=1, 2000=2, 500=1, 1000=2, 5000=1}/{} bal=12900 | total 2200385 vs 2200385
+=== restore old 9f591de backup via import path: skipped=0, new entries booked on import=0, total 2183227 -> 2183227
+=== restore old 30732c0 backup via import path: skipped=0, new entries booked on import=0, total 2200385 -> 2200385
+
+=== BackupLock (core) ===
+  isLocked=true looksLikeBackup(locked)=false
+  right password -> same text: true
+  wrong password -> null
+  recovery key -> same text: true
+  tampered data -> null
+  truncated file -> null
+  truncated data field -> null
+  'made' changed (not authenticated) -> opens=true
+  header iter=0 -> THROWS IllegalArgumentException: invalid iterationCount value
+  header iter=-5 -> THROWS IllegalArgumentException: invalid iterationCount value
+  after password change: old file/old pw=true new file/new pw=true new file/old pw=false recovery on new=true
+
+===== app.simplewallet.core.A12ForwardTest
+newer wallet file: no crash, skipped=1 (unknown TxKind -> skipped -> recovery screen), unknown AccountKind LOAN read as BANK/PART, inColor PURPLE -> GREEN, share kept=true
+newer packet v=2: error='newer app'; v=1 with unknown kind: error=null changed=0, unknown item silently skipped=true (no message to the user)
+
+
+===== app.simplewallet.core.A12MigrationTest
+=== 9f591de: skipped=0 txs=89 (old 89) goals=4 favs=0
+  derived values: IDENTICAL
+  load->save->load: equalData=true sameText=true skipped2=0
+  settings old: inColor=BLUE goalAmts=true goalAmts2=null limitRec=false limitRec2=null monthStart=null
+  settings new: inColor=GREY goalAmounts=COLOR goalAmtColor=0 limitCountsRecurring=true limitRecAsk=true monthStart=1 look=CUSTOM
+  tx fields lost on re-save: 0
+  top-level keys dropped on re-save: []; added: [favs]
+  settings keys dropped on re-save: []
+=== d5fe368: skipped=0 txs=90 (old 90) goals=4 favs=0
+  derived values: IDENTICAL
+  load->save->load: equalData=true sameText=true skipped2=0
+  settings old: inColor=GREEN goalAmts=false goalAmts2=null limitRec=true limitRec2=null monthStart=null
+  settings new: inColor=GREEN goalAmounts=GREY goalAmtColor=fffbbf24 limitCountsRecurring=true limitRecAsk=false monthStart=1 look=CALM
+  tx fields lost on re-save: 0
+  top-level keys dropped on re-save: []; added: [favs]
+  settings keys dropped on re-save: []
+=== b43b73c: skipped=0 txs=92 (old 92) goals=4 favs=0
+  derived values: IDENTICAL
+  load->save->load: equalData=true sameText=true skipped2=0
+  settings old: inColor=GREEN goalAmts=false goalAmts2=GREY limitRec=false limitRec2=null monthStart=null
+  settings new: inColor=GREEN goalAmounts=GREY goalAmtColor=fffbbf24 limitCountsRecurring=true limitRecAsk=true monthStart=1 look=CALM
+  tx fields lost on re-save: 0
+  top-level keys dropped on re-save: []; added: [favs]
+  settings keys dropped on re-save: []
+=== 30732c0: skipped=0 txs=99 (old 99) goals=4 favs=2
+  derived values: IDENTICAL
+  load->save->load: equalData=true sameText=true skipped2=0
+  settings old: inColor=GREY goalAmts=true goalAmts2=COLOR limitRec=true limitRec2=true monthStart=25
+  settings new: inColor=GREY goalAmounts=COLOR goalAmtColor=0 limitCountsRecurring=true limitRecAsk=false monthStart=25 look=CUSTOM
+  tx fields lost on re-save: 0
+  top-level keys dropped on re-save: []; added: []
+  settings keys dropped on re-save: []
+
+===== app.simplewallet.core.A12MonthStartBackupTest
+monthStart=1 today=2026-12-14: budget month spent before=14000 after 'This month' restore=14000; balance 225000 -> 225000
+monthStart=1 today=2026-12-27: budget month spent before=27000 after 'This month' restore=27000; balance 212000 -> 212000
+monthStart=25 today=2026-12-14: budget month spent before=20000 after 'This month' restore=14000; balance 225000 -> 225000
+monthStart=25 today=2026-12-27: budget month spent before=30000 after 'This month' restore=24000; balance 212000 -> 212000
+
+
+===== app.simplewallet.core.A12PartnerTest
+A12 partner merge checks (core Partner.kt at 16f780a)
+
+--- P1: A restores a 'Balances' / 'This month' backup (or safety copy) while paired
+  before: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries)
+  scope=2 restored A: joint=186000 entries=0 share kept=true stamps=4
+  after next sync: A.joint=186000 (0 entries)  B.a5000=200000 (0 entries)  B tombstones applied=4
+  => B lost 4 entries incl. its OWN ones; joint balances now differ by -14000
+  before: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries)
+  scope=1 restored A: joint=186000 entries=2 share kept=true stamps=4
+  after next sync: A.joint=186000 (2 entries)  B.a5000=192500 (2 entries)  B tombstones applied=2
+  => B lost 2 entries incl. its OWN ones; joint balances now differ by -6500
+
+--- P2: A restores an older 'Everything' backup, then a new private entry reuses an id the partner knows
+  A booked id=100 on joint, synced. B has it: true
+  after restore A books a PRIVATE entry, gets id=100 on k1 (same id as the shared one: true)
+  after sync, A's entry 100 is now: 'Baumarkt (shared)' 7700 on joint  (private entry overwritten: true)
+  A.k1=100000 (expected 98701); A.joint=192300 (1 entries)  B.a5000=192300 (1 entries)
+
+--- P3: B moves one of its entries from the shared account to its private account (edit account)
+  before: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries)
+  B right after its edit: Edeka on k1, B.k1=97500
+  after: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries); B's Edeka is now on a5000, B.k1=100000
+  A still has 'Edeka' on joint: true -> shared balances differ by 0
+
+--- P4: clock skew: A's clock ran 2h ahead when it made an entry, then was corrected; both phones edit it before the next sync
+  after sync: A=5500 B=6000  converged=false  stampA=1765008760001
+  after another sync: A=5500 B=6000
+
+--- P5: B's salary / refund lands in the shared account; A has a goal with payday filling (any income)
+  on A, partner refund category=null isIncome=true
+  Goals.automatic on A after the partner packet: msgs=[payday|1|40000] goal held=40000 joint goalIn=40000
+
+--- P6: unpair on both phones, pair again, share the same account again
+  before: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries) B accounts=4
+  after re-pair: B accounts=5 (B Giro=100000, Bar=5000, B Spar=300000, Gemeinsam=186000, Gemeinsam=186000)
+  B entries named Rewe: 2, A entries named Edeka: 1; B total 591000 -> 777000
+  B also shares its old copy: A accounts=5, A entries named Rewe=2, A total 591000 -> 777000
+
+--- P7: shared cash account with counted bills; partner edits the amount of A's cash entry
+  A before: balance=4000 counted=4000 counts={2000=2}
+  A after partner changed 10,00 -> 12,00: balance=3800 counted=5000 counts={2000=2, 1000=1}  bills on entry=null
+  => counted 5000 vs balance 3800: gap -1200 (was 0)
+  partner pays 20,00 cash from the shared cash account: A balance=1800 counted=5000 counts={2000=2, 1000=1} gap -3200; entry bills=null
+
+--- P8: A deletes an entry, B edits the same entry later (newer stamp), then sync
+  A Rewe=[(104, 4400)] B Rewe=[(984e8ebbe0d2:104, 4400)]  A.joint=185600 (4 entries)  B.a5000=185600 (4 entries)
+
+--- P9: shared account kept in USD, the two phones have different saved USD rates
+  A us native=95000 USD-cents, B copy native=94444 USD-cents (same money, rates 1.08 vs 1.20)
+
+--- P10: B moves money from its private account into the shared one, later deletes the move
+  on A it arrives as kind=ADJ amt=50000 ro=true; A.joint=250000 (1 entries)  B.a5000=250000 (1 entries)
+  after B deletes it: A.joint=200000 (0 entries)  B.a5000=200000 (0 entries)
+
+===== app.simplewallet.core.A12ReproTest
+R1 paid 12,00 with {5000=1}, change {2000=1, 500=1, 100=1, 1000=1, 200=1}: counts {2000=1, 500=1, 100=1, 1000=1, 200=1} = 3800, balance 3800
+   then paid 20,00 with {2000=1}: counts {500=1, 100=1, 1000=1, 200=1} = 1800, balance 1800
+   delete the 12,00 entry ('Deleted · its bills are back in your count'): counts {5000=1} = 5000, balance 3000  -> counted - balance = 2000, Health/Home not told
+   or edit it to 15,00 instead: counts {5000=1} = 5000, balance 1500
+
+R2 CSV import of 3 money-in lines: ['Max Mustermann' cat=family income=false, 'Unbekannt' cat=null income=true, 'PayPal Europe' cat=shop income=false]
+   Goals.automatic (runs after every change): [payday|1|25000], goal now holds 25000; month income counted 1337
+
+R3 Count my cash: found 30,00 more -> [IN 'Cash received' cat=income]; Goals.automatic: []
+
+===== app.simplewallet.core.A12SimTest
+A12 C4 long-run simulation, core at 16f780a, days 2024-03-01..2026-12-13, seeds [1, 2, 3, 4, 5]
+  [seed 1] CSV import 2025-09-10: 20 lines, planned new=3, dup=15, recurring=2; added: IN 2500 'Max Mustermann' cat=family, IN 1337 'Unbekannt' cat=null, OUT 420 'Bäckerei Schmidt' cat=eat; buy-goal held 400000 -> 400000 (payday fills from import: 0)
+  [seed 1] end: A txs=1890 B txs=576 total=3761182 cash=3695 counted=3695 goals=[Urlaub:400000, Monat:0, Notgroschen:0, Bar-Reserve:0] slowest day 102 ms, events={atm=22, backupRestore=1, bulkAccount=19, bulkCategory=23, buy=16, cashCount=29, cashGoalPutIn=8, cashSpend=222, concurrentEdit=30, correctBalance=45, csvImport=1, delete=57, dividend=19, edit=112, goalPutIn=46, goalTakeOut=23, lend=21, move=48, refund=73, sell=10, settle=17, spend=800, sync=333, tripOff=1, tripOn=1, tripSpend=13, wrapUp=33}
+seed 1: 2 invariant(s) broke
+   FIRST cashMatchesStep on 2024-06-09 after step 'delete': before: counted 18040 bal 18040 spend={2=6, 5=5, 1=3, 10000=1, 2000=1, 5000=1, 1000=1} saved={}; after: counted 20035 bal 19365 spend={2=6, 5=4, 1=3, 10000=1, 5000=2} saved={}; new/changed cash txs: []
+   FIRST cashMatches on 2024-06-09 after step 'sync': counted 20035 balance 19365 (spend {2=6, 5=4, 1=3, 10000=1, 5000=2} saved {}) last=[OUT 552 CashBills(paid={50=1, 2=1, 100=1, 200=2}, change={}, mark=OK), OUT 829 CashBills(paid={2000=1}, change={1=1, 50=1, 100=1, 20=1, 1000=1}, mark=OK), OUT 430 CashBills(paid={50=3, 100=1, 20=6, 10=6}, change={}, mark=OK)]
+  [seed 2] CSV import 2025-09-10: 18 lines, planned new=3, dup=13, recurring=2; added: IN 2500 'Max Mustermann' cat=family, IN 1337 'Unbekannt' cat=null, OUT 420 'Bäckerei Schmidt' cat=eat; buy-goal held 400000 -> 400000 (payday fills from import: 0)
+  [seed 2] end: A txs=1911 B txs=573 total=3723719 cash=2508 counted=2508 goals=[Urlaub:399000, Monat:0, Notgroschen:0, Bar-Reserve:0] slowest day 57 ms, events={atm=28, backupRestore=1, bulkAccount=22, bulkCategory=23, buy=10, cashCount=35, cashGoalPutIn=8, cashSpend=205, concurrentEdit=32, correctBalance=43, csvImport=1, delete=63, dividend=23, edit=89, goalPutIn=64, goalTakeOut=20, lend=19, move=61, refund=66, sell=12, settle=17, spend=827, sync=333, tripOff=1, tripOn=1, tripSpend=13, wrapUp=33}
+seed 2: 3 invariant(s) broke
+   FIRST cashMatchesStep on 2024-06-12 after step 'delete': before: counted 22393 bal 22393 spend={1=1, 50=3, 2=11, 20=9, 5=4, 10=2, 20000=1} saved={500=1, 100=1, 1000=1, 200=2}; after: counted 32386 bal 23986 spend={1=1, 50=3, 2=10, 20=9, 5=3, 10=2, 20000=1, 10000=1} saved={500=1, 100=1, 1000=1, 200=2}; new/changed cash txs: []
+   FIRST cashMatches on 2024-06-12 after step 'sync': counted 32386 balance 23986 (spend {1=1, 50=3, 2=10, 20=9, 5=3, 10=2, 20000=1, 10000=1} saved {500=1, 100=1, 1000=1, 200=2}) last=[OUT 996 CashBills(paid={2000=1}, change={2=2, 1000=1}, mark=OK), OUT 1431 CashBills(paid={1=1, 50=2, 100=1, 20=1, 1000=1, 200=1, 10=1}, change={}, mark=OK), MOVE 20000 CashBills(paid={20000=1}, change={}, mark=OK)]
+   FIRST goalWithinAccount on 2026-04-06 after step 'sync': cash: goal 2000 > balance -17
+  [seed 3] CSV import 2025-09-10: 16 lines, planned new=3, dup=11, recurring=2; added: IN 2500 'Max Mustermann' cat=family, IN 1337 'Unbekannt' cat=null, OUT 420 'Bäckerei Schmidt' cat=eat; buy-goal held 400000 -> 400000 (payday fills from import: 0)
+  [seed 3] end: A txs=1934 B txs=542 total=3690434 cash=15002 counted=15002 goals=[Urlaub:400000, Monat:0, Notgroschen:0, Bar-Reserve:5000] slowest day 56 ms, events={atm=28, backupRestore=1, bulkAccount=15, bulkCategory=16, buy=14, cashCount=41, cashGoalPutIn=6, cashSpend=239, concurrentEdit=31, correctBalance=36, csvImport=1, delete=64, dividend=15, edit=107, goalPutIn=64, goalTakeOut=20, lend=19, move=61, refund=80, sell=12, settle=13, spend=837, sync=333, tripOff=1, tripOn=1, tripSpend=13, wrapUp=33}
+seed 3: 3 invariant(s) broke
+   FIRST goalWithinAccount on 2024-05-18 after step 'sync': joint: goal 2000 > balance 416
+   FIRST cashMatchesStep on 2024-05-24 after step 'delete': before: counted 976 bal 976 spend={10=8, 1=4, 2=6, 5=2, 200=1, 50=1, 500=1, 100=1, 20=1} saved={}; after: counted 5408 bal 3408 spend={10=7, 1=3, 2=5, 5=1, 200=1, 100=1, 20=1, 5000=1} saved={}; new/changed cash txs: []
+   FIRST cashMatches on 2024-05-24 after step 'sync': counted 5408 balance 3408 (spend {10=7, 1=3, 2=5, 5=1, 200=1, 100=1, 20=1, 5000=1} saved {}) last=[OUT 3083 CashBills(paid={5000=1}, change={2=1, 500=1, 5=1, 1000=1, 200=2, 10=1}, mark=OK), OUT 1727 CashBills(paid={2=1, 500=1, 20=1, 5=1, 1000=1, 200=1}, change={}, mark=OK), OUT 313 CashBills(paid={1000=1}, change={50=1, 2=1, 500=1, 100=1, 20=1, 5=1, 10=1}, mark=OK)]
+  [seed 4] CSV import 2025-09-10: 20 lines, planned new=3, dup=15, recurring=2; added: IN 2500 'Max Mustermann' cat=family, IN 1337 'Unbekannt' cat=null, OUT 420 'Bäckerei Schmidt' cat=eat; buy-goal held 400000 -> 400000 (payday fills from import: 0)
+  [seed 4] end: A txs=1852 B txs=570 total=3719011 cash=6910 counted=9910 goals=[Urlaub:400000, Monat:0, Notgroschen:0, Bar-Reserve:1000] slowest day 43 ms, events={atm=25, backupRestore=1, bulkAccount=29, bulkCategory=28, buy=7, cashCount=41, cashGoalPutIn=5, cashSpend=198, concurrentEdit=28, correctBalance=32, csvImport=1, delete=62, dividend=25, edit=116, goalPutIn=57, goalTakeOut=21, lend=13, move=60, refund=72, sell=10, settle=13, spend=780, sync=333, tripOff=1, tripOn=1, tripSpend=13, wrapUp=33}
+seed 4: 4 invariant(s) broke
+   FIRST goalWithinAccount on 2024-04-15 after step 'sync': joint: goal 13000 > balance 5136
+   FIRST cashMatchesStep on 2024-04-16 after step 'delete': before: counted 3277 bal 3277 spend={1=3, 50=2, 2=2, 20=6, 5=4, 10=3, 2000=1, 1000=1} saved={}; after: counted 6242 bal 3942 spend={1=3, 50=2, 2=2, 20=5, 5=3, 10=2, 1000=1, 5000=1} saved={}; new/changed cash txs: []
+   FIRST cashMatches on 2024-04-16 after step 'dividend': counted 6242 balance 3942 (spend {1=3, 50=2, 2=2, 20=5, 5=3, 10=2, 1000=1, 5000=1} saved {}) last=[OUT 989 CashBills(paid={500=2}, change={1=1, 10=1}, mark=OK), OUT 933 CashBills(paid={2000=1}, change={50=1, 2=1, 5=1, 1000=1, 10=1}, mark=OK), OUT 503 CashBills(paid={1=1, 2=1, 100=1, 200=2}, change={}, mark=OK)]
+   FIRST idempotentA on 2026-12-13 after step 'spend': re-save differs in [accounts] (data equal=true) 
+  [seed 5] CSV import 2025-09-10: 22 lines, planned new=3, dup=17, recurring=2; added: IN 2500 'Max Mustermann' cat=family, IN 1337 'Unbekannt' cat=null, OUT 420 'Bäckerei Schmidt' cat=eat; buy-goal held 400000 -> 400000 (payday fills from import: 0)
+  [seed 5] end: A txs=1894 B txs=558 total=3876878 cash=6350 counted=6350 goals=[Urlaub:390000, Monat:0, Notgroschen:0, Bar-Reserve:0] slowest day 43 ms, events={atm=29, backupRestore=1, bulkAccount=22, bulkCategory=25, buy=9, cashCount=38, cashGoalPutIn=5, cashSpend=217, concurrentEdit=42, correctBalance=42, csvImport=1, delete=63, dividend=20, edit=94, goalPutIn=65, goalTakeOut=30, lend=13, move=69, refund=83, sell=8, settle=9, spend=816, sync=333, tripOff=1, tripOn=1, tripSpend=13, wrapUp=33}
+seed 5: 3 invariant(s) broke
+   FIRST cashMatchesStep on 2024-07-25 after step 'delete': before: counted 8241 bal 8241 spend={2=6, 1=4, 5=5, 50=2, 100=3, 10=2, 200=6, 20=4, 500=1, 5000=1, 1000=1} saved={}; after: counted 12336 bal 10336 spend={2=6, 1=4, 5=4, 50=2, 100=3, 10=2, 200=4, 20=4, 5000=2, 1000=1} saved={}; new/changed cash txs: []
+   FIRST cashMatches on 2024-07-25 after step 'delete': counted 12336 balance 10336 (spend {2=6, 1=4, 5=4, 50=2, 100=3, 10=2, 200=4, 20=4, 5000=2, 1000=1} saved {}) last=[OUT 1038 CashBills(paid={1=1, 2=1, 500=2, 20=1, 5=1, 10=1}, change={}, mark=OK), OUT 1680 CashBills(paid={2000=1}, change={100=1, 20=1, 200=1}, mark=OK), OUT 3039 CashBills(paid={10000=1}, change={1=1, 50=1, 500=1, 5000=1, 1000=1, 200=2, 10=1}, mark=OK)]
+   FIRST idempotentA on 2026-12-13 after step 'goalTakeOut': re-save differs in [accounts] (data equal=true) 
+
+
+===== app.simplewallet.core.A12WriteCurrentTest
+
+===== app.simplewallet.core.A01ProbeTest
+A01 week: refund isRefund=true
+A01 week: This-week widget spent = 5000; Budget calendar Week spent = 8000, received = 1000
+A01 calendar month: alerts posted per save = [1, 0, 0]
+A01 month start 25: period month of 2026-12-27 = 2027-01, prune keeps only '2026-12|' keys
+A01 month start 25: alerts posted per save = [1, 1, 1]
+A01 bulk: income 4 on a1 with part SAVE 50000 on a1
+A01 bulk: single edit -> part on a2; savedPart A=0 B=50000; free A=300000 B=250000
+A01 bulk: bulk edit (n=1) -> part on a1; savedPart A=50000 B=0; free A=250000 B=300000
+A01 broken: readReport.skipped=1, txs original=1, read()=0 (what Widget/Reminders/AutoBackupFolder.fromFile use)
+A01 broken: rotation deletes [simplewallet-auto-2026-11-01_090000.json] of [simplewallet-auto-2026-11-01_090000.json, simplewallet-auto-2026-11-02_090000.json, simplewallet-auto-2026-11-03_090000.json, simplewallet-auto-2026-11-04_090000.json, simplewallet-auto-2026-11-05_090000.json, simplewallet-auto-2026-11-06_090000.json]
+
+===== app.simplewallet.core.A07FuzzTest
+parsePair crashes: {}
+Partner.apply crashes on malformed (but authentic) packets: {}
+BankCsv.parse crashes: {}
+
+===== app.simplewallet.core.A07ParseTest
+open ok: {"x":1}
+open with recovery: {"x":1}
+iter=0 -> java.lang.IllegalArgumentException
+plain 15 MB -> locked 20 MB (picker refuses > 20 MB); isLocked=true
+recovery key bits = 79.26714096619001
+create() 600k x2 derive: 465 ms
+[com.google.android.apps.walletnfcrel] 'Aral Tankstelle' / '23,40 € mit Visa ••1234' -> null
+[com.google.android.apps.walletnfcrel] 'Lidl' / '23,40 € mit Visa ••1234' -> Pending(key=com.google.android.apps.walletnfcrel|2026-12-14|-2340|lidl, app=Google Wallet, cents=-2340, name=Lidl, date=2026-12-14)
+[de.number26.android] 'Zahlung' / 'Du hast 45,00 € bei Shell Tankstelle bezahlt' -> Pending(key=de.number26.android|2026-12-14|-4500|shell tankstelle, app=N26, cents=-4500, name=Shell Tankstelle, date=2026-12-14)
+[de.number26.android] 'Bezahlt' / 'Du hast 45,00 € bei Shell Tankstelle bezahlt' -> null
+[com.paypal.android.p2pmobile] 'Tanja hat dir 20,00 € gesendet' / '' -> null
+[com.paypal.android.p2pmobile] 'Geld erhalten' / 'Tanja hat dir 20,00 € gesendet' -> null
+[de.dkb.portalapp] 'Kartenzahlung' / '-12,99 EUR Netflix' -> Pending(key=de.dkb.portalapp|2026-12-14|-1299|kartenzahlung, app=DKB, cents=-1299, name=Kartenzahlung, date=2026-12-14)
+[com.google.android.gms] 'Quick Share' / 'Gerät "Zahlung 999,00 € bei Amazon" möchte teilen' -> Pending(key=com.google.android.gms|2026-12-14|-99900|quick share, app=Google Pay, cents=-99900, name=Quick Share, date=2026-12-14)
+[de.ingdiba.bankingapp] 'Neue Umsätze' / 'Ihr Code: 123456 für 1.250,00 €' -> null
+﻿Date;What for;Category;Account;Amount;Currency;Type;Note;Tags
+14.12.2026;'=1+1;Groceries;"=HYPERLINK(""http://x"",""Konto"")";-1,00;EUR;Spending;;
+
+
+===== app.simplewallet.core.A07PartnerSecTest
+paul txs after partner delete: []
+replay: changed=0 error=null rewe back=false
+stamp after future ver: Stamp(hash=dd216cd75c87e7c786b8, ver=9223372036854775802)
+stamp after local edit: Stamp(hash=43a5a5670e5abc73f6b3, ver=9223372036854775803)
+pictures collision after 3765563 keys in 2575 ms (expected ~1,048,576)
+before unshare: accounts=[k1/Konto 1/7bc195cd0054, k2/Konto 2/null, k3/Konto 3/null, cash/Cash 1/null, tr/Stocks 1/null] k1=-4920
+after unshare+sync: accounts=[k1/Konto 1/null, k2/Konto 2/null, k3/Konto 3/null, cash/Cash 1/null, tr/Stocks 1/null, a3/Konto 1/7bc195cd0054]
+txs=[1:Rewe@a3, 2:Apotheke@a3]  k1=0
+re-pair: anna accounts=[k1/Konto 1/null, k2/Konto 2/null, k3/Konto 3/null, cash/Cash 1/null, tr/Stocks 1/null, a1/Konto 1/null, a3/Konto 1/a8e5773162ba] txs=[Rewe@a1, Rewe@a3]
+re-pair: anna total before=-3420 after=-6840; paul txs=[Rewe@k1]
+shared budget after fixed clock: [1000] budgetAt=4000000000000
+private entry present after crafted gone: false changed=1
+

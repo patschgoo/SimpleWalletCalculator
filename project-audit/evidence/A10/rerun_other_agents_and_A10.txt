@@ -1,0 +1,179 @@
+===== app.simplewallet.core.A05ProductTest tests 5 failures 0
+  ok partnerSingleOwnerAssumptions 
+  ok notifThenCsvThenHand 
+  ok setupLimitWithRent 
+  ok borrowedPaidBackOnPlus 
+  ok monthStartGap 
+  --- stdout ---
+  A05 Konto 1 shared: Paul balance=200000 free=150000 setAside=50000 | Anna balance=200000 free=200000 setAside=0
+  A05 Rent recurring on shared Konto 1: Paul stillDue=90000 | Anna stillDue=0 recurring on Anna=0
+  A05 Cash shared: Paul balance=5000 counted=5000 | Anna balance=5000 counted=0 cashCounted=false
+  A05 After Anna's 20 EUR from shared cash: Paul cash balance=3000 counted pockets=5000 entry.bills=null inUnsure=false
+  A05 notif parsed: Pending(key=de.dkb.portalapp|2026-12-14|-2340|lidl, app=DKB, cents=-2340, name=Lidl, date=2026-12-14) alreadyIn(empty)=false
+  A05 csv plan after notif entry: REWE:NONE, LIDL:DUPLICATE
+  A05 notif after hand entry in CASH (not the bank account): alreadyIn=true
+  A05 csv into Konto 1 after hand entry in cash: REWE:NONE, LIDL:NONE
+  A05 setup typed 'Spend up to 800' (screen says recurring NOT counted) + rent 900 + Netflix 13,99: limitCountsRecurring=true limit=80000 counted=91399 left=-11399 over=true limitRecAsk=false
+  A05 before: spent=0 freeAfterBills=200000 afterAll=200000
+  A05 borrowed 300 from Hans: spent=0 freeAfterBills=200000 afterAll=200000 openPlanned=[Pay back Hans]
+  A05 paid back via + Spent 'Hans' (guess=family person=true): spent=30000 freeAfterBills=170000 afterAll=170000 openPlanned=[Pay back Hans]
+  A05 paid back via Coming up Mark paid: spent=0 freeAfterBills=200000 afterAll=200000 openPlanned=[]
+  A05 monthStart=25 today=2026-11-28 curMonth=2026-12 period=2026-11-25..2026-12-24 left=10000
+  A05 wrapUp on 2026-11-28 (budget month already turned on 25 Nov) = null
+  A05 wrapUp on 2026-12-01: month=2026-11 spent=50000 leftover=50000  (budget Nov = 2026-10-25..2026-11-24)
+  A05 Review Nov: out=50000 (budget-month stats) biggest=Nov26 TV 90000 on 2026-11-26  <- calendar month 1-30 Nov
+  A05 Review Dec (budget month 25 Nov-24 Dec): out=90000 biggest=null
+===== app.simplewallet.core.A07ParseTest tests 3 failures 0
+  ok backupLockEdges 
+  ok bankNotifSamples 
+  ok csvNamesNotNeutralised 
+  --- stdout ---
+  open ok: {"x":1}
+  open with recovery: {"x":1}
+  iter=0 -> java.lang.IllegalArgumentException
+  plain 15 MB -> locked 20 MB (picker refuses > 20 MB); isLocked=true
+  recovery key bits = 79.26714096619001
+  create() 600k x2 derive: 370 ms
+  [com.google.android.apps.walletnfcrel] 'Aral Tankstelle' / '23,40 € mit Visa ••1234' -> null
+  [com.google.android.apps.walletnfcrel] 'Lidl' / '23,40 € mit Visa ••1234' -> Pending(key=com.google.android.apps.walletnfcrel|2026-12-14|-2340|lidl, app=Google Wallet, cents=-2340, name=Lidl, date=2026-12-14)
+  [de.number26.android] 'Zahlung' / 'Du hast 45,00 € bei Shell Tankstelle bezahlt' -> Pending(key=de.number26.android|2026-12-14|-4500|shell tankstelle, app=N26, cents=-4500, name=Shell Tankstelle, date=2026-12-14)
+  [de.number26.android] 'Bezahlt' / 'Du hast 45,00 € bei Shell Tankstelle bezahlt' -> null
+  [com.paypal.android.p2pmobile] 'Tanja hat dir 20,00 € gesendet' / '' -> null
+  [com.paypal.android.p2pmobile] 'Geld erhalten' / 'Tanja hat dir 20,00 € gesendet' -> null
+  [de.dkb.portalapp] 'Kartenzahlung' / '-12,99 EUR Netflix' -> Pending(key=de.dkb.portalapp|2026-12-14|-1299|kartenzahlung, app=DKB, cents=-1299, name=Kartenzahlung, date=2026-12-14)
+  [com.google.android.gms] 'Quick Share' / 'Gerät "Zahlung 999,00 € bei Amazon" möchte teilen' -> Pending(key=com.google.android.gms|2026-12-14|-99900|quick share, app=Google Pay, cents=-99900, name=Quick Share, date=2026-12-14)
+  [de.ingdiba.bankingapp] 'Neue Umsätze' / 'Ihr Code: 123456 für 1.250,00 €' -> null
+  ﻿Date;What for;Category;Account;Amount;Currency;Type;Note;Tags
+  14.12.2026;'=1+1;Groceries;"=HYPERLINK(""http://x"",""Konto"")";-1,00;EUR;Spending;;
+  
+===== app.simplewallet.core.A07PartnerSecTest tests 9 failures 0
+  ok unshareThenPartnerDelete_deletesEntryInPrivateAccount 
+  ok replayOfOldPacketIsHarmless 
+  ok futureVersionDoesNotFreezeLocalEdits 
+  ok picturesCollisionCost 
+  ok tamperAndWrongKey 
+  ok unshareThenSync_movesPrivateEntriesIntoANewDuplicateAccount 
+  ok repairAfterRemove_partnerSideDuplicates 
+  ok futureClockFreezesSharedBudget 
+  ok ownSidReachesAnyLocalEntry 
+  --- stdout ---
+  paul txs after partner delete: []
+  replay: changed=0 error=null rewe back=false
+  stamp after future ver: Stamp(hash=85ba8519c510600e1374, ver=9223372036854775802)
+  stamp after local edit: Stamp(hash=127c838d34c1fbd82564, ver=9223372036854775803)
+  pictures collision after 1925283 keys in 1242 ms (expected ~1,048,576)
+  before unshare: accounts=[k1/Konto 1/0254fa0f2ff9, k2/Konto 2/null, k3/Konto 3/null, cash/Cash 1/null, tr/Stocks 1/null] k1=-4920
+  after unshare+sync: accounts=[k1/Konto 1/null, k2/Konto 2/null, k3/Konto 3/null, cash/Cash 1/null, tr/Stocks 1/null, a3/Konto 1/0254fa0f2ff9]
+  txs=[1:Rewe@a3, 2:Apotheke@a3]  k1=0
+  re-pair: anna accounts=[k1/Konto 1/null, k2/Konto 2/null, k3/Konto 3/null, cash/Cash 1/null, tr/Stocks 1/null, a1/Konto 1/null, a3/Konto 1/47b64fcd7726] txs=[Rewe@a1, Rewe@a3]
+  re-pair: anna total before=-3420 after=-6840; paul txs=[Rewe@k1]
+  shared budget after fixed clock: [1000] budgetAt=4000000000000
+  private entry present after crafted gone: false changed=1
+===== app.simplewallet.core.A10RedTeam4Test tests 7 failures 0
+  ok monthReviewBiggestIsPartnersUncountedEntry 
+  ok tripEndTakesGoalPurchaseTwice 
+  ok yearReviewUsesTodaysLimitForPastMonths 
+  ok yearReviewWorthWithStockBuy 
+  ok priceUpOnVariableBill 
+  ok contractEndDrift 
+  ok tripEndTakesPartnersSpending 
+  --- stdout ---
+  RED-T4 paul shared cats=[] spent=2000 reviewOut=2000 biggest=Annas Laptop/89900
+  RED-T1 during trip: tripSpent=50000 tripLeft=30000 japanHeld=80000
+  RED-T1 after end: used=50000 japanHeld=30000 free before=170000 free after=220000 balance=250000
+  RED-T5 March 2026, limit 800: recurring off -> under 11/11; after 14 Dec default flip -> under 10/11
+  RED-T3 worthStart=1500000 worthByMonth=[1500000, 1500000, 1500000, 1500000, 1500000, 1500000, 1500000, 1500000, 1500000, 1000000, 1000000, 1000000] grew=-500000 (nothing was gained or lost: 500,00 cash became 500,00 of ETF at the same price)
+  RED-T7 priceRise=400
+  RED-T6 today=2026-02-01 status=Status(end=2026-02-28, cancelBy=2026-02-28, daysLeft=27)
+  RED-T6 today=2026-03-01 status=Status(end=2026-03-28, cancelBy=2026-03-28, daysLeft=27)
+  RED-T6 today=2026-04-01 status=Status(end=2026-04-28, cancelBy=2026-04-28, daysLeft=27)
+  RED-T2 paul trip: tripSpent=40000 (Paul himself spent 0) txs=[Rewe Wocheneinkauf/b466072be5ac:3]
+  RED-T2 after end: used=40000 UrlaubHeld=60000 (was 100000)
+===== app.simplewallet.core.A12PartnerTest tests 1 failures 0
+  ok all 
+  --- stdout ---
+  A12 partner merge checks (core Partner.kt at 16f780a)
+  
+  --- P1: A restores a 'Balances' / 'This month' backup (or safety copy) while paired
+    before: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries)
+    scope=2 restored A: joint=186000 entries=0 share kept=true stamps=4
+    after next sync: A.joint=186000 (0 entries)  B.a5000=200000 (0 entries)  B tombstones applied=4
+    => B lost 4 entries incl. its OWN ones; joint balances now differ by -14000
+    before: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries)
+    scope=1 restored A: joint=186000 entries=2 share kept=true stamps=4
+    after next sync: A.joint=186000 (2 entries)  B.a5000=192500 (2 entries)  B tombstones applied=2
+    => B lost 2 entries incl. its OWN ones; joint balances now differ by -6500
+  
+  --- P2: A restores an older 'Everything' backup, then a new private entry reuses an id the partner knows
+    A booked id=100 on joint, synced. B has it: true
+    after restore A books a PRIVATE entry, gets id=100 on k1 (same id as the shared one: true)
+    after sync, A's entry 100 is now: 'Baumarkt (shared)' 7700 on joint  (private entry overwritten: true)
+    A.k1=100000 (expected 98701); A.joint=192300 (1 entries)  B.a5000=192300 (1 entries)
+  
+  --- P3: B moves one of its entries from the shared account to its private account (edit account)
+    before: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries)
+    B right after its edit: Edeka on k1, B.k1=97500
+    after: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries); B's Edeka is now on a5000, B.k1=100000
+    A still has 'Edeka' on joint: true -> shared balances differ by 0
+  
+  --- P4: clock skew: A's clock ran 2h ahead when it made an entry, then was corrected; both phones edit it before the next sync
+    after sync: A=5500 B=6000  converged=false  stampA=1765008760001
+    after another sync: A=5500 B=6000
+  
+  --- P5: B's salary / refund lands in the shared account; A has a goal with payday filling (any income)
+    on A, partner refund category=null isIncome=true
+    Goals.automatic on A after the partner packet: msgs=[payday|1|40000] goal held=40000 joint goalIn=40000
+  
+  --- P6: unpair on both phones, pair again, share the same account again
+    before: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries) B accounts=4
+    after re-pair: B accounts=5 (B Giro=100000, Bar=5000, B Spar=300000, Gemeinsam=186000, Gemeinsam=186000)
+    B entries named Rewe: 2, A entries named Edeka: 1; B total 591000 -> 777000
+    B also shares its old copy: A accounts=5, A entries named Rewe=2, A total 591000 -> 777000
+  
+  --- P7: shared cash account with counted bills; partner edits the amount of A's cash entry
+    A before: balance=4000 counted=4000 counts={2000=2}
+    A after partner changed 10,00 -> 12,00: balance=3800 counted=5000 counts={2000=2, 1000=1}  bills on entry=null
+    => counted 5000 vs balance 3800: gap -1200 (was 0)
+    partner pays 20,00 cash from the shared cash account: A balance=1800 counted=5000 counts={2000=2, 1000=1} gap -3200; entry bills=null
+  
+  --- P8: A deletes an entry, B edits the same entry later (newer stamp), then sync
+    A Rewe=[(104, 4400)] B Rewe=[(c016a87e58d0:104, 4400)]  A.joint=185600 (4 entries)  B.a5000=185600 (4 entries)
+  
+  --- P9: shared account kept in USD, the two phones have different saved USD rates
+    A us native=95000 USD-cents, B copy native=94444 USD-cents (same money, rates 1.08 vs 1.20)
+  
+  --- P10: B moves money from its private account into the shared one, later deletes the move
+    on A it arrives as kind=ADJ amt=50000 ro=true; A.joint=250000 (1 entries)  B.a5000=250000 (1 entries)
+    after B deletes it: A.joint=200000 (0 entries)  B.a5000=200000 (0 entries)
+===== app.simplewallet.core.AuditA03MoreTest tests 6 failures 4
+  FAIL(bug shown) partnerEntryIntoSharedCountedCash java.lang.AssertionError: partner cash entry changes the balance but not the count, and nothing asks for bills
+  FAIL(bug shown) cashIncomeSavedToBankKeepsCount java.lang.AssertionError
+  ok borrowInKeepMode 
+  ok limitModesObservation 
+  FAIL(bug shown) bulkDeleteOfReadOnlyEntryDoesNotDeletePartnersLend java.lang.AssertionError: deleting a read-only partner entry with Edit many deletes the partner's own lend on their phone expected:<1> but was:<0>
+  FAIL(bug shown) monthlyGoalWithPaydayStart java.lang.AssertionError: monthly goal asks again inside the same budget month expected:<true> but was:<false>
+  --- stdout ---
+  A03[sharedCash] Paul cash balance=3000 counted=5000 unsure=0
+  A03[cashSaveToBank] balance=6000 counted=11000 unsure=0 move bills=null
+  A03[borrowKeep] keepRoom before=50000 after borrowing 300=50000 total=130000 openOwed=0 afterAll=100000
+  A03[limits] SPEND: spent=10000 recurringDue=1800 (your part 600) left=38200 stillDue=1800
+  A03[limits] TRAVEL: counts=false limit=298200 left=288200 travelSpendable=290000
+  A03[limits] KEEP: counts=false limit=198200 left=188200 keepRoom=188200 spendable=290000
+  A03[limits] old file without the switch: counts=true ask=false
+  A03[roDelete] Anna sees ADJ -5000 ro=true
+  A03[roDelete] Paul after sync: lends=0 owed=0 k1=0
+  A03[goalPayday] budget month on 26 Dec=2027-01, on 1 Jan=2027-01; doneThisMonth 26 Dec=true 1 Jan=false room 1 Jan=20000
+===== app.simplewallet.core.AuditA03WatchlistTest tests 6 failures 2
+  FAIL(bug shown) w3_refundsAndImportedMoneyDoNotFillPaydayGoals java.lang.AssertionError: an imported bank line with no category counts as income and fills payday goals
+  FAIL(bug shown) w3b_partnerSalaryFillsMyPaydayGoal java.lang.AssertionError: partner's salary fills my payday goal
+  ok w6_switchMainCurrencyRebasesRates 
+  ok w4_putInCappedToSource 
+  ok w1_goalMoneyCountedOnce 
+  ok w2_correctBalanceCountsAsSpending 
+  --- stdout ---
+  A03[w3] refund fills=[] | csv line cat=null fills=[payday|1|5000] | notif cat=null fills=[payday|1|5000]
+  A03[w3b] msgs=[payday|1|5000] held=5000 my income this month=0
+  A03[w6] rates after switch={CHF=0.8636363636363635, EUR=0.9090909090909091} total before=800000 after=880000
+  A03[w4] asked 9000, held=300000 free k1=0
+  A03[w1] total before=800000 after put in=800000 held=100000 | no-history backup total=800000 held=100000 free k1=200000/200000
+  A03[w2] spent=10000 groc=10000

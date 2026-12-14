@@ -1,0 +1,13 @@
+A10RedTeam4Test at 16f780a (copy /tmp/audit-run/A10): tests 7 failures 0
+RED-T4 paul shared cats=[] spent=2000 reviewOut=2000 biggest=Annas Laptop/89900
+RED-T1 during trip: tripSpent=50000 tripLeft=30000 japanHeld=80000
+RED-T1 after end: used=50000 japanHeld=30000 free before=170000 free after=220000 balance=250000
+RED-T5 March 2026, limit 800: recurring off -> under 11/11; after 14 Dec default flip -> under 10/11
+RED-T3 worthStart=1500000 worthByMonth=[1500000, 1500000, 1500000, 1500000, 1500000, 1500000, 1500000, 1500000, 1500000, 1000000, 1000000, 1000000] grew=-500000 (nothing was gained or lost: 500,00 cash became 500,00 of ETF at the same price)
+RED-T7 priceRise=400
+RED-T6 today=2026-02-01 status=Status(end=2026-02-28, cancelBy=2026-02-28, daysLeft=27)
+RED-T6 today=2026-03-01 status=Status(end=2026-03-28, cancelBy=2026-03-28, daysLeft=27)
+RED-T6 today=2026-04-01 status=Status(end=2026-04-28, cancelBy=2026-04-28, daysLeft=27)
+RED-T2 paul trip: tripSpent=40000 (Paul himself spent 0) txs=[Rewe Wocheneinkauf/a012dabef213:3]
+RED-T2 after end: used=40000 UrlaubHeld=60000 (was 100000)
+
