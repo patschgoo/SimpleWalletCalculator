@@ -46,6 +46,7 @@ It replaces the notes app, the spreadsheet and the mental arithmetic. You log wh
     <td width="50%" valign="top"><a href="#your-data-stays-yours"><b>🔒 Private</b></a><br><sub>One file on your phone. No sign-up, no bank login.</sub></td>
   </tr>
   <tr>
+    <td width="50%" valign="top"><a href="#user-content-widgets"><b>🧩 Widgets</b></a><br><sub>15 home screen widgets, from one line to a currency calculator.</sub></td>
     <td width="50%" valign="top"><a href="#user-content-look"><b>🌍 Two languages</b></a><br><sub>English and Deutsch, switchable any time.</sub></td>
   </tr>
 </table>
@@ -110,6 +111,7 @@ Home opens on what is left of your month, with a bar that drains as you spend an
 - List, Chart and Calendar views; past months stay readable
 - Month-to-month comparison for money out and money in
 - When a month ends, a wrap-up card offers to set the leftover aside
+- Month review and Year review (Budget › Chart): tap-through cards with what came in and went out, your top categories, the biggest buy, goals and how your money grew
 
 </details>
 
@@ -242,6 +244,8 @@ Know about a payment before it is due, and keep the app behind a PIN, fingerprin
 Your wallet is one file. Back it up by hand or let the app do it every week.
 
 - Back up to a file, save it elsewhere, or send it
+- Lock backups with a password: every file, the weekly ones too, is encrypted (AES-256); a recovery key is shown once in case you forget the password
+- Restoring shows what is in the file before anything is replaced
 - "Back up by itself" once a week into a folder you pick
 - Safety copies on the phone, and "Restore an earlier copy"
 - A recovery screen if the wallet file can't be opened
@@ -252,7 +256,29 @@ Your wallet is one file. Back it up by hand or let the app do it every week.
 </details>
 
 <details>
-<summary><b>📱&nbsp; Widget, shortcuts and extras</b></summary>
+<summary><b>🧩&nbsp; Widgets</b></summary>
+<a name="widgets"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-widgets.png" alt="" width="760"></p>
+
+Your money on the home screen, without opening the app. Most widgets change their look as you resize them, and none can be pulled to a size that only adds empty space.
+
+- **Left to spend:** the amount, the days left and a month bar with today's tick, from 2 × 1 to 5 × 1, with + to add an entry
+- **Buttons:** the same with Spend, Cash and Received buttons
+- **Rings:** what's left with the amount per day, a small 2 × 2 ring, a categories ring and a week ring
+- **Goals:** one goal or a list, each in its own colour
+- **Currency:** a rate strip, a converter, or your trip budget while you travel
+- **Currency calculator:** its own keypad and currency pills; ✓ starts an entry with that amount
+- **Coming up:** the next payment, the next four, or the week with the next five
+- **Recent**, **Cash** (with a Count button), **Accounts** (as tiles, or with total, spendable and Move and Cash buttons) and **Quick log** (your most used categories, one tap starts an entry)
+- Optional see-through look that lets your wallpaper show behind every widget
+- The calculator and Quick log keep working while the app is locked, since they show nothing private
+
+</details>
+
+<details>
+<summary><b>📱&nbsp; Shortcuts and extras</b></summary>
 <a name="extras"></a>
 <br>
 
@@ -260,7 +286,7 @@ Your wallet is one file. Back it up by hand or let the app do it every week.
 
 Small things that make daily use quicker.
 
-- Home screen widget, Quick Settings tile and app shortcuts
+- Quick Settings tile and app shortcuts
 - Optional Pay & cards: buttons that open your pay apps, and loyalty cards shown as barcodes
 - Optional Documents: photos of your passport, driving licence or ID, locked with your fingerprint and kept only on this phone (never in backups, the cloud or your Gallery; no screenshots; the viewer closes by itself after a minute)
 - Update from inside the app: one tap and it installs by itself
