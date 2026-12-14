@@ -1,0 +1,193 @@
+package app.simplewallet.ui
+
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import app.simplewallet.Receipts
+import app.simplewallet.WalletViewModel
+import app.simplewallet.core.Money
+import app.simplewallet.core.Tags
+import app.simplewallet.core.TxKind
+import app.simplewallet.core.WalletData
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The tag picked on + stays picked for the next entries until it is taken off (pick 6A). */
+object StickyTag {
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("sticky_tag", Context.MODE_PRIVATE)
+    fun get(ctx: Context, d: WalletData): List<String> =
+        prefs(ctx).getString("tags", "")?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinctBy { it.lowercase() } ?: emptyList()
+    fun set(ctx: Context, tags: List<String>) { prefs(ctx).edit().putString("tags", tags.joinToString("\n")).apply() }
+}
+
+/**
+ * The small chips under the account on + (14 Dec picks): Note (1B), Tag (6A), Receipt (2A) and Split (15A).
+ * Each opens only what it needs, so + stays short.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
+    val p = P
+    val d = vm.data
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tagOpen by remember { mutableStateOf(false) }
+    var photoOpen by remember { mutableStateOf(false) }
+    var viewPhoto by remember { mutableStateOf(false) }
+    val spend = f.kind == TxKind.OUT
+    val canSplit = spend && e is Entry.New && f.foreign == null && !f.noDate && !f.date.isAfter(vm.today)
+
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val file = Receipts.cameraFile(ctx)
+        if (!ok) { file.delete(); return@rememberLauncherForActivityResult }
+        scope.launch {
+            val name = withContext(Dispatchers.IO) { Receipts.keep(ctx, FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)).also { file.delete() } }
+            if (name == null) vm.showToast(tr("Couldn't read that picture.")) else f.photo = name
+        }
+    }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val name = withContext(Dispatchers.IO) { Receipts.keep(ctx, uri) }
+            if (name == null) vm.showToast(tr("Couldn't read that picture.")) else f.photo = name
+        }
+    }
+
+    // ---- the chips ----
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (!f.memoOpen) Pill(tr("Note"), false, "note") { f.memoOpen = true }
+        f.tags.forEach { t -> Pill("$t  ×", true, "tag") { f.tags = f.tags - t; if (e is Entry.New) StickyTag.set(ctx, f.tags) } }
+        Pill(if (f.tags.isEmpty()) tr("Tag") else "+", false, if (f.tags.isEmpty()) "tag" else null) { tagOpen = true }
+        if (f.kind == TxKind.OUT || f.kind == TxKind.IN) Pill(if (f.photo == null) tr("Receipt") else tr("Receipt ✓"), f.photo != null, "camera") {
+            if (f.photo == null) photoOpen = true else viewPhoto = true
+        }
+        if (canSplit && f.split.isEmpty()) Pill(tr("Split"), false, "split") {
+            val other = d.categories.firstOrNull { !it.isIncome && it.id != f.cat && it.onSpent }?.id ?: return@Pill
+            f.split = listOf(other to "")
+        }
+    }
+    if (f.memoOpen) InputField(f.memo, { f.memo = it.take(300) }, tr("Note (optional)"), icon = "note")
+
+    // ---- split: the other parts; the first category keeps the rest ----
+    if (canSplit && f.split.isNotEmpty()) {
+        var pickFor by remember { mutableStateOf(-1) }
+        val parts = f.split.map { (c, a) -> c to (Money.parse(a) ?: 0L) }
+        val rest = (amt ?: 0L) - parts.sumOf { it.second }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val main = d.categories.firstOrNull { it.id == f.cat }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.heightIn(min = 40.dp)) {
+                main?.let { CatDot(it) }
+                Text(main?.name ?: "", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Money.format(rest), style = num(15.sp, color = if (rest <= 0) p.warn else p.text))
+            }
+            f.split.forEachIndexed { i, (cid, a) ->
+                val c = d.categories.firstOrNull { it.id == cid }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).tap { pickFor = i }.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        c?.let { CatDot(it) }
+                        Text(c?.name ?: "", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    InputField(a, { v -> f.split = f.split.mapIndexed { j, x -> if (j == i) x.first to v else x } }, "0,00", Modifier.width(110.dp), numeric = true, bg = p.surface2)
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).tap { f.split = f.split.filterIndexed { j, _ -> j != i } }, contentAlignment = Alignment.Center) { LineIcon("close", p.muted, 16.dp) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButtonSmall(tr("+ Split again")) {
+                    val used = f.split.map { it.first }.toSet() + f.cat
+                    d.categories.firstOrNull { !it.isIncome && it.onSpent && it.id !in used }?.id?.let { f.split = f.split + (it to "") }
+                }
+            }
+            if (rest <= 0 && (amt ?: 0L) > 0) EvenText(tr("The parts add up to more than the payment."), color = p.warn, fontSize = 12.sp)
+        }
+        if (pickFor >= 0) CategoryPicker(app.simplewallet.core.Cats.spent(d, f.split.getOrNull(pickFor)?.first ?: f.cat), f.split.getOrNull(pickFor)?.first ?: "",
+            onPick = { id -> val i = pickFor; f.split = f.split.mapIndexed { j, x -> if (j == i) id to x.second else x }; pickFor = -1 }, onClose = { pickFor = -1 })
+    }
+
+    // ---- tag picker ----
+    if (tagOpen) {
+        var typed by remember { mutableStateOf("") }
+        val known = Tags.all(d).filter { k -> f.tags.none { it.equals(k, true) } }
+        BottomPanel(tr("Tag"), onClose = { tagOpen = false }) {
+            EvenText(tr("Tags group entries across categories, like a trip or a wedding. The tag stays on for your next entries until you take it off."), color = p.muted, fontSize = 13.sp)
+            InputField(typed, { typed = it.take(40) }, tr("New tag, e.g. Italien 2027"), icon = "tag")
+            if (Tags.clean(typed).isNotEmpty()) SoftButton(tr("Add “%1\$s”", Tags.clean(typed)), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc) {
+                f.tags = (f.tags + Tags.clean(typed)).distinctBy { it.lowercase() }; if (e is Entry.New) StickyTag.set(ctx, f.tags); tagOpen = false
+            }
+            if (known.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                known.take(20).forEach { k -> Pill(k, false, "tag") { f.tags = f.tags + k; if (e is Entry.New) StickyTag.set(ctx, f.tags); tagOpen = false } }
+            }
+        }
+    }
+
+    // ---- receipt: camera or gallery ----
+    if (photoOpen) BottomPanel(tr("Receipt"), onClose = { photoOpen = false }) {
+        EvenText(tr("Kept only in the app, never in your Gallery. Backup files take it along."), color = p.muted, fontSize = 13.sp)
+        SoftButton(tr("Take a photo"), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc) {
+            photoOpen = false
+            try { val file = Receipts.cameraFile(ctx).also { it.delete() }; camera.launch(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)) }
+            catch (ex: Exception) { vm.showToast(tr("Couldn't open the camera.")) }
+        }
+        SoftButton(tr("Pick from Gallery"), Modifier.fillMaxWidth(), bg = p.surface) {
+            photoOpen = false
+            try { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } catch (ex: Exception) { vm.showToast(tr("Couldn't open the Gallery.")) }
+        }
+    }
+    if (viewPhoto) f.photo?.let { name ->
+        ReceiptViewer(name, onClose = { viewPhoto = false }, onRemove = { f.photo = null; viewPhoto = false })
+    }
+}
+
+@Composable
+private fun CatDot(c: app.simplewallet.core.Category) {
+    val col = P.cat(c.color)
+    Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(col.copy(alpha = if (P.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) { LineIcon(catIcon(c), col, 14.dp) }
+}
+
+/** A receipt photo full size, with Remove when [onRemove] is given. */
+@Composable
+internal fun ReceiptViewer(name: String, onClose: () -> Unit, onRemove: (() -> Unit)? = null) {
+    val p = P
+    val ctx = LocalContext.current
+    val bmp = remember(name) { try { Receipts.bitmap(ctx, name) } catch (e: Exception) { null } }
+    BottomPanel(tr("Receipt"), onClose = onClose) {
+        if (bmp != null) Image(bmp.asImageBitmap(), tr("Receipt"), Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.FillWidth)
+        else EvenText(tr("The photo is missing on this phone."), color = p.muted, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (onRemove != null) SoftButton(tr("Remove photo"), Modifier.weight(1f), bg = p.surface, fg = p.warn) { onRemove() }
+            SoftButton(tr("Done"), Modifier.weight(1f), bg = p.surface) { onClose() }
+        }
+    }
+}

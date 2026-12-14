@@ -2202,5 +2202,20 @@ private val DE: Map<String, String> = hashMapOf(
     "live · %1\$s" to "live · %1\$s",
     "tax %1\$s" to "Steuer %1\$s",
     "your price" to "dein Kurs",
-    "−%1\$s from Cash in depot" to "−%1\$s vom Guthaben im Depot"
+    "−%1\$s from Cash in depot" to "−%1\$s vom Guthaben im Depot",
+    "%1\$s · %2\$s spent" to "%1\$s · %2\$s ausgegeben",
+    "+ Split again" to "+ Weiter aufteilen",
+    "Add “%1\$s”" to "„%1\$s“ hinzufügen",
+    "Kept only in the app, never in your Gallery. Backup files take it along." to "Nur in der App, nie in deiner Galerie. Sicherungsdateien nehmen ihn mit.",
+    "New tag, e.g. Italien 2027" to "Neuer Tag, z. B. Italien 2027",
+    "Pick from Gallery" to "Aus der Galerie wählen",
+    "Receipt" to "Beleg",
+    "Receipt ✓" to "Beleg ✓",
+    "Remove photo" to "Foto entfernen",
+    "Split" to "Aufteilen",
+    "Tag" to "Tag",
+    "Tags group entries across categories, like a trip or a wedding. The tag stays on for your next entries until you take it off." to "Tags fassen Einträge über Kategorien hinweg zusammen, z. B. eine Reise oder eine Hochzeit. Der Tag bleibt für deine nächsten Einträge an, bis du ihn abnimmst.",
+    "Take a photo" to "Foto aufnehmen",
+    "The parts add up to more than the payment." to "Die Teile ergeben mehr als die Zahlung.",
+    "The photo is missing on this phone." to "Das Foto fehlt auf diesem Handy."
 )

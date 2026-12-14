@@ -3,4 +3,5 @@
     <cache-path name="exports" path="exports/" />
     <cache-path name="updates" path="updates/" />
     <cache-path name="doccam" path="doccam/" />
+    <cache-path name="rcam" path="rcam/" />
 </paths>
