@@ -2358,5 +2358,10 @@ private val DE: Map<String, String> = hashMapOf(
     "%1\$s more than the week before" to "%1\$s mehr als die Woche davor",
     "Last week" to "Letzte Woche",
     "Next week" to "Nächste Woche",
-    "Paid this week" to "Diese Woche bezahlt"
+    "Paid this week" to "Diese Woche bezahlt",
+    "%1\$s is no longer a favourite" to "%1\$s ist kein Favorit mehr",
+    "Favourite" to "Favorit",
+    "Favourites" to "Favoriten",
+    "Favourites and recent" to "Favoriten und zuletzt",
+    "Same price each time" to "Immer gleicher Preis"
 )

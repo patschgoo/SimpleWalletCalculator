@@ -54,6 +54,8 @@ import app.simplewallet.core.PlusStart
 import androidx.compose.foundation.combinedClickable
 import app.simplewallet.core.LimitMode
 import app.simplewallet.core.Money
+import app.simplewallet.core.Favourite
+import app.simplewallet.core.Favs
 import app.simplewallet.core.Ops
 import app.simplewallet.core.MoneyIn
 import app.simplewallet.core.Recognition
@@ -159,6 +161,21 @@ internal class Form {
     var split by mutableStateOf<List<Pair<String, String>>>(emptyList())
     /** The Lent tab switched to "I borrowed" (pick 8A): money in that you owe back. */
     var borrow by mutableStateOf(false)
+    /** The Favourite chip (pick 14C) was tapped: [fav] says star or unstar; untouched, it follows the typed name. */
+    var favTouched by mutableStateOf(false)
+    var fav by mutableStateOf(false)
+    /** Keep the amount with the favourite; null: as the favourite already has it. */
+    var favPrice by mutableStateOf<Boolean?>(null)
+    fun favOn(d: WalletData): Boolean = if (favTouched) fav else Favs.find(d, note) != null
+    fun favPriceOn(d: WalletData): Boolean = favPrice ?: (Favs.find(d, note)?.amountCents != null)
+}
+
+/** A favourite or recent name tapped on + (pick 14C): name, category and account; a fixed price fills the amount too. */
+internal fun Form.fillFav(d: WalletData, v: Favourite) {
+    note = v.name
+    v.categoryId?.let { cat = it; catTouched = true; guess = null }
+    v.accountId?.let { acct = it; autoCur(d) }
+    v.amountCents?.takeIf { foreign == null }?.let { amount = Money.toInput(it) }
 }
 
 /** What is still to come back for purchase [t] (all of it when nothing came back yet). */
@@ -274,6 +291,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def && !it.archived }?.id ?: def
         f.stock = null; f.refundOf = null
         f.memo = ""; f.memoOpen = false; f.photo = null; f.borrow = false; f.split = emptyList(); f.tags = StickyTag.get(ctx, d)
+        f.favTouched = false; f.fav = false; f.favPrice = null
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.payback = true; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
             is Entry.New -> {
@@ -428,6 +446,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         if (viewH > 0 && contentH > 0) padExtra = if (growPad) (padExtra + viewH - contentH).coerceIn(0, maxExtra) else 0
     }
     Column(Modifier.fillMaxWidth().weight(1f).onSizeChanged { viewH = it.height }.verticalScroll(rememberScrollState()).wrapContentHeight(Alignment.Top).onSizeChanged { contentH = it.height }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // ---- favourites and recent names (pick 14C): only while nothing is named yet ----
+    if (e is Entry.New && f.kind == TxKind.OUT && f.note.isBlank() && f.split.isEmpty()) FavRow(vm, f)
     // ---- amount ----
     val hint: String? = when (e) {
         is Entry.SetBalance -> if (l.account(e.accountId)?.kind == AccountKind.DEPOT) tr("Cash in the depot now: %1\$s. Stocks keep their own prices.", fm(l.nativeCash(e.accountId)))
@@ -1193,6 +1213,11 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
             val laterNoDate = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && (f.noDate || f.date.isAfter(today))
             // "Last used": a currency picked by hand is where the next entry starts.
             if (e is Entry.New && f.manual) vm.remember { d0 -> d0.copy(settings = d0.settings.copy(lastPicked = fc?.code ?: d0.settings.currency)) }
+            // The Favourite chip (pick 14C): starring keeps this name, category and account (and the price, if picked).
+            val favName = f.note.trim()
+            if (f.kind == TxKind.OUT && favName.isNotEmpty() && (f.favTouched || f.favPrice != null)) vm.remember { d0 ->
+                if (f.favOn(d0)) Favs.star(d0, favName, f.cat, f.acct, if (f.favPriceOn(d0) && f.foreign == null) amt else null) else Favs.unstar(d0, favName)
+            }
             // The foreign amount and rate are kept with the entry. Planned payments and money expected
             // don't keep them, so there the original amount goes into the name.
             val title = f.note.trim().let { t -> if (laterNoDate && fc != null && typed != null) (if (t.isEmpty()) "" else "$t ") + "(" + Money.format(typed, c = fc) + ")" else t }

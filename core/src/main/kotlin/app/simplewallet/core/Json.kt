@@ -61,6 +61,9 @@ object WalletJson {
         o.put("cards", JSONArray(d.cards.map { k ->
             JSONObject().put("id", k.id).put("name", k.name).put("number", k.number).put("format", k.format).put("color", k.color)
         }))
+        o.put("favs", JSONArray(d.favs.map { v ->
+            JSONObject().put("name", v.name).putOpt("cat", v.categoryId).putOpt("acct", v.accountId).putOpt("amt", v.amountCents)
+        }))
         o.put("owed", JSONArray(d.owed.map { w ->
             JSONObject().put("id", w.id).put("name", w.name).put("amt", w.amountCents).put("acct", w.accountId)
                 .put("lent", w.lent).put("note", w.note).put("since", w.since.toString()).put("done", w.done)
@@ -215,6 +218,11 @@ object WalletJson {
             LoyaltyCard(k.getString("id"), k.optString("name"), number,
                 k.str("format")?.takeIf { Cards.known(it) && Cards.fits(number, it) } ?: Cards.guessFormat(number), k.optLong("color", 0xFF0284C7))
         }.distinctBy { it.id }
+        val favs = o.optJSONArray("favs").list(c) { v ->
+            val name = v.getString("name").trim()
+            require(name.isNotEmpty())
+            Favourite(name, v.str("cat"), v.str("acct"), if (v.has("amt")) v.getLong("amt").takeIf { it > 0 } else null)
+        }.distinctBy { it.name.lowercase() }
         val so = o.optJSONObject("settings") ?: JSONObject()
         val def = Settings()
         val settings = Settings(
@@ -291,6 +299,7 @@ object WalletJson {
             nextId = maxOf(o.optLong("nextId", 1), maxId + 1),
             goals = goals,
             cards = cards,
+            favs = favs,
             inSorted = o.optJSONObject("inSorted")?.let { m -> m.keys().asSequence().associateWith { k -> m.optString(k) } } ?: emptyMap()
         )
         // Data from before money-in categories: add them and sort older received money once.
