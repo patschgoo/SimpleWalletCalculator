@@ -73,7 +73,7 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger
     val prevIn = prevSt.inByCategory.associateBy { it.category.id }
     val inTotal = ins.sumOf { it.spentCents }
     val prevInTotal = prevIn.values.sumOf { it.spentCents }
-    val expected = if (m == YearMonth.from(vm.today)) l.moneyInItems(m).filter { !it.done }.sumOf { it.amountCents } else 0L
+    val expected = if (m == l.curMonth) l.moneyInItems(m).filter { !it.done }.sumOf { it.amountCents } else 0L
     SectionLabel(tr("Money in"))
     if (inTotal == 0L && prevInTotal == 0L && expected == 0L) {
         Card { EvenText(tr("No money received in %1\$s.", monthName(m)), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp)) }

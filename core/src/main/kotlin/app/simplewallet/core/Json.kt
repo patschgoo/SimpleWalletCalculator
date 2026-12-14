@@ -47,6 +47,7 @@ object WalletJson {
                 .put("income", r.income).put("save", r.saveCents).putOpt("saveTo", r.saveTo).putOpt("cur", r.currency).putOpt("pausedNext", r.pausedNext?.toString()).putOpt("cat", r.categoryId)
                 .put("shares", JSONArray(r.shares.map { JSONObject().put("name", it.name).put("amt", it.amountCents) }))
                 .put("ask", r.ask).putOpt("askAgain", r.askAgain?.toString()).putOpt("stock", r.stockId).putOpt("depot", r.depotId)
+                .apply { r.contractEnd?.let { put("cEnd", it.toString()).put("notice", r.notice).put("noticeUnit", r.noticeUnit.name).put("renew", r.renewMonths) } }
         }))
         o.put("planned", JSONArray(d.planned.map { p ->
             JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
@@ -73,6 +74,7 @@ object WalletJson {
             .put("views", JSONObject().put("remember", s.views.remember).put("pins", JSONArray(s.views.pins.sorted())).put("defaults", JSONObject(s.views.defaults))).put("lastKind", s.lastKind.name)
             .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("tripBudget", s.travelBudgetCents).put("tripBudgetOn", s.tripBudgetOn).putOpt("tripStart", s.travelStartDate?.toString()).putOpt("tripUses", s.tripUses?.let { JSONArray(it) }).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
             .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId)
+            .put("monthStart", s.monthStart).put("monthStartPay", s.monthStartPay).put("black", s.blackTheme).put("bankNotifs", s.bankNotifs)
             .put("comingStyle", s.comingStyle.name).put("recTotal", s.recurringTotalStyle.name).put("moneySummary", s.moneySummaryStyle.name)
             .put("moneyList", s.moneyListStyle.name).put("recentAccount", s.recentAccount).put("colorAcctIcons", s.colorAcctIcons).put("colorCatIcons", s.colorCatIcons).put("catIconStyle", s.catIconStyle.name).put("widgetClear", s.widgetClear).put("inColor", s.inColor.name).put("outColor", s.outColor.name)
             .put("paidStyle", s.paidStyle.name).put("currency", s.currency).put("language", s.language.name)
@@ -187,7 +189,11 @@ object WalletJson {
                 // Saved before "Ask me first": money in starts with it on, payments with it off.
                 ask = r.optBoolean("ask", r.optBoolean("income")),
                 askAgain = r.str("askAgain")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-                stockId = r.str("stock"), depotId = r.str("depot")
+                stockId = r.str("stock"), depotId = r.str("depot"),
+                contractEnd = r.str("cEnd")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                notice = r.optInt("notice", 0).coerceIn(0, 24),
+                noticeUnit = enumOr(r.str("noticeUnit"), RepeatUnit.MONTH).let { if (it == RepeatUnit.YEAR) RepeatUnit.MONTH else it },
+                renewMonths = r.optInt("renew", 12).coerceIn(1, 60)
             )
         }
         val planned = o.optJSONArray("planned").list(c) { p ->
@@ -212,6 +218,8 @@ object WalletJson {
         val settings = Settings(
             theme = enumOr(so.str("theme"), def.theme), accent = so.optString("accent", def.accent), accentHue = so.optDouble("accentHue", def.accentHue.toDouble()).toFloat().coerceIn(0f, 360f), accentBright = so.optDouble("accentBright", def.accentBright.toDouble()).toFloat().coerceIn(0f, 1f),
             hideAmounts = so.optBoolean("hide", def.hideAmounts), recognise = so.optBoolean("recognise", def.recognise),
+            monthStart = so.optInt("monthStart", 1).coerceIn(1, 28), monthStartPay = so.optBoolean("monthStartPay", false),
+            blackTheme = so.optBoolean("black", false), bankNotifs = so.optBoolean("bankNotifs", false),
             homeShows = enumOr(so.str("homeShows"), def.homeShows), showOwed = so.optBoolean("showOwed", def.showOwed), homeGoals = so.optBoolean("homeGoals", def.homeGoals), goalAmounts = so.str("goalAmts2")?.let { enumOr(it, def.goalAmounts) } ?: (if (so.optBoolean("goalAmts", false)) GoalAmtColor.COLOR else def.goalAmounts), goalAmtColor = if (so.has("goalAmts2")) so.optLong("goalAmtColor", def.goalAmtColor) else if (so.optBoolean("goalAmts", false)) 0L else def.goalAmtColor,
             roundSmall = enumOr(so.str("roundSmall"), def.roundSmall), roundBig = enumOr(so.str("roundBig"), def.roundBig),
             monthlyLimitCents = so.optLong("limit", def.monthlyLimitCents), limitCountsRecurring = so.optBoolean("limitRec", def.limitCountsRecurring),

@@ -78,7 +78,8 @@ object PaymentReminders {
         Tr.lang = d.settings.language
         val due = Reminders.due(Ledger(d, today), today)
         val late = Reminders.overdue(Ledger(d, today), today)
-        if (due.isEmpty() && late.isEmpty()) return
+        val contracts = app.simplewallet.core.Contracts.toRemind(d, today)
+        if (due.isEmpty() && late.isEmpty() && contracts.isEmpty()) return
         val prefs = ctx.getSharedPreferences("reminders", Context.MODE_PRIVATE)
         val sent = prefs.getStringSet("sent", emptySet())!!.filter { k -> k.substringBefore('|').let { runCatching { !LocalDate.parse(it).isBefore(today.minusDays(7)) }.getOrDefault(false) } }.toMutableSet()
         for (it in due) {
@@ -95,6 +96,14 @@ object PaymentReminders {
             if (key in sent) continue
             show(ctx, tr("Not marked paid yet: %1\$s %2\$s", it.title, amountText(d, it.cents)).trim(), tr("Planned for %1\$s", app.simplewallet.ui.shortDate(it.date, style = app.simplewallet.ui.Dates.of(d.settings))), "overdue:${it.id}", it.id,
                 if (lockOn(ctx)) tr("Not marked paid yet: %1\$s %2\$s", it.title, "").trim() else null)
+            sent += key
+        }
+        // Contract notice (pick 9B): once, two weeks before the last day to cancel.
+        for ((r, st) in contracts) {
+            val key = "${st.cancelBy}|cancel|${r.id}"
+            if (key in sent) continue
+            show(ctx, tr("Cancel %1\$s by %2\$s?", r.name, app.simplewallet.ui.shortDate(st.cancelBy, style = app.simplewallet.ui.Dates.of(d.settings))),
+                tr("Otherwise the contract runs on. Ends %1\$s.", app.simplewallet.ui.shortDate(st.end, true, app.simplewallet.ui.Dates.of(d.settings))), "cancel:${r.id}", null)
             sent += key
         }
         prefs.edit().putStringSet("sent", sent).apply()

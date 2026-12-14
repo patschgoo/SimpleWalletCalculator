@@ -86,6 +86,9 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
         }
     }
 
+    // ---- the Lent tab: I lent / I borrowed (pick 8A) ----
+    if (f.kind == TxKind.LEND && e is Entry.New) Segmented(listOf(false to tr("I lent"), true to tr("I borrowed")), f.borrow, { f.borrow = it }, height = 40.dp, fontSize = 13.sp, onSheet = true)
+
     // ---- the chips ----
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!f.memoOpen) Pill(tr("Note"), false, "note") { f.memoOpen = true }

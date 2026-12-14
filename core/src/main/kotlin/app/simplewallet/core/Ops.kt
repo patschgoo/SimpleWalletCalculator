@@ -205,6 +205,16 @@ object Ops {
     fun deleteOwed(d: WalletData, owedId: String): WalletData =
         d.copy(owed = d.owed.filter { it.id != owedId }, hidden = d.hidden - "o:$owedId")
 
+    /**
+     * Money you borrowed (14 Dec pick 8A): it comes into [accountId] (not income) and paying it back waits as a
+     * planned payment named [payBackName] under Coming up › To pay; paying that is not spending either.
+     */
+    fun borrow(d: WalletData, name: String, payBackName: String, amount: Cents, accountId: String, date: LocalDate): WalletData {
+        val (pid, d1) = d.takeId()
+        val d2 = d1.copy(planned = d1.planned + Planned("p$pid", payBackName.trim(), amount, null, accountId))
+        return addTx(d2, Tx(0, TxKind.REPAY, amount, "Borrowed from ${name.trim()}", accountId, date, sourceId = "p$pid")).first
+    }
+
     fun addPlanned(d: WalletData, name: String, amount: Cents, accountId: String, date: LocalDate?, categoryId: String? = null): WalletData {
         val (id, d1) = d.takeId()
         return d1.copy(planned = d1.planned + Planned("p$id", name.trim(), amount, date, accountId, categoryId = categoryId))

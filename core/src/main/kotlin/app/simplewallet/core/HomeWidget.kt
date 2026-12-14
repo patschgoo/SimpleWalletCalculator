@@ -27,12 +27,12 @@ object HomeWidget {
     }
 
     fun info(l: Ledger, today: LocalDate): Info {
-        val m = YearMonth.from(today)
+        val m = l.period.monthOf(today)
         val st = l.monthStats(m)
         val limitSet = st.limitCents > 0 || st.countedCents > 0 && l.data.settings.limitMode == LimitMode.KEEP
-        val daysLeft = m.lengthOfMonth() - today.dayOfMonth + 1
+        val daysLeft = (l.period.end(m).toEpochDay() - today.toEpochDay() + 1).toInt()
         return Info(m, st.leftCents, st.over, limitSet, daysLeft, st.limitCents, st.countedCents,
-            if (st.leftCents > 0) st.leftCents / daysLeft else 0, (today.dayOfMonth - 0.5f) / m.lengthOfMonth())
+            if (st.leftCents > 0) st.leftCents / daysLeft else 0, ((today.toEpochDay() - l.period.start(m).toEpochDay()) + 0.5f) / l.period.days(m))
     }
 
     /** "Log cash" (app shortcut): the default account when it is cash, otherwise the first cash account still in use. */
