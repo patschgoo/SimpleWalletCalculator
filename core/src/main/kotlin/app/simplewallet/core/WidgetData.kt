@@ -21,6 +21,19 @@ object WidgetData {
         }
     }
 
+    /**
+     * Quick log (14 Dec pick 6A): the spending categories you used most in the last 90 days, most first, topped up
+     * with the first ones on + when there are fewer. Only categories shown on + when spending.
+     */
+    fun quickCats(l: Ledger, today: LocalDate, n: Int = 4): List<Category> {
+        val shown = l.data.categories.filter { !it.isIncome && it.onSpent }
+        val since = today.minusDays(90)
+        val used = l.booked.filter { it.kind == TxKind.OUT && !it.date.isBefore(since) }
+            .groupingBy { it.categoryId }.eachCount()
+        val top = shown.filter { (used[it.id] ?: 0) > 0 }.sortedByDescending { used[it.id] ?: 0 }
+        return (top + shown.filter { it !in top && it.id != "other" }).take(n)
+    }
+
     /** Goals the widget can show: not finished, in the order of the Goals list. */
     fun openGoals(l: Ledger): List<Goal> = l.data.goals.filter { !it.done && it.targetCents > 0 && !Goals.doneThisMonth(l, it) }
 

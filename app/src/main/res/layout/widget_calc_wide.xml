@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Currency calculator, wide (14 Dec picks 1B, 2A, 3A, 4C, 5A): display with the currency pills beside it, two rows of seven keys. Weights share the height, so nothing is cut off at 2 rows. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_bg"
+    android:padding="8dp">
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1.2"
+    android:orientation="horizontal"
+    android:gravity="center_vertical">
+<LinearLayout
+    android:id="@+id/calc_display"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:orientation="vertical"
+    android:background="@drawable/widget_display_bg"
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp"
+    android:paddingTop="2dp"
+    android:paddingBottom="3dp">
+<TextView
+    android:id="@+id/calc_in"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1.5"
+    android:gravity="end|center_vertical"
+    android:textColor="@color/widget_text"
+    android:textSize="22sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="10sp"
+    android:autoSizeMaxTextSize="22sp"
+    android:autoSizeStepGranularity="0.5sp" />
+<TextView
+    android:id="@+id/calc_out"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:gravity="end|center_vertical"
+    android:textColor="@color/widget_muted"
+    android:textSize="13sp"
+    android:maxLines="1"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="13sp"
+    android:autoSizeStepGranularity="0.5sp" />
+</LinearLayout>
+<LinearLayout
+    android:id="@+id/calc_pills"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="6dp"
+    android:orientation="horizontal">
+<TextView
+    android:id="@+id/calc_pill1"
+    android:layout_width="wrap_content"
+    android:layout_height="24dp"
+    android:background="@drawable/widget_pill_bg"
+    android:gravity="center"
+    android:paddingStart="9dp"
+    android:paddingEnd="9dp"
+    android:textColor="@color/widget_muted"
+    android:textSize="11sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1"
+    android:visibility="gone" />
+<TextView
+    android:id="@+id/calc_pill2"
+    android:layout_width="wrap_content"
+    android:layout_height="24dp"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_pill_bg"
+    android:gravity="center"
+    android:paddingStart="9dp"
+    android:paddingEnd="9dp"
+    android:textColor="@color/widget_muted"
+    android:textSize="11sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1"
+    android:visibility="gone" />
+<TextView
+    android:id="@+id/calc_pill3"
+    android:layout_width="wrap_content"
+    android:layout_height="24dp"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_pill_bg"
+    android:gravity="center"
+    android:paddingStart="9dp"
+    android:paddingEnd="9dp"
+    android:textColor="@color/widget_muted"
+    android:textSize="11sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1"
+    android:visibility="gone" />
+</LinearLayout>
+</LinearLayout>
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:layout_marginTop="4dp"
+    android:orientation="horizontal">
+<TextView
+    android:id="@+id/calc_k_1"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:background="@drawable/widget_key_bg"
+    android:gravity="center"
+    android:text="1"
+    android:textColor="@color/widget_text"
+    android:textSize="16sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1" />
+<TextView
+    android:id="@+id/calc_k_2"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_key_bg"
+    android:gravity="center"
+    android:text="2"
+    android:textColor="@color/widget_text"
+    android:textSize="16sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1" />
+<TextView
+    android:id="@+id/calc_k_3"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_key_bg"
+    android:gravity="center"
+    android:text="3"
+    android:textColor="@color/widget_text"
+    android:textSize="16sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1" />
+<TextView
+    android:id="@+id/calc_k_4"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_key_bg"
+    android:gravity="center"
+    android:text="4"
+    android:textColor="@color/widget_text"
+    android:textSize="16sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1" />
+<TextView
+    android:id="@+id/calc_k_5"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_key_bg"
+    android:gravity="center"
+    android:text="5"
+    android:textColor="@color/widget_text"
+    android:textSize="16sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1" />
+<ImageView
+    android:id="@+id/calc_k_back"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_key_bg"
+    android:scaleType="center"
+    android:src="@drawable/ic_widget_back" />
+<ImageView
+    android:id="@+id/calc_k_swap"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_key_bg"
+    android:scaleType="center"
+    android:src="@drawable/ic_widget_swap" />
+</LinearLayout>
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:layout_marginTop="4dp"
+    android:orientation="horizontal">
+<TextView
+    android:id="@+id/calc_k_6"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:background="@drawable/widget_key_bg"
+    android:gravity="center"
+    android:text="6"
+    android:textColor="@color/widget_text"
+    android:textSize="16sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1" />
+<TextView
+    android:id="@+id/calc_k_7"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_key_bg"
+    android:gravity="center"
+    android:text="7"
+    android:textColor="@color/widget_text"
+    android:textSize="16sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1" />
+<TextView
+    android:id="@+id/calc_k_8"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_key_bg"
+    android:gravity="center"
+    android:text="8"
+    android:textColor="@color/widget_text"
+    android:textSize="16sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1" />
+<TextView
+    android:id="@+id/calc_k_9"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_key_bg"
+    android:gravity="center"
+    android:text="9"
+    android:textColor="@color/widget_text"
+    android:textSize="16sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1" />
+<TextView
+    android:id="@+id/calc_k_0"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_key_bg"
+    android:gravity="center"
+    android:text="0"
+    android:textColor="@color/widget_text"
+    android:textSize="16sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1" />
+<TextView
+    android:id="@+id/calc_k_comma"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_key_bg"
+    android:gravity="center"
+    android:text=","
+    android:textColor="@color/widget_text"
+    android:textSize="16sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1" />
+<ImageView
+    android:id="@+id/calc_k_ok"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="4dp"
+    android:background="@drawable/widget_acc_btn"
+    android:scaleType="center"
+    android:src="@drawable/ic_widget_check" />
+</LinearLayout>
+</LinearLayout>

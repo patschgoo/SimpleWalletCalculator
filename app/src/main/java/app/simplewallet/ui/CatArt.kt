@@ -183,6 +183,9 @@ object CatArt {
 
     fun picture(art: String): Int = pictures[art] ?: 0
 
+    /** The solid shape's path data (256 × 256), for widgets that draw it on a bitmap. */
+    fun solidPath(art: String): String? = solid[art]
+
     private val cache = HashMap<String, ImageVector>()
 
     fun vector(art: String): ImageVector? = solid[art]?.let { d ->

@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick log (14 Dec pick 6A): the categories you use most; a tap opens + with that category. Three tiles at 4 cells, four at 5. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@drawable/widget_bg"
+    android:padding="6dp">
+<LinearLayout
+    android:id="@+id/ql_tile1"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:background="@drawable/widget_btn_bg"
+    android:paddingStart="2dp"
+    android:paddingEnd="2dp">
+<ImageView
+    android:id="@+id/ql_icon1"
+    android:layout_width="30dp"
+    android:layout_height="30dp"
+    android:importantForAccessibility="no"
+    android:scaleType="fitCenter" />
+<TextView
+    android:id="@+id/ql_name1"
+    android:layout_width="match_parent"
+    android:layout_height="16dp"
+    android:layout_marginTop="1dp"
+    android:gravity="center"
+    android:textColor="@color/widget_text"
+    android:textSize="11sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1"
+    android:ellipsize="end"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="11sp"
+    android:autoSizeStepGranularity="0.5sp" />
+</LinearLayout>
+<LinearLayout
+    android:id="@+id/ql_tile2"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="6dp"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:background="@drawable/widget_btn_bg"
+    android:paddingStart="2dp"
+    android:paddingEnd="2dp">
+<ImageView
+    android:id="@+id/ql_icon2"
+    android:layout_width="30dp"
+    android:layout_height="30dp"
+    android:importantForAccessibility="no"
+    android:scaleType="fitCenter" />
+<TextView
+    android:id="@+id/ql_name2"
+    android:layout_width="match_parent"
+    android:layout_height="16dp"
+    android:layout_marginTop="1dp"
+    android:gravity="center"
+    android:textColor="@color/widget_text"
+    android:textSize="11sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1"
+    android:ellipsize="end"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="11sp"
+    android:autoSizeStepGranularity="0.5sp" />
+</LinearLayout>
+<LinearLayout
+    android:id="@+id/ql_tile3"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="6dp"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:background="@drawable/widget_btn_bg"
+    android:paddingStart="2dp"
+    android:paddingEnd="2dp">
+<ImageView
+    android:id="@+id/ql_icon3"
+    android:layout_width="30dp"
+    android:layout_height="30dp"
+    android:importantForAccessibility="no"
+    android:scaleType="fitCenter" />
+<TextView
+    android:id="@+id/ql_name3"
+    android:layout_width="match_parent"
+    android:layout_height="16dp"
+    android:layout_marginTop="1dp"
+    android:gravity="center"
+    android:textColor="@color/widget_text"
+    android:textSize="11sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1"
+    android:ellipsize="end"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="11sp"
+    android:autoSizeStepGranularity="0.5sp" />
+</LinearLayout>
+<LinearLayout
+    android:id="@+id/ql_tile4"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginStart="6dp"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:background="@drawable/widget_btn_bg"
+    android:paddingStart="2dp"
+    android:paddingEnd="2dp">
+<ImageView
+    android:id="@+id/ql_icon4"
+    android:layout_width="30dp"
+    android:layout_height="30dp"
+    android:importantForAccessibility="no"
+    android:scaleType="fitCenter" />
+<TextView
+    android:id="@+id/ql_name4"
+    android:layout_width="match_parent"
+    android:layout_height="16dp"
+    android:layout_marginTop="1dp"
+    android:gravity="center"
+    android:textColor="@color/widget_text"
+    android:textSize="11sp"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1"
+    android:ellipsize="end"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeMaxTextSize="11sp"
+    android:autoSizeStepGranularity="0.5sp" />
+</LinearLayout>
+</LinearLayout>

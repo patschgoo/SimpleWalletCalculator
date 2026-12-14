@@ -72,7 +72,9 @@ enum class Page {
 /** What the entry sheet is doing. */
 sealed class Entry {
     /** [fromPlus]: opened with the + button, so it may start on the type used last. */
-    data class New(val kind: TxKind = TxKind.OUT, val accountId: String? = null, val toAccountId: String? = null, val fromPlus: Boolean = false, /** Reopened from a half-typed draft after Android closed the app. */ val draft: Boolean = false) : Entry()
+    data class New(val kind: TxKind = TxKind.OUT, val accountId: String? = null, val toAccountId: String? = null, val fromPlus: Boolean = false, /** Reopened from a half-typed draft after Android closed the app. */ val draft: Boolean = false,
+        /** From the calculator widget's ✓: the amount, in [currency] (14 Dec pick 5A). */ val amountCents: Long? = null, val currency: String? = null,
+        /** From the Quick log widget: the category to start on. */ val categoryId: String? = null) : Entry()
     data class Edit(val txId: Long) : Entry()
     data class SetBalance(val accountId: String) : Entry()
     data class Aside(val accountId: String, val takeOut: Boolean) : Entry()

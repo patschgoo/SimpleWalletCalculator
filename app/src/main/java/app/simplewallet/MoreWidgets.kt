@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
+import app.simplewallet.core.CatIconStyle
 import app.simplewallet.core.Cents
 import app.simplewallet.core.Currency
 import app.simplewallet.core.Goals
@@ -22,6 +23,8 @@ import app.simplewallet.core.Money
 import app.simplewallet.core.Rounding
 import app.simplewallet.core.TxKind
 import app.simplewallet.core.WidgetData
+import app.simplewallet.ui.CatArt
+import app.simplewallet.ui.Ic
 import app.simplewallet.ui.appLocale
 import app.simplewallet.ui.goalName
 import app.simplewallet.ui.inDays
@@ -76,10 +79,10 @@ object MoreWidgets {
     private fun ids(ctx: Context, cls: Class<*>): IntArray =
         AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, cls))
 
-    fun anyPlaced(ctx: Context) = classes.any { ids(ctx, it).isNotEmpty() }
+    fun anyPlaced(ctx: Context) = classes.any { ids(ctx, it).isNotEmpty() } || ids(ctx, QuickLogWidget::class.java).isNotEmpty() || CalcWidgets.placed(ctx)
 
     /** A widget with several looks: Android 12+ picks the biggest that fits; older Android picks here from the size. */
-    private fun put(ctx: Context, cls: Class<*>, looks: List<Pair<SizeF, () -> RemoteViews>>) {
+    fun put(ctx: Context, cls: Class<*>, looks: List<Pair<SizeF, () -> RemoteViews>>) {
         val mgr = AppWidgetManager.getInstance(ctx)
         val ids = ids(ctx, cls)
         if (ids.isEmpty()) return
@@ -96,7 +99,7 @@ object MoreWidgets {
     }
 
     /** Locked, or no wallet yet: one line instead of amounts; a tap opens the app. */
-    private fun message(ctx: Context, title: String, text: String, action: String = QuickAdd.HOME): RemoteViews =
+    fun message(ctx: Context, title: String, text: String, action: String = QuickAdd.HOME): RemoteViews =
         RemoteViews(ctx.packageName, R.layout.widget_message).apply {
             setTextViewText(R.id.msg_title, title)
             setTextViewText(R.id.msg_text, text)
@@ -115,6 +118,9 @@ object MoreWidgets {
     /** [l] null: no wallet or not set up. [locked]: App lock is on. */
     fun draw(ctx: Context, l: Ledger?, today: LocalDate, locked: Boolean, ring: (Float, Boolean, Float, Float, Int) -> Bitmap, fill: (RemoteViews) -> Unit) {
         if (!anyPlaced(ctx)) return
+        // The calculator and Quick log show nothing private, so they work while App lock is on too.
+        CalcWidgets.draw(ctx, l?.data?.settings)
+        quickLog(ctx, l, today)
         val names = mapOf<Class<*>, String>(
             CatRingWidget::class.java to tr("Categories"), WeekRingWidget::class.java to tr("This week"), GoalsWidget::class.java to tr("Goals"),
             CurrencyWidget::class.java to tr("Currency"), ComingWidget::class.java to tr("Coming up"), RecentWidget::class.java to tr("Recent"),
@@ -134,6 +140,62 @@ object MoreWidgets {
         cash(c)
         put(ctx, AccountsWidget::class.java, listOf(SizeF(220f, 110f) to { accountTiles(c) }))
         put(ctx, AccountsButtonsWidget::class.java, listOf(SizeF(220f, 110f) to { accountButtons(c) }))
+    }
+
+    // ---------------------------------------------------------------- quick log
+
+    /** 14 Dec pick 6A: three categories at 4 cells, four at 5; a tap opens + on Spent with that category. */
+    private fun quickLog(ctx: Context, l: Ledger?, today: LocalDate) {
+        if (ids(ctx, QuickLogWidget::class.java).isEmpty()) return
+        if (l == null) {
+            put(ctx, QuickLogWidget::class.java, listOf(SizeF(40f, 40f) to { message(ctx, tr("Quick log"), tr("Open the app to start")) }))
+            return
+        }
+        val cats = WidgetData.quickCats(l, today, 4)
+        val pictures = l.data.settings.catIconStyle == CatIconStyle.PICTURE
+        fun views(n: Int) = RemoteViews(ctx.packageName, R.layout.widget_quicklog).apply {
+            listOf(Triple(R.id.ql_tile1, R.id.ql_icon1, R.id.ql_name1), Triple(R.id.ql_tile2, R.id.ql_icon2, R.id.ql_name2),
+                Triple(R.id.ql_tile3, R.id.ql_icon3, R.id.ql_name3), Triple(R.id.ql_tile4, R.id.ql_icon4, R.id.ql_name4)).forEachIndexed { i, (tile, icon, name) ->
+                val cat = cats.getOrNull(i)
+                if (cat == null || i >= n) { setViewVisibility(tile, View.GONE); return@forEachIndexed }
+                setViewVisibility(tile, View.VISIBLE)
+                setTextViewText(name, cat.name)
+                val art = CatArt.artFor(cat.id, cat.icon)
+                val pic = if (pictures && art != null) CatArt.picture(art) else 0
+                if (pic != 0) setImageViewResource(icon, pic) else setImageViewBitmap(icon, catIcon(ctx, cat, art))
+                setContentDescription(tile, tr("Spent") + ": " + cat.name)
+                setOnClickPendingIntent(tile, QuickAdd.pendingIntent(ctx, QuickAdd.cat(cat.id)))
+            }
+        }
+        put(ctx, QuickLogWidget::class.java, listOf(SizeF(200f, 40f) to { views(3) }, SizeF(250f, 40f) to { views(4) }))
+    }
+
+    /** A category's icon in its colour on a soft circle of that colour, as on + (solid shape, else the line icon). */
+    private fun catIcon(ctx: Context, cat: app.simplewallet.core.Category, art: String?): Bitmap {
+        val dens = ctx.resources.displayMetrics.density
+        val s = (30 * dens).toInt()
+        val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(b)
+        val color = cat.color.toInt()
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = (color and 0x00FFFFFF) or 0x2E000000 }
+        cv.drawCircle(s / 2f, s / 2f, s / 2f, p)
+        p.color = color
+        val g = 17 * dens
+        val off = (s - g) / 2f
+        try {
+            val solid = art?.let { CatArt.solidPath(it) }
+            val path = androidx.core.graphics.PathParser.createPathFromPathData(solid ?: (Ic.paths[cat.icon] ?: Ic.paths.getValue("grid")))
+            val m = android.graphics.Matrix()
+            m.setScale(g / (if (solid != null) 256f else 24f), g / (if (solid != null) 256f else 24f))
+            m.postTranslate(off, off)
+            path.transform(m)
+            if (solid != null) p.style = Paint.Style.FILL
+            else { p.style = Paint.Style.STROKE; p.strokeWidth = 2f * g / 24f; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND }
+            cv.drawPath(path, p)
+        } catch (e: Exception) {
+            cv.drawCircle(s / 2f, s / 2f, 4 * dens, p)
+        }
+        return b
     }
 
     // ---------------------------------------------------------------- rings
