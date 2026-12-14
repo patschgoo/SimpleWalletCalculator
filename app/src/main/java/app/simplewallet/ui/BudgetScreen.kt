@@ -180,10 +180,15 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 val withLimit = st.byCategory.filter { it.category.limitCents > 0 }
                 val noLimit = st.byCategory.filter { it.category.limitCents == 0L && it.spentCents > 0 }
                 if (withLimit.isEmpty() && noLimit.isEmpty()) EvenText(tr("No category limits yet. Tap Edit limits to add some."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
+                // "Spent of limit" sits beside each bar in one column as wide as the widest of them, so every bar has the same length.
+                val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val ofStyle = num(12.sp, FontWeight.Normal)
+                val ofWidth = withLimit.maxOfOrNull { c -> measurer.measure(spentOf(c, fmt), ofStyle).size.width }?.let { with(density) { it.toDp() + 1.dp } } ?: 0.dp
                 (withLimit + noLimit).forEachIndexed { i, c ->
                     if (i > 0) Divider()
                     // Tap: the entries behind this bar, for the month shown.
-                    Box(Modifier.tap { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(month), categoryId = c.category.id, from = month.atDay(1), to = month.atEndOfMonth())) }) { CategoryBar(c, fmt) }
+                    Box(Modifier.tap { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(month), categoryId = c.category.id, from = month.atDay(1), to = month.atEndOfMonth())) }) { CategoryBar(c, fmt, ofWidth) }
                 }
                 RecurringByCategory(l, st, recItems, vm.today, fmt) { openRecurring(ui, d.settings) }
             }
@@ -201,8 +206,12 @@ internal fun Stat(label: String, value: String, color: androidx.compose.ui.graph
     }
 }
 
+private fun spentOf(c: Ledger.CatSpend, fmt: Fmt): String =
+    if (c.spentCents > 0) tr("%1\$s of %2\$s", fmt.small(c.spentCents), fmt.plain(c.category.limitCents)) else tr("limit %1\$s", fmt.plain(c.category.limitCents))
+
+/** One category in two lines: name and what's left, then the bar with "spent of limit" in a column of [ofWidth] (14 Dec "less space" pick 5A). */
 @Composable
-private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt) {
+private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt, ofWidth: androidx.compose.ui.unit.Dp) {
     val p = P
     val col = p.cat(c.category.color)
     val lim = c.category.limitCents
@@ -210,30 +219,24 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt) {
     val over = lim > 0 && sp > lim
     val near = lim > 0 && !over && sp * 100 >= lim * 85
     val w by animateFloatAsState(if (lim == 0L) 0f else if (over) 1f else (lim - sp).toFloat() / lim, tween(500), label = "cat")
-    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Chip(catIcon(c.category), col.copy(alpha = if (p.dark) 0.18f else 0.12f), col)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // The name gets the whole top line; "left" or "over" sits in the line under the bar.
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Chip(catIcon(c.category), col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp, 11.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(c.category.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (near) Box(Modifier.size(7.dp).clip(CircleShape).background(p.over))
-                if (lim == 0L) Text(fmt.small(sp), style = num(15.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
-            }
-            if (lim > 0) {
-                ProgressBar(w, if (over) p.over else col, p.track, height = 8.dp)
-                val note = when {
+                val right = when {
+                    lim == 0L -> fmt.small(sp)
                     over -> fmt.small(sp - lim) + tr(" over")
                     sp == 0L -> tr("Nothing yet")
                     else -> fmt.small(lim - sp) + tr(" left")
                 }
-                Text(androidx.compose.ui.text.buildAnnotatedString {
-                    pushStyle(androidx.compose.ui.text.SpanStyle(color = if (over) p.over else p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
-                    append(note); pop()
-                    if (sp > 0) append(tr(" · %1\$s of %2\$s", fmt.small(sp), fmt.plain(lim))) else append(tr(" · limit %1\$s", fmt.plain(lim)))
-                }, color = p.muted, fontSize = 13.sp)
-            } else {
-                EvenText(tr("No limit"), color = p.muted, fontSize = 13.sp)
+                Text(right, style = num(if (lim == 0L) 15.sp else 14.sp, FontWeight.SemiBold, if (over) p.over else p.text), maxLines = 1, softWrap = false)
             }
+            if (lim > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) { ProgressBar(w, if (over) p.over else col, p.track, height = 6.dp) }
+                Text(spentOf(c, fmt), style = num(12.sp, FontWeight.Normal, p.muted), maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.width(ofWidth))
+            } else EvenText(tr("No limit"), color = p.muted, fontSize = 12.sp)
         }
     }
 }

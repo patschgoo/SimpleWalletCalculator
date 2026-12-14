@@ -120,22 +120,36 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onOpen: (
     val frac = if (target > 0) (have.toFloat() / target).coerceIn(0f, 1f) else 0f
     val held = Goals.held(l, g)
     val col = p.cat(g.color)
-    Row(Modifier.fillMaxWidth().tap(onOpen).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+    Row(Modifier.fillMaxWidth().tap(onOpen).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
             val track = p.surface2
-            Canvas(Modifier.size(56.dp)) {
-                val w = 6.dp.toPx()
+            Canvas(Modifier.size(44.dp)) {
+                val w = 5.dp.toPx()
                 val arc = Size(size.width - w, size.height - w)
                 drawArc(track, 0f, 360f, false, Offset(w / 2, w / 2), arc, style = Stroke(w))
                 if (frac > 0) drawArc(col, -90f, 360f * frac, false, Offset(w / 2, w / 2), arc, style = Stroke(w, cap = StrokeCap.Round))
             }
-            Text(pct(Math.round(frac * 100)), style = num(12.sp, FontWeight.SemiBold, p.text))
+            Text(pct(Math.round(frac * 100)), style = num(11.sp, FontWeight.SemiBold, p.text))
+        }
+        // The goal's actions sit in one "Money ▾" menu beside its name, so the row needs no extra button line (14 Dec "less space" pick 7D).
+        val room = Goals.room(l, g)
+        val accountOk = !Goals.isAccount(g) || l.account(g.accountId) != null
+        val actions = buildList<GoalAction> {
+            if (room > 0 && accountOk) add(GoalAction("piggy", tr("Set aside"), tr("Put money into this goal")) { onMoney(true) })
+            if (Goals.isBuy(g) && held > 0) add(GoalAction("bag", tr("Spent"), tr("You bought it")) { onSpend() })
+            if (g.monthly && held > 0) add(GoalAction("check", tr("Keep"), tr("Keep this month's money")) {
+                val inAcct = g.accountId?.let { id -> l.account(id)?.name }
+                vm.update(if (inAcct != null) tr("%1\$s kept in %2\$s", fmt.main(held), inAcct) else tr("%1\$s kept set aside", fmt.main(held)), watchMoves = true) { Goals.keep(it, g.id, vm.today) }
+            })
+            if (Goals.isAccount(g) && reached) add(GoalAction("flag", tr("Finish"), tr("Mark the goal as done")) { vm.update(tr("Goal finished")) { Goals.finish(it, g.id) } })
+            if (!g.done && accountOk && Goals.maxTakeOut(l, g) > 0) add(GoalAction("back", tr("Release"), tr("Money becomes free again")) { onMoney(false) })
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(goalName(g), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(goalName(g), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = actions.isNotEmpty()))
                 if ((g.monthly || Goals.isAccount(g)) && g.autoKeep) Text(tr("Auto"), color = p.acc, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clip(CircleShape).background(p.accSoft).padding(horizontal = 8.dp, vertical = 2.dp))
                 if (reached) Text(tr("Reached"), color = p.pos, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clip(CircleShape).background(p.posSoft).padding(horizontal = 8.dp, vertical = 2.dp))
+                if (actions.isNotEmpty()) GoalMoneyMenu(actions)
             }
             Text(tr("%1\$s of %2\$s", fmt.inCur(have, cur), fmt.inCur(target, cur)), style = num(14.sp, FontWeight.Medium, p.text))
             val kept = Goals.keptThisMonth(l, g)
@@ -151,17 +165,38 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onOpen: (
             // Goal money kept in cash shows where it is (pick 1B), e.g. "Bargeld 40 €".
             val inCash = if (Goals.holdsMoney(g)) Goals.heldBy(l.data, g).mapNotNull { (id, c) -> l.account(id)?.takeIf { it.kind == AccountKind.CASH }?.let { it.name + " " + fmt.main(c) } }.joinToString(" · ").takeIf { it.isNotEmpty() } else null
             listOfNotNull(where, inCash, pace, payday).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { EvenText(it, color = p.muted, fontSize = 12.sp) }
-            val room = Goals.room(l, g)
-            val accountOk = !Goals.isAccount(g) || l.account(g.accountId) != null
-            // Only the main buttons; Release lives in the goal sheet (tap the goal).
-            FlowRow(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (room > 0 && accountOk) SmallButton(tr("+ Set aside"), filled = true) { onMoney(true) }
-                if (g.monthly && held > 0) SmallButton(tr("Keep"), filled = room <= 0) {
-                    val inAcct = g.accountId?.let { id -> l.account(id)?.name }
-                    vm.update(if (inAcct != null) tr("%1\$s kept in %2\$s", fmt.main(held), inAcct) else tr("%1\$s kept set aside", fmt.main(held)), watchMoves = true) { Goals.keep(it, g.id, vm.today) }
-                }
-                if (Goals.isBuy(g) && held > 0) SmallButton(tr("Spent"), filled = room <= 0) { onSpend() }
-                if (Goals.isAccount(g) && reached) SmallButton(tr("Finish"), filled = true) { vm.update(tr("Goal finished")) { Goals.finish(it, g.id) } }
+        }
+    }
+}
+
+/** One entry of a goal's Money menu. */
+private class GoalAction(val icon: String, val label: String, val hint: String, val go: () -> Unit)
+
+/** "Money ▾": a small filled button that opens the goal's actions, each with a short line on what it does. */
+@Composable
+private fun GoalMoneyMenu(actions: List<GoalAction>) {
+    val p = P
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.clip(RoundedCornerShape(10.dp)).background(p.acc).tap { open = true }.heightIn(min = 30.dp).padding(start = 10.dp, end = 7.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(tr("Money"), color = p.accInk, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            LineIcon("down", p.accInk, 14.dp)
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(p.surface2)) {
+            actions.forEach { a ->
+                androidx.compose.material3.DropdownMenuItem(
+                    leadingIcon = { LineIcon(a.icon, p.text, 20.dp) },
+                    text = {
+                        Column {
+                            Text(a.label, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(a.hint, color = p.muted, fontSize = 12.sp, maxLines = 1)
+                        }
+                    },
+                    onClick = { open = false; a.go() }
+                )
             }
         }
     }
