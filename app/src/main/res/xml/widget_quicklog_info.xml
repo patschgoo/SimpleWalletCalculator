@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick log (14 Dec pick 6A): one row; three categories at 4 cells, four at 5. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="200dp"
+    android:resizeMode="horizontal"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="21600000"
+    android:initialLayout="@layout/widget_quicklog"
+    android:description="@string/widget_quicklog_description" />

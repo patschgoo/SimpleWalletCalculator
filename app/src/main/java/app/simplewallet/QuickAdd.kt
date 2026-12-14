@@ -46,6 +46,10 @@ object QuickAdd {
     fun goal(id: String) = "goal:$id"
     /** An entry, opened to edit (recent entries widget). */
     fun edit(id: Long) = "edit:$id"
+    /** + on Spent with [cents] typed in [code] (calculator widget ✓; 0 = only the currency). */
+    fun log(cents: Long, code: String) = "log:$cents:$code"
+    /** + on Spent with a category picked (Quick log widget). */
+    fun cat(id: String) = "cat:$id"
     /** An account's sheet (cash widget, Count). */
     fun account(id: String) = "account:$id"
 
@@ -86,6 +90,12 @@ object QuickAdd {
             else -> when {
                 action.startsWith("goal:") -> action.removePrefix("goal:").takeIf { id -> vm.data.goals.any { it.id == id } }?.let { ui.goalSheet = it }
                 action.startsWith("edit:") -> action.removePrefix("edit:").toLongOrNull()?.takeIf { id -> vm.data.txs.any { it.id == id } }?.let { if (!draftOpen) ui.entry = Entry.Edit(it) }
+                action.startsWith("log:") -> action.split(':').takeIf { it.size == 3 }?.let { (_, c, code) ->
+                    if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT, amountCents = c.toLongOrNull()?.takeIf { it > 0 }, currency = code)
+                }
+                action.startsWith("cat:") -> action.removePrefix("cat:").takeIf { id -> vm.data.categories.any { it.id == id } }?.let { id ->
+                    if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT, categoryId = id)
+                }
                 action.startsWith("account:") -> action.removePrefix("account:").takeIf { id -> vm.data.accounts.any { it.id == id } }?.let { ui.accountOpen = it }
             }
         }

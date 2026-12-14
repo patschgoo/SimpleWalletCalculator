@@ -103,6 +103,18 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_goals_info" />
         </receiver>
+        <receiver android:name=".CalcWidget" android:exported="false" android:label="@string/widget_calc_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_calc_info" />
+        </receiver>
+        <receiver android:name=".QuickLogWidget" android:exported="false" android:label="@string/widget_quicklog_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quicklog_info" />
+        </receiver>
         <receiver android:name=".CurrencyWidget" android:exported="false" android:label="@string/widget_currency_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

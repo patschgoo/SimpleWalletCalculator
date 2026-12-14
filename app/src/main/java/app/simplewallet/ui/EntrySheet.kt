@@ -246,6 +246,14 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 e.accountId?.let { f.acct = it }
                 e.toAccountId?.let { f.to = it }
                 f.autoCur(d)
+                // Calculator widget ✓: the amount in the currency it was typed in, kept like a pick by hand.
+                e.currency?.takeIf { f.kind == TxKind.OUT }?.let { code ->
+                    val want = code.takeIf { it != d.settings.currency }
+                    if (want != f.foreign) { f.foreign = want; f.rate = want?.let { d.settings.rates[it] }?.let { rateText(it) } ?: ""; f.flip = false }
+                    f.manual = true; f.autoSet = false
+                }
+                e.amountCents?.let { f.amount = Money.toInput(it) }
+                e.categoryId?.takeIf { id -> d.categories.any { it.id == id } }?.let { f.cat = it; f.catTouched = true }
                 if (e.draft) EntryDraft.apply(ctx, f, d)
             }
             is Entry.Edit -> {
