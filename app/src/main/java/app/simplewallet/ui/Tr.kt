@@ -2351,5 +2351,12 @@ private val DE: Map<String, String> = hashMapOf(
     "Pure black" to "Tiefschwarz",
     "Reads only banking and wallet apps' notifications (Sparkasse, ING, DKB, N26, PayPal, Google Wallet…). Each payment waits on Home with Add / Skip; nothing is booked by itself." to "Liest nur Benachrichtigungen von Banking- und Wallet-Apps (Sparkasse, ING, DKB, N26, PayPal, Google Wallet…). Jede Zahlung wartet auf Start mit Hinzufügen / Überspringen; nichts wird von selbst gebucht.",
     "Takes the accent colour from your wallpaper, like Android's own apps." to "Nimmt die Akzentfarbe von deinem Hintergrundbild, wie Androids eigene Apps.",
-    "Wallpaper colours" to "Farben vom Hintergrundbild"
+    "Wallpaper colours" to "Farben vom Hintergrundbild",
+    "%1\$s less than last week by today" to "Bis heute %1\$s weniger als letzte Woche",
+    "%1\$s less than the week before" to "%1\$s weniger als die Woche davor",
+    "%1\$s more than last week by today" to "Bis heute %1\$s mehr als letzte Woche",
+    "%1\$s more than the week before" to "%1\$s mehr als die Woche davor",
+    "Last week" to "Letzte Woche",
+    "Next week" to "Nächste Woche",
+    "Paid this week" to "Diese Woche bezahlt"
 )
