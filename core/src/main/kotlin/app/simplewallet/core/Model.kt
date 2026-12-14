@@ -165,7 +165,15 @@ data class Tx(
     /** Cash only: the bills and coins this entry moved ([Cash.applyBills]); null = not tracked (older entries, banks). */
     val bills: CashBills? = null,
     /** A buy or sale ([TxKind.TRADE]), or the stock a dividend ([TxKind.IN]) came from. */
-    val trade: Trade? = null
+    val trade: Trade? = null,
+    /** A note of your own, shown under the name (14 Dec pick 1B). */
+    val memo: String = "",
+    /** Tags across categories, e.g. "Italien 2027" (pick 6A). */
+    val tags: List<String> = emptyList(),
+    /** A receipt photo: a file name in the app's receipts folder (pick 2A). */
+    val photo: String? = null,
+    /** Parts of one payment split over categories share this id (pick 15A): the id of the first part. */
+    val group: Long? = null
 )
 
 /**
