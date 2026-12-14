@@ -164,6 +164,8 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     var query by mutableStateOf("")
     /** Category chip picked above Recent's "See all" list (null = all). */
     var recentCat by mutableStateOf<String?>(null)
+    /** Recent filtered by a tag (pick 6A). */
+    var recentTag by mutableStateOf<String?>(null)
     var showHidden by mutableStateOf(false)
     var owedPeek by mutableStateOf(false)
 

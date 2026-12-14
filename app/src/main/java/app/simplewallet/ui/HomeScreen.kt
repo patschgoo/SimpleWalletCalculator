@@ -91,9 +91,10 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     // Spending without a category counts as Other, like in Budget.
     fun catOf(t: app.simplewallet.core.Tx) = t.categoryId ?: if (t.kind == app.simplewallet.core.TxKind.OUT) "other" else null
     val rc = ui.recentCat.takeIf { ui.showAllRecent }
-    val filtered = if (ui.showAllRecent && (q.isNotEmpty() || rc != null)) all.filter { t ->
-        (rc == null || catOf(t) == rc) &&
-        (q.isEmpty() || (t.title + " " + (l.category(t.categoryId)?.name ?: "") + " " + (l.account(t.accountId)?.name ?: "")).lowercase().contains(q))
+    val rt = ui.recentTag.takeIf { ui.showAllRecent }
+    val filtered = if (ui.showAllRecent && (q.isNotEmpty() || rc != null || rt != null)) all.filter { t ->
+        (rc == null || catOf(t) == rc) && (rt == null || t.tags.any { it.equals(rt, true) }) &&
+        (q.isEmpty() || (t.title + " " + (l.category(t.categoryId)?.name ?: "") + " " + (l.account(t.accountId)?.name ?: "") + " " + t.memo + " " + t.tags.joinToString(" ")).lowercase().contains(q))
     } else all
     val shown = if (ui.showAllRecent) filtered else filtered.take(5)
     val hiddenTx = d.txs.count { "t:${it.id}" in d.hidden }
@@ -192,6 +193,12 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Pill(tr("All"), rc == null) { ui.recentCat = null }
                     used.forEach { c -> Pill(c.name, rc == c.id, catIcon(c), P.cat(c.color)) { ui.recentCat = if (rc == c.id) null else c.id } }
                 }
+                // Tags (pick 6A): tap one to list its entries and see what it adds up to.
+                val tags = app.simplewallet.core.Tags.all(d)
+                if (tags.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    tags.forEach { tg -> Pill(tg, rt.equals(tg, true), "tag") { ui.recentTag = if (rt.equals(tg, true)) null else tg } }
+                }
+                if (rt != null) EvenText(tr("%1\$s · %2\$s spent", rt, fmt.small(app.simplewallet.core.Tags.total(d, rt))), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
         if (shown.isEmpty()) item {
@@ -236,7 +243,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             ) {
                 if (ui.showAllRecent) {
                     TextButtonSmall(tr("Show less")) {
-                        ui.showAllRecent = !ui.showAllRecent; if (!ui.showAllRecent) { ui.query = ""; ui.recentCat = null }
+                        ui.showAllRecent = !ui.showAllRecent; if (!ui.showAllRecent) { ui.query = ""; ui.recentCat = null; ui.recentTag = null }
                     }
                 }
                 if (hiddenTx > 0) {

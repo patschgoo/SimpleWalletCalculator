@@ -36,6 +36,9 @@ object WalletJson {
                 .putOpt("toFx", t.toFx?.takeIf { it.rate > 0 && it.rate.isFinite() }?.let { JSONObject().put("code", it.code).put("amt", it.cents).put("rate", it.rate) })
                 .putOpt("bills", t.bills?.let { b -> JSONObject().put("paid", Cash.toJson(b.paid)).put("change", Cash.toJson(b.change)).put("mark", b.mark.name) })
                 .putOpt("trade", t.trade?.let { r -> JSONObject().put("stock", r.stockId).put("shares", if (r.shares.isFinite()) r.shares else 0.0).put("price", r.priceCents).put("fee", r.feeCents).put("tax", r.taxCents).put("cost", r.costCents) })
+                .putOpt("memo", t.memo.takeIf { it.isNotBlank() })
+                .putOpt("tags", t.tags.takeIf { it.isNotEmpty() }?.let { JSONArray(it) })
+                .putOpt("photo", t.photo).putOpt("group", t.group)
                 .putOpt("refundOf", t.refundOf)
         }))
         o.put("recurring", JSONArray(d.recurring.map { r ->
@@ -165,6 +168,10 @@ object WalletJson {
                 },
                 bills = t.optJSONObject("bills")?.let { b -> CashBills(Cash.fromJson(b.optJSONObject("paid")), Cash.fromJson(b.optJSONObject("change")), enumOr(b.str("mark"), BillsMark.OK)) },
                 trade = t.optJSONObject("trade")?.let { r -> r.str("stock")?.let { sid -> Trade(sid, r.optDouble("shares", 0.0).takeIf { it.isFinite() } ?: 0.0, r.optLong("price"), r.optLong("fee").coerceAtLeast(0), r.optLong("tax").coerceAtLeast(0), r.optLong("cost").coerceAtLeast(0)) } },
+                memo = t.optString("memo", ""),
+                tags = t.optJSONArray("tags")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optString(i, "").trim().takeIf { it.isNotEmpty() } }.distinct() } ?: emptyList(),
+                photo = t.str("photo")?.takeIf { Tags.safeFile(it) },
+                group = if (t.has("group") && !t.isNull("group")) t.optLong("group") else null,
                 refundOf = if (t.has("refundOf")) t.optLong("refundOf") else null
             )
         }

@@ -130,6 +130,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     init {
         refreshDay()
         loadNote?.let { showToast(it) }
+        val d0 = data
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { try { Receipts.prune(app, d0) } catch (_: Exception) { } }
     }
 
     /** Categories added by an update (e.g. money-in ones) come with English names: in German, they get German ones. */
@@ -751,6 +753,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (!fromSetup && keepCopy) makeSafetyCopy(force = true, label = "_before-restore")
         return try {
             val r = WalletJson.readReport(text, today)
+            Receipts.restoreFrom(getApplication(), text)
             today = LocalDate.now()
             // Recurring payments and card pay days that fell due since the backup are booked now.
             val d0 = try { Ops.processCards(Ops.processRecurring(namedNewCategories(r.data), today), today) } catch (e: Exception) { r.data }

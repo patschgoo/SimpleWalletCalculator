@@ -148,6 +148,15 @@ internal class Form {
     var gapCat by mutableStateOf<String?>(null)
     /** Correct balance: the difference question was answered by hand (a card owing less has no answer picked first). */
     var gapPicked by mutableStateOf(false)
+    /** A note of your own (pick 1B); [memoOpen] once the Note chip was tapped or the entry has one. */
+    var memo by mutableStateOf("")
+    var memoOpen by mutableStateOf(false)
+    /** Tags (pick 6A). */
+    var tags by mutableStateOf<List<String>>(emptyList())
+    /** Receipt photo file name (pick 2A). */
+    var photo by mutableStateOf<String?>(null)
+    /** Other parts of a split payment (pick 15A): category id and typed amount. */
+    var split by mutableStateOf<List<Pair<String, String>>>(emptyList())
 }
 
 /** What is still to come back for purchase [t] (all of it when nothing came back yet). */
@@ -262,6 +271,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.cat = d.categories.firstOrNull { it.id == "other" && !it.isIncome }?.id ?: d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def && !it.archived }?.id ?: def
         f.stock = null; f.refundOf = null
+        f.memo = ""; f.memoOpen = false; f.photo = null; f.split = emptyList(); f.tags = StickyTag.get(ctx, d)
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.payback = true; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
             is Entry.New -> {
@@ -296,6 +306,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (t.kind == TxKind.OUT) {
                     f.cat = t.categoryId ?: "other"; f.catTouched = true
                 }
+                f.memo = t.memo; f.memoOpen = t.memo.isNotBlank(); f.tags = t.tags; f.photo = t.photo
             }
             is Entry.SetBalance -> { f.acct = e.accountId; f.kind = TxKind.ADJ; f.gapEntry = true; f.gapCat = null; f.gapPicked = false }
             is Entry.Aside -> { f.acct = e.accountId; f.kind = TxKind.SAVE }
@@ -885,6 +896,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         }
     }
 
+    if (isNewOrEdit && f.kind != TxKind.ADJ && f.kind != TxKind.SAVE && f.kind != TxKind.GOAL) EntryExtras(vm, e, f, amt)
+
     val showRec = e is Entry.New && f.kind == TxKind.IN && !f.refund
     val recLink: @Composable () -> Unit = {
         EvenText(tr("Comes every month, like a paycheck? Make it recurring →"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
@@ -1205,7 +1218,8 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         refundOf = f.refundOf?.takeIf { f.kind == TxKind.IN && f.refund },
                         // Cash: the bills picked again for the new amount; an edit that changed the money without
                         // asking (no cash left in it) drops the old ones.
-                        bills = if (asked) bills else if (editTx.kind == f.kind && editTx.amountCents == amt && editTx.accountId == f.acct && (f.kind != TxKind.MOVE || editTx.toAccountId == f.to)) editTx.bills else null
+                        bills = if (asked) bills else if (editTx.kind == f.kind && editTx.amountCents == amt && editTx.accountId == f.acct && (f.kind != TxKind.MOVE || editTx.toAccountId == f.to)) editTx.bills else null,
+                        memo = f.memo.trim(), tags = f.tags, photo = f.photo
                     )
                     d1 = Ops.updateTx(d1, changed)
                     // Received money's savings part follows the edit (amount, account, date), or goes when it's no longer income.
@@ -1232,6 +1246,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> f.inCat; else -> null },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null, fx = fx, bills = bills,
                         trade = f.stock?.takeIf { f.kind == TxKind.IN && f.inCat == app.simplewallet.core.Stocks.DIVIDEND_CAT && app.simplewallet.core.Stocks.stock(vm.data, f.acct, it) != null }?.let { app.simplewallet.core.Trade(it) },
+                        memo = f.memo.trim(), tags = f.tags, photo = f.photo,
                         refundOf = f.refundOf?.takeIf { f.kind == TxKind.IN && f.refund }
                     )
                     val laterNote = if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else ""
@@ -1255,7 +1270,10 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         return
                     }
                     vm.update(if (payback != null) msg + " · " + tr("%1\$s paid back", payback.name) else msg) { d0 ->
-                        var d1 = if (f.kind == TxKind.IN && e is Entry.New) received(d0, 0, null) else Ops.addTx(d0, tx).first
+                        val parts = f.split.mapNotNull { (c, a) -> Money.parse(a)?.takeIf { it > 0 }?.let { c to it } }
+                        var d1 = if (f.kind == TxKind.IN && e is Entry.New) received(d0, 0, null)
+                            else if (f.kind == TxKind.OUT && e is Entry.New && parts.isNotEmpty() && fx == null) app.simplewallet.core.Tags.addSplit(d0, tx, parts)
+                            else Ops.addTx(d0, tx).first
                         if (f.kind == TxKind.OUT && f.note.isNotBlank() && f.catTouched) d1 = Ops.learn(d1, f.note.trim(), f.cat)
                         if (f.kind == TxKind.IN && f.note.isNotBlank() && f.inCatTouched) d1 = Ops.learn(d1, f.note.trim(), f.inCat)
                         d1
@@ -1284,7 +1302,7 @@ private fun order0(main: String, acct: List<String>, last: String?, favs: Set<St
 
 /** A sheet that slides up from the bottom over the + sheet; tap outside to close. */
 @Composable
-private fun BottomPanel(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun BottomPanel(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val p = P
     // Wide screens: over the + panel on the right, as wide as it.
     val side = isWideLayout()
@@ -1330,7 +1348,7 @@ private fun GapChoice(title: String, sub: String, on: Boolean, onClick: () -> Un
 
 /** Every spending category in one sheet; tap one and it closes. */
 @Composable
-private fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: String, off: List<app.simplewallet.core.Category> = emptyList(), onPick: (String) -> Unit, onClose: () -> Unit) {
+internal fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current: String, off: List<app.simplewallet.core.Category> = emptyList(), onPick: (String) -> Unit, onClose: () -> Unit) {
     val p = P
     var more by remember { mutableStateOf(false) }
     @Composable fun Grid(list: List<app.simplewallet.core.Category>, faded: Boolean) {

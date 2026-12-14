@@ -142,6 +142,7 @@ fun TxRow(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, onClick
                 look.badge?.let { CurBadge(it) }
             }
             Text((if (hidden) tr("Hidden · ") else "") + look.meta, color = P.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TxExtrasLine(t, 12.5f)
             // Cash: the bills and coins it moved, or that they are still missing.
             t.bills?.let { b ->
                 val side = app.simplewallet.core.Cash.sideOf(l.data, t)
@@ -209,12 +210,23 @@ fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(txName(t, l), color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 look.badge?.let { CurBadge(it) }
+                if (t.photo != null) LineIcon("camera", P.muted, 14.dp)
+                if (t.group != null) LineIcon("split", P.muted, 14.dp)
                 if (hidden) LineIcon("eyeOff", P.muted, 14.dp)
             }
             if (showAccount) Text(l.account(t.accountId)?.name ?: "", color = P.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TxExtrasLine(t, 12.5f)
         }
         AmountColumn(look, 15.sp)
     }
+}
+
+/** A note and tags under an entry's name (14 Dec picks 1B, 6A); nothing when it has neither. */
+@Composable
+fun TxExtrasLine(t: Tx, size: Float) {
+    if (t.memo.isBlank() && t.tags.isEmpty()) return
+    val text = (t.tags.map { "#" + it } + listOfNotNull(t.memo.trim().takeIf { it.isNotEmpty() })).joinToString(" · ")
+    Text(text, color = P.muted, fontSize = size.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** The amount on the right, with the main currency amount small underneath when it was paid in another one. */
