@@ -342,7 +342,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val l = vm.ledger
     val today = vm.today
-    val month = YearMonth.from(today)
+    val month = l.curMonth
     val st = l.monthStats(month)
     val pace = l.pace(today)
     val travel = vm.data.settings.travelMode
@@ -381,7 +381,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     }
     Card(onClick = { ui.go(Tab.BUDGET) }, padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            EvenText(if (trip) (if (over) tr("Over trip budget") else tr("Left of trip budget")) else if (travel) tr("Travel mode") else if (over) tr("Over budget in %1\$s", monthName(month)) else tr("Left to spend in %1\$s", monthName(month)),
+            EvenText(if (trip) (if (over) tr("Over trip budget") else tr("Left of trip budget")) else if (travel) tr("Travel mode") else if (l.period.custom) (if (over) tr("Over budget until %1\$s", shortDate(l.period.end(month))) else tr("Left until %1\$s", shortDate(l.period.end(month)))) else if (over) tr("Over budget in %1\$s", monthName(month)) else tr("Left to spend in %1\$s", monthName(month)),
                 color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (travel) Box(Modifier.touch48().heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap { askEndTrip(vm, fmt) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                 EvenText(tr("Turn off"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -568,7 +568,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 @Composable
 private fun MonthSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
-    val month = YearMonth.from(vm.today)
+    val month = vm.ledger.curMonth
     val st = vm.ledger.monthStats(month)
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import app.simplewallet.WalletViewModel
 import app.simplewallet.core.AccountKind
 import app.simplewallet.core.AskFirst
+import app.simplewallet.core.Contracts
 import app.simplewallet.core.Ledger
 import app.simplewallet.core.Money
 import app.simplewallet.core.Ops
@@ -180,6 +181,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Column(Modifier.weight(1f)) {
                     Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text((if (r.shares.isNotEmpty()) tr("Shared with %1\$s · you pay %2\$s", r.shares.size, fmt.small(l.yourPart(r))) + " · " else "") + (planText(d, r)?.let { "$it · " } ?: cat?.let { it.name + " · " } ?: if (r.income) tr("Money in · ") else "") + shortEvery(r.every, r.unit) + " · " + (l.account(r.accountId)?.name ?: ""), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    RecBadges(d, r, vm.today, fmt)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text((if (r.income) "+" else "−") + recAmount(r, fmt), style = num(17.sp, FontWeight.SemiBold, if (r.income) p.moneyIn else p.moneyOut))
@@ -238,6 +240,9 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     (if (r.income) tr("Paid into") else tr("Paid from")) to (l.account(r.accountId)?.name ?: ""),
                     if (r.shares.isNotEmpty()) tr("Shared with") to r.shares.joinToString(", ") { it.name + " " + fmt.small(it.amountCents) } + tr(" · you pay %1\$s", fmt.small(l.yourPart(r))) else null,
                     if (r.income && r.saveCents > 0) tr("To savings each time") to fmt.small(r.saveCents) + " → " + (l.account(r.saveTo)?.name ?: "") else null,
+                    Contracts.status(r, vm.today)?.let { tr("Contract ends") to dateText(it.end, vm.today) },
+                    Contracts.status(r, vm.today)?.let { tr("Cancel by") to dateText(it.cancelBy, vm.today) },
+                    Contracts.priceRise(d, r, vm.today)?.let { tr("Price up") to "+" + fmt.small(it) },
                     (if (r.income) tr("Received so far") else tr("Paid so far")) to fmt.small(l.paidSoFar(r)) + tr(" since ") + dateText(r.startDate, vm.today),
                     r.note.takeIf { it.isNotBlank() }?.let { tr("Note") to it }
                 ).forEachIndexed { i, (k, v) ->
@@ -331,14 +336,19 @@ data class RecurringForm(
     /** Ask me first (null = not touched: on for money in, off for payments). */
     val ask: Boolean? = null,
     /** A savings plan: the depot and the stock it buys each time (pick 10B); null = a plain payment. */
-    val plan: Pair<String, String>? = null
+    val plan: Pair<String, String>? = null,
+    /** Contract (pick 9B): minimum term end (null = none), notice period, runs on for this many months. */
+    val contractEnd: LocalDate? = null,
+    val notice: Pair<Int, RepeatUnit> = 1 to RepeatUnit.MONTH,
+    val renew: Int = 12
 ) {
     companion object {
         fun new(acct: String, today: LocalDate) = RecurringForm(null, "", "", 1, RepeatUnit.MONTH, today, REC_COLORS[2], acct, "", false)
         fun edit(r: Recurring) = RecurringForm(r.id, r.name, Money.toInput(r.amountCents), r.every, r.unit, r.nextDate, r.color, r.accountId, r.note, false,
             r.income, if (r.saveCents > 0) Money.toInput(r.saveCents) else "", r.saveTo, r.currency, category = r.categoryId,
             shares = r.shares.map { it.name to Money.toInput(it.amountCents) }, ask = r.ask,
-            plan = r.depotId?.let { dp -> r.stockId?.let { dp to it } })
+            plan = r.depotId?.let { dp -> r.stockId?.let { dp to it } },
+            contractEnd = r.contractEnd, notice = if (r.contractEnd != null) r.notice to r.noticeUnit else 1 to RepeatUnit.MONTH, renew = r.renewMonths)
     }
 }
 
@@ -438,13 +448,14 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         val recCat = if (f.oneTime) null else recurringCategory(d, f.income, f.name, f.category)
         if (!f.oneTime) RecurringCategoryRow(d, f.income, f.name, f.category) { ui.recurringForm = f.copy(category = it) }
         // Decision 2 B (13 Dec): shared with, colour, note and Ask me first fold under More options, so Save is in reach.
-        var more by remember(f.editId) { mutableStateOf(f.shares.isNotEmpty() || f.note.isNotBlank()) }
+        var more by remember(f.editId) { mutableStateOf(f.shares.isNotEmpty() || f.note.isNotBlank() || f.contractEnd != null) }
         if (!f.oneTime) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).tap { more = !more }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr("More options"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(if (f.income) tr("colour, note, ask first") else tr("shared, colour, note, ask first"), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(if (f.income) tr("colour, note, ask first") else tr("contract, shared, colour, note, ask first"), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             LineIcon(if (more) "down" else "chevron", p.muted, 16.dp)
         }
         if (more) {
+        if (!f.oneTime && !f.income) ContractFields(f, vm.today) { ui.recurringForm = it }
         // ---- shared with others (Spotify Family): their part is money they owe you each time ----
         if (!f.oneTime && !f.income && f.currency == null) {
             EvenText(tr("Shared with"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -507,7 +518,8 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                     // Payments before today are already in your balance, so only future ones get booked.
                     val r0 = Recurring("", nm, cents, f.every, f.unit, f.first, f.acct, f.color, f.note.trim(), f.first, f.income, saveCents, saveTo,
                         currency = f.currency?.takeIf { !f.income && it != Money.currency.code }, categoryId = recCat, shares = shareList(f), ask = f.ask ?: f.income,
-                        depotId = f.plan?.first?.takeIf { !f.income }, stockId = f.plan?.second?.takeIf { !f.income })
+                        depotId = f.plan?.first?.takeIf { !f.income }, stockId = f.plan?.second?.takeIf { !f.income },
+                        contractEnd = f.contractEnd.takeIf { !f.income }, notice = f.notice.first, noticeUnit = f.notice.second, renewMonths = f.renew)
                     val next = if (f.first.isBefore(vm.today)) Recur.after(r0, vm.today.minusDays(1)) else f.first
                     Ops.processRecurring(Ops.addRecurring(data, r0.copy(nextDate = next)), vm.today)
                 }
@@ -521,7 +533,8 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                         accountId = f.acct, color = f.color, note = f.note.trim(), startDate = if (scheduleChanged) f.first else old.startDate,
                         income = f.income, saveCents = saveCents, saveTo = saveTo, currency = if (f.income) old.currency else f.currency?.takeIf { it != Money.currency.code },
                         categoryId = recCat, shares = shareList(f), ask = f.ask ?: old.ask, askAgain = if ((f.ask ?: old.ask) && !scheduleChanged) old.askAgain else null,
-                        depotId = f.plan?.first?.takeIf { !f.income }, stockId = f.plan?.second?.takeIf { !f.income }
+                        depotId = f.plan?.first?.takeIf { !f.income }, stockId = f.plan?.second?.takeIf { !f.income },
+                        contractEnd = f.contractEnd.takeIf { !f.income }, notice = f.notice.first, noticeUnit = f.notice.second, renewMonths = f.renew
                     )
                     // One waiting for your yes (Ask me first) keeps its date, so it isn't dropped by saving
                     // (switched off here, it is booked now like on its day).
@@ -588,4 +601,59 @@ internal fun planText(d: app.simplewallet.core.WalletData, r: Recurring): String
     val st = app.simplewallet.core.Stocks.stock(d, r.depotId, r.stockId) ?: return null
     val n = app.simplewallet.core.Stocks.planShares(d, r)
     return tr("Savings plan · %1\$s", st.name) + (n?.let { " · " + tr("≈ %1\$s shares", sharesText(Math.floor(it * 10000) / 10000)) } ?: "")
+}
+
+/** "Cancel by" and "Price up" badges on a recurring card (pick 9B). */
+@Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+private fun RecBadges(d: app.simplewallet.core.WalletData, r: Recurring, today: LocalDate, fmt: Fmt) {
+    val p = P
+    val cancel = Contracts.soon(r, today)
+    val rise = Contracts.priceRise(d, r, today)
+    if (cancel == null && rise == null) return
+    androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (cancel != null) RecBadge(if (cancel.daysLeft == 0L) tr("Cancel by today") else tr("Cancel by %1\$s", shortDate(cancel.cancelBy)), p.warn, p.warnSoft)
+        if (rise != null) RecBadge(tr("Price up +%1\$s", fmt.small(rise)), p.over, p.overSoft)
+    }
+}
+
+@Composable
+private fun RecBadge(text: String, fg: Color, bg: Color) {
+    Box(Modifier.clip(CircleShape).background(if (bg == Color.Transparent) fg.copy(alpha = 0.14f) else bg).padding(horizontal = 8.dp, vertical = 2.dp)) {
+        Text(text, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/** Contract end, notice period and what happens if it isn't cancelled (pick 9B). */
+@Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+private fun ContractFields(f: RecurringForm, today: LocalDate, set: (RecurringForm) -> Unit) {
+    val p = P
+    var picking by remember { mutableStateOf(false) }
+    EvenText(tr("Contract (optional)"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(tr("Ends"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W))
+        Pill(f.contractEnd?.let { dateText(it, today) } ?: tr("No contract"), f.contractEnd != null, "calendar") { picking = true }
+        if (f.contractEnd != null) IconButtonBox("close", tr("Remove"), bg = p.surface2, size = 40.dp) { set(f.copy(contractEnd = null)) }
+    }
+    if (picking) DatePickDialog(f.contractEnd ?: today.plusMonths(12), { set(f.copy(contractEnd = it)) }) { picking = false }
+    val end = f.contractEnd ?: return
+    EvenText(tr("Notice period"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Contracts.NOTICES.forEach { (n, u) ->
+            val label = when {
+                n == 0 -> tr("None")
+                u == RepeatUnit.WEEK -> tr("%1\$s weeks", n)
+                n == 1 -> tr("1 month")
+                else -> tr("%1\$s months", n)
+            }
+            Pill(label, f.notice == (n to u)) { set(f.copy(notice = n to u)) }
+        }
+    }
+    EvenText(tr("If not cancelled, it runs on for"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    Segmented(listOf(1 to tr("1 month"), 12 to tr("12 months")), if (f.renew == 1) 1 else 12, { set(f.copy(renew = it)) })
+    val r = Recurring("", "", 0, 1, RepeatUnit.MONTH, today, "", 0, contractEnd = end, notice = f.notice.first, noticeUnit = f.notice.second, renewMonths = f.renew)
+    Contracts.status(r, today)?.let { s ->
+        EvenText(tr("Cancel by %1\$s. A reminder comes 2 weeks before (with payment reminders on).", dateText(s.cancelBy, today)), color = p.muted, fontSize = 12.sp)
+    }
 }

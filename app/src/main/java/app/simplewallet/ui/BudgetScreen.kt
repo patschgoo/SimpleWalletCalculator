@@ -49,7 +49,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val d = vm.data
     val l = vm.ledger
-    val current = YearMonth.from(vm.today)
+    val current = l.curMonth
     val months = l.monthsWithData(current)
     val month = ui.budgetMonth?.takeIf { it in months } ?: current
     val idx = months.indexOf(month)
