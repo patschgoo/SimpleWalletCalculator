@@ -40,6 +40,8 @@ object QuickAdd {
     const val MONEY = "money"
     const val CALC = "calc"
     const val COMING = "coming"
+    /** A move between accounts (accounts widget). */
+    const val MOVE = "move"
     /** A goal's sheet (goals widget, Set aside). */
     fun goal(id: String) = "goal:$id"
     /** An entry, opened to edit (recent entries widget). */
@@ -76,6 +78,7 @@ object QuickAdd {
             PLUS -> if (!draftOpen) ui.entry = Entry.New(fromPlus = true)
             BUDGET -> ui.go(Tab.BUDGET)
             WARN_OFF -> vm.update(tr("Budget warnings are off")) { it.copy(settings = it.settings.copy(budgetWarnOn = false)) }
+            MOVE -> if (!draftOpen) ui.entry = Entry.New(kind = TxKind.MOVE)
             HOME -> ui.go(Tab.HOME)
             MONEY -> ui.go(Tab.MONEY)
             CALC -> { ui.go(Tab.MONEY); ui.openPage(Page.CALC) }

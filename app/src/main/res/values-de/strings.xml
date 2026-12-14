@@ -10,6 +10,10 @@
     <string name="widget_big_name">SimpleWallet Tasten</string>
     <string name="widget_smallring_name">SimpleWallet kleiner Ring</string>
     <string name="widget_smallring_description">Übrig als kleiner Ring, mit den restlichen Tagen</string>
+    <string name="widget_accounts_name">SimpleWallet Konten</string>
+    <string name="widget_accounts_description">Deine Konten als Kacheln</string>
+    <string name="widget_accbuttons_name">SimpleWallet Konten + Tasten</string>
+    <string name="widget_accbuttons_description">Gesamt, verfügbar, deine Konten, mit Umbuchen und Bargeld</string>
     <string name="widget_catring_name">SimpleWallet Kategorien</string>
     <string name="widget_catring_description">Übrig als Ring, aufgeteilt nach deinen Top-Kategorien</string>
     <string name="widget_weekring_name">SimpleWallet Woche</string>

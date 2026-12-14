@@ -60,12 +60,17 @@ class ComingWidget : SwWidget()
 class RecentWidget : SwWidget()
 /** Picks 7A+B: what is in your wallet (2×1), with a Count button when wider. */
 class CashWidget : SwWidget()
+/** 14 Dec accounts pick B: up to four accounts as tiles (fixed 4×2). */
+class AccountsWidget : SwWidget()
+/** 14 Dec accounts pick F (look B): total and spendable as two small tiles, two accounts, Move and Cash (fixed 4×2). */
+class AccountsButtonsWidget : SwWidget()
 
 /** The extra widgets (13 Dec "more widgets" picks). Widget.kt draws them after its own. */
 object MoreWidgets {
     val classes: List<Class<*>> = listOf(
         CatRingWidget::class.java, WeekRingWidget::class.java, GoalsWidget::class.java, CurrencyWidget::class.java,
-        ComingWidget::class.java, RecentWidget::class.java, CashWidget::class.java
+        ComingWidget::class.java, RecentWidget::class.java, CashWidget::class.java,
+        AccountsWidget::class.java, AccountsButtonsWidget::class.java
     )
 
     private fun ids(ctx: Context, cls: Class<*>): IntArray =
@@ -113,7 +118,7 @@ object MoreWidgets {
         val names = mapOf<Class<*>, String>(
             CatRingWidget::class.java to tr("Categories"), WeekRingWidget::class.java to tr("This week"), GoalsWidget::class.java to tr("Goals"),
             CurrencyWidget::class.java to tr("Currency"), ComingWidget::class.java to tr("Coming up"), RecentWidget::class.java to tr("Recent"),
-            CashWidget::class.java to tr("Cash")
+            CashWidget::class.java to tr("Cash"), AccountsWidget::class.java to tr("Accounts"), AccountsButtonsWidget::class.java to tr("Accounts")
         )
         if (l == null || locked) {
             classes.forEach { c -> put(ctx, c, listOf(SizeF(40f, 40f) to { message(ctx, names[c] ?: "SimpleWallet", if (locked) tr("Unlock to see") else tr("Open the app to start")) })) }
@@ -127,6 +132,8 @@ object MoreWidgets {
         coming(c)
         put(ctx, RecentWidget::class.java, listOf(SizeF(220f, 110f) to { recent(c) }))
         cash(c)
+        put(ctx, AccountsWidget::class.java, listOf(SizeF(220f, 110f) to { accountTiles(c) }))
+        put(ctx, AccountsButtonsWidget::class.java, listOf(SizeF(220f, 110f) to { accountButtons(c) }))
     }
 
     // ---------------------------------------------------------------- rings
@@ -490,5 +497,61 @@ object MoreWidgets {
             }
         }
         put(c.ctx, CashWidget::class.java, listOf(SizeF(90f, 40f) to { views(R.layout.widget_cash_small) }, SizeF(180f, 40f) to { views(R.layout.widget_cash_strip) }))
+    }
+
+    // ---------------------------------------------------------------- accounts
+
+    /** Accounts as on Money (archived ones left out), in their order. */
+    private fun accounts(c: Ctx) = c.l.data.accounts.filter { !it.archived }
+
+    private fun accountIcon(a: app.simplewallet.core.Account): Int = when {
+        a.kind == app.simplewallet.core.AccountKind.CASH -> R.drawable.ic_widget_cash
+        a.kind == app.simplewallet.core.AccountKind.DEPOT -> R.drawable.ic_widget_trend
+        a.kind == app.simplewallet.core.AccountKind.CARD -> R.drawable.ic_widget_card
+        a.savings == app.simplewallet.core.SavingsMode.WHOLE -> R.drawable.ic_widget_shield
+        else -> R.drawable.ic_widget_bank
+    }
+
+    private fun accountTiles(c: Ctx): RemoteViews = RemoteViews(c.ctx.packageName, R.layout.widget_accounts_tiles).apply {
+        val list = accounts(c)
+        val tiles = listOf(
+            listOf(R.id.acc_tile1, R.id.acc_ic1, R.id.acc_name1, R.id.acc_amt1), listOf(R.id.acc_tile2, R.id.acc_ic2, R.id.acc_name2, R.id.acc_amt2),
+            listOf(R.id.acc_tile3, R.id.acc_ic3, R.id.acc_name3, R.id.acc_amt3), listOf(R.id.acc_tile4, R.id.acc_ic4, R.id.acc_name4, R.id.acc_amt4)
+        )
+        tiles.forEachIndexed { i, t ->
+            val a = list.getOrNull(i)
+            if (a == null) { setViewVisibility(t[0], View.INVISIBLE); return@forEachIndexed }
+            setViewVisibility(t[0], View.VISIBLE)
+            setImageViewResource(t[1], accountIcon(a))
+            setTextViewText(t[2], a.name)
+            setTextViewText(t[3], c.money(c.l.shown(a.id), Rounding.EURO))
+            setOnClickPendingIntent(t[0], c.pi(QuickAdd.account(a.id)))
+        }
+        setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.MONEY))
+    }
+
+    private fun accountButtons(c: Ctx): RemoteViews = RemoteViews(c.ctx.packageName, R.layout.widget_accounts_buttons).apply {
+        setTextViewText(R.id.acc_total_label, tr("Total"))
+        setTextViewText(R.id.acc_total, c.money(c.l.total, Rounding.EURO))
+        setTextViewText(R.id.acc_spend_label, tr("Spendable now"))
+        setTextViewText(R.id.acc_spend, c.money(c.l.spendable, Rounding.EURO))
+        val list = accounts(c)
+        val rows = listOf(
+            listOf(R.id.acc_row1, R.id.acc_ic1, R.id.acc_name1, R.id.acc_amt1), listOf(R.id.acc_row2, R.id.acc_ic2, R.id.acc_name2, R.id.acc_amt2)
+        )
+        rows.forEachIndexed { i, r ->
+            val a = list.getOrNull(i)
+            if (a == null) { setViewVisibility(r[0], View.GONE); return@forEachIndexed }
+            setViewVisibility(r[0], View.VISIBLE)
+            setImageViewResource(r[1], accountIcon(a))
+            setTextViewText(r[2], a.name)
+            setTextViewText(r[3], c.money(c.l.shown(a.id), Rounding.EURO))
+            setOnClickPendingIntent(r[0], c.pi(QuickAdd.account(a.id)))
+        }
+        setTextViewText(R.id.acc_move_text, tr("Move"))
+        setTextViewText(R.id.acc_cash_text, tr("Cash"))
+        setOnClickPendingIntent(R.id.acc_move, c.pi(QuickAdd.MOVE))
+        setOnClickPendingIntent(R.id.acc_cash, c.pi(QuickAdd.CASH))
+        setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.MONEY))
     }
 }
