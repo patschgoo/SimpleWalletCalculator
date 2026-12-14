@@ -117,7 +117,8 @@ fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, onClick: (() -> Uni
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // No extra space on top: the title sits on its card (14 Dec "less space" pick 9A).
+    Row(modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         trailing?.invoke()
     }
@@ -355,6 +356,15 @@ fun IconButtonBox(icon: String, description: String, bg: Color = P.surface, tint
             .then(Modifier.semanticsLabel(description)),
         contentAlignment = Alignment.Center
     ) { LineIcon(icon, tint, 20.dp) }
+}
+
+/**
+ * A small icon button that takes little room in its row (14 Dec "less space" pick 2A).
+ * Compose still gives it a finger-sized tap area, since clickable areas under 48 dp are expanded for touch.
+ */
+@Composable
+fun SmallIconButton(icon: String, description: String, tint: Color = P.muted, onClick: () -> Unit) {
+    Box(Modifier.size(28.dp).clip(CircleShape).tap(onClick).semanticsLabel(description), contentAlignment = Alignment.Center) { LineIcon(icon, tint, 18.dp) }
 }
 
 fun Modifier.semanticsLabel(label: String): Modifier = this.semantics { contentDescription = label }

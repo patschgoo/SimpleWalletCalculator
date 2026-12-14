@@ -60,7 +60,7 @@ fun RecurringScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Its own "+ Add" (the big + always logs spending).
         PageHeader(tr("Recurring"), trailing = { Pill(tr("+ Add"), true) { ui.recurringForm = RecurringForm.new(vm.data.settings.defaultAccountId, vm.today) } }) { ui.page = null }
@@ -93,15 +93,15 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         when (d.settings.recurringTotalStyle) {
             RecurringTotalStyle.TILES -> Card {
                 // The switch has its own row, so the total gets the full width and never wraps.
-                Segmented(listOf(false to tr("Month"), true to tr("Year")), yearly, { totalView = if (it) 1 else 0 })
-                Gap(12.dp)
-                EvenText(if (yearly) tr("Per year") else tr("Per month"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                // Small Month / Year switch beside the label, no explanation line (14 Dec "less space" pick 8A).
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    EvenText(if (yearly) tr("Per year") else tr("Per month"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Box(Modifier.width(150.dp)) { Segmented(listOf(false to tr("Month"), true to tr("Year")), yearly, { totalView = if (it) 1 else 0 }, height = 36.dp, fontSize = 12.sp) }
+                }
                 val total = fmt.small(if (yearly) perMonth * 12 else perMonth)
                 FitLine(total, num(fitSize(total, 32.sp, 14), FontWeight.SemiBold, p.text))
-                Gap(6.dp)
-                incomeLine()
                 Gap(4.dp)
-                EvenText(tr("Booked on their day by themselves. Not part of your spending limit."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+                incomeLine()
             }
             RecurringTotalStyle.SPLIT -> Card(padding = 18.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
