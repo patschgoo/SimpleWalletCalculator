@@ -1,0 +1,32 @@
+=== 9f591de: skipped=0 txs=89 (old 89) goals=4 favs=0
+  derived values: IDENTICAL
+  load->save->load: equalData=true sameText=true skipped2=0
+  settings old: inColor=BLUE goalAmts=true goalAmts2=null limitRec=false limitRec2=null monthStart=null
+  settings new: inColor=GREY goalAmounts=COLOR goalAmtColor=0 limitCountsRecurring=true limitRecAsk=true monthStart=1 look=CUSTOM
+  tx fields lost on re-save: 0
+  top-level keys dropped on re-save: []; added: [favs]
+  settings keys dropped on re-save: []
+=== d5fe368: skipped=0 txs=90 (old 90) goals=4 favs=0
+  derived values: IDENTICAL
+  load->save->load: equalData=true sameText=true skipped2=0
+  settings old: inColor=GREEN goalAmts=false goalAmts2=null limitRec=true limitRec2=null monthStart=null
+  settings new: inColor=GREEN goalAmounts=GREY goalAmtColor=fffbbf24 limitCountsRecurring=true limitRecAsk=false monthStart=1 look=CALM
+  tx fields lost on re-save: 0
+  top-level keys dropped on re-save: []; added: [favs]
+  settings keys dropped on re-save: []
+=== b43b73c: skipped=0 txs=92 (old 92) goals=4 favs=0
+  derived values: IDENTICAL
+  load->save->load: equalData=true sameText=true skipped2=0
+  settings old: inColor=GREEN goalAmts=false goalAmts2=GREY limitRec=false limitRec2=null monthStart=null
+  settings new: inColor=GREEN goalAmounts=GREY goalAmtColor=fffbbf24 limitCountsRecurring=true limitRecAsk=true monthStart=1 look=CALM
+  tx fields lost on re-save: 0
+  top-level keys dropped on re-save: []; added: [favs]
+  settings keys dropped on re-save: []
+=== 30732c0: skipped=0 txs=99 (old 99) goals=4 favs=2
+  derived values: IDENTICAL
+  load->save->load: equalData=true sameText=true skipped2=0
+  settings old: inColor=GREY goalAmts=true goalAmts2=COLOR limitRec=true limitRec2=true monthStart=25
+  settings new: inColor=GREY goalAmounts=COLOR goalAmtColor=0 limitCountsRecurring=true limitRecAsk=false monthStart=25 look=CUSTOM
+  tx fields lost on re-save: 0
+  top-level keys dropped on re-save: []; added: []
+  settings keys dropped on re-save: []

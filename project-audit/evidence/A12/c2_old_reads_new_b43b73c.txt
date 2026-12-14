@@ -1,0 +1,5 @@
+old reader b43b73c on a 16f780a backup:
+  skipped=2 (app opens the recovery screen when > 0), txs 97 of 99
+  total old-reader=2210684 vs new=2200385
+  account tr: balance new=187858 old=198157 goalIn new=0 old=0
+  re-saved by old version keeps: share=false sid=false favs=false refundOf=false tags=false trade=false bills=true

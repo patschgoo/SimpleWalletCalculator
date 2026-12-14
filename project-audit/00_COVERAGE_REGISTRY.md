@@ -23,32 +23,35 @@ Runtime: the app cannot be built or run here (Android SDK blocked). App runtime 
 
 | Subsystem | Agent(s) | Status | Rung | Notes |
 |---|---|---|---|---|
-| Saving model, goals, cash × goals | A03, A12 | NOT_STARTED | | |
-| Budget maths: limit, recurring in limit, month start, week view, travel | A03 | NOT_STARTED | | |
-| Entry flows: +, refunds, split, favourites, notes/tags/receipts, borrowed | A03, A04 | NOT_STARTED | | |
-| Cash bills on every entry + guesses | A03, A12 | NOT_STARTED | | |
-| Stocks and trades | A03 | NOT_STARTED | | |
-| Persistence, migrations, backups, locked backups, auto backup, safety copies | A12, A07 | NOT_STARTED | | |
-| Partner sharing (core merge, crypto, transport) | A12, A07, A01 | NOT_STARTED | | |
-| Documents vault, receipts storage | A07 | NOT_STARTED | | |
-| Bank notifications, bank CSV import, export | A03, A07, A12 | NOT_STARTED | | |
-| Widgets (18), quick tile, shortcuts, QuickAdd intents | A01, A04, A07 | NOT_STARTED | | |
-| Reminders, BillsNote, budget alerts, contracts warnings | A01, A07 | NOT_STARTED | | |
-| Updater (silent install), CI, signing | A07 | NOT_STARTED | | |
-| Settings and all pages, look, Help, tour | A04, A05 | NOT_STARTED | | |
-| Home, Budget, Money, Coming up, Recurring, Review stories, tablet | A04, A05 | NOT_STARTED | | |
+| Saving model, goals, cash × goals | A03, A12 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Budget maths: limit, recurring in limit, month start, week view, travel | A03 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Entry flows: +, refunds, split, favourites, notes/tags/receipts, borrowed | A03, A04 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Cash bills on every entry + guesses | A03, A12 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Stocks and trades | A03 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Persistence, migrations, backups, locked backups, auto backup, safety copies | A12, A07 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Partner sharing (core merge, crypto, transport) | A12, A07, A01 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Documents vault, receipts storage | A07 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Bank notifications, bank CSV import, export | A03, A07, A12 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Widgets (18), quick tile, shortcuts, QuickAdd intents | A01, A04, A07 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Reminders, BillsNote, budget alerts, contracts warnings | A01, A07 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Updater (silent install), CI, signing | A07 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Settings and all pages, look, Help, tour | A04, A05 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| Home, Budget, Money, Coming up, Recurring, Review stories, tablet | A04, A05 | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
 
 ## Check matrix
 
 | Check | Owner | Status | Evidence | Rung |
 |---|---|---|---|---|
-| C1 languages & layout | A04 | NOT_STARTED | | |
-| C2 migration | A12 | NOT_STARTED | | |
-| C3 backup round-trip | A12 | NOT_STARTED | | |
-| C4 long-run simulation | A12 (+A03) | NOT_STARTED | | |
-| C5 formatting & totals | A03 | NOT_STARTED | | |
-| C6 settings × surfaces | A01 | NOT_STARTED | | |
-| C7 owner decisions | all, A10 checks | NOT_STARTED | | |
-| C8 previous audit follow-up | A03 | NOT_STARTED | | |
-| C9 verification ladder | all | NOT_STARTED | | |
-| C10 interface inventory | A04 | NOT_STARTED | | |
+| C1 languages & layout | A04 | VERIFIED (translations) / INVESTIGATED (fit) | evidence/A04/lang-matrix.md, text-fit-results.md | 3 / 4 |
+| C2 migration | A12 | VERIFIED | evidence/A12/c2_*.txt, fixtures/ | 3 |
+| C3 backup round-trip | A12 | VERIFIED (core) | evidence/A12/c3_*.txt | 3 (app restore flow 5) |
+| C4 long-run simulation | A12 (+A03) | VERIFIED, 5 seeds × 1018 days, two phones | evidence/A12/c4_simulation.txt | 3 |
+| C5 formatting & totals | A03 | VERIFIED, partly fails | agents/A03_LOGIC.md, evidence/A03/ | 3 |
+| C6 settings × surfaces | A01 | INVESTIGATED | evidence/A01/settings-surfaces.md | 5 (2 rows 3) |
+| C7 owner decisions | all, A10 checks | INVESTIGATED / VERIFIED (core) | 3 core, 5 app | see agent reports |
+| C8 previous audit follow-up | A03 | VERIFIED where core | evidence/A03/c8-followup.md | 3 / 5 |
+| C9 verification ladder | all | Done: every report names its rung | each report | — |
+| C10 interface inventory | A04 | INVESTIGATED | evidence/A04/interface-inventory.md | 5 (fit 4) |
+
+
+Correction (cross-review): the manifest declares 15 widget providers (33 layouts), not 18.

@@ -1,0 +1,6194 @@
+[
+ {
+  "id": "SEG-budget-view",
+  "screen": "Budget top",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 100.0 dp; all one line",
+  "labels": [
+   "List",
+   "Chart",
+   "Calendar"
+  ]
+ },
+ {
+  "id": "SEG-budget-view",
+  "screen": "Budget top",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 100.0 dp; all one line",
+  "labels": [
+   "List",
+   "Chart",
+   "Calendar"
+  ]
+ },
+ {
+  "id": "SEG-budget-view",
+  "screen": "Budget top",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 100.0 dp; all one line",
+  "labels": [
+   "Liste",
+   "Diagramm",
+   "Kalender"
+  ]
+ },
+ {
+  "id": "SEG-budget-view",
+  "screen": "Budget top",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 100.0 dp; all one line",
+  "labels": [
+   "Liste",
+   "Diagramm",
+   "Kalender"
+  ]
+ },
+ {
+  "id": "SEG-cal-mode",
+  "screen": "Budget › Calendar",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 73.0 dp; all one line",
+  "labels": [
+   "Day",
+   "Week",
+   "Month",
+   "Year"
+  ]
+ },
+ {
+  "id": "SEG-cal-mode",
+  "screen": "Budget › Calendar",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 73.0 dp; all one line",
+  "labels": [
+   "Day",
+   "Week",
+   "Month",
+   "Year"
+  ]
+ },
+ {
+  "id": "SEG-cal-mode",
+  "screen": "Budget › Calendar",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 73.0 dp; all one line",
+  "labels": [
+   "Tag",
+   "Woche",
+   "Monat",
+   "Jahr"
+  ]
+ },
+ {
+  "id": "SEG-cal-mode",
+  "screen": "Budget › Calendar",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 73.0 dp; all one line",
+  "labels": [
+   "Tag",
+   "Woche",
+   "Monat",
+   "Jahr"
+  ]
+ },
+ {
+  "id": "SEG-money-part",
+  "screen": "Money top",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 100.0 dp; all one line",
+  "labels": [
+   "Accounts",
+   "Goals",
+   "Coming up"
+  ]
+ },
+ {
+  "id": "SEG-money-part",
+  "screen": "Money top",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 100.0 dp; all one line",
+  "labels": [
+   "Accounts",
+   "Goals",
+   "Coming up"
+  ]
+ },
+ {
+  "id": "SEG-money-part",
+  "screen": "Money top",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 100.0 dp; all one line",
+  "labels": [
+   "Konten",
+   "Ziele",
+   "Demnächst"
+  ]
+ },
+ {
+  "id": "SEG-money-part",
+  "screen": "Money top",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 100.0 dp; all one line",
+  "labels": [
+   "Konten",
+   "Ziele",
+   "Demnächst"
+  ]
+ },
+ {
+  "id": "SEG-cat-tabs",
+  "screen": "Settings › Categories list",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 100.0 dp; all one line",
+  "labels": [
+   "Spending",
+   "Money in",
+   "On +"
+  ]
+ },
+ {
+  "id": "SEG-cat-tabs",
+  "screen": "Settings › Categories list",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 100.0 dp; all one line",
+  "labels": [
+   "Spending",
+   "Money in",
+   "On +"
+  ]
+ },
+ {
+  "id": "SEG-cat-tabs",
+  "screen": "Settings › Categories list",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 100.0 dp; all one line",
+  "labels": [
+   "Ausgaben",
+   "Geld rein",
+   "Bei +"
+  ]
+ },
+ {
+  "id": "SEG-cat-tabs",
+  "screen": "Settings › Categories list",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 100.0 dp; all one line",
+  "labels": [
+   "Ausgaben",
+   "Geld rein",
+   "Bei +"
+  ]
+ },
+ {
+  "id": "SEG-cat-dir",
+  "screen": "Categories picker tabs",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 154.0 dp; all one line",
+  "labels": [
+   "When I spend",
+   "When money comes in"
+  ]
+ },
+ {
+  "id": "SEG-cat-dir",
+  "screen": "Categories picker tabs",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "UNEQUAL+SHRUNK 94%",
+  "detail": "longest 187.5 > equal 154.0 dp; widths 114/187",
+  "labels": [
+   "When I spend",
+   "When money comes in"
+  ]
+ },
+ {
+  "id": "SEG-cat-dir",
+  "screen": "Categories picker tabs",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 154.0 dp; all one line",
+  "labels": [
+   "Wenn ich ausgebe",
+   "Wenn Geld reinkommt"
+  ]
+ },
+ {
+  "id": "SEG-cat-dir",
+  "screen": "Categories picker tabs",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "UNEQUAL+SHRUNK 85%",
+  "detail": "longest 182.1 > equal 154.0 dp; widths 153/182",
+  "labels": [
+   "Wenn ich ausgebe",
+   "Wenn Geld reinkommt"
+  ]
+ },
+ {
+  "id": "SEG-cat-income",
+  "screen": "Category sheet",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 136.0 dp; all one line",
+  "labels": [
+   "Income",
+   "Other money in"
+  ]
+ },
+ {
+  "id": "SEG-cat-income",
+  "screen": "Category sheet",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 136.0 dp; all one line",
+  "labels": [
+   "Income",
+   "Other money in"
+  ]
+ },
+ {
+  "id": "SEG-cat-income",
+  "screen": "Category sheet",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 136.0 dp; all one line",
+  "labels": [
+   "Einkommen",
+   "Sonstige Einnahmen"
+  ]
+ },
+ {
+  "id": "SEG-cat-income",
+  "screen": "Category sheet",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES",
+  "detail": "equal pills 136.0 dp; on 2 lines: Sonstige Einnahmen",
+  "labels": [
+   "Einkommen",
+   "Sonstige Einnahmen"
+  ]
+ },
+ {
+  "id": "SEG-lend",
+  "screen": "+ Lent tab (EntryExtras)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "I lent",
+   "I borrowed"
+  ]
+ },
+ {
+  "id": "SEG-lend",
+  "screen": "+ Lent tab (EntryExtras)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "I lent",
+   "I borrowed"
+  ]
+ },
+ {
+  "id": "SEG-lend",
+  "screen": "+ Lent tab (EntryExtras)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Ich habe verliehen",
+   "Ich habe geliehen"
+  ]
+ },
+ {
+  "id": "SEG-lend",
+  "screen": "+ Lent tab (EntryExtras)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Ich habe verliehen",
+   "Ich habe geliehen"
+  ]
+ },
+ {
+  "id": "SEG-limit",
+  "screen": "Budget limit sheet",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Spend up to",
+   "Keep at least"
+  ]
+ },
+ {
+  "id": "SEG-limit",
+  "screen": "Budget limit sheet",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Spend up to",
+   "Keep at least"
+  ]
+ },
+ {
+  "id": "SEG-limit",
+  "screen": "Budget limit sheet",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Höchstens ausgeben",
+   "Mindestens behalten"
+  ]
+ },
+ {
+  "id": "SEG-limit",
+  "screen": "Budget limit sheet",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES",
+  "detail": "equal pills 152.0 dp; on 2 lines: Höchstens ausgeben | Mindestens behalten",
+  "labels": [
+   "Höchstens ausgeben",
+   "Mindestens behalten"
+  ]
+ },
+ {
+  "id": "SEG-export",
+  "screen": "Export sheet",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 101.3 dp; all one line",
+  "labels": [
+   "Excel",
+   "CSV",
+   "PDF report"
+  ]
+ },
+ {
+  "id": "SEG-export",
+  "screen": "Export sheet",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 101.3 dp; all one line",
+  "labels": [
+   "Excel",
+   "CSV",
+   "PDF report"
+  ]
+ },
+ {
+  "id": "SEG-export",
+  "screen": "Export sheet",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 101.3 dp; all one line",
+  "labels": [
+   "Excel",
+   "CSV",
+   "PDF-Bericht"
+  ]
+ },
+ {
+  "id": "SEG-export",
+  "screen": "Export sheet",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "UNEQUAL",
+  "detail": "longest 101.4 > equal 101.3 dp; widths 46/38/101",
+  "labels": [
+   "Excel",
+   "CSV",
+   "PDF-Bericht"
+  ]
+ },
+ {
+  "id": "SEG-goal-mode",
+  "screen": "New goal sheet",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "UNEQUAL",
+  "detail": "longest 102.3 > equal 98.7 dp; widths 43/102/78",
+  "labels": [
+   "To buy",
+   "Savings account",
+   "Every month"
+  ]
+ },
+ {
+  "id": "SEG-goal-mode",
+  "screen": "New goal sheet",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "UNEQUAL+SHRUNK 91%",
+  "detail": "longest 132.3 > equal 98.7 dp; widths 55/132/101",
+  "labels": [
+   "To buy",
+   "Savings account",
+   "Every month"
+  ]
+ },
+ {
+  "id": "SEG-goal-mode",
+  "screen": "New goal sheet",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 98.7 dp; all one line",
+  "labels": [
+   "Zum Kaufen",
+   "Sparkonto",
+   "Jeden Monat"
+  ]
+ },
+ {
+  "id": "SEG-goal-mode",
+  "screen": "New goal sheet",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "UNEQUAL+SHRUNK 92%",
+  "detail": "longest 104.7 > equal 98.7 dp; widths 97/83/105",
+  "labels": [
+   "Zum Kaufen",
+   "Sparkonto",
+   "Jeden Monat"
+  ]
+ },
+ {
+  "id": "SEG-rec-kind",
+  "screen": "Recurring form",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Payment",
+   "Money in"
+  ]
+ },
+ {
+  "id": "SEG-rec-kind",
+  "screen": "Recurring form",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Payment",
+   "Money in"
+  ]
+ },
+ {
+  "id": "SEG-rec-kind",
+  "screen": "Recurring form",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Zahlung",
+   "Geld rein"
+  ]
+ },
+ {
+  "id": "SEG-rec-kind",
+  "screen": "Recurring form",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Zahlung",
+   "Geld rein"
+  ]
+ },
+ {
+  "id": "SEG-rec-once",
+  "screen": "Recurring form",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Recurring",
+   "One time"
+  ]
+ },
+ {
+  "id": "SEG-rec-once",
+  "screen": "Recurring form",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Recurring",
+   "One time"
+  ]
+ },
+ {
+  "id": "SEG-rec-once",
+  "screen": "Recurring form",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Wiederkehrend",
+   "Einmalig"
+  ]
+ },
+ {
+  "id": "SEG-rec-once",
+  "screen": "Recurring form",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Wiederkehrend",
+   "Einmalig"
+  ]
+ },
+ {
+  "id": "SEG-contract-renew",
+  "screen": "Recurring form › contract",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "1 month",
+   "12 months"
+  ]
+ },
+ {
+  "id": "SEG-contract-renew",
+  "screen": "Recurring form › contract",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "1 month",
+   "12 months"
+  ]
+ },
+ {
+  "id": "SEG-contract-renew",
+  "screen": "Recurring form › contract",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "1 Monat",
+   "12 Monate"
+  ]
+ },
+ {
+  "id": "SEG-contract-renew",
+  "screen": "Recurring form › contract",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "1 Monat",
+   "12 Monate"
+  ]
+ },
+ {
+  "id": "SEG-monthstart",
+  "screen": "Settings › Budget › My month starts",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "WRAPS-2-LINES",
+  "detail": "equal pills 89.3 dp; on 2 lines: 1st of the month | When pay arrives",
+  "labels": [
+   "1st of the month",
+   "On a day",
+   "When pay arrives"
+  ]
+ },
+ {
+  "id": "SEG-monthstart",
+  "screen": "Settings › Budget › My month starts",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES",
+  "detail": "equal pills 89.3 dp; on 2 lines: 1st of the month | When pay arrives",
+  "labels": [
+   "1st of the month",
+   "On a day",
+   "When pay arrives"
+  ]
+ },
+ {
+  "id": "SEG-monthstart",
+  "screen": "Settings › Budget › My month starts",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "WRAPS-2-LINES",
+  "detail": "equal pills 89.3 dp; on 2 lines: Am 1. des Monats | Wenn Gehalt kommt",
+  "labels": [
+   "Am 1. des Monats",
+   "An einem Tag",
+   "Wenn Gehalt kommt"
+  ]
+ },
+ {
+  "id": "SEG-monthstart",
+  "screen": "Settings › Budget › My month starts",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES",
+  "detail": "equal pills 89.3 dp; on 2 lines: Am 1. des Monats | An einem Tag | Wenn Gehalt kommt",
+  "labels": [
+   "Am 1. des Monats",
+   "An einem Tag",
+   "Wenn Gehalt kommt"
+  ]
+ },
+ {
+  "id": "SEG-fxstyle",
+  "screen": "Settings › Accounts & currency",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "Both amounts",
+   "Small badge"
+  ]
+ },
+ {
+  "id": "SEG-fxstyle",
+  "screen": "Settings › Accounts & currency",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "Both amounts",
+   "Small badge"
+  ]
+ },
+ {
+  "id": "SEG-fxstyle",
+  "screen": "Settings › Accounts & currency",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "Beide Beträge",
+   "Kleines Zeichen"
+  ]
+ },
+ {
+  "id": "SEG-fxstyle",
+  "screen": "Settings › Accounts & currency",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "Beide Beträge",
+   "Kleines Zeichen"
+  ]
+ },
+ {
+  "id": "SEG-rateold",
+  "screen": "Settings › Accounts & currency",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "1 month",
+   "3 months",
+   "Never"
+  ]
+ },
+ {
+  "id": "SEG-rateold",
+  "screen": "Settings › Accounts & currency",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "1 month",
+   "3 months",
+   "Never"
+  ]
+ },
+ {
+  "id": "SEG-rateold",
+  "screen": "Settings › Accounts & currency",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "1 Monat",
+   "3 Monate",
+   "Nie"
+  ]
+ },
+ {
+  "id": "SEG-rateold",
+  "screen": "Settings › Accounts & currency",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "1 Monat",
+   "3 Monate",
+   "Nie"
+  ]
+ },
+ {
+  "id": "SEG-guess",
+  "screen": "Settings › Categories › bills guess",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Ask me",
+   "Only Home",
+   "Trust it"
+  ]
+ },
+ {
+  "id": "SEG-guess",
+  "screen": "Settings › Categories › bills guess",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES",
+  "detail": "equal pills 89.3 dp; on 2 lines: Only Home",
+  "labels": [
+   "Ask me",
+   "Only Home",
+   "Trust it"
+  ]
+ },
+ {
+  "id": "SEG-guess",
+  "screen": "Settings › Categories › bills guess",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Fragen",
+   "Nur Start",
+   "Vertrauen"
+  ]
+ },
+ {
+  "id": "SEG-guess",
+  "screen": "Settings › Categories › bills guess",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Fragen",
+   "Nur Start",
+   "Vertrauen"
+  ]
+ },
+ {
+  "id": "SEG-remind",
+  "screen": "Settings › Reminders",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Same day",
+   "1 day before",
+   "3 days before"
+  ]
+ },
+ {
+  "id": "SEG-remind",
+  "screen": "Settings › Reminders",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES",
+  "detail": "equal pills 89.3 dp; on 2 lines: 1 day before | 3 days before",
+  "labels": [
+   "Same day",
+   "1 day before",
+   "3 days before"
+  ]
+ },
+ {
+  "id": "SEG-remind",
+  "screen": "Settings › Reminders",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Am Tag",
+   "1 Tag davor",
+   "3 Tage davor"
+  ]
+ },
+ {
+  "id": "SEG-remind",
+  "screen": "Settings › Reminders",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES",
+  "detail": "equal pills 89.3 dp; on 2 lines: 1 Tag davor | 3 Tage davor",
+  "labels": [
+   "Am Tag",
+   "1 Tag davor",
+   "3 Tage davor"
+  ]
+ },
+ {
+  "id": "SEG-lockafter",
+  "screen": "Settings › App lock",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Right away",
+   "1 min",
+   "5 min"
+  ]
+ },
+ {
+  "id": "SEG-lockafter",
+  "screen": "Settings › App lock",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES",
+  "detail": "equal pills 89.3 dp; on 2 lines: Right away",
+  "labels": [
+   "Right away",
+   "1 min",
+   "5 min"
+  ]
+ },
+ {
+  "id": "SEG-lockafter",
+  "screen": "Settings › App lock",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Sofort",
+   "1 Min.",
+   "5 Min."
+  ]
+ },
+ {
+  "id": "SEG-lockafter",
+  "screen": "Settings › App lock",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Sofort",
+   "1 Min.",
+   "5 Min."
+  ]
+ },
+ {
+  "id": "SEG-theme",
+  "screen": "Settings › Look",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "System",
+   "Light",
+   "Dark"
+  ]
+ },
+ {
+  "id": "SEG-theme",
+  "screen": "Settings › Look",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "System",
+   "Light",
+   "Dark"
+  ]
+ },
+ {
+  "id": "SEG-theme",
+  "screen": "Settings › Look",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "System",
+   "Hell",
+   "Dunkel"
+  ]
+ },
+ {
+  "id": "SEG-theme",
+  "screen": "Settings › Look",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "System",
+   "Hell",
+   "Dunkel"
+  ]
+ },
+ {
+  "id": "SEG-caticons",
+  "screen": "Settings › Customise",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "Solid",
+   "3D pictures"
+  ]
+ },
+ {
+  "id": "SEG-caticons",
+  "screen": "Settings › Customise",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "Solid",
+   "3D pictures"
+  ]
+ },
+ {
+  "id": "SEG-caticons",
+  "screen": "Settings › Customise",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "Gefüllt",
+   "3D-Bilder"
+  ]
+ },
+ {
+  "id": "SEG-caticons",
+  "screen": "Settings › Customise",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "Gefüllt",
+   "3D-Bilder"
+  ]
+ },
+ {
+  "id": "SEG-homeshows",
+  "screen": "Settings › Customise",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Both",
+   "Total",
+   "Accounts"
+  ]
+ },
+ {
+  "id": "SEG-homeshows",
+  "screen": "Settings › Customise",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Both",
+   "Total",
+   "Accounts"
+  ]
+ },
+ {
+  "id": "SEG-homeshows",
+  "screen": "Settings › Customise",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Beides",
+   "Gesamt",
+   "Konten"
+  ]
+ },
+ {
+  "id": "SEG-homeshows",
+  "screen": "Settings › Customise",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Beides",
+   "Gesamt",
+   "Konten"
+  ]
+ },
+ {
+  "id": "SEG-coming",
+  "screen": "Settings › Customise",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Tiles",
+   "Compact",
+   "Dates"
+  ]
+ },
+ {
+  "id": "SEG-coming",
+  "screen": "Settings › Customise",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Tiles",
+   "Compact",
+   "Dates"
+  ]
+ },
+ {
+  "id": "SEG-coming",
+  "screen": "Settings › Customise",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Kacheln",
+   "Kompakt",
+   "Datum"
+  ]
+ },
+ {
+  "id": "SEG-coming",
+  "screen": "Settings › Customise",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Kacheln",
+   "Kompakt",
+   "Datum"
+  ]
+ },
+ {
+  "id": "SEG-rectotal",
+  "screen": "Settings › Customise",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Tiles",
+   "Split bar",
+   "30 days"
+  ]
+ },
+ {
+  "id": "SEG-rectotal",
+  "screen": "Settings › Customise",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Tiles",
+   "Split bar",
+   "30 days"
+  ]
+ },
+ {
+  "id": "SEG-rectotal",
+  "screen": "Settings › Customise",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Kacheln",
+   "Balken",
+   "30 Tage"
+  ]
+ },
+ {
+  "id": "SEG-rectotal",
+  "screen": "Settings › Customise",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Kacheln",
+   "Balken",
+   "30 Tage"
+  ]
+ },
+ {
+  "id": "SEG-moneylist",
+  "screen": "Settings › Customise",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "Buttons",
+   "Tick off"
+  ]
+ },
+ {
+  "id": "SEG-moneylist",
+  "screen": "Settings › Customise",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "Buttons",
+   "Tick off"
+  ]
+ },
+ {
+  "id": "SEG-moneylist",
+  "screen": "Settings › Customise",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "Knöpfe",
+   "Abhaken"
+  ]
+ },
+ {
+  "id": "SEG-moneylist",
+  "screen": "Settings › Customise",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "Knöpfe",
+   "Abhaken"
+  ]
+ },
+ {
+  "id": "SEG-paid",
+  "screen": "Settings › Customise",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "In brackets",
+   "Two lines"
+  ]
+ },
+ {
+  "id": "SEG-paid",
+  "screen": "Settings › Customise",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "In brackets",
+   "Two lines"
+  ]
+ },
+ {
+  "id": "SEG-paid",
+  "screen": "Settings › Customise",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "In Klammern",
+   "Zwei Zeilen"
+  ]
+ },
+ {
+  "id": "SEG-paid",
+  "screen": "Settings › Customise",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 138.0 dp; all one line",
+  "labels": [
+   "In Klammern",
+   "Zwei Zeilen"
+  ]
+ },
+ {
+  "id": "SEG-backupscope",
+  "screen": "Settings › Backup",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Everything",
+   "This month",
+   "Balances"
+  ]
+ },
+ {
+  "id": "SEG-backupscope",
+  "screen": "Settings › Backup",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "UNEQUAL+SHRUNK 91%",
+  "detail": "longest 90.7 > equal 89.3 dp; widths 91/94/76",
+  "labels": [
+   "Everything",
+   "This month",
+   "Balances"
+  ]
+ },
+ {
+  "id": "SEG-backupscope",
+  "screen": "Settings › Backup",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Alles",
+   "Dieser Monat",
+   "Kontostände"
+  ]
+ },
+ {
+  "id": "SEG-backupscope",
+  "screen": "Settings › Backup",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "UNEQUAL+SHRUNK 91%",
+  "detail": "longest 105.8 > equal 89.3 dp; widths 42/111/106",
+  "labels": [
+   "Alles",
+   "Dieser Monat",
+   "Kontostände"
+  ]
+ },
+ {
+  "id": "SEG-backupremind",
+  "screen": "Settings › Backup",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Off",
+   "Weekly",
+   "Monthly"
+  ]
+ },
+ {
+  "id": "SEG-backupremind",
+  "screen": "Settings › Backup",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Off",
+   "Weekly",
+   "Monthly"
+  ]
+ },
+ {
+  "id": "SEG-backupremind",
+  "screen": "Settings › Backup",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Aus",
+   "Wöchentlich",
+   "Monatlich"
+  ]
+ },
+ {
+  "id": "SEG-backupremind",
+  "screen": "Settings › Backup",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "UNEQUAL",
+  "detail": "longest 104.2 > equal 89.3 dp; widths 34/104/83",
+  "labels": [
+   "Aus",
+   "Wöchentlich",
+   "Monatlich"
+  ]
+ },
+ {
+  "id": "SEG-safety",
+  "screen": "Settings › Backup › safety copies",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Daily",
+   "Weekly",
+   "Monthly"
+  ]
+ },
+ {
+  "id": "SEG-safety",
+  "screen": "Settings › Backup › safety copies",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Daily",
+   "Weekly",
+   "Monthly"
+  ]
+ },
+ {
+  "id": "SEG-safety",
+  "screen": "Settings › Backup › safety copies",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 89.3 dp; all one line",
+  "labels": [
+   "Täglich",
+   "Wöchentlich",
+   "Monatlich"
+  ]
+ },
+ {
+  "id": "SEG-safety",
+  "screen": "Settings › Backup › safety copies",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "UNEQUAL+SHRUNK 95%",
+  "detail": "longest 104.2 > equal 89.3 dp; widths 62/104/83",
+  "labels": [
+   "Täglich",
+   "Wöchentlich",
+   "Monatlich"
+  ]
+ },
+ {
+  "id": "SEG-owed",
+  "screen": "Owed sheet",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "I'll pay",
+   "I'll get money"
+  ]
+ },
+ {
+  "id": "SEG-owed",
+  "screen": "Owed sheet",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "I'll pay",
+   "I'll get money"
+  ]
+ },
+ {
+  "id": "SEG-owed",
+  "screen": "Owed sheet",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Ich zahle",
+   "Ich bekomme Geld"
+  ]
+ },
+ {
+  "id": "SEG-owed",
+  "screen": "Owed sheet",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES",
+  "detail": "equal pills 152.0 dp; on 2 lines: Ich bekomme Geld",
+  "labels": [
+   "Ich zahle",
+   "Ich bekomme Geld"
+  ]
+ },
+ {
+  "id": "SEG-acctkind",
+  "screen": "New account sheet",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 72.0 dp; all one line",
+  "labels": [
+   "Bank",
+   "Cash",
+   "Depot",
+   "Card"
+  ]
+ },
+ {
+  "id": "SEG-acctkind",
+  "screen": "New account sheet",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 72.0 dp; all one line",
+  "labels": [
+   "Bank",
+   "Cash",
+   "Depot",
+   "Card"
+  ]
+ },
+ {
+  "id": "SEG-acctkind",
+  "screen": "New account sheet",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 72.0 dp; all one line",
+  "labels": [
+   "Bank",
+   "Bargeld",
+   "Depot",
+   "Karte"
+  ]
+ },
+ {
+  "id": "SEG-acctkind",
+  "screen": "New account sheet",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 72.0 dp; all one line",
+  "labels": [
+   "Bank",
+   "Bargeld",
+   "Depot",
+   "Karte"
+  ]
+ },
+ {
+  "id": "SEG-cashsavings",
+  "screen": "Cash account sheet",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 98.7 dp; all one line",
+  "labels": [
+   "Spending",
+   "Savings",
+   "Both"
+  ]
+ },
+ {
+  "id": "SEG-cashsavings",
+  "screen": "Cash account sheet",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 98.7 dp; all one line",
+  "labels": [
+   "Spending",
+   "Savings",
+   "Both"
+  ]
+ },
+ {
+  "id": "SEG-cashsavings",
+  "screen": "Cash account sheet",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 98.7 dp; all one line",
+  "labels": [
+   "Ausgaben",
+   "Ersparnis",
+   "Beides"
+  ]
+ },
+ {
+  "id": "SEG-cashsavings",
+  "screen": "Cash account sheet",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 98.7 dp; all one line",
+  "labels": [
+   "Ausgaben",
+   "Ersparnis",
+   "Beides"
+  ]
+ },
+ {
+  "id": "SEG-aside",
+  "screen": "Set aside sheet",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Everyday",
+   "Savings"
+  ]
+ },
+ {
+  "id": "SEG-aside",
+  "screen": "Set aside sheet",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Everyday",
+   "Savings"
+  ]
+ },
+ {
+  "id": "SEG-aside",
+  "screen": "Set aside sheet",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Alltagskonto",
+   "Sparkonto"
+  ]
+ },
+ {
+  "id": "SEG-aside",
+  "screen": "Set aside sheet",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Alltagskonto",
+   "Sparkonto"
+  ]
+ },
+ {
+  "id": "SEG-barcode",
+  "screen": "Loyalty card form",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Barcode",
+   "QR code"
+  ]
+ },
+ {
+  "id": "SEG-barcode",
+  "screen": "Loyalty card form",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Barcode",
+   "QR code"
+  ]
+ },
+ {
+  "id": "SEG-barcode",
+  "screen": "Loyalty card form",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Barcode",
+   "QR-Code"
+  ]
+ },
+ {
+  "id": "SEG-barcode",
+  "screen": "Loyalty card form",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "equal pills 152.0 dp; all one line",
+  "labels": [
+   "Barcode",
+   "QR-Code"
+  ]
+ },
+ {
+  "id": "ROW-review",
+  "screen": "Budget › Chart: review buttons",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "Month review: 93/128dp; Year review: 80/128dp",
+  "labels": [
+   "Month review",
+   "Year review"
+  ]
+ },
+ {
+  "id": "ROW-review",
+  "screen": "Budget › Chart: review buttons",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "Month review: 121/128dp; Year review: 104/128dp",
+  "labels": [
+   "Month review",
+   "Year review"
+  ]
+ },
+ {
+  "id": "ROW-review",
+  "screen": "Budget › Chart: review buttons",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "Monatsrückblick: 114/128dp; Jahresrückblick: 109/128dp",
+  "labels": [
+   "Monatsrückblick",
+   "Jahresrückblick"
+  ]
+ },
+ {
+  "id": "ROW-review",
+  "screen": "Budget › Chart: review buttons",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "SHRUNK 85% (all)",
+  "detail": "Monatsrückblick: 148/128dp; Jahresrückblick: 142/128dp",
+  "labels": [
+   "Monatsrückblick",
+   "Jahresrückblick"
+  ]
+ },
+ {
+  "id": "ROW-trade",
+  "screen": "Stock page: Buy / Sell / Dividend (plain Row: no shared size)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "Buy: 27/87dp; Sell: 26/87dp; Dividend: 61/87dp",
+  "labels": [
+   "Buy",
+   "Sell",
+   "Dividend"
+  ]
+ },
+ {
+  "id": "ROW-trade",
+  "screen": "Stock page: Buy / Sell / Dividend (plain Row: no shared size)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "Buy: 35/87dp; Sell: 33/87dp; Dividend: 79/87dp",
+  "labels": [
+   "Buy",
+   "Sell",
+   "Dividend"
+  ]
+ },
+ {
+  "id": "ROW-trade",
+  "screen": "Stock page: Buy / Sell / Dividend (plain Row: no shared size)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "Kaufen: 49/87dp; Verkaufen: 71/87dp; Dividende: 69/87dp",
+  "labels": [
+   "Kaufen",
+   "Verkaufen",
+   "Dividende"
+  ]
+ },
+ {
+  "id": "ROW-trade",
+  "screen": "Stock page: Buy / Sell / Dividend (plain Row: no shared size)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "SHRUNK 92% (only some: sizes differ)",
+  "detail": "Kaufen: 64/87dp; Verkaufen: 92/87dp; Dividende: 90/87dp",
+  "labels": [
+   "Kaufen",
+   "Verkaufen",
+   "Dividende"
+  ]
+ },
+ {
+  "id": "ROW-pair-match",
+  "screen": "Partner: Code scanned panel",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "They don't match: 119/146dp; They match: 81/146dp",
+  "labels": [
+   "They don't match",
+   "They match"
+  ]
+ },
+ {
+  "id": "ROW-pair-match",
+  "screen": "Partner: Code scanned panel",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "SHRUNK 92% (only some: sizes differ)",
+  "detail": "They don't match: 155/146dp; They match: 105/146dp",
+  "labels": [
+   "They don't match",
+   "They match"
+  ]
+ },
+ {
+  "id": "ROW-pair-match",
+  "screen": "Partner: Code scanned panel",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "Sie sind anders: 105/146dp; Sie sind gleich: 99/146dp",
+  "labels": [
+   "Sie sind anders",
+   "Sie sind gleich"
+  ]
+ },
+ {
+  "id": "ROW-pair-match",
+  "screen": "Partner: Code scanned panel",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "Sie sind anders: 136/146dp; Sie sind gleich: 128/146dp",
+  "labels": [
+   "Sie sind anders",
+   "Sie sind gleich"
+  ]
+ },
+ {
+  "id": "ROW-receipt",
+  "screen": "Receipt viewer",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "Remove photo: 98/146dp; Done: 36/146dp",
+  "labels": [
+   "Remove photo",
+   "Done"
+  ]
+ },
+ {
+  "id": "ROW-receipt",
+  "screen": "Receipt viewer",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "Remove photo: 127/146dp; Done: 47/146dp",
+  "labels": [
+   "Remove photo",
+   "Done"
+  ]
+ },
+ {
+  "id": "ROW-receipt",
+  "screen": "Receipt viewer",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "Foto entfernen: 100/146dp; Fertig: 40/146dp",
+  "labels": [
+   "Foto entfernen",
+   "Fertig"
+  ]
+ },
+ {
+  "id": "ROW-receipt",
+  "screen": "Receipt viewer",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "Foto entfernen: 130/146dp; Fertig: 52/146dp",
+  "labels": [
+   "Foto entfernen",
+   "Fertig"
+  ]
+ },
+ {
+  "id": "ROW-recovery",
+  "screen": "Lock backups dialog: recovery key",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "Copy: 37/100dp; Save as file: 78/100dp",
+  "labels": [
+   "Copy",
+   "Save as file"
+  ]
+ },
+ {
+  "id": "ROW-recovery",
+  "screen": "Lock backups dialog: recovery key",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "SHRUNK 97% (all)",
+  "detail": "Copy: 47/100dp; Save as file: 101/100dp",
+  "labels": [
+   "Copy",
+   "Save as file"
+  ]
+ },
+ {
+  "id": "ROW-recovery",
+  "screen": "Lock backups dialog: recovery key",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "SHRUNK 74% (all)",
+  "detail": "Kopieren: 62/100dp; Als Datei speichern: 132/100dp",
+  "labels": [
+   "Kopieren",
+   "Als Datei speichern"
+  ]
+ },
+ {
+  "id": "ROW-recovery",
+  "screen": "Lock backups dialog: recovery key",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "Kopieren: 80/100dp; Als Datei speichern: 171/100dp",
+  "labels": [
+   "Kopieren",
+   "Als Datei speichern"
+  ]
+ },
+ {
+  "id": "ROW-guess",
+  "screen": "I guessed the bills dialog (weights 1/1/1.2, text wraps)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "Later: 33/70dp 1l; Change: 50/70dp 1l; Looks right: 71/85dp 1l",
+  "labels": [
+   "Later",
+   "Change",
+   "Looks right"
+  ]
+ },
+ {
+  "id": "ROW-guess",
+  "screen": "I guessed the bills dialog (weights 1/1/1.2, text wraps)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES",
+  "detail": "Later: 43/70dp 1l; Change: 64/70dp 1l; Looks right: 92/85dp 2l",
+  "labels": [
+   "Later",
+   "Change",
+   "Looks right"
+  ]
+ },
+ {
+  "id": "ROW-guess",
+  "screen": "I guessed the bills dialog (weights 1/1/1.2, text wraps)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "Später: 42/70dp 1l; Ändern: 47/70dp 1l; Passt: 36/85dp 1l",
+  "labels": [
+   "Später",
+   "Ändern",
+   "Passt"
+  ]
+ },
+ {
+  "id": "ROW-guess",
+  "screen": "I guessed the bills dialog (weights 1/1/1.2, text wraps)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "Später: 55/70dp 1l; Ändern: 61/70dp 1l; Passt: 46/85dp 1l",
+  "labels": [
+   "Später",
+   "Ändern",
+   "Passt"
+  ]
+ },
+ {
+  "id": "ROW-unsure",
+  "screen": "Cash: bills to check row",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "Looks right: 71/136dp 1l; Change: 50/136dp 1l",
+  "labels": [
+   "Looks right",
+   "Change"
+  ]
+ },
+ {
+  "id": "ROW-unsure",
+  "screen": "Cash: bills to check row",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "Looks right: 92/136dp 1l; Change: 64/136dp 1l",
+  "labels": [
+   "Looks right",
+   "Change"
+  ]
+ },
+ {
+  "id": "ROW-unsure",
+  "screen": "Cash: bills to check row",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "Passt: 36/136dp 1l; Ändern: 47/136dp 1l",
+  "labels": [
+   "Passt",
+   "Ändern"
+  ]
+ },
+ {
+  "id": "ROW-unsure",
+  "screen": "Cash: bills to check row",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "Passt: 46/136dp 1l; Ändern: 61/136dp 1l",
+  "labels": [
+   "Passt",
+   "Ändern"
+  ]
+ },
+ {
+  "id": "TITLE-Share with a partner",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "215.1 / 272 dp",
+  "labels": [
+   "Share with a partner"
+  ]
+ },
+ {
+  "id": "TITLE-Share with a partner",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "279.6 / 272 dp",
+  "labels": [
+   "Share with a partner"
+  ]
+ },
+ {
+  "id": "TITLE-Share with a partner",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "182.2 / 272 dp",
+  "labels": [
+   "Mit Partner teilen"
+  ]
+ },
+ {
+  "id": "TITLE-Share with a partner",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "236.8 / 272 dp",
+  "labels": [
+   "Mit Partner teilen"
+  ]
+ },
+ {
+  "id": "TITLE-Accounts & currency",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "222.3 / 272 dp",
+  "labels": [
+   "Accounts & currency"
+  ]
+ },
+ {
+  "id": "TITLE-Accounts & currency",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "288.9 / 272 dp",
+  "labels": [
+   "Accounts & currency"
+  ]
+ },
+ {
+  "id": "TITLE-Accounts & currency",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "197.9 / 272 dp",
+  "labels": [
+   "Konten & Währung"
+  ]
+ },
+ {
+  "id": "TITLE-Accounts & currency",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "257.2 / 272 dp",
+  "labels": [
+   "Konten & Währung"
+  ]
+ },
+ {
+  "id": "TITLE-Reminders & lock",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "183.8 / 272 dp",
+  "labels": [
+   "Reminders & lock"
+  ]
+ },
+ {
+  "id": "TITLE-Reminders & lock",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "238.9 / 272 dp",
+  "labels": [
+   "Reminders & lock"
+  ]
+ },
+ {
+  "id": "TITLE-Reminders & lock",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "240.7 / 272 dp",
+  "labels": [
+   "Erinnerungen & Sperre"
+  ]
+ },
+ {
+  "id": "TITLE-Reminders & lock",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "312.8 / 272 dp",
+  "labels": [
+   "Erinnerungen & Sperre"
+  ]
+ },
+ {
+  "id": "TITLE-Backup & about",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "166.3 / 272 dp",
+  "labels": [
+   "Backup & about"
+  ]
+ },
+ {
+  "id": "TITLE-Backup & about",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "216.2 / 272 dp",
+  "labels": [
+   "Backup & about"
+  ]
+ },
+ {
+  "id": "TITLE-Backup & about",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "175.4 / 272 dp",
+  "labels": [
+   "Sicherung & Info"
+  ]
+ },
+ {
+  "id": "TITLE-Backup & about",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "228.0 / 272 dp",
+  "labels": [
+   "Sicherung & Info"
+  ]
+ },
+ {
+  "id": "TITLE-Categories",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "116.3 / 272 dp",
+  "labels": [
+   "Categories"
+  ]
+ },
+ {
+  "id": "TITLE-Categories",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "151.1 / 272 dp",
+  "labels": [
+   "Categories"
+  ]
+ },
+ {
+  "id": "TITLE-Categories",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "116.9 / 272 dp",
+  "labels": [
+   "Kategorien"
+  ]
+ },
+ {
+  "id": "TITLE-Categories",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "152.0 / 272 dp",
+  "labels": [
+   "Kategorien"
+  ]
+ },
+ {
+  "id": "TITLE-Look",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "51.8 / 272 dp",
+  "labels": [
+   "Look"
+  ]
+ },
+ {
+  "id": "TITLE-Look",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "67.3 / 272 dp",
+  "labels": [
+   "Look"
+  ]
+ },
+ {
+  "id": "TITLE-Look",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "106.6 / 272 dp",
+  "labels": [
+   "Aussehen"
+  ]
+ },
+ {
+  "id": "TITLE-Look",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "138.5 / 272 dp",
+  "labels": [
+   "Aussehen"
+  ]
+ },
+ {
+  "id": "TITLE-Customise…",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "134.4 / 272 dp",
+  "labels": [
+   "Customise…"
+  ]
+ },
+ {
+  "id": "TITLE-Customise…",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "174.7 / 272 dp",
+  "labels": [
+   "Customise…"
+  ]
+ },
+ {
+  "id": "TITLE-Customise…",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "127.7 / 272 dp",
+  "labels": [
+   "Anpassen…"
+  ]
+ },
+ {
+  "id": "TITLE-Customise…",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "166.0 / 272 dp",
+  "labels": [
+   "Anpassen…"
+  ]
+ },
+ {
+  "id": "PANEL-Sync with %1$s's phone",
+  "screen": "Partner BottomPanel title (18 sp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "253.1 / 324 dp",
+  "labels": [
+   "Sync with Alexandra's phone"
+  ]
+ },
+ {
+  "id": "PANEL-Sync with %1$s's phone",
+  "screen": "Partner BottomPanel title (18 sp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "328.9 / 324 dp",
+  "labels": [
+   "Sync with Alexandra's phone"
+  ]
+ },
+ {
+  "id": "PANEL-Sync with %1$s's phone",
+  "screen": "Partner BottomPanel title (18 sp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "361.6 / 324 dp",
+  "labels": [
+   "Mit dem Handy von Alexandra abgleichen"
+  ]
+ },
+ {
+  "id": "PANEL-Sync with %1$s's phone",
+  "screen": "Partner BottomPanel title (18 sp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "469.9 / 324 dp",
+  "labels": [
+   "Mit dem Handy von Alexandra abgleichen"
+  ]
+ },
+ {
+  "id": "PANEL-Remove %1$s's phone",
+  "screen": "Partner BottomPanel title (18 sp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "237.4 / 324 dp",
+  "labels": [
+   "Remove Alexandra's phone"
+  ]
+ },
+ {
+  "id": "PANEL-Remove %1$s's phone",
+  "screen": "Partner BottomPanel title (18 sp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "308.5 / 324 dp",
+  "labels": [
+   "Remove Alexandra's phone"
+  ]
+ },
+ {
+  "id": "PANEL-Remove %1$s's phone",
+  "screen": "Partner BottomPanel title (18 sp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "275.4 / 324 dp",
+  "labels": [
+   "Handy von Alexandra entfernen"
+  ]
+ },
+ {
+  "id": "PANEL-Remove %1$s's phone",
+  "screen": "Partner BottomPanel title (18 sp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "357.9 / 324 dp",
+  "labels": [
+   "Handy von Alexandra entfernen"
+  ]
+ },
+ {
+  "id": "PANEL-paired",
+  "screen": "Partner paired card name (16 sp, 296-44-12)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "144.9 / 240 dp",
+  "labels": [
+   "Alexandra's phone"
+  ]
+ },
+ {
+  "id": "PANEL-paired",
+  "screen": "Partner paired card name (16 sp, 296-44-12)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "188.3 / 240 dp",
+  "labels": [
+   "Alexandra's phone"
+  ]
+ },
+ {
+  "id": "PANEL-paired",
+  "screen": "Partner paired card name (16 sp, 296-44-12)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "165.5 / 240 dp",
+  "labels": [
+   "Handy von Alexandra"
+  ]
+ },
+ {
+  "id": "PANEL-paired",
+  "screen": "Partner paired card name (16 sp, 296-44-12)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "215.1 / 240 dp",
+  "labels": [
+   "Handy von Alexandra"
+  ]
+ },
+ {
+  "id": "SEC-phones-talk",
+  "screen": "Partner section label (15 sp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "147.8 / 320 dp",
+  "labels": [
+   "How the phones talk"
+  ]
+ },
+ {
+  "id": "SEC-phones-talk",
+  "screen": "Partner section label (15 sp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "192.2 / 320 dp",
+  "labels": [
+   "How the phones talk"
+  ]
+ },
+ {
+  "id": "SEC-phones-talk",
+  "screen": "Partner section label (15 sp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "231.0 / 320 dp",
+  "labels": [
+   "Wie die Handys sich abgleichen"
+  ]
+ },
+ {
+  "id": "SEC-phones-talk",
+  "screen": "Partner section label (15 sp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "300.3 / 320 dp",
+  "labels": [
+   "Wie die Handys sich abgleichen"
+  ]
+ },
+ {
+  "id": "SUM-Budget",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "203.0 / 216 dp",
+  "labels": [
+   "1.500 € a month · recurring counted"
+  ]
+ },
+ {
+  "id": "SUM-Budget",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "263.8 / 216 dp",
+  "labels": [
+   "1.500 € a month · recurring counted"
+  ]
+ },
+ {
+  "id": "SUM-Budget",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "ELLIPSIS",
+  "detail": "233.1 / 216 dp",
+  "labels": [
+   "1.500 € im Monat · mit Wiederkehrendem"
+  ]
+ },
+ {
+  "id": "SUM-Budget",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "302.9 / 216 dp",
+  "labels": [
+   "1.500 € im Monat · mit Wiederkehrendem"
+  ]
+ },
+ {
+  "id": "SUM-Budget (not counted)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "ELLIPSIS",
+  "detail": "224.6 / 216 dp",
+  "labels": [
+   "1.500 € a month · recurring not counted"
+  ]
+ },
+ {
+  "id": "SUM-Budget (not counted)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "291.9 / 216 dp",
+  "labels": [
+   "1.500 € a month · recurring not counted"
+  ]
+ },
+ {
+  "id": "SUM-Budget (not counted)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "ELLIPSIS",
+  "detail": "240.0 / 216 dp",
+  "labels": [
+   "1.500 € im Monat · ohne Wiederkehrendes"
+  ]
+ },
+ {
+  "id": "SUM-Budget (not counted)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "311.9 / 216 dp",
+  "labels": [
+   "1.500 € im Monat · ohne Wiederkehrendes"
+  ]
+ },
+ {
+  "id": "SUM-Accounts",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "192.8 / 216 dp",
+  "labels": [
+   "⚠ 6 accounts · EUR · live rates off"
+  ]
+ },
+ {
+  "id": "SUM-Accounts",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "250.6 / 216 dp",
+  "labels": [
+   "⚠ 6 accounts · EUR · live rates off"
+  ]
+ },
+ {
+  "id": "SUM-Accounts",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "195.4 / 216 dp",
+  "labels": [
+   "⚠ 6 Konten · EUR · Live-Kurse aus"
+  ]
+ },
+ {
+  "id": "SUM-Accounts",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "253.9 / 216 dp",
+  "labels": [
+   "⚠ 6 Konten · EUR · Live-Kurse aus"
+  ]
+ },
+ {
+  "id": "SUM-Share (off)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "192.7 / 216 dp",
+  "labels": [
+   "Off · share accounts and a budget"
+  ]
+ },
+ {
+  "id": "SUM-Share (off)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "250.5 / 216 dp",
+  "labels": [
+   "Off · share accounts and a budget"
+  ]
+ },
+ {
+  "id": "SUM-Share (off)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "195.0 / 216 dp",
+  "labels": [
+   "Aus · Konten und ein Budget teilen"
+  ]
+ },
+ {
+  "id": "SUM-Share (off)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "253.4 / 216 dp",
+  "labels": [
+   "Aus · Konten und ein Budget teilen"
+  ]
+ },
+ {
+  "id": "SUM-Share (on)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "145.8 / 216 dp",
+  "labels": [
+   "With Alexandra · 3 shared"
+  ]
+ },
+ {
+  "id": "SUM-Share (on)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "189.5 / 216 dp",
+  "labels": [
+   "With Alexandra · 3 shared"
+  ]
+ },
+ {
+  "id": "SUM-Share (on)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "134.0 / 216 dp",
+  "labels": [
+   "Mit Alexandra · 3 geteilt"
+  ]
+ },
+ {
+  "id": "SUM-Share (on)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "174.1 / 216 dp",
+  "labels": [
+   "Mit Alexandra · 3 geteilt"
+  ]
+ },
+ {
+  "id": "SUM-Categories",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "197.6 / 216 dp",
+  "labels": [
+   "38 · pictures, colours, limits, words"
+  ]
+ },
+ {
+  "id": "SUM-Categories",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "256.8 / 216 dp",
+  "labels": [
+   "38 · pictures, colours, limits, words"
+  ]
+ },
+ {
+  "id": "SUM-Categories",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "188.7 / 216 dp",
+  "labels": [
+   "38 · Bilder, Farben, Limits, Wörter"
+  ]
+ },
+ {
+  "id": "SUM-Categories",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "245.2 / 216 dp",
+  "labels": [
+   "38 · Bilder, Farben, Limits, Wörter"
+  ]
+ },
+ {
+  "id": "SUM-Reminders & lock",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "197.5 / 216 dp",
+  "labels": [
+   "App lock off · 3 days before · 80 %"
+  ]
+ },
+ {
+  "id": "SUM-Reminders & lock",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "256.7 / 216 dp",
+  "labels": [
+   "App lock off · 3 days before · 80 %"
+  ]
+ },
+ {
+  "id": "SUM-Reminders & lock",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "ELLIPSIS",
+  "detail": "219.8 / 216 dp",
+  "labels": [
+   "App-Sperre aus · 3 Tage vorher · 80 %"
+  ]
+ },
+ {
+  "id": "SUM-Reminders & lock",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "285.6 / 216 dp",
+  "labels": [
+   "App-Sperre aus · 3 Tage vorher · 80 %"
+  ]
+ },
+ {
+  "id": "SUM-Look",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "171.2 / 216 dp",
+  "labels": [
+   "Calm · System theme · English"
+  ]
+ },
+ {
+  "id": "SUM-Look",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "222.5 / 216 dp",
+  "labels": [
+   "Calm · System theme · English"
+  ]
+ },
+ {
+  "id": "SUM-Look",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "186.4 / 216 dp",
+  "labels": [
+   "Ruhig · System-Design · Deutsch"
+  ]
+ },
+ {
+  "id": "SUM-Look",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "242.2 / 216 dp",
+  "labels": [
+   "Ruhig · System-Design · Deutsch"
+  ]
+ },
+ {
+  "id": "PIC-Bear",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "26.5 / 68 dp",
+  "labels": [
+   "Bear"
+  ]
+ },
+ {
+  "id": "PIC-Bear",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "34.4 / 68 dp",
+  "labels": [
+   "Bear"
+  ]
+ },
+ {
+  "id": "PIC-Bear",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "19.3 / 68 dp",
+  "labels": [
+   "Bär"
+  ]
+ },
+ {
+  "id": "PIC-Bear",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "25.1 / 68 dp",
+  "labels": [
+   "Bär"
+  ]
+ },
+ {
+  "id": "PIC-Apple",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "33.4 / 68 dp",
+  "labels": [
+   "Apple"
+  ]
+ },
+ {
+  "id": "PIC-Apple",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "43.4 / 68 dp",
+  "labels": [
+   "Apple"
+  ]
+ },
+ {
+  "id": "PIC-Apple",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "30.2 / 68 dp",
+  "labels": [
+   "Apfel"
+  ]
+ },
+ {
+  "id": "PIC-Apple",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "39.3 / 68 dp",
+  "labels": [
+   "Apfel"
+  ]
+ },
+ {
+  "id": "PIC-Cloud",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "33.7 / 68 dp",
+  "labels": [
+   "Cloud"
+  ]
+ },
+ {
+  "id": "PIC-Cloud",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "43.8 / 68 dp",
+  "labels": [
+   "Cloud"
+  ]
+ },
+ {
+  "id": "PIC-Cloud",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "35.2 / 68 dp",
+  "labels": [
+   "Wolke"
+  ]
+ },
+ {
+  "id": "PIC-Cloud",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "45.7 / 68 dp",
+  "labels": [
+   "Wolke"
+  ]
+ },
+ {
+  "id": "PIC-Bike",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "24.4 / 68 dp",
+  "labels": [
+   "Bike"
+  ]
+ },
+ {
+  "id": "PIC-Bike",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "31.7 / 68 dp",
+  "labels": [
+   "Bike"
+  ]
+ },
+ {
+  "id": "PIC-Bike",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "44.5 / 68 dp",
+  "labels": [
+   "Fahrrad"
+  ]
+ },
+ {
+  "id": "PIC-Bike",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "57.8 / 68 dp",
+  "labels": [
+   "Fahrrad"
+  ]
+ },
+ {
+  "id": "PIC-Fish",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "23.8 / 68 dp",
+  "labels": [
+   "Fish"
+  ]
+ },
+ {
+  "id": "PIC-Fish",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "30.9 / 68 dp",
+  "labels": [
+   "Fish"
+  ]
+ },
+ {
+  "id": "PIC-Fish",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "30.7 / 68 dp",
+  "labels": [
+   "Fisch"
+  ]
+ },
+ {
+  "id": "PIC-Fish",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "39.9 / 68 dp",
+  "labels": [
+   "Fisch"
+  ]
+ },
+ {
+  "id": "PIC-Moon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "32.7 / 68 dp",
+  "labels": [
+   "Moon"
+  ]
+ },
+ {
+  "id": "PIC-Moon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "42.4 / 68 dp",
+  "labels": [
+   "Moon"
+  ]
+ },
+ {
+  "id": "PIC-Moon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "32.8 / 68 dp",
+  "labels": [
+   "Mond"
+  ]
+ },
+ {
+  "id": "PIC-Moon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "42.7 / 68 dp",
+  "labels": [
+   "Mond"
+  ]
+ },
+ {
+  "id": "PIC-Guitar",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "34.8 / 68 dp",
+  "labels": [
+   "Guitar"
+  ]
+ },
+ {
+  "id": "PIC-Guitar",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "45.2 / 68 dp",
+  "labels": [
+   "Guitar"
+  ]
+ },
+ {
+  "id": "PIC-Guitar",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "39.2 / 68 dp",
+  "labels": [
+   "Gitarre"
+  ]
+ },
+ {
+  "id": "PIC-Guitar",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "50.9 / 68 dp",
+  "labels": [
+   "Gitarre"
+  ]
+ },
+ {
+  "id": "PIC-Cactus",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "40.3 / 68 dp",
+  "labels": [
+   "Cactus"
+  ]
+ },
+ {
+  "id": "PIC-Cactus",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "52.4 / 68 dp",
+  "labels": [
+   "Cactus"
+  ]
+ },
+ {
+  "id": "PIC-Cactus",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "39.5 / 68 dp",
+  "labels": [
+   "Kaktus"
+  ]
+ },
+ {
+  "id": "PIC-Cactus",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "51.4 / 68 dp",
+  "labels": [
+   "Kaktus"
+  ]
+ },
+ {
+  "id": "PIC-Fox",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "20.3 / 68 dp",
+  "labels": [
+   "Fox"
+  ]
+ },
+ {
+  "id": "PIC-Fox",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "26.4 / 68 dp",
+  "labels": [
+   "Fox"
+  ]
+ },
+ {
+  "id": "PIC-Fox",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "34.5 / 68 dp",
+  "labels": [
+   "Fuchs"
+  ]
+ },
+ {
+  "id": "PIC-Fox",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "44.8 / 68 dp",
+  "labels": [
+   "Fuchs"
+  ]
+ },
+ {
+  "id": "PIC-Anchor",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "41.8 / 68 dp",
+  "labels": [
+   "Anchor"
+  ]
+ },
+ {
+  "id": "PIC-Anchor",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "54.3 / 68 dp",
+  "labels": [
+   "Anchor"
+  ]
+ },
+ {
+  "id": "PIC-Anchor",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "33.9 / 68 dp",
+  "labels": [
+   "Anker"
+  ]
+ },
+ {
+  "id": "PIC-Anchor",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "44.0 / 68 dp",
+  "labels": [
+   "Anker"
+  ]
+ },
+ {
+  "id": "PIC-Lemon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "39.0 / 68 dp",
+  "labels": [
+   "Lemon"
+  ]
+ },
+ {
+  "id": "PIC-Lemon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "50.6 / 68 dp",
+  "labels": [
+   "Lemon"
+  ]
+ },
+ {
+  "id": "PIC-Lemon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "40.7 / 68 dp",
+  "labels": [
+   "Zitrone"
+  ]
+ },
+ {
+  "id": "PIC-Lemon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "52.9 / 68 dp",
+  "labels": [
+   "Zitrone"
+  ]
+ },
+ {
+  "id": "PIC-Rocket",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "39.4 / 68 dp",
+  "labels": [
+   "Rocket"
+  ]
+ },
+ {
+  "id": "PIC-Rocket",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "51.1 / 68 dp",
+  "labels": [
+   "Rocket"
+  ]
+ },
+ {
+  "id": "PIC-Rocket",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "39.0 / 68 dp",
+  "labels": [
+   "Rakete"
+  ]
+ },
+ {
+  "id": "PIC-Rocket",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "50.7 / 68 dp",
+  "labels": [
+   "Rakete"
+  ]
+ },
+ {
+  "id": "PIC-Turtle",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "33.2 / 68 dp",
+  "labels": [
+   "Turtle"
+  ]
+ },
+ {
+  "id": "PIC-Turtle",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "43.1 / 68 dp",
+  "labels": [
+   "Turtle"
+  ]
+ },
+ {
+  "id": "PIC-Turtle",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "64.7 / 68 dp",
+  "labels": [
+   "Schildkröte"
+  ]
+ },
+ {
+  "id": "PIC-Turtle",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CLIPPED",
+  "detail": "84.1 / 68 dp",
+  "labels": [
+   "Schildkröte"
+  ]
+ },
+ {
+  "id": "PIC-Key",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "21.5 / 68 dp",
+  "labels": [
+   "Key"
+  ]
+ },
+ {
+  "id": "PIC-Key",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "27.9 / 68 dp",
+  "labels": [
+   "Key"
+  ]
+ },
+ {
+  "id": "PIC-Key",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "55.1 / 68 dp",
+  "labels": [
+   "Schlüssel"
+  ]
+ },
+ {
+  "id": "PIC-Key",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CLIPPED",
+  "detail": "71.6 / 68 dp",
+  "labels": [
+   "Schlüssel"
+  ]
+ },
+ {
+  "id": "PIC-Sunflower",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "58.3 / 68 dp",
+  "labels": [
+   "Sunflower"
+  ]
+ },
+ {
+  "id": "PIC-Sunflower",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CLIPPED",
+  "detail": "75.7 / 68 dp",
+  "labels": [
+   "Sunflower"
+  ]
+ },
+ {
+  "id": "PIC-Sunflower",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CLIPPED",
+  "detail": "79.1 / 68 dp",
+  "labels": [
+   "Sonnenblume"
+  ]
+ },
+ {
+  "id": "PIC-Sunflower",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CLIPPED",
+  "detail": "102.8 / 68 dp",
+  "labels": [
+   "Sonnenblume"
+  ]
+ },
+ {
+  "id": "PIC-Balloon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "42.5 / 68 dp",
+  "labels": [
+   "Balloon"
+  ]
+ },
+ {
+  "id": "PIC-Balloon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "55.2 / 68 dp",
+  "labels": [
+   "Balloon"
+  ]
+ },
+ {
+  "id": "PIC-Balloon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "35.2 / 68 dp",
+  "labels": [
+   "Ballon"
+  ]
+ },
+ {
+  "id": "PIC-Balloon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "45.8 / 68 dp",
+  "labels": [
+   "Ballon"
+  ]
+ },
+ {
+  "id": "PIC-Bee",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "22.0 / 68 dp",
+  "labels": [
+   "Bee"
+  ]
+ },
+ {
+  "id": "PIC-Bee",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "28.6 / 68 dp",
+  "labels": [
+   "Bee"
+  ]
+ },
+ {
+  "id": "PIC-Bee",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "32.2 / 68 dp",
+  "labels": [
+   "Biene"
+  ]
+ },
+ {
+  "id": "PIC-Bee",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "41.9 / 68 dp",
+  "labels": [
+   "Biene"
+  ]
+ },
+ {
+  "id": "PIC-Mushroom",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "61.4 / 68 dp",
+  "labels": [
+   "Mushroom"
+  ]
+ },
+ {
+  "id": "PIC-Mushroom",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CLIPPED",
+  "detail": "79.8 / 68 dp",
+  "labels": [
+   "Mushroom"
+  ]
+ },
+ {
+  "id": "PIC-Mushroom",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "20.5 / 68 dp",
+  "labels": [
+   "Pilz"
+  ]
+ },
+ {
+  "id": "PIC-Mushroom",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "26.6 / 68 dp",
+  "labels": [
+   "Pilz"
+  ]
+ },
+ {
+  "id": "PIC-Boat",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "26.1 / 68 dp",
+  "labels": [
+   "Boat"
+  ]
+ },
+ {
+  "id": "PIC-Boat",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "34.0 / 68 dp",
+  "labels": [
+   "Boat"
+  ]
+ },
+ {
+  "id": "PIC-Boat",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "26.5 / 68 dp",
+  "labels": [
+   "Boot"
+  ]
+ },
+ {
+  "id": "PIC-Boat",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "34.4 / 68 dp",
+  "labels": [
+   "Boot"
+  ]
+ },
+ {
+  "id": "PIC-Owl",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "22.2 / 68 dp",
+  "labels": [
+   "Owl"
+  ]
+ },
+ {
+  "id": "PIC-Owl",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "28.8 / 68 dp",
+  "labels": [
+   "Owl"
+  ]
+ },
+ {
+  "id": "PIC-Owl",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "24.5 / 68 dp",
+  "labels": [
+   "Eule"
+  ]
+ },
+ {
+  "id": "PIC-Owl",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "31.9 / 68 dp",
+  "labels": [
+   "Eule"
+  ]
+ },
+ {
+  "id": "PIC-Cherries",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "49.1 / 68 dp",
+  "labels": [
+   "Cherries"
+  ]
+ },
+ {
+  "id": "PIC-Cherries",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "63.8 / 68 dp",
+  "labels": [
+   "Cherries"
+  ]
+ },
+ {
+  "id": "PIC-Cherries",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "50.9 / 68 dp",
+  "labels": [
+   "Kirschen"
+  ]
+ },
+ {
+  "id": "PIC-Cherries",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "66.2 / 68 dp",
+  "labels": [
+   "Kirschen"
+  ]
+ },
+ {
+  "id": "PIC-Bell",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "21.0 / 68 dp",
+  "labels": [
+   "Bell"
+  ]
+ },
+ {
+  "id": "PIC-Bell",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "27.3 / 68 dp",
+  "labels": [
+   "Bell"
+  ]
+ },
+ {
+  "id": "PIC-Bell",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "39.7 / 68 dp",
+  "labels": [
+   "Glocke"
+  ]
+ },
+ {
+  "id": "PIC-Bell",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "51.5 / 68 dp",
+  "labels": [
+   "Glocke"
+  ]
+ },
+ {
+  "id": "PIC-Penguin",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "46.8 / 68 dp",
+  "labels": [
+   "Penguin"
+  ]
+ },
+ {
+  "id": "PIC-Penguin",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "60.8 / 68 dp",
+  "labels": [
+   "Penguin"
+  ]
+ },
+ {
+  "id": "PIC-Penguin",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "42.8 / 68 dp",
+  "labels": [
+   "Pinguin"
+  ]
+ },
+ {
+  "id": "PIC-Penguin",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "55.7 / 68 dp",
+  "labels": [
+   "Pinguin"
+  ]
+ },
+ {
+  "id": "PIC-Rainbow",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "49.2 / 68 dp",
+  "labels": [
+   "Rainbow"
+  ]
+ },
+ {
+  "id": "PIC-Rainbow",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "63.9 / 68 dp",
+  "labels": [
+   "Rainbow"
+  ]
+ },
+ {
+  "id": "PIC-Rainbow",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CLIPPED",
+  "detail": "72.7 / 68 dp",
+  "labels": [
+   "Regenbogen"
+  ]
+ },
+ {
+  "id": "PIC-Rainbow",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CLIPPED",
+  "detail": "94.5 / 68 dp",
+  "labels": [
+   "Regenbogen"
+  ]
+ },
+ {
+  "id": "PIC-Pretzel",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "39.8 / 68 dp",
+  "labels": [
+   "Pretzel"
+  ]
+ },
+ {
+  "id": "PIC-Pretzel",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "51.8 / 68 dp",
+  "labels": [
+   "Pretzel"
+  ]
+ },
+ {
+  "id": "PIC-Pretzel",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "35.7 / 68 dp",
+  "labels": [
+   "Brezel"
+  ]
+ },
+ {
+  "id": "PIC-Pretzel",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "46.4 / 68 dp",
+  "labels": [
+   "Brezel"
+  ]
+ },
+ {
+  "id": "PIC-Elephant",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "50.1 / 68 dp",
+  "labels": [
+   "Elephant"
+  ]
+ },
+ {
+  "id": "PIC-Elephant",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "65.1 / 68 dp",
+  "labels": [
+   "Elephant"
+  ]
+ },
+ {
+  "id": "PIC-Elephant",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "39.8 / 68 dp",
+  "labels": [
+   "Elefant"
+  ]
+ },
+ {
+  "id": "PIC-Elephant",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "51.7 / 68 dp",
+  "labels": [
+   "Elefant"
+  ]
+ },
+ {
+  "id": "PIC-Star",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "23.3 / 68 dp",
+  "labels": [
+   "Star"
+  ]
+ },
+ {
+  "id": "PIC-Star",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "30.3 / 68 dp",
+  "labels": [
+   "Star"
+  ]
+ },
+ {
+  "id": "PIC-Star",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "30.8 / 68 dp",
+  "labels": [
+   "Stern"
+  ]
+ },
+ {
+  "id": "PIC-Star",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "40.0 / 68 dp",
+  "labels": [
+   "Stern"
+  ]
+ },
+ {
+  "id": "PIC-Pizza",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "31.0 / 68 dp",
+  "labels": [
+   "Pizza"
+  ]
+ },
+ {
+  "id": "PIC-Pizza",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "40.2 / 68 dp",
+  "labels": [
+   "Pizza"
+  ]
+ },
+ {
+  "id": "PIC-Pizza",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "31.0 / 68 dp",
+  "labels": [
+   "Pizza"
+  ]
+ },
+ {
+  "id": "PIC-Pizza",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "40.2 / 68 dp",
+  "labels": [
+   "Pizza"
+  ]
+ },
+ {
+  "id": "PIC-Butterfly",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "49.6 / 68 dp",
+  "labels": [
+   "Butterfly"
+  ]
+ },
+ {
+  "id": "PIC-Butterfly",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "64.4 / 68 dp",
+  "labels": [
+   "Butterfly"
+  ]
+ },
+ {
+  "id": "PIC-Butterfly",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CLIPPED",
+  "detail": "80.2 / 68 dp",
+  "labels": [
+   "Schmetterling"
+  ]
+ },
+ {
+  "id": "PIC-Butterfly",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CLIPPED",
+  "detail": "104.2 / 68 dp",
+  "labels": [
+   "Schmetterling"
+  ]
+ },
+ {
+  "id": "PIC-Hat",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "19.8 / 68 dp",
+  "labels": [
+   "Hat"
+  ]
+ },
+ {
+  "id": "PIC-Hat",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "25.8 / 68 dp",
+  "labels": [
+   "Hat"
+  ]
+ },
+ {
+  "id": "PIC-Hat",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "20.2 / 68 dp",
+  "labels": [
+   "Hut"
+  ]
+ },
+ {
+  "id": "PIC-Hat",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "26.3 / 68 dp",
+  "labels": [
+   "Hut"
+  ]
+ },
+ {
+  "id": "PIC-Octopus",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "48.4 / 68 dp",
+  "labels": [
+   "Octopus"
+  ]
+ },
+ {
+  "id": "PIC-Octopus",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "62.9 / 68 dp",
+  "labels": [
+   "Octopus"
+  ]
+ },
+ {
+  "id": "PIC-Octopus",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "33.1 / 68 dp",
+  "labels": [
+   "Krake"
+  ]
+ },
+ {
+  "id": "PIC-Octopus",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "43.1 / 68 dp",
+  "labels": [
+   "Krake"
+  ]
+ },
+ {
+  "id": "PIC-Tree",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "25.7 / 68 dp",
+  "labels": [
+   "Tree"
+  ]
+ },
+ {
+  "id": "PIC-Tree",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "33.3 / 68 dp",
+  "labels": [
+   "Tree"
+  ]
+ },
+ {
+  "id": "PIC-Tree",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "32.6 / 68 dp",
+  "labels": [
+   "Baum"
+  ]
+ },
+ {
+  "id": "PIC-Tree",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "42.3 / 68 dp",
+  "labels": [
+   "Baum"
+  ]
+ },
+ {
+  "id": "MENU-Set aside",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "136.1 / 220 dp",
+  "labels": [
+   "Put money into this goal"
+  ]
+ },
+ {
+  "id": "MENU-Set aside",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "176.8 / 220 dp",
+  "labels": [
+   "Put money into this goal"
+  ]
+ },
+ {
+  "id": "MENU-Set aside",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "138.3 / 220 dp",
+  "labels": [
+   "Geld in dieses Ziel legen"
+  ]
+ },
+ {
+  "id": "MENU-Set aside",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "179.7 / 220 dp",
+  "labels": [
+   "Geld in dieses Ziel legen"
+  ]
+ },
+ {
+  "id": "MENU-Spent",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "75.1 / 220 dp",
+  "labels": [
+   "You bought it"
+  ]
+ },
+ {
+  "id": "MENU-Spent",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "97.6 / 220 dp",
+  "labels": [
+   "You bought it"
+  ]
+ },
+ {
+  "id": "MENU-Spent",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "106.0 / 220 dp",
+  "labels": [
+   "Du hast es gekauft"
+  ]
+ },
+ {
+  "id": "MENU-Spent",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "137.8 / 220 dp",
+  "labels": [
+   "Du hast es gekauft"
+  ]
+ },
+ {
+  "id": "MENU-Keep",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "143.4 / 220 dp",
+  "labels": [
+   "Keep this month's money"
+  ]
+ },
+ {
+  "id": "MENU-Keep",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "186.3 / 220 dp",
+  "labels": [
+   "Keep this month's money"
+  ]
+ },
+ {
+  "id": "MENU-Keep",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "164.4 / 220 dp",
+  "labels": [
+   "Geld dieses Monats behalten"
+  ]
+ },
+ {
+  "id": "MENU-Keep",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "213.6 / 220 dp",
+  "labels": [
+   "Geld dieses Monats behalten"
+  ]
+ },
+ {
+  "id": "MENU-Finish",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "126.4 / 220 dp",
+  "labels": [
+   "Mark the goal as done"
+  ]
+ },
+ {
+  "id": "MENU-Finish",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "164.3 / 220 dp",
+  "labels": [
+   "Mark the goal as done"
+  ]
+ },
+ {
+  "id": "MENU-Finish",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "146.4 / 220 dp",
+  "labels": [
+   "Ziel als erledigt markieren"
+  ]
+ },
+ {
+  "id": "MENU-Finish",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "190.3 / 220 dp",
+  "labels": [
+   "Ziel als erledigt markieren"
+  ]
+ },
+ {
+  "id": "MENU-Release",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "154.6 / 220 dp",
+  "labels": [
+   "Money becomes free again"
+  ]
+ },
+ {
+  "id": "MENU-Release",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "200.9 / 220 dp",
+  "labels": [
+   "Money becomes free again"
+  ]
+ },
+ {
+  "id": "MENU-Release",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "118.0 / 220 dp",
+  "labels": [
+   "Geld wird wieder frei"
+  ]
+ },
+ {
+  "id": "MENU-Release",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "153.3 / 220 dp",
+  "labels": [
+   "Geld wird wieder frei"
+  ]
+ },
+ {
+  "id": "STOCK-gainline",
+  "screen": "Stock page 'Bought for … · avg …' (13 sp) in 324 dp",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "346.5 / 324 dp",
+  "labels": [
+   "Bought for 1,234.56 € · avg 12.35 € · +123.45 € (+10.0%)"
+  ]
+ },
+ {
+  "id": "STOCK-gainline",
+  "screen": "Stock page 'Bought for … · avg …' (13 sp) in 324 dp",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "450.2 / 324 dp",
+  "labels": [
+   "Bought for 1,234.56 € · avg 12.35 € · +123.45 € (+10.0%)"
+  ]
+ },
+ {
+  "id": "STOCK-gainline",
+  "screen": "Stock page 'Bought for … · avg …' (13 sp) in 324 dp",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "342.4 / 324 dp",
+  "labels": [
+   "Gekauft für 1.234,56 € · Ø 12,35 € · +123,45 € (+10,0 %)"
+  ]
+ },
+ {
+  "id": "STOCK-gainline",
+  "screen": "Stock page 'Bought for … · avg …' (13 sp) in 324 dp",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "444.9 / 324 dp",
+  "labels": [
+   "Gekauft für 1.234,56 € · Ø 12,35 € · +123,45 € (+10,0 %)"
+  ]
+ },
+ {
+  "id": "REFUND-row",
+  "screen": "+ Received: refund-from-purchase row",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "201.7 / 242 dp",
+  "labels": [
+   "Refund for a purchase? Pick it"
+  ]
+ },
+ {
+  "id": "REFUND-row",
+  "screen": "+ Received: refund-from-purchase row",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "262.1 / 242 dp",
+  "labels": [
+   "Refund for a purchase? Pick it"
+  ]
+ },
+ {
+  "id": "REFUND-row",
+  "screen": "+ Received: refund-from-purchase row",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "ELLIPSIS",
+  "detail": "256.3 / 242 dp",
+  "labels": [
+   "Erstattung für einen Kauf? Auswählen"
+  ]
+ },
+ {
+  "id": "REFUND-row",
+  "screen": "+ Received: refund-from-purchase row",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "332.9 / 242 dp",
+  "labels": [
+   "Erstattung für einen Kauf? Auswählen"
+  ]
+ },
+ {
+  "id": "NAV-Home",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "34.2 / 68.8 dp",
+  "labels": [
+   "Home"
+  ]
+ },
+ {
+  "id": "NAV-Home",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "44.4 / 68.8 dp",
+  "labels": [
+   "Home"
+  ]
+ },
+ {
+  "id": "NAV-Home",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "28.2 / 68.8 dp",
+  "labels": [
+   "Start"
+  ]
+ },
+ {
+  "id": "NAV-Home",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "36.7 / 68.8 dp",
+  "labels": [
+   "Start"
+  ]
+ },
+ {
+  "id": "NAV-Budget",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "41.6 / 68.8 dp",
+  "labels": [
+   "Budget"
+  ]
+ },
+ {
+  "id": "NAV-Budget",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "54.0 / 68.8 dp",
+  "labels": [
+   "Budget"
+  ]
+ },
+ {
+  "id": "NAV-Budget",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "41.6 / 68.8 dp",
+  "labels": [
+   "Budget"
+  ]
+ },
+ {
+  "id": "NAV-Budget",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "54.0 / 68.8 dp",
+  "labels": [
+   "Budget"
+  ]
+ },
+ {
+  "id": "NAV-Money",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "39.7 / 68.8 dp",
+  "labels": [
+   "Money"
+  ]
+ },
+ {
+  "id": "NAV-Money",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "51.5 / 68.8 dp",
+  "labels": [
+   "Money"
+  ]
+ },
+ {
+  "id": "NAV-Money",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "26.7 / 68.8 dp",
+  "labels": [
+   "Geld"
+  ]
+ },
+ {
+  "id": "NAV-Money",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "34.7 / 68.8 dp",
+  "labels": [
+   "Geld"
+  ]
+ },
+ {
+  "id": "NAV-Settings",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "47.9 / 68.8 dp",
+  "labels": [
+   "Settings"
+  ]
+ },
+ {
+  "id": "NAV-Settings",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "62.2 / 68.8 dp",
+  "labels": [
+   "Settings"
+  ]
+ },
+ {
+  "id": "NAV-Settings",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "53.2 / 68.8 dp",
+  "labels": [
+   "Optionen"
+  ]
+ },
+ {
+  "id": "NAV-Settings",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "ELLIPSIS",
+  "detail": "69.1 / 68.8 dp",
+  "labels": [
+   "Optionen"
+  ]
+ },
+ {
+  "id": "W-small-title",
+  "screen": "Main widget 2x1 (100 dp): title 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 11.8sp",
+  "detail": "54.7 / 54 dp",
+  "labels": [
+   "Left · Dec"
+  ]
+ },
+ {
+  "id": "W-small-title",
+  "screen": "Main widget 2x1 (100 dp): title 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 11.8sp",
+  "detail": "71.1 / 54 dp",
+  "labels": [
+   "Left · Dec"
+  ]
+ },
+ {
+  "id": "W-small-title",
+  "screen": "Main widget 2x1 (100 dp): title 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 10.2sp",
+  "detail": "63.8 / 54 dp",
+  "labels": [
+   "Übrig · Dez"
+  ]
+ },
+ {
+  "id": "W-small-title",
+  "screen": "Main widget 2x1 (100 dp): title 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "82.8 / 54 dp",
+  "labels": [
+   "Übrig · Dez"
+  ]
+ },
+ {
+  "id": "W-left-title-4",
+  "screen": "Main widget 4x1 (215 dp): title 13 sp (min 9)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 11.0sp",
+  "detail": "163.9 / 139 dp",
+  "labels": [
+   "Left to spend in December"
+  ]
+ },
+ {
+  "id": "W-left-title-4",
+  "screen": "Main widget 4x1 (215 dp): title 13 sp (min 9)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "213.0 / 139 dp",
+  "labels": [
+   "Left to spend in December"
+  ]
+ },
+ {
+  "id": "W-left-title-4",
+  "screen": "Main widget 4x1 (215 dp): title 13 sp (min 9)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 11.7sp",
+  "detail": "154.3 / 139 dp",
+  "labels": [
+   "Noch übrig im Dezember"
+  ]
+ },
+ {
+  "id": "W-left-title-4",
+  "screen": "Main widget 4x1 (215 dp): title 13 sp (min 9)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 11.7sp",
+  "detail": "200.5 / 139 dp",
+  "labels": [
+   "Noch übrig im Dezember"
+  ]
+ },
+ {
+  "id": "W-left-title-over",
+  "screen": "Main widget 4x1: over title",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 11.0sp",
+  "detail": "163.6 / 139 dp",
+  "labels": [
+   "Over budget in September"
+  ]
+ },
+ {
+  "id": "W-left-title-over",
+  "screen": "Main widget 4x1: over title",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "212.6 / 139 dp",
+  "labels": [
+   "Over budget in September"
+  ]
+ },
+ {
+  "id": "W-left-title-over",
+  "screen": "Main widget 4x1: over title",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 10.7sp",
+  "detail": "168.3 / 139 dp",
+  "labels": [
+   "Über Budget im September"
+  ]
+ },
+ {
+  "id": "W-left-title-over",
+  "screen": "Main widget 4x1: over title",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "218.7 / 139 dp",
+  "labels": [
+   "Über Budget im September"
+  ]
+ },
+ {
+  "id": "W-big-Spend-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 11.6sp",
+  "detail": "36.9 / 35.666666666666664 dp",
+  "labels": [
+   "Spend"
+  ]
+ },
+ {
+  "id": "W-big-Spend-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "47.9 / 35.666666666666664 dp",
+  "labels": [
+   "Spend"
+  ]
+ },
+ {
+  "id": "W-big-Spend-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "50.9 / 35.666666666666664 dp",
+  "labels": [
+   "Ausgabe"
+  ]
+ },
+ {
+  "id": "W-big-Spend-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "66.2 / 35.666666666666664 dp",
+  "labels": [
+   "Ausgabe"
+  ]
+ },
+ {
+  "id": "W-big-Cash-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "29.3 / 35.666666666666664 dp",
+  "labels": [
+   "Cash"
+  ]
+ },
+ {
+  "id": "W-big-Cash-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 14.6sp",
+  "detail": "38.1 / 35.666666666666664 dp",
+  "labels": [
+   "Cash"
+  ]
+ },
+ {
+  "id": "W-big-Cash-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 9.7sp",
+  "detail": "44.0 / 35.666666666666664 dp",
+  "labels": [
+   "Bargeld"
+  ]
+ },
+ {
+  "id": "W-big-Cash-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "57.2 / 35.666666666666664 dp",
+  "labels": [
+   "Bargeld"
+  ]
+ },
+ {
+  "id": "W-big-Received-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "52.8 / 35.666666666666664 dp",
+  "labels": [
+   "Received"
+  ]
+ },
+ {
+  "id": "W-big-Received-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "68.6 / 35.666666666666664 dp",
+  "labels": [
+   "Received"
+  ]
+ },
+ {
+  "id": "W-big-Received-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 9.0sp",
+  "detail": "47.5 / 35.666666666666664 dp",
+  "labels": [
+   "Erhalten"
+  ]
+ },
+ {
+  "id": "W-big-Received-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "61.8 / 35.666666666666664 dp",
+  "labels": [
+   "Erhalten"
+  ]
+ },
+ {
+  "id": "W-big-Spend-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "36.9 / 54.66666666666667 dp",
+  "labels": [
+   "Spend"
+  ]
+ },
+ {
+  "id": "W-big-Spend-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "47.9 / 54.66666666666667 dp",
+  "labels": [
+   "Spend"
+  ]
+ },
+ {
+  "id": "W-big-Spend-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "50.9 / 54.66666666666667 dp",
+  "labels": [
+   "Ausgabe"
+  ]
+ },
+ {
+  "id": "W-big-Spend-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 12.9sp",
+  "detail": "66.2 / 54.66666666666667 dp",
+  "labels": [
+   "Ausgabe"
+  ]
+ },
+ {
+  "id": "W-big-Cash-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "29.3 / 54.66666666666667 dp",
+  "labels": [
+   "Cash"
+  ]
+ },
+ {
+  "id": "W-big-Cash-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "38.1 / 54.66666666666667 dp",
+  "labels": [
+   "Cash"
+  ]
+ },
+ {
+  "id": "W-big-Cash-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "44.0 / 54.66666666666667 dp",
+  "labels": [
+   "Bargeld"
+  ]
+ },
+ {
+  "id": "W-big-Cash-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 14.9sp",
+  "detail": "57.2 / 54.66666666666667 dp",
+  "labels": [
+   "Bargeld"
+  ]
+ },
+ {
+  "id": "W-big-Received-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "52.8 / 54.66666666666667 dp",
+  "labels": [
+   "Received"
+  ]
+ },
+ {
+  "id": "W-big-Received-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 12.4sp",
+  "detail": "68.6 / 54.66666666666667 dp",
+  "labels": [
+   "Received"
+  ]
+ },
+ {
+  "id": "W-big-Received-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "47.5 / 54.66666666666667 dp",
+  "labels": [
+   "Erhalten"
+  ]
+ },
+ {
+  "id": "W-big-Received-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 13.8sp",
+  "detail": "61.8 / 54.66666666666667 dp",
+  "labels": [
+   "Erhalten"
+  ]
+ },
+ {
+  "id": "W-ql-Groceries-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "51.2 / 63.66666666666667 dp",
+  "labels": [
+   "Groceries"
+  ]
+ },
+ {
+  "id": "W-ql-Groceries-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 13.7sp",
+  "detail": "66.6 / 63.66666666666667 dp",
+  "labels": [
+   "Groceries"
+  ]
+ },
+ {
+  "id": "W-ql-Groceries-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 10.4sp",
+  "detail": "67.6 / 63.66666666666667 dp",
+  "labels": [
+   "Lebensmittel"
+  ]
+ },
+ {
+  "id": "W-ql-Groceries-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "87.9 / 63.66666666666667 dp",
+  "labels": [
+   "Lebensmittel"
+  ]
+ },
+ {
+  "id": "W-ql-Eating out-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "52.8 / 63.66666666666667 dp",
+  "labels": [
+   "Eating out"
+  ]
+ },
+ {
+  "id": "W-ql-Eating out-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 13.3sp",
+  "detail": "68.6 / 63.66666666666667 dp",
+  "labels": [
+   "Eating out"
+  ]
+ },
+ {
+  "id": "W-ql-Eating out-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 10.4sp",
+  "detail": "67.5 / 63.66666666666667 dp",
+  "labels": [
+   "Essen gehen"
+  ]
+ },
+ {
+  "id": "W-ql-Eating out-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "87.7 / 63.66666666666667 dp",
+  "labels": [
+   "Essen gehen"
+  ]
+ },
+ {
+  "id": "W-ql-Family & friends-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 8.3sp",
+  "detail": "84.3 / 63.66666666666667 dp",
+  "labels": [
+   "Family & friends"
+  ]
+ },
+ {
+  "id": "W-ql-Family & friends-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "109.6 / 63.66666666666667 dp",
+  "labels": [
+   "Family & friends"
+  ]
+ },
+ {
+  "id": "W-ql-Family & friends-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "93.3 / 63.66666666666667 dp",
+  "labels": [
+   "Familie & Freunde"
+  ]
+ },
+ {
+  "id": "W-ql-Family & friends-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "121.2 / 63.66666666666667 dp",
+  "labels": [
+   "Familie & Freunde"
+  ]
+ },
+ {
+  "id": "W-ql-Phone & internet-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 8.0sp",
+  "detail": "87.2 / 63.66666666666667 dp",
+  "labels": [
+   "Phone & internet"
+  ]
+ },
+ {
+  "id": "W-ql-Phone & internet-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "113.3 / 63.66666666666667 dp",
+  "labels": [
+   "Phone & internet"
+  ]
+ },
+ {
+  "id": "W-ql-Phone & internet-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "88.2 / 63.66666666666667 dp",
+  "labels": [
+   "Handy & Internet"
+  ]
+ },
+ {
+  "id": "W-ql-Phone & internet-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "114.7 / 63.66666666666667 dp",
+  "labels": [
+   "Handy & Internet"
+  ]
+ },
+ {
+  "id": "W-ql-Coffee & snacks-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 8.2sp",
+  "detail": "85.5 / 63.66666666666667 dp",
+  "labels": [
+   "Coffee & snacks"
+  ]
+ },
+ {
+  "id": "W-ql-Coffee & snacks-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "111.1 / 63.66666666666667 dp",
+  "labels": [
+   "Coffee & snacks"
+  ]
+ },
+ {
+  "id": "W-ql-Coffee & snacks-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 8.2sp",
+  "detail": "85.8 / 63.66666666666667 dp",
+  "labels": [
+   "Kaffee & Snacks"
+  ]
+ },
+ {
+  "id": "W-ql-Coffee & snacks-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "111.5 / 63.66666666666667 dp",
+  "labels": [
+   "Kaffee & Snacks"
+  ]
+ },
+ {
+  "id": "W-ql-Hair & beauty-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 9.9sp",
+  "detail": "71.0 / 63.66666666666667 dp",
+  "labels": [
+   "Hair & beauty"
+  ]
+ },
+ {
+  "id": "W-ql-Hair & beauty-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "92.3 / 63.66666666666667 dp",
+  "labels": [
+   "Hair & beauty"
+  ]
+ },
+ {
+  "id": "W-ql-Hair & beauty-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 8.1sp",
+  "detail": "86.6 / 63.66666666666667 dp",
+  "labels": [
+   "Friseur & Beauty"
+  ]
+ },
+ {
+  "id": "W-ql-Hair & beauty-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "112.5 / 63.66666666666667 dp",
+  "labels": [
+   "Friseur & Beauty"
+  ]
+ },
+ {
+  "id": "W-ql-Hobbies & fun-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 9.5sp",
+  "detail": "74.1 / 63.66666666666667 dp",
+  "labels": [
+   "Hobbies & fun"
+  ]
+ },
+ {
+  "id": "W-ql-Hobbies & fun-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "96.2 / 63.66666666666667 dp",
+  "labels": [
+   "Hobbies & fun"
+  ]
+ },
+ {
+  "id": "W-ql-Hobbies & fun-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "91.9 / 63.66666666666667 dp",
+  "labels": [
+   "Hobbys & Freizeit"
+  ]
+ },
+ {
+  "id": "W-ql-Hobbies & fun-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "119.5 / 63.66666666666667 dp",
+  "labels": [
+   "Hobbys & Freizeit"
+  ]
+ },
+ {
+  "id": "W-ql-Sport & fitness-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 9.0sp",
+  "detail": "77.4 / 63.66666666666667 dp",
+  "labels": [
+   "Sport & fitness"
+  ]
+ },
+ {
+  "id": "W-ql-Sport & fitness-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "100.6 / 63.66666666666667 dp",
+  "labels": [
+   "Sport & fitness"
+  ]
+ },
+ {
+  "id": "W-ql-Sport & fitness-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 8.8sp",
+  "detail": "79.7 / 63.66666666666667 dp",
+  "labels": [
+   "Sport & Fitness"
+  ]
+ },
+ {
+  "id": "W-ql-Sport & fitness-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "103.6 / 63.66666666666667 dp",
+  "labels": [
+   "Sport & Fitness"
+  ]
+ },
+ {
+  "id": "W-ql-Fees & bank-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 11.0sp",
+  "detail": "63.9 / 63.66666666666667 dp",
+  "labels": [
+   "Fees & bank"
+  ]
+ },
+ {
+  "id": "W-ql-Fees & bank-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 11.0sp",
+  "detail": "83.1 / 63.66666666666667 dp",
+  "labels": [
+   "Fees & bank"
+  ]
+ },
+ {
+  "id": "W-ql-Fees & bank-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "91.1 / 63.66666666666667 dp",
+  "labels": [
+   "Gebühren & Bank"
+  ]
+ },
+ {
+  "id": "W-ql-Fees & bank-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "118.4 / 63.66666666666667 dp",
+  "labels": [
+   "Gebühren & Bank"
+  ]
+ },
+ {
+  "id": "W-ql-Groceries-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "51.2 / 61 dp",
+  "labels": [
+   "Groceries"
+  ]
+ },
+ {
+  "id": "W-ql-Groceries-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 13.1sp",
+  "detail": "66.6 / 61 dp",
+  "labels": [
+   "Groceries"
+  ]
+ },
+ {
+  "id": "W-ql-Groceries-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 9.9sp",
+  "detail": "67.6 / 61 dp",
+  "labels": [
+   "Lebensmittel"
+  ]
+ },
+ {
+  "id": "W-ql-Groceries-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "87.9 / 61 dp",
+  "labels": [
+   "Lebensmittel"
+  ]
+ },
+ {
+  "id": "W-ql-Eating out-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "52.8 / 61 dp",
+  "labels": [
+   "Eating out"
+  ]
+ },
+ {
+  "id": "W-ql-Eating out-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 12.7sp",
+  "detail": "68.6 / 61 dp",
+  "labels": [
+   "Eating out"
+  ]
+ },
+ {
+  "id": "W-ql-Eating out-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 9.9sp",
+  "detail": "67.5 / 61 dp",
+  "labels": [
+   "Essen gehen"
+  ]
+ },
+ {
+  "id": "W-ql-Eating out-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "87.7 / 61 dp",
+  "labels": [
+   "Essen gehen"
+  ]
+ },
+ {
+  "id": "W-ql-Family & friends-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "84.3 / 61 dp",
+  "labels": [
+   "Family & friends"
+  ]
+ },
+ {
+  "id": "W-ql-Family & friends-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "109.6 / 61 dp",
+  "labels": [
+   "Family & friends"
+  ]
+ },
+ {
+  "id": "W-ql-Family & friends-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "93.3 / 61 dp",
+  "labels": [
+   "Familie & Freunde"
+  ]
+ },
+ {
+  "id": "W-ql-Family & friends-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "121.2 / 61 dp",
+  "labels": [
+   "Familie & Freunde"
+  ]
+ },
+ {
+  "id": "W-ql-Phone & internet-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "87.2 / 61 dp",
+  "labels": [
+   "Phone & internet"
+  ]
+ },
+ {
+  "id": "W-ql-Phone & internet-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "113.3 / 61 dp",
+  "labels": [
+   "Phone & internet"
+  ]
+ },
+ {
+  "id": "W-ql-Phone & internet-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "88.2 / 61 dp",
+  "labels": [
+   "Handy & Internet"
+  ]
+ },
+ {
+  "id": "W-ql-Phone & internet-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "114.7 / 61 dp",
+  "labels": [
+   "Handy & Internet"
+  ]
+ },
+ {
+  "id": "W-ql-Coffee & snacks-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "85.5 / 61 dp",
+  "labels": [
+   "Coffee & snacks"
+  ]
+ },
+ {
+  "id": "W-ql-Coffee & snacks-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "111.1 / 61 dp",
+  "labels": [
+   "Coffee & snacks"
+  ]
+ },
+ {
+  "id": "W-ql-Coffee & snacks-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "85.8 / 61 dp",
+  "labels": [
+   "Kaffee & Snacks"
+  ]
+ },
+ {
+  "id": "W-ql-Coffee & snacks-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "111.5 / 61 dp",
+  "labels": [
+   "Kaffee & Snacks"
+  ]
+ },
+ {
+  "id": "W-ql-Hair & beauty-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 9.4sp",
+  "detail": "71.0 / 61 dp",
+  "labels": [
+   "Hair & beauty"
+  ]
+ },
+ {
+  "id": "W-ql-Hair & beauty-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "92.3 / 61 dp",
+  "labels": [
+   "Hair & beauty"
+  ]
+ },
+ {
+  "id": "W-ql-Hair & beauty-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "86.6 / 61 dp",
+  "labels": [
+   "Friseur & Beauty"
+  ]
+ },
+ {
+  "id": "W-ql-Hair & beauty-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "112.5 / 61 dp",
+  "labels": [
+   "Friseur & Beauty"
+  ]
+ },
+ {
+  "id": "W-ql-Hobbies & fun-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 9.1sp",
+  "detail": "74.1 / 61 dp",
+  "labels": [
+   "Hobbies & fun"
+  ]
+ },
+ {
+  "id": "W-ql-Hobbies & fun-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "96.2 / 61 dp",
+  "labels": [
+   "Hobbies & fun"
+  ]
+ },
+ {
+  "id": "W-ql-Hobbies & fun-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "91.9 / 61 dp",
+  "labels": [
+   "Hobbys & Freizeit"
+  ]
+ },
+ {
+  "id": "W-ql-Hobbies & fun-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "119.5 / 61 dp",
+  "labels": [
+   "Hobbys & Freizeit"
+  ]
+ },
+ {
+  "id": "W-ql-Sport & fitness-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 8.7sp",
+  "detail": "77.4 / 61 dp",
+  "labels": [
+   "Sport & fitness"
+  ]
+ },
+ {
+  "id": "W-ql-Sport & fitness-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "100.6 / 61 dp",
+  "labels": [
+   "Sport & fitness"
+  ]
+ },
+ {
+  "id": "W-ql-Sport & fitness-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 8.4sp",
+  "detail": "79.7 / 61 dp",
+  "labels": [
+   "Sport & Fitness"
+  ]
+ },
+ {
+  "id": "W-ql-Sport & fitness-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "103.6 / 61 dp",
+  "labels": [
+   "Sport & Fitness"
+  ]
+ },
+ {
+  "id": "W-ql-Fees & bank-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 10.5sp",
+  "detail": "63.9 / 61 dp",
+  "labels": [
+   "Fees & bank"
+  ]
+ },
+ {
+  "id": "W-ql-Fees & bank-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "AUTOSHRINK to 10.5sp",
+  "detail": "83.1 / 61 dp",
+  "labels": [
+   "Fees & bank"
+  ]
+ },
+ {
+  "id": "W-ql-Fees & bank-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "CUT (below min size)",
+  "detail": "91.1 / 61 dp",
+  "labels": [
+   "Gebühren & Bank"
+  ]
+ },
+ {
+  "id": "W-ql-Fees & bank-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "118.4 / 61 dp",
+  "labels": [
+   "Gebühren & Bank"
+  ]
+ },
+ {
+  "id": "W-cash-label",
+  "screen": "Cash strip 150 dp: label 11 sp (min 8)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "69.4 / 98 dp",
+  "labels": [
+   "In your wallet"
+  ]
+ },
+ {
+  "id": "W-cash-label",
+  "screen": "Cash strip 150 dp: label 11 sp (min 8)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "OK",
+  "detail": "90.2 / 98 dp",
+  "labels": [
+   "In your wallet"
+  ]
+ },
+ {
+  "id": "W-cash-label",
+  "screen": "Cash strip 150 dp: label 11 sp (min 8)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "AUTOSHRINK to 9.8sp",
+  "detail": "110.2 / 98 dp",
+  "labels": [
+   "In deinem Geldbeutel"
+  ]
+ },
+ {
+  "id": "W-cash-label",
+  "screen": "Cash strip 150 dp: label 11 sp (min 8)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "CUT (below min size)",
+  "detail": "143.3 / 98 dp",
+  "labels": [
+   "In deinem Geldbeutel"
+  ]
+ },
+ {
+  "id": "W-locked",
+  "screen": "Any money widget, locked (message 40 dp min)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "OK",
+  "detail": "77.6 / 80 dp",
+  "labels": [
+   "Unlock to see"
+  ]
+ },
+ {
+  "id": "W-locked",
+  "screen": "Any money widget, locked (message 40 dp min)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "100.9 / 80 dp",
+  "labels": [
+   "Unlock to see"
+  ]
+ },
+ {
+  "id": "W-locked",
+  "screen": "Any money widget, locked (message 40 dp min)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "WRAPS-2-LINES LONE-LAST-WORD",
+  "detail": "142.8 / 80 dp",
+  "labels": [
+   "Entsperren zum Ansehen"
+  ]
+ },
+ {
+  "id": "W-locked",
+  "screen": "Any money widget, locked (message 40 dp min)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "SPLITS-WORD",
+  "detail": "185.5 / 80 dp",
+  "labels": [
+   "Entsperren zum Ansehen"
+  ]
+ },
+ {
+  "id": "FLOW-extras",
+  "screen": "+ sheet chips under the account (FlowRow, 324 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "3 ROWS LONE-PILL",
+  "detail": "Note, Tag, Receipt / Favourite, Same price each time / Split",
+  "labels": [
+   "Note",
+   "Tag",
+   "Receipt",
+   "Favourite",
+   "Same price each time",
+   "Split"
+  ]
+ },
+ {
+  "id": "FLOW-extras",
+  "screen": "+ sheet chips under the account (FlowRow, 324 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "3 ROWS",
+  "detail": "Note, Tag, Receipt / Favourite / Same price each time, Split",
+  "labels": [
+   "Note",
+   "Tag",
+   "Receipt",
+   "Favourite",
+   "Same price each time",
+   "Split"
+  ]
+ },
+ {
+  "id": "FLOW-extras",
+  "screen": "+ sheet chips under the account (FlowRow, 324 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "3 ROWS LONE-PILL",
+  "detail": "Notiz, Tag, Beleg / Favorit, Immer gleicher Preis / Aufteilen",
+  "labels": [
+   "Notiz",
+   "Tag",
+   "Beleg",
+   "Favorit",
+   "Immer gleicher Preis",
+   "Aufteilen"
+  ]
+ },
+ {
+  "id": "FLOW-extras",
+  "screen": "+ sheet chips under the account (FlowRow, 324 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "3 ROWS LONE-PILL",
+  "detail": "Notiz, Tag, Beleg / Favorit, Immer gleicher Preis / Aufteilen",
+  "labels": [
+   "Notiz",
+   "Tag",
+   "Beleg",
+   "Favorit",
+   "Immer gleicher Preis",
+   "Aufteilen"
+  ]
+ },
+ {
+  "id": "FLOW-export",
+  "screen": "Export: which months (FlowRow, 332 dp)",
+  "lang": "en",
+  "scale": 1,
+  "verdict": "2 ROWS",
+  "detail": "December, November, 2026 / Everything, Pick…",
+  "labels": [
+   "December",
+   "November",
+   "2026",
+   "Everything",
+   "Pick…"
+  ]
+ },
+ {
+  "id": "FLOW-export",
+  "screen": "Export: which months (FlowRow, 332 dp)",
+  "lang": "en",
+  "scale": 1.3,
+  "verdict": "2 ROWS",
+  "detail": "December, November, 2026 / Everything, Pick…",
+  "labels": [
+   "December",
+   "November",
+   "2026",
+   "Everything",
+   "Pick…"
+  ]
+ },
+ {
+  "id": "FLOW-export",
+  "screen": "Export: which months (FlowRow, 332 dp)",
+  "lang": "de",
+  "scale": 1,
+  "verdict": "2 ROWS LONE-PILL",
+  "detail": "Dezember, November, 2026, Alles / Wählen…",
+  "labels": [
+   "Dezember",
+   "November",
+   "2026",
+   "Alles",
+   "Wählen…"
+  ]
+ },
+ {
+  "id": "FLOW-export",
+  "screen": "Export: which months (FlowRow, 332 dp)",
+  "lang": "de",
+  "scale": 1.3,
+  "verdict": "2 ROWS",
+  "detail": "Dezember, November, 2026 / Alles, Wählen…",
+  "labels": [
+   "Dezember",
+   "November",
+   "2026",
+   "Alles",
+   "Wählen…"
+  ]
+ }
+]

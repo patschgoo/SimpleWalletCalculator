@@ -1,0 +1,11 @@
+    A01 week: refund isRefund=true
+    A01 week: This-week widget spent = 5000; Budget calendar Week spent = 8000, received = 1000
+    A01 calendar month: alerts posted per save = [1, 0, 0]
+    A01 month start 25: period month of 2026-12-27 = 2027-01, prune keeps only '2026-12|' keys
+    A01 month start 25: alerts posted per save = [1, 1, 1]
+    A01 bulk: income 4 on a1 with part SAVE 50000 on a1
+    A01 bulk: single edit -> part on a2; savedPart A=0 B=50000; free A=300000 B=250000
+    A01 bulk: bulk edit (n=1) -> part on a1; savedPart A=50000 B=0; free A=250000 B=300000
+    A01 broken: readReport.skipped=1, txs original=1, read()=0 (what Widget/Reminders/AutoBackupFolder.fromFile use)
+    A01 broken: rotation deletes [simplewallet-auto-2026-11-01_090000.json] of [simplewallet-auto-2026-11-01_090000.json, simplewallet-auto-2026-11-02_090000.json, simplewallet-auto-2026-11-03_090000.json, simplewallet-auto-2026-11-04_090000.json, simplewallet-auto-2026-11-05_090000.json, simplewallet-auto-2026-11-06_090000.json]
+BUILD SUCCESSFUL in 2s

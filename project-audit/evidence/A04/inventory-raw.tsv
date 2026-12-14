@@ -1,0 +1,685 @@
+file	line	composable	kind	label_en	label_de
+App.kt	390	inter	dialog	(dynamic)	
+App.kt	395	inter	button	(dynamic)	
+App.kt	396	inter	button	Cancel	Abbrechen
+AskFirstUi.kt	41	AskFirstCards	button	%1\$s more waiting	(none)
+AskFirstUi.kt	68	AskCard	button	Yes, %1\$s	(none)
+AskFirstUi.kt	69	AskCard	toast	%1\$s booked	(none)
+AskFirstUi.kt	73	AskCard	button	Different amount	Anderer Betrag
+AskFirstUi.kt	74	AskCard	button	Not yet	Noch nicht
+AskFirstUi.kt	75	AskCard	toast	I'll ask again tomorrow	Ich frage morgen wieder
+AskFirstUi.kt	89	OtherAmountDialog	dialog	(dynamic)	
+AskFirstUi.kt	100	OtherAmountDialog	button	Book it	Buchen
+AskFirstUi.kt	103	OtherAmountDialog	toast	%1\$s booked	(none)
+AskFirstUi.kt	108	OtherAmountDialog	button	Cancel	Abbrechen
+BackupLockUi.kt	74	PasswordField	icon-button	Hide password	Passwort verbergen
+BackupLockUi.kt	98	BackupLockCard	toggle	Lock backups with a password	Sicherungen mit Passwort sperren
+BackupLockUi.kt	102	BackupLockCard	toast	Backups are no longer locked	Sicherungen sind nicht mehr gesperrt
+BackupLockUi.kt	107	BackupLockCard	navrow	Change backup password	Sicherungs-Passwort ändern
+BackupLockUi.kt	130	LockSetupDialog	toast	Recovery key saved	Notfallschlüssel gespeichert
+BackupLockUi.kt	134	LockSetupDialog	dialog	(dynamic)	
+BackupLockUi.kt	149	LockSetupDialog	button	Copy	Kopieren
+BackupLockUi.kt	149	LockSetupDialog	toast	Recovery key copied	Notfallschlüssel kopiert
+BackupLockUi.kt	150	LockSetupDialog	button	Save as file	Als Datei speichern
+BackupLockUi.kt	157	LockSetupDialog	button	Locking…	Wird gesperrt…
+BackupLockUi.kt	158	LockSetupDialog	toast	Type the same password twice, at least 6 characters	Gib zweimal dasselbe Passwort ein, mind. 6 Zeichen
+BackupLockUi.kt	159	LockSetupDialog	toast	Copy or save your recovery key first	Kopiere oder speichere zuerst deinen Notfallschlüssel
+BackupLockUi.kt	165	LockSetupDialog	toast	Backups are locked with your password	Sicherungen sind mit deinem Passwort gesperrt
+BackupLockUi.kt	170	LockSetupDialog	button	Cancel	Abbrechen
+BackupLockUi.kt	184	ChangePasswordDialog	dialog	(dynamic)	
+BackupLockUi.kt	195	ChangePasswordDialog	button	Saving…	Wird gespeichert…
+BackupLockUi.kt	201	ChangePasswordDialog	toast	Backup password changed	Sicherungs-Passwort geändert
+BackupLockUi.kt	206	ChangePasswordDialog	button	Cancel	Abbrechen
+BackupLockUi.kt	219	UnlockBackupDialog	dialog	(dynamic)	
+BackupLockUi.kt	230	UnlockBackupDialog	button	Opening…	Wird geöffnet…
+BackupLockUi.kt	240	UnlockBackupDialog	button	Cancel	Abbrechen
+BankNotifUi.kt	69	BankNotifCard	button	Skip	Überspringen
+BankNotifUi.kt	72	BankNotifCard	button	Add	Hinzufügen
+BankNotifUi.kt	74	BankNotifCard	toast	Added %1\$s	(none)
+BudgetMoney.kt	77	MoneyInCard	button	All	Alle
+BudgetScreen.kt	82	BudgetScreen	segmented	List	Liste
+BudgetScreen.kt	142	BudgetScreen	icon-button	Change the limit	Limit ändern
+BudgetScreen.kt	184	BudgetScreen	button	Edit limits	Limits ändern
+BudgetScreen.kt	344	askRaiseLimit	toast	Limit is now %1\$s	(none)
+Calculator.kt	74	setCur	page-header	Currency calculator	Währungsrechner
+Calculator.kt	77	setCur	button	(dynamic)	
+Calculator.kt	78	setCur	button	(dynamic)	
+Calculator.kt	83	setCur	button	(dynamic)	
+Calculator.kt	146	setCur	button	Clear	Löschen
+CalendarView.kt	59	MoneyCalendarView	segmented	Day	Tag
+CalendarView.kt	253	DayView	button	See entries	Einträge ansehen
+CalendarView.kt	268	DayList	button	See entries	Einträge ansehen
+CashBills.kt	86	cf	page-header	Count your cash once first	Zähl dein Bargeld zuerst einmal
+CashBills.kt	91	cf	button	Count my cash now	Jetzt Bargeld zählen
+CashBills.kt	92	cf	button	Skip, add without bills	Überspringen, ohne Scheine hinzufügen
+CashBills.kt	124	set	button	+ Coins	+ Münzen
+CashBills.kt	135	set	button	Change	Ändern
+CashBills.kt	165	set	button	Skip, I'll count later	Überspringen, ich zähle später
+CashBills.kt	166	set	button	Your count stays right	Deine Zählung stimmt weiter
+CashBills.kt	179	TxBillsDialog	toast	Bills saved · your count stays right	Scheine gespeichert · deine Zählung stimmt
+CashBills.kt	203	UnsureRow	button	Pick	Wählen
+CashBills.kt	209	UnsureRow	toast	Bills checked	Scheine geprüft
+CashBills.kt	264	next	dialog	(dynamic)	
+CashBills.kt	276	next	toast	Kept to check on Home and in %1\$s	(none)
+CashBills.kt	278	next	toast	Bills checked	Scheine geprüft
+CashBills.kt	309	list	dialog	(dynamic)	
+CashBills.kt	318	list	toast	You can move bills any time in %1\$s	(none)
+CashPockets.kt	105	cf	segmented	Spending	Ausgaben
+CashPockets.kt	145	cf	toggle	Keep my last count	Letzte Zählung merken
+CashPockets.kt	167	cf	button	Done	Fertig
+CashPockets.kt	214	set	segmented	Bills	Scheine
+CashPockets.kt	242	proceed	toast	Cash counted · %1\$s	(none)
+CashPockets.kt	246	proceed	button	Save count · cash is %1\$s	(none)
+CashPockets.kt	263	settle	dialog	(dynamic)	
+CashPockets.kt	292	save	dialog	(dynamic)	
+CashPockets.kt	315	save	button	Move between pockets	Zwischen Fächern verschieben
+CashPockets.kt	322	save	button	⇄ Other way	⇄ Umdrehen
+CashPockets.kt	338	save	button	Cancel	Abbrechen
+CashPockets.kt	339	save	button	Move	Verschieben
+CashPockets.kt	363	PieceRow	icon-button	One less	Eins weniger
+CashPockets.kt	366	PieceRow	icon-button	One more	Eins mehr
+CategoriesScreen.kt	68	CategoriesScreen	page-header	Categories	Kategorien
+CategoriesScreen.kt	69	CategoriesScreen	segmented	Spending	Ausgaben
+CategoriesScreen.kt	138	CategoriesScreen	segmented	Income	Einkommen
+CategoriesScreen.kt	145	CategoriesScreen	icon-button	Lower limit	Limit senken
+CategoriesScreen.kt	146	CategoriesScreen	icon-button	Raise limit	Limit erhöhen
+CategoriesScreen.kt	150	CategoriesScreen	button	Delete category	Kategorie löschen
+CategoriesScreen.kt	153	CategoriesScreen	toast	Deleted %1\$s · its entries moved to %2\$s	(none)
+CategoriesScreen.kt	210	CategorySwitches	segmented	When I spend	Wenn ich ausgebe
+ComingUpScreen.kt	4	-	longpress	(dynamic)	
+ComingUpScreen.kt	62	ComingUpScreen	page-header	Coming up	Demnächst
+ComingUpScreen.kt	73	ComingUpAdd	pill	+ Add	+ Hinzufügen
+ComingUpScreen.kt	74	ComingUpAdd	menu	(dynamic)	
+ComingUpScreen.kt	83	ComingUpAdd	menu	(dynamic)	
+ComingUpScreen.kt	122	ComingUpBody	pill	All	Alle
+ComingUpScreen.kt	123	ComingUpBody	pill	To pay	Zu zahlen
+ComingUpScreen.kt	124	ComingUpBody	pill	To get	Zu bekommen
+ComingUpScreen.kt	157	ComingHiddenToggle	button	Hide the %1\$s again	(none)
+ComingUpScreen.kt	210	openIt	toast	Paid −%1\$s · %2\$s	(none)
+ComingUpScreen.kt	211	openIt	toast	Got +%1\$s · %2\$s	(none)
+ComingUpScreen.kt	225	openIt	longpress	(dynamic)	
+ComingUpScreen.kt	227	openIt	longpress	Entry	Eintrag
+Components.kt	128	TextButtonSmall	button	(dynamic)	
+Components.kt	156	LetterChip	segmented	(dynamic)	
+Components.kt	228	ToggleRow	toggle	(dynamic)	
+Components.kt	241	NavRow	navrow	(dynamic)	
+Components.kt	259	Pill	pill	(dynamic)	
+Components.kt	276	BigButton	button	(dynamic)	
+Components.kt	292	SoftButton	button	(dynamic)	
+Components.kt	353	IconButtonBox	icon-button	(dynamic)	
+Components.kt	366	SmallIconButton	icon-button	(dynamic)	
+Components.kt	420	RoundIcon	icon-button	(dynamic)	
+Components.kt	449	SheetDialog	sheet	(dynamic)	
+Components.kt	454	SheetDialog	dialog	(dynamic)	
+Components.kt	483	Sheet	sheet	(dynamic)	
+Components.kt	561	SaveButton	button	(dynamic)	
+Components.kt	571	SheetHeader	page-header	(dynamic)	
+Components.kt	579	SheetHeader	icon-button	Close	Schließen
+Components.kt	718	BottomChoices	choices	(dynamic)	
+Components.kt	721	BottomChoices	sheet	(dynamic)	
+Currencies.kt	96	CurrencyListDialog	dialog	(dynamic)	
+Currencies.kt	132	CurrencyListDialog	button	Done	Fertig
+Currencies.kt	151	RateDialog	dialog	(dynamic)	
+Currencies.kt	161	RateDialog	pill	(dynamic)	
+Currencies.kt	163	RateDialog	pill	Get today's rate	Heutigen Kurs holen
+Currencies.kt	164	RateDialog	toggle	Keep my rate	Meinen Kurs behalten
+Currencies.kt	167	RateDialog	button	Save	Speichern
+Currencies.kt	168	RateDialog	button	Cancel	Abbrechen
+Currencies.kt	180	NoRateNote	pill	Type rate	Kurs eingeben
+Currencies.kt	181	NoRateNote	pill	Get live rate	Aktuellen Kurs holen
+Currencies.kt	200	RatesScreen	page-header	Exchange rates	Wechselkurse
+Currencies.kt	226	RatesScreen	navrow	Update rates now	Kurse jetzt holen
+Currencies.kt	264	PickedListDialog	dialog	(dynamic)	
+Currencies.kt	282	PickedListDialog	button	Close	Schließen
+Documents.kt	162	openDoc	toast	(dynamic)	
+Documents.kt	168	openDoc	toast	(dynamic)	
+Documents.kt	174	openDoc	toast	(dynamic)	
+Documents.kt	188	take	toast	Couldn't read that picture.	Das Bild konnte nicht gelesen werden.
+Documents.kt	210	shoot	toast	Couldn't open the camera.	Die Kamera konnte nicht geöffnet werden.
+Documents.kt	214	pick	toast	Couldn't open the Gallery.	Die Galerie konnte nicht geöffnet werden.
+Documents.kt	218	pick	sheet	(dynamic)	
+Documents.kt	221	pick	page-header	Add document	Dokument hinzufügen
+Documents.kt	225	pick	pill	(dynamic)	
+Documents.kt	243	pick	button	Save on this phone	Auf diesem Handy speichern
+Documents.kt	245	pick	toast	(dynamic)	
+Documents.kt	252	pick	toast	%1\$s saved on this phone	(none)
+Documents.kt	253	pick	toast	Couldn't lock it. Try again with your fingerprint or phone PIN.	Sperren hat nicht geklappt. Versuch es noch mal mit Fingerabdruck oder Handy-PIN
+Documents.kt	255	pick	toast	(dynamic)	
+Documents.kt	387	DocShowScreen	toast	Deleted %1\$s	(none)
+EntriesScreen.kt	60	EntriesScreen	page-header	(dynamic)	
+EntriesScreen.kt	77	EntriesScreen	longpress	(dynamic)	
+EntryExtras.kt	10	-	longpress	(dynamic)	
+EntryExtras.kt	85	EntryExtras	toast	Couldn't read that picture.	Das Bild konnte nicht gelesen werden.
+EntryExtras.kt	91	EntryExtras	toast	Couldn't read that picture.	Das Bild konnte nicht gelesen werden.
+EntryExtras.kt	96	EntryExtras	segmented	I lent	Ich habe verliehen
+EntryExtras.kt	100	EntryExtras	pill	Note	Notiz
+EntryExtras.kt	101	EntryExtras	pill	(dynamic)	
+EntryExtras.kt	102	EntryExtras	pill	Tag	Tag
+EntryExtras.kt	103	EntryExtras	pill	Receipt	Beleg
+EntryExtras.kt	109	EntryExtras	pill	Favourite	Favorit
+EntryExtras.kt	110	EntryExtras	pill	Same price each time	Immer gleicher Preis
+EntryExtras.kt	112	EntryExtras	pill	Split	Aufteilen
+EntryExtras.kt	143	EntryExtras	button	+ Split again	+ Weiter aufteilen
+EntryExtras.kt	161	EntryExtras	button	Add “%1\$s”	(none)
+EntryExtras.kt	165	EntryExtras	pill	(dynamic)	
+EntryExtras.kt	173	EntryExtras	button	Take a photo	Foto aufnehmen
+EntryExtras.kt	176	EntryExtras	toast	Couldn't open the camera.	Die Kamera konnte nicht geöffnet werden.
+EntryExtras.kt	178	EntryExtras	button	Pick from Gallery	Aus der Galerie wählen
+EntryExtras.kt	180	EntryExtras	toast	Couldn't open the Gallery.	Die Galerie konnte nicht geöffnet werden.
+EntryExtras.kt	204	ReceiptViewer	button	Remove photo	Foto entfernen
+EntryExtras.kt	205	ReceiptViewer	button	Done	Fertig
+EntryExtras.kt	227	FavRow	toast	%1\$s is no longer a favourite	(none)
+EntryExtras.kt	243	FavChip	longpress	(dynamic)	
+EntrySheet.kt	54	-	longpress	(dynamic)	
+EntrySheet.kt	317	EntrySheet	toast	Only %1\$s can change this entry	(none)
+EntrySheet.kt	354	EntrySheet	sheet	(dynamic)	
+EntrySheet.kt	426	fm	segmented	(dynamic)	
+EntrySheet.kt	434	fm	icon-button	Close	Schließen
+EntrySheet.kt	476	fm	segmented	Spend up to	Höchstens ausgeben
+EntrySheet.kt	493	fm	longpress	(dynamic)	
+EntrySheet.kt	496	fm	longpress	(dynamic)	
+EntrySheet.kt	498	fm	toast	(dynamic)	
+EntrySheet.kt	511	fm	button	± Plus / minus	± Plus / Minus
+EntrySheet.kt	565	fm	pill	(dynamic)	
+EntrySheet.kt	567	fm	pill	More…	Mehr…
+EntrySheet.kt	602	pickCur	toast	New entries now start in %1\$s	(none)
+EntrySheet.kt	611	pickCur	pill	(dynamic)	
+EntrySheet.kt	612	pickCur	pill	More…	Mehr…
+EntrySheet.kt	624	pickCur	toast	New entries start in the shown currency again	Neue Einträge starten wieder in der Anzeigewährung
+EntrySheet.kt	637	pickCur	dialog	(dynamic)	
+EntrySheet.kt	641	pickCur	button	Get today's	Heutigen laden
+EntrySheet.kt	645	pickCur	button	Keep mine	Meinen behalten
+EntrySheet.kt	678	pickCur	icon-button	Flip rate	Kurs umdrehen
+EntrySheet.kt	680	pickCur	icon-button	Today's rate	Heutiger Kurs
+EntrySheet.kt	748	pickCur	pill	(dynamic)	
+EntrySheet.kt	874	pickCur	pill	(dynamic)	
+EntrySheet.kt	886	pickCur	toggle	%1\$s owes you %2\$s · count as paid back	(none)
+EntrySheet.kt	967	pickCur	pill	None	Nichts
+EntrySheet.kt	970	pickCur	pill	(dynamic)	
+EntrySheet.kt	973	pickCur	pill	Last: %1\$s	(none)
+EntrySheet.kt	993	pickCur	button	Done	Fertig
+EntrySheet.kt	998	pickCur	button	Done	Fertig
+EntrySheet.kt	1011	pickCur	button	Change	Ändern
+EntrySheet.kt	1029	pickCur	button	Unhide	Einblenden
+EntrySheet.kt	1033	pickCur	button	Delete	Löschen
+EntrySheet.kt	1050	pickCur	button	Show number pad	Ziffernblock zeigen
+EntrySheet.kt	1139	shownAmt	button	Add to Coming up · 	Vormerken · 
+EntrySheet.kt	1200	save	toast	Nothing set aside here to release	Hier ist nichts zum Freigeben zurückgelegt
+EntrySheet.kt	1204	save	toast	Keep at least %1\$s	(none)
+EntrySheet.kt	1205	save	toast	Spending limit set to %1\$s	(none)
+EntrySheet.kt	1209	save	toast	Paid %1\$s off the card	(none)
+EntrySheet.kt	1234	save	toast	Borrowed %1\$s from %2\$s · paying it back is under Coming up	(none)
+EntrySheet.kt	1236	save	toast	Lent %1\$s to %2\$s · added to money owed to you	(none)
+EntrySheet.kt	1238	save	toast	Saved	Gespeichert
+EntrySheet.kt	1271	save	toast	Added to Coming up · %1\$s	(none)
+EntrySheet.kt	1301	received	toast	Added +%1\$s · %2\$s to savings	(none)
+EntrySheet.kt	1342	BottomPanel	sheet	(dynamic)	
+EntrySheet.kt	1447	RefundLink	icon-button	Not for this purchase	Nicht für diesen Kauf
+EntrySheet.kt	1453	RefundLink	pill	All of it · %1\$s	(none)
+EntrySheet.kt	1454	RefundLink	pill	Part of it	Einen Teil
+ExportImport.kt	68	SelectBar	icon-button	Clear selection	Auswahl aufheben
+ExportImport.kt	79	SelectBar	toast	%1\$s entries deleted	(none)
+ExportImport.kt	89	SelectBar	toast	Category changed on %1\$s entries	(none)
+ExportImport.kt	96	SelectBar	navrow	(dynamic)	
+ExportImport.kt	100	SelectBar	toast	%1\$s entries moved to %2\$s	(none)
+ExportImport.kt	156	ExportSheet	toast	Exported %1\$s entries	(none)
+ExportImport.kt	164	ExportSheet	pill	(dynamic)	
+ExportImport.kt	165	ExportSheet	pill	(dynamic)	
+ExportImport.kt	166	ExportSheet	pill	(dynamic)	
+ExportImport.kt	167	ExportSheet	pill	Everything	Alles
+ExportImport.kt	168	ExportSheet	pill	Pick…	Wählen…
+ExportImport.kt	171	ExportSheet	segmented	PDF report	PDF-Bericht
+ExportImport.kt	181	ExportSheet	pill	Include hidden entries	Verborgene mitnehmen
+ExportImport.kt	182	ExportSheet	button	Export %1\$s entries	(none)
+ExportImport.kt	190	ExportSheet	navrow	(dynamic)	
+ExportImport.kt	311	ImportSheet	button	Close	Schließen
+ExportImport.kt	351	ImportSheet	button	Add 1 entry	1 Eintrag hinzufügen
+ExportImport.kt	353	ImportSheet	toast	Added %1\$s entries from your bank	(none)
+GoalsUi.kt	71	GoalsSection	button	+ New goal	+ Neues Ziel
+GoalsUi.kt	85	GoalsSection	button	Hide	Ausblenden
+GoalsUi.kt	98	GoalsSection	toast	Goal deleted	Ziel gelöscht
+GoalsUi.kt	144	GoalRow	toast	Goal finished	Ziel abgeschlossen
+GoalsUi.kt	188	GoalMoneyMenu	menu	(dynamic)	
+GoalsUi.kt	190	GoalMoneyMenu	menu	(dynamic)	
+GoalsUi.kt	220	BottomForm	sheet	(dynamic)	
+GoalsUi.kt	286	GoalDialog	button	Save	Speichern
+GoalsUi.kt	302	extras	page-header	New goal	Neues Ziel
+GoalsUi.kt	323	extras	segmented	To buy	Zum Kaufen
+GoalsUi.kt	333	extras	pill	(dynamic)	
+GoalsUi.kt	341	extras	pill	Where it came from	Woher es kam
+GoalsUi.kt	342	extras	pill	(dynamic)	
+GoalsUi.kt	383	extras	pill	(dynamic)	
+GoalsUi.kt	384	extras	pill	Any income	Jedes Einkommen
+GoalsUi.kt	390	extras	pill	Where it arrives	Wo es ankommt
+GoalsUi.kt	391	extras	pill	(dynamic)	
+GoalsUi.kt	395	extras	button	Delete	Löschen
+GoalsUi.kt	395	extras	toast	Goal deleted	Ziel gelöscht
+GoalsUi.kt	445	GoalSheet	icon-button	Close	Schließen
+GoalsUi.kt	479	GoalSheet	button	Undo it	Rückgängig machen
+GoalsUi.kt	480	GoalSheet	toast	Entry undone	Eintrag rückgängig gemacht
+GoalsUi.kt	503	onThird	toast	Goal finished	Ziel abgeschlossen
+GoalsUi.kt	515	onThird	button	Edit goal	Ziel bearbeiten
+GoalsUi.kt	579	GoalMoneyDialog	page-header	Set aside	Zurücklegen
+GoalsUi.kt	655	set	button	Set aside %1\$s	(none)
+GoalsUi.kt	659	set	toast	Set aside %1\$s	(none)
+GoalsUi.kt	670	set	pill	(dynamic)	
+GoalsUi.kt	671	set	pill	Stays in the account	Bleibt auf dem Konto
+GoalsUi.kt	718	set	button	Release	Freigeben
+GoalsUi.kt	721	set	toast	Released %1\$s	(none)
+GoalsUi.kt	739	GoalSpendDialog	page-header	Spent	Ausgegeben
+GoalsUi.kt	744	GoalSpendDialog	pill	(dynamic)	
+GoalsUi.kt	770	GoalSpendDialog	button	Spent %1\$s	(none)
+GoalsUi.kt	772	GoalSpendDialog	toast	%1\$s spent from %2\$s	(none)
+HealthUi.kt	82	HealthHomeCard	button	See them	Ansehen
+HealthUi.kt	84	HealthHomeCard	button	Not now	Später
+HealthUi.kt	107	HealthSettingsCard	button	Check	Prüfen
+HealthUi.kt	107	HealthSettingsCard	toast	Nothing looks off	Alles in Ordnung
+HealthUi.kt	119	HealthSettingsCard	button	(dynamic)	
+HealthUi.kt	125	HealthSettingsCard	button	Count again	Neu zählen
+Help.kt	18	-	swipe	(dynamic)	
+Help.kt	67	TourScreen	button	Skip	Überspringen
+Help.kt	69	TourScreen	swipe	(dynamic)	
+Help.kt	89	TourScreen	button	Next	Weiter
+Help.kt	146	HelpScreen	page-header	Help	Hilfe
+HomeScreen.kt	6	-	longpress	(dynamic)	
+HomeScreen.kt	132	catOf	icon-button	Hide or show amounts	Beträge aus- oder einblenden
+HomeScreen.kt	162	catOf	longpress	(dynamic)	
+HomeScreen.kt	185	catOf	button	See all	Alle ansehen
+HomeScreen.kt	195	catOf	pill	All	Alle
+HomeScreen.kt	196	catOf	pill	(dynamic)	
+HomeScreen.kt	201	catOf	pill	(dynamic)	
+HomeScreen.kt	234	catOf	longpress	(dynamic)	
+HomeScreen.kt	247	catOf	button	Show less	Weniger
+HomeScreen.kt	252	catOf	button	Hide the %1\$s again	(none)
+HomeScreen.kt	303	InSortedCard	button	Undo	Rückgängig
+HomeScreen.kt	303	InSortedCard	toast	Put back as before	Wie vorher zurückgesetzt
+HomeScreen.kt	304	InSortedCard	button	See them	Ansehen
+HomeScreen.kt	307	InSortedCard	button	Got it	Verstanden
+HomeScreen.kt	328	WrapUpCard	toast	%1\$s set aside in %2\$s	(none)
+HomeScreen.kt	334	WrapUpCard	button	Not now	Später
+HomeScreen.kt	380	HeroCard	pill	Trip	Reise
+HomeScreen.kt	381	HeroCard	pill	Month	Monat
+HomeScreen.kt	390	HeroCard	icon-button	Change the limit	Limit ändern
+HomeScreen.kt	504	short	button	See all	Alle ansehen
+HomeScreen.kt	578	MonthSummary	button	Open	Öffnen
+HomeScreen.kt	664	CashBillsHomeCard	button	%1\$s more in the cash account	(none)
+LearnedWords.kt	53	LearnedScreen	page-header	Learned words	Gelernte Wörter
+LearnedWords.kt	85	LearnedScreen	toast	Forgot %1\$s learned words	(none)
+LearnedWords.kt	93	LearnedScreen	dialog	(dynamic)	
+LearnedWords.kt	102	LearnedScreen	pill	(dynamic)	
+LearnedWords.kt	106	LearnedScreen	button	Forget this word	Dieses Wort vergessen
+LearnedWords.kt	106	LearnedScreen	toast	Forgot “%1\$s”	(none)
+LearnedWords.kt	108	LearnedScreen	button	Cancel	Abbrechen
+LockScreen.kt	184	LockScreen	button	Forgot PIN?	PIN vergessen?
+LockScreen.kt	211	PinSetupDialog	sheet	(dynamic)	
+LockScreen.kt	213	PinSetupDialog	button	Cancel	Abbrechen
+LockScreen.kt	233	PinCheckDialog	sheet	(dynamic)	
+LockScreen.kt	235	PinCheckDialog	button	Cancel	Abbrechen
+LookPreview.kt	60	TitleInfo	dialog	(dynamic)	
+LookPreview.kt	84	TitleInfo	button	Close	Schließen
+LookPreview.kt	294	AccentPicker	dialog	(dynamic)	
+LookPreview.kt	311	AccentPicker	button	Use this colour	Diese Farbe nehmen
+LookPreview.kt	312	AccentPicker	button	Cancel	Abbrechen
+MoneyInUi.kt	62	CatPills	pill	(dynamic)	
+MoneyInUi.kt	64	CatPills	pill	Less	Weniger
+MoneyInUi.kt	69	CatPills	pill	(dynamic)	
+MoneyInUi.kt	109	RecurringCategoryRow	pill	None	Nichts
+MoneyScreen.kt	64	MoneyScreen	segmented	Accounts	Konten
+MoneyScreen.kt	85	MoneyScreen	pill	Trip	Reise
+MoneyScreen.kt	136	MoneyScreen	toast	%1\$s added	(none)
+MoneyScreen.kt	140	MoneyScreen	button	Manage	Verwalten
+MoneyScreen.kt	235	MoneyComingUp	button	Show money owed to you (%1\$s)	(none)
+MoneyScreen.kt	285	label	dialog	(dynamic)	
+MoneyScreen.kt	315	label	button	Start trip	Reise starten
+MoneyScreen.kt	321	label	button	Cancel	Abbrechen
+MoneyScreen.kt	362	tf	toggle	Trip budget	Reisebudget
+MoneyScreen.kt	371	tf	button	Set	Setzen
+MoneyScreen.kt	399	setTrip	pill	None	Nichts
+MoneyScreen.kt	400	setTrip	pill	(dynamic)	
+MoneyScreen.kt	401	setTrip	pill	More…	Mehr…
+MoneyScreen.kt	415	setTrip	toast	Set a rate for %1\$s in Settings › Currency › Exchange rates	(none)
+MoneyScreen.kt	422	setTrip	toast	No internet · set the rate in Settings › Currency › Exchange rates	Kein Internet · Kurs unter Optionen › Währung › Wechselkurse eintragen
+MoneyScreen.kt	451	NoRateDialog	dialog	(dynamic)	
+MoneyScreen.kt	491	askEndTrip	toast	Travel mode off · trip spending %1\$s	(none)
+PartnerUi.kt	70	startNearby	toast	Turn on Bluetooth on both phones	Schalte Bluetooth auf beiden Handys ein
+PartnerUi.kt	83	startNearby	toast	That phone isn't paired with this one	Dieses Handy ist nicht mit deinem gekoppelt
+PartnerUi.kt	84	startNearby	toast	%1\$s's phone didn't answer. Both phones tap Sync now, close together.	(none)
+PartnerUi.kt	85	startNearby	toast	Sync didn't work. Try again, close together.	Abgleich hat nicht geklappt. Versuch es nochmal, nah beieinander.
+PartnerUi.kt	92	startNearby	toast	Nearby sync needs the Nearby devices permission	Abgleich in der Nähe braucht die Berechtigung für Geräte in der Nähe
+PartnerUi.kt	99	syncNow	toast	Shared folder: %1\$s	(none)
+PartnerUi.kt	105	syncNow	page-header	Share with a partner	Mit Partner teilen
+PartnerUi.kt	112	syncNow	button	Show my QR code	Meinen QR-Code zeigen
+PartnerUi.kt	117	syncNow	button	Scan the other phone's code	Code des anderen Handys scannen
+PartnerUi.kt	118	syncNow	toast	Type your name first	Gib zuerst deinen Namen ein
+PartnerUi.kt	124	syncNow	toast	That isn't a SimpleWallet pairing code	Das ist kein SimpleWallet-Kopplungscode
+PartnerUi.kt	126	syncNow	toast	The scanner isn't available.	Der Scanner ist nicht verfügbar.
+PartnerUi.kt	127	syncNow	toast	The scanner isn't available.	Der Scanner ist nicht verfügbar.
+PartnerUi.kt	138	syncNow	button	Sync now	Jetzt abgleichen
+PartnerUi.kt	140	syncNow	button	Cancel pairing	Koppeln abbrechen
+PartnerUi.kt	161	syncNow	button	Sync now	Jetzt abgleichen
+PartnerUi.kt	165	syncNow	toggle	Shared folder	Geteilter Ordner
+PartnerUi.kt	176	syncNow	toggle	Shared	Geteilt
+PartnerUi.kt	188	syncNow	pill	(dynamic)	
+PartnerUi.kt	194	syncNow	button	Remove %1\$s's phone	(none)
+PartnerUi.kt	205	syncNow	button	They don't match	Sie sind anders
+PartnerUi.kt	205	syncNow	toast	Not paired	Nicht gekoppelt
+PartnerUi.kt	206	syncNow	button	They match	Sie sind gleich
+PartnerUi.kt	208	syncNow	toast	Paired with %1\$s · now both tap Sync now	(none)
+PartnerUi.kt	221	syncNow	button	Cancel	Abbrechen
+PartnerUi.kt	229	syncNow	button	Remove	Entfernen
+PartnerUi.kt	232	syncNow	toast	%1\$s's phone removed	(none)
+PayApps.kt	10	-	swipe	(dynamic)	
+PayApps.kt	149	openPayApp	toast	Couldn't open %1\$s	(none)
+PayApps.kt	210	Icon	swipe	(dynamic)	
+PayApps.kt	286	PayAppSheet	sheet	(dynamic)	
+PayApps.kt	294	PayAppSheet	page-header	Add a pay app	Bezahl-App hinzufügen
+PayApps.kt	296	PayAppSheet	page-header	Other app	Andere App
+PayCards.kt	31	-	swipe	(dynamic)	
+PayCards.kt	92	PayCardsSection	button	Done	Fertig
+PayCards.kt	101	PayCardsSection	button	+ Pay app	+ Bezahl-App
+PayCards.kt	102	PayCardsSection	button	+ Loyalty card	+ Kundenkarte
+PayCards.kt	182	CardShowScreen	swipe	(dynamic)	
+PayCards.kt	183	CardShowScreen	swipe	(dynamic)	
+PayCards.kt	264	scan	toast	The scanner isn't available. Type the number instead.	Der Scanner ist nicht verfügbar. Tipp die Nummer stattdessen ein.
+PayCards.kt	266	scan	toast	The scanner isn't available. Type the number instead.	Der Scanner ist nicht verfügbar. Tipp die Nummer stattdessen ein.
+PayCards.kt	294	CardFormSheet	sheet	(dynamic)	
+PayCards.kt	297	CardFormSheet	page-header	Edit card	Karte bearbeiten
+PayCards.kt	298	CardFormSheet	button	Scan the card's code	Code der Karte scannen
+PayCards.kt	304	CardFormSheet	segmented	Barcode	Barcode
+PayCards.kt	322	CardFormSheet	button	Save	Speichern
+PayCards.kt	333	CardFormSheet	button	Move up	Nach oben
+PayCards.kt	334	CardFormSheet	button	Move down	Nach unten
+PayCards.kt	336	CardFormSheet	button	Delete	Löschen
+PayCards.kt	338	CardFormSheet	toast	Deleted %1\$s	(none)
+RecoveryScreen.kt	54	RecoveryScreen	toast	That file isn't a SimpleWallet backup	Diese Datei ist keine SimpleWallet-Sicherung
+RecoveryScreen.kt	88	RecoveryScreen	toast	This copy couldn't be read	Diese Kopie ließ sich nicht lesen
+RecoveryScreen.kt	95	RecoveryScreen	toast	Couldn't read that file	Datei konnte nicht gelesen werden
+RecoveryScreen.kt	112	RecoveryScreen	dialog	(dynamic)	
+RecoveryScreen.kt	116	RecoveryScreen	button	Start fresh	Neu anfangen
+RecoveryScreen.kt	117	RecoveryScreen	button	Cancel	Abbrechen
+RecurringScreen.kt	67	RecurringScreen	pill	+ Add	+ Hinzufügen
+RecurringScreen.kt	67	RecurringScreen	page-header	Recurring	Wiederkehrend
+RecurringScreen.kt	100	RecurringBody	segmented	Month	Monat
+RecurringScreen.kt	110	RecurringBody	segmented	Month	Monat
+RecurringScreen.kt	161	RecurringBody	pill	Next payment	Nächste Zahlung
+RecurringScreen.kt	162	RecurringBody	pill	Price	Preis
+RecurringScreen.kt	206	RecurringDetailSheet	sheet	(dynamic)	
+RecurringScreen.kt	220	RecurringDetailSheet	icon-button	Close	Schließen
+RecurringScreen.kt	231	RecurringDetailSheet	button	Resume now	Jetzt fortsetzen
+RecurringScreen.kt	231	RecurringDetailSheet	toast	%1\$s resumed	(none)
+RecurringScreen.kt	264	RecurringDetailSheet	toggle	Ask me first	Erst nachfragen
+RecurringScreen.kt	273	RecurringDetailSheet	toast	Skipped · next %1\$s	(none)
+RecurringScreen.kt	275	RecurringDetailSheet	toast	%1\$s resumed	(none)
+RecurringScreen.kt	278	RecurringDetailSheet	dialog	(dynamic)	
+RecurringScreen.kt	284	RecurringDetailSheet	pill	1 month	1 Monat
+RecurringScreen.kt	286	RecurringDetailSheet	toast	%1\$s paused	(none)
+RecurringScreen.kt	292	RecurringDetailSheet	button	Cancel	Abbrechen
+RecurringScreen.kt	296	RecurringDetailSheet	button	End	Beenden
+RecurringScreen.kt	298	RecurringDetailSheet	toast	%1\$s ended · past payments stay	(none)
+RecurringScreen.kt	302	RecurringDetailSheet	button	Edit	Bearbeiten
+RecurringScreen.kt	362	RecurringFormSheet	sheet	(dynamic)	
+RecurringScreen.kt	366	RecurringFormSheet	page-header	New money in	Neue Einnahme
+RecurringScreen.kt	367	RecurringFormSheet	segmented	Payment	Zahlung
+RecurringScreen.kt	368	RecurringFormSheet	segmented	Recurring	Wiederkehrend
+RecurringScreen.kt	375	RecurringFormSheet	pill	(dynamic)	
+RecurringScreen.kt	390	RecurringFormSheet	icon-button	One less	Eins weniger
+RecurringScreen.kt	392	RecurringFormSheet	icon-button	One more	Eins mehr
+RecurringScreen.kt	394	RecurringFormSheet	segmented	Week	Woche
+RecurringScreen.kt	398	RecurringFormSheet	pill	(dynamic)	
+RecurringScreen.kt	406	RecurringFormSheet	pill	No	Nein
+RecurringScreen.kt	407	RecurringFormSheet	pill	(dynamic)	
+RecurringScreen.kt	466	RecurringFormSheet	icon-button	Remove	Entfernen
+RecurringScreen.kt	469	RecurringFormSheet	button	+ Share with someone	+ Mit jemandem teilen
+RecurringScreen.kt	497	RecurringFormSheet	toggle	Ask me first	Erst nachfragen
+RecurringScreen.kt	507	RecurringFormSheet	button	Save	Speichern
+RecurringScreen.kt	515	RecurringFormSheet	toast	Added %1\$s to planned payments	(none)
+RecurringScreen.kt	516	RecurringFormSheet	toast	Added %1\$s	(none)
+RecurringScreen.kt	526	RecurringFormSheet	toast	Saved %1\$s	(none)
+RecurringScreen.kt	636	ContractFields	pill	No contract	Kein Vertrag
+RecurringScreen.kt	637	ContractFields	icon-button	Remove	Entfernen
+RecurringScreen.kt	650	ContractFields	pill	(dynamic)	
+RecurringScreen.kt	654	ContractFields	segmented	1 month	1 Monat
+ReviewStory.kt	63	ReviewButtons	button	Month review	Monatsrückblick
+ReviewStory.kt	64	ReviewButtons	button	Year review	Jahresrückblick
+ReviewStory.kt	84	ReviewStory	sheet	(dynamic)	
+ReviewStory.kt	102	ReviewStory	icon-button	Close	Schließen
+Rows.kt	4	-	longpress	(dynamic)	
+Rows.kt	204	TxRowCompact	longpress	(dynamic)	
+Rows.kt	208	TxRowCompact	longpress	(dynamic)	
+SetAside.kt	59	own	segmented	Everyday	Alltagskonto
+SetAside.kt	139	own	button	Set aside	Zurücklegen
+SetAside.kt	140	own	button	Release	Freigeben
+SetAside.kt	147	own	toast	All set-aside money here is in goals: tap a goal to release it.	Alles Zurückgelegte hier steckt in Zielen: Tippe auf ein Ziel, um es freizugeben
+SettingsScreen.kt	122	SettingsScreen	navrow	Budget	Budget
+SettingsScreen.kt	124	SettingsScreen	navrow	Accounts & currency	Konten & Währung
+SettingsScreen.kt	126	SettingsScreen	navrow	Share with a partner	Mit Partner teilen
+SettingsScreen.kt	130	SettingsScreen	navrow	Categories	Kategorien
+SettingsScreen.kt	132	SettingsScreen	navrow	Reminders & lock	Erinnerungen & Sperre
+SettingsScreen.kt	134	SettingsScreen	navrow	Look	Aussehen
+SettingsScreen.kt	136	SettingsScreen	navrow	Backup & about	Sicherung & Info
+SettingsScreen.kt	142	SettingsScreen	toggle	Hide amounts	Beträge verbergen
+SettingsScreen.kt	151	GroupRow	navrow	(dynamic)	
+SettingsScreen.kt	165	SettingsPage	page-header	(dynamic)	
+SettingsScreen.kt	172	SettingsPage	page-header	(dynamic)	
+SettingsScreen.kt	213	SettingsBudgetPage	page-header	Budget	Budget
+SettingsScreen.kt	216	SettingsBudgetPage	navrow	Monthly budget	Monatsbudget
+SettingsScreen.kt	218	SettingsBudgetPage	navrow	Monthly budget	Monatsbudget
+SettingsScreen.kt	220	SettingsBudgetPage	toggle	Count recurring payments in my limit	Wiederkehrende Zahlungen im Limit mitzählen
+SettingsScreen.kt	235	SettingsBudgetPage	segmented	1st of the month	Am 1. des Monats
+SettingsScreen.kt	244	SettingsBudgetPage	button	(dynamic)	
+SettingsScreen.kt	246	SettingsBudgetPage	button	(dynamic)	
+SettingsScreen.kt	257	SettingsBudgetPage	segmented	(dynamic)	
+SettingsScreen.kt	263	SettingsBudgetPage	segmented	Exact	Genau
+SettingsScreen.kt	283	reallySwitch	toast	Main currency: %1\$s	(none)
+SettingsScreen.kt	290	doSwitch	dialog	(dynamic)	
+SettingsScreen.kt	294	doSwitch	button	Switch to %1\$s	(none)
+SettingsScreen.kt	295	doSwitch	button	Cancel	Abbrechen
+SettingsScreen.kt	308	applyShow	toast	Amounts shown in %1\$s	(none)
+SettingsScreen.kt	316	setShow	page-header	Accounts & currency	Konten & Währung
+SettingsScreen.kt	337	setShow	navrow	Accounts	Konten
+SettingsScreen.kt	339	setShow	toggle	Pay & cards	Bezahlen & Karten
+SettingsScreen.kt	341	setShow	toggle	Documents	Dokumente
+SettingsScreen.kt	350	setShow	toggle	Go online for rates and prices	Kurse online abrufen
+SettingsScreen.kt	369	setShow	button	Edit	Bearbeiten
+SettingsScreen.kt	374	setShow	pill	(dynamic)	
+SettingsScreen.kt	383	setShow	pill	(dynamic)	
+SettingsScreen.kt	389	setShow	toggle	+ compares with the shown currency	+ vergleicht mit der Anzeigewährung
+SettingsScreen.kt	414	setShow	choices	New entries start in	Neue Einträge starten in
+SettingsScreen.kt	420	setShow	toggle	Favourite currencies on +	Lieblingswährungen bei +
+SettingsScreen.kt	426	setShow	button	Edit	Bearbeiten
+SettingsScreen.kt	431	setShow	pill	+ Add	+ Hinzufügen
+SettingsScreen.kt	432	setShow	pill	(dynamic)	
+SettingsScreen.kt	434	setShow	toggle	Also for recurring payments	Auch für wiederkehrende Zahlungen
+SettingsScreen.kt	437	setShow	segmented	Both amounts	Beide Beträge
+SettingsScreen.kt	443	setShow	navrow	Exchange rates	Wechselkurse
+SettingsScreen.kt	449	setShow	segmented	1 month	1 Monat
+SettingsScreen.kt	453	setShow	navrow	Currency calculator	Währungsrechner
+SettingsScreen.kt	454	setShow	toggle	Button on Travel card	Knopf auf der Reisekarte
+SettingsScreen.kt	455	setShow	toggle	Button on Home	Knopf auf Start
+SettingsScreen.kt	466	set	page-header	Categories	Kategorien
+SettingsScreen.kt	469	set	navrow	Categories	Kategorien
+SettingsScreen.kt	475	set	toggle	Recognise category from text	Kategorie aus dem Text erkennen
+SettingsScreen.kt	478	set	navrow	Learned words	Gelernte Wörter
+SettingsScreen.kt	481	set	toggle	+ opens on the type you used last	+ startet mit der zuletzt genutzten Art
+SettingsScreen.kt	484	set	toggle	Cash bills on Home	Bargeld-Scheine auf Start
+SettingsScreen.kt	490	set	segmented	Ask me	Fragen
+SettingsScreen.kt	518	set	toast	App lock is on	App-Sperre ist an
+SettingsScreen.kt	519	set	page-header	Reminders & lock	Erinnerungen & Sperre
+SettingsScreen.kt	522	set	toggle	Payment reminders	Zahlungserinnerungen
+SettingsScreen.kt	531	set	segmented	Same day	Am Tag
+SettingsScreen.kt	533	set	toggle	Also money you expect	Auch Geld, das du erwartest
+SettingsScreen.kt	536	set	toggle	Warn me about my budget	Warnen, wenn das Budget knapp wird
+SettingsScreen.kt	545	set	segmented	Both	Beides
+SettingsScreen.kt	548	set	toggle	Also for category limits	Auch für Kategorie-Limits
+SettingsScreen.kt	554	set	toggle	App lock	App-Sperre
+SettingsScreen.kt	555	set	toast	App lock is off	App-Sperre ist aus
+SettingsScreen.kt	558	set	toggle	Fingerprint or face	Fingerabdruck oder Gesicht
+SettingsScreen.kt	562	set	segmented	Right away	Sofort
+SettingsScreen.kt	565	set	toggle	Amounts in reminders on the lock screen	Beträge in Erinnerungen auf dem Sperrbildschirm
+SettingsScreen.kt	566	set	toggle	Mark paid without unlocking	Ohne Entsperren als bezahlt markieren
+SettingsScreen.kt	567	set	toggle	Hide content in recent apps	Inhalt in der App-Übersicht verbergen
+SettingsScreen.kt	568	set	navrow	Change PIN	PIN ändern
+SettingsScreen.kt	576	set	toggle	Show hidden items	Ausgeblendetes zeigen
+SettingsScreen.kt	590	set	page-header	Look	Aussehen
+SettingsScreen.kt	594	set	segmented	System	System
+SettingsScreen.kt	598	set	toggle	Pure black	Tiefschwarz
+SettingsScreen.kt	602	set	segmented	(dynamic)	
+SettingsScreen.kt	616	set	toast	Style: %1\$s	(none)
+SettingsScreen.kt	633	set	toggle	Wallpaper colours	Farben vom Hintergrundbild
+SettingsScreen.kt	659	set	toggle	Remember where I was	Merken, wo ich war
+SettingsScreen.kt	661	set	navrow	Customise…	Anpassen…
+SettingsScreen.kt	675	set	page-header	Customise	Anpassen
+SettingsScreen.kt	748	set	toggle	Coloured account icons	Farbige Konto-Symbole
+SettingsScreen.kt	751	set	toggle	Coloured category icons	Farbige Kategorie-Symbole
+SettingsScreen.kt	755	set	segmented	Solid	Gefüllt
+SettingsScreen.kt	759	set	toggle	See-through widgets	Durchsichtige Widgets
+SettingsScreen.kt	765	set	segmented	Both	Beides
+SettingsScreen.kt	768	set	toggle	Show money owed to you	„Schuldet dir“ zeigen
+SettingsScreen.kt	772	set	segmented	Tiles	Kacheln
+SettingsScreen.kt	775	set	segmented	Tiles	Kacheln
+SettingsScreen.kt	778	set	segmented	Tiles	Kacheln
+SettingsScreen.kt	781	set	segmented	Buttons	Knöpfe
+SettingsScreen.kt	786	set	segmented	In brackets	In Klammern
+SettingsScreen.kt	793	set	segmented	(dynamic)	
+SettingsScreen.kt	797	set	toggle	Show account in Recent	Konto in Zuletzt
+SettingsScreen.kt	853	set	toast	Backup saved	Sicherung gespeichert
+SettingsScreen.kt	863	pickFolder	toast	Couldn't read that file	Datei konnte nicht gelesen werden
+SettingsScreen.kt	867	pickFolder	page-header	Backup & about	Sicherung & Info
+SettingsScreen.kt	876	pickFolder	toggle	Back up by itself	Von selbst sichern
+SettingsScreen.kt	896	pickFolder	button	Change	Ändern
+SettingsScreen.kt	911	pickFolder	segmented	Everything	Alles
+SettingsScreen.kt	920	pickFolder	navrow	Back up	Sichern
+SettingsScreen.kt	922	pickFolder	toast	Saved to Downloads · %1\$s	(none)
+SettingsScreen.kt	926	pickFolder	navrow	Save backup elsewhere	Sicherung woanders speichern
+SettingsScreen.kt	931	pickFolder	navrow	Send a backup	Sicherung senden
+SettingsScreen.kt	933	pickFolder	toast	Couldn't save the backup	Sicherung konnte nicht gespeichert werden
+SettingsScreen.kt	943	pickFolder	navrow	Restore a backup	Sicherung wiederherstellen
+SettingsScreen.kt	951	pickFolder	segmented	Off	Aus
+SettingsScreen.kt	958	pickFolder	navrow	Export entries	Einträge exportieren
+SettingsScreen.kt	960	pickFolder	navrow	Import from your bank	Von deiner Bank importieren
+SettingsScreen.kt	966	pickFolder	toggle	Payments from bank app notifications	Zahlungen aus Bank-App-Benachrichtigungen
+SettingsScreen.kt	974	pickFolder	button	Allow	Erlauben
+SettingsScreen.kt	980	pickFolder	toggle	Safety copies on this phone	Sicherheitskopien auf dem Handy
+SettingsScreen.kt	984	pickFolder	segmented	Daily	Täglich
+SettingsScreen.kt	988	pickFolder	segmented	(dynamic)	
+SettingsScreen.kt	992	pickFolder	segmented	Everything	Alles
+SettingsScreen.kt	996	pickFolder	navrow	Restore an earlier copy	Frühere Kopie wiederherstellen
+SettingsScreen.kt	1001	pickFolder	navrow	Delete all data	Alle Daten löschen
+SettingsScreen.kt	1004	pickFolder	dialog	(dynamic)	
+SettingsScreen.kt	1018	pickFolder	toast	This copy couldn't be read	Diese Kopie ließ sich nicht lesen
+SettingsScreen.kt	1028	pickFolder	button	Close	Schließen
+SettingsScreen.kt	1034	pickFolder	dialog	(dynamic)	
+SettingsScreen.kt	1043	pickFolder	button	Delete	Löschen
+SettingsScreen.kt	1046	pickFolder	button	Cancel	Abbrechen
+SettingsScreen.kt	1061	pickFolder	navrow	Help	Hilfe
+SettingsScreen.kt	1076	pickFolder	dialog	(dynamic)	
+SettingsScreen.kt	1085	pickFolder	button	Restore	Wiederherstellen
+SettingsScreen.kt	1085	pickFolder	toast	That file isn't a SimpleWallet backup	Diese Datei ist keine SimpleWallet-Sicherung
+SettingsScreen.kt	1086	pickFolder	button	Cancel	Abbrechen
+SettingsScreen.kt	1103	QuickSwitch	toggle	(dynamic)	
+SettingsScreen.kt	1166	rememberBackupPicker	toast	Couldn't read that file	Datei konnte nicht gelesen werden
+SettingsScreen.kt	1191	mb	button	Check for updates	Nach Updates suchen
+SettingsScreen.kt	1192	mb	button	Checking…	Suche…
+SettingsScreen.kt	1193	mb	button	You have the newest version	Du hast die neueste Version
+SettingsScreen.kt	1194	mb	button	%1\$s is ready	(none)
+SettingsScreen.kt	1198	mb	button	Cancel	Abbrechen
+SettingsScreen.kt	1207	mb	button	%1\$s downloaded	(none)
+SettingsScreen.kt	1208	mb	button	Installing %1\$s…	(none)
+SettingsScreen.kt	1209	mb	button	Allow installs first	Erst Installieren erlauben
+SettingsScreen.kt	1210	mb	button	Download didn't finish	Download nicht fertig
+SettingsScreen.kt	1215	UpdLine	button	(dynamic)	
+SetupScreen.kt	126	SetupScreen	toast	That file isn't a SimpleWallet backup	Diese Datei ist keine SimpleWallet-Sicherung
+SetupScreen.kt	157	finish	segmented	(dynamic)	
+SetupScreen.kt	162	finish	pill	(dynamic)	
+SetupScreen.kt	189	finish	icon-button	One account less	Ein Konto weniger
+SetupScreen.kt	191	finish	icon-button	One account more	Ein Konto mehr
+SetupScreen.kt	206	finish	icon-button	Remove account %1\$s	(none)
+SetupScreen.kt	209	finish	segmented	(dynamic)	
+SetupScreen.kt	218	finish	button	Next	Weiter
+SetupScreen.kt	244	finish	button	Back	Zurück
+SetupScreen.kt	245	finish	button	Next	Weiter
+SetupScreen.kt	256	finish	pill	Into %1\$s	(none)
+SetupScreen.kt	268	finish	button	+ Add another	+ Noch eine Zeile
+SetupScreen.kt	277	finish	button	Skip	Überspringen
+SetupScreen.kt	278	finish	button	Start	Start
+Sheets.kt	69	DatePickDialog	button	OK	OK
+Sheets.kt	74	DatePickDialog	button	Cancel	Abbrechen
+Sheets.kt	90	DateRow	pill	Today	Heute
+Sheets.kt	91	DateRow	pill	Yesterday	Gestern
+Sheets.kt	93	DateRow	pill	Other day	Anderer Tag
+Sheets.kt	94	DateRow	pill	Later, no date	Ohne Datum
+Sheets.kt	110	AccountPills	pill	(dynamic)	
+Sheets.kt	136	ItemFormSheet	sheet	(dynamic)	
+Sheets.kt	139	ItemFormSheet	page-header	Money owed to you	Schuldet dir
+Sheets.kt	140	ItemFormSheet	segmented	I'll pay	Ich zahle
+Sheets.kt	148	ItemFormSheet	pill	No date	Kein Datum
+Sheets.kt	149	ItemFormSheet	pill	Pick a date	Datum wählen
+Sheets.kt	153	ItemFormSheet	button	Save	Speichern
+Sheets.kt	171	ItemFormSheet	button	(dynamic)	
+Sheets.kt	185	ItemFormSheet	button	Add part	Buchen
+Sheets.kt	187	ItemFormSheet	toast	Got +%1\$s from %2\$s · %3\$s left	(none)
+Sheets.kt	196	ItemFormSheet	button	Delete	Löschen
+Sheets.kt	200	ItemFormSheet	toast	Deleted %1\$s	(none)
+Sheets.kt	226	PlannedCategoryRow	pill	None	Nichts
+Sheets.kt	288	StockFormSheet	sheet	(dynamic)	
+Sheets.kt	292	StockFormSheet	page-header	Add a stock	Aktie hinzufügen
+Sheets.kt	339	StockFormSheet	button	Getting the price…	Kurs wird geladen …
+Sheets.kt	341	StockFormSheet	toast	Type the stock's name first	Gib zuerst den Namen der Aktie ein
+Sheets.kt	356	StockFormSheet	button	Save	Speichern
+Sheets.kt	364	StockFormSheet	toast	Saved %1\$s	(none)
+Sheets.kt	371	StockFormSheet	button	Remove stock	Aktie entfernen
+Sheets.kt	373	StockFormSheet	toast	Removed %1\$s	(none)
+Sheets.kt	391	AccountSheet	sheet	(dynamic)	
+Sheets.kt	398	AccountSheet	page-header	(dynamic)	
+Sheets.kt	406	own	button	See entries	Einträge ansehen
+Sheets.kt	420	own	button	Pay off card	Karte abbezahlen
+Sheets.kt	424	own	pill	Off	Aus
+Sheets.kt	490	own	button	Correct balance	Stand anpassen
+Sheets.kt	491	own	button	Move money	Umbuchen
+Sheets.kt	495	own	toast	%1\$s archived · history kept	(none)
+Sheets.kt	506	own	toggle	Show on Home	Auf Start zeigen
+Sheets.kt	512	own	navrow	Currency	Währung
+Sheets.kt	514	own	toast	Can only be changed while the account has no entries	Nur änderbar, solange das Konto keine Einträge hat
+Sheets.kt	519	own	navrow	Fee on other currencies	Gebühr bei Fremdwährung
+Sheets.kt	526	own	toast	%1\$s is now in %2\$s · correct the balance if needed	(none)
+Sheets.kt	530	own	dialog	(dynamic)	
+Sheets.kt	542	own	button	Save	Speichern
+Sheets.kt	546	own	button	Cancel	Abbrechen
+Sheets.kt	569	AccountsScreen	page-header	Accounts	Konten
+Sheets.kt	581	AccountsScreen	button	Cancel	Abbrechen
+Sheets.kt	582	AccountsScreen	button	Save name	Name speichern
+Sheets.kt	588	AccountsScreen	button	Make default	Als Standard
+Sheets.kt	589	AccountsScreen	toast	New entries use %1\$s	(none)
+Sheets.kt	591	AccountsScreen	button	Archive	Archivieren
+Sheets.kt	592	AccountsScreen	toast	%1\$s archived · history kept	(none)
+Sheets.kt	594	AccountsScreen	button	Remove	Entfernen
+Sheets.kt	595	AccountsScreen	toast	Removed %1\$s	(none)
+Sheets.kt	607	AccountsScreen	icon-button	Move %1\$s up	(none)
+Sheets.kt	609	AccountsScreen	icon-button	Move %1\$s down	(none)
+Sheets.kt	630	AccountsScreen	button	Bring back	Zurückholen
+Sheets.kt	630	AccountsScreen	toast	%1\$s is back	(none)
+Sheets.kt	640	AccountsScreen	segmented	Bank	Bank
+Sheets.kt	646	AccountsScreen	pill	(dynamic)	
+Sheets.kt	650	AccountsScreen	button	Add account	Konto hinzufügen
+Sheets.kt	661	AccountsScreen	toast	Added %1\$s	(none)
+Sheets.kt	673	PageHeader	page-header	(dynamic)	
+Sheets.kt	675	PageHeader	icon-button	Back	Zurück
+Trades.kt	86	StockPageSheet	sheet	(dynamic)	
+Trades.kt	91	money	page-header	%1\$s · %2\$s shares × %3\$s	(none)
+Trades.kt	103	money	button	Buy	Kaufen
+Trades.kt	104	money	button	Sell	Verkaufen
+Trades.kt	105	money	toast	You hold no shares of %1\$s	(none)
+Trades.kt	107	money	button	Dividend	Dividende
+Trades.kt	128	money	toast	Deleted	Gelöscht
+Trades.kt	168	TradeSheet	sheet	(dynamic)	
+Trades.kt	175	money	page-header	%1\$s · you hold %2\$s	(none)
+Trades.kt	195	pull	button	Getting the price…	Kurs wird geladen …
+Trades.kt	220	pull	button	Moves %1\$s from %2\$s first	(none)
+Trades.kt	224	pull	button	Buy %1\$s %2\$s	(none)
+Trades.kt	227	pull	toast	Bought %1\$s × %2\$s	(none)
+Trades.kt	255	pull	button	Sell %1\$s %2\$s	(none)
+Trades.kt	257	pull	toast	Sold %1\$s × %2\$s	(none)
+Trades.kt	274	pull	pill	Cash in depot	Guthaben im Depot
+Trades.kt	281	pull	button	Add +%1\$s	(none)
+Trades.kt	284	pull	toast	Added +%1\$s	(none)
+ViewsUi.kt	80	ViewDefaults	segmented	(dynamic)	

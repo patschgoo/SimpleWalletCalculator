@@ -1,0 +1,1 @@
+full core suite incl. A07 probes: tests 351 failures 0 errors 0 files 78

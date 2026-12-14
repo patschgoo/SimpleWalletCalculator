@@ -1,0 +1,80 @@
+Round 3 test files re-run unchanged against 16f780a (copy /tmp/audit-run/A03/r3check).
+R3_A03* tests assert the CORRECT behaviour (fail = still open). SYN*, A10*, A13*, A14*, A05* assert round-3 BUGGY behaviour (pass = unchanged, fail = behaviour changed).
+ok   A05ProductTest.spendModeIgnoresSetAsideAndGoals
+ok   A05ProductTest.keepModeFeelsSetAside
+ok   A05ProductTest.wrapUpOffersNothingInKeepModeAndOnlyDefaultAccount
+ok   A05ProductTest.receivedFromPersonWhoOwesDoesNotSettle
+ok   A10RedTeamTest.archivedEmptyAccountKeepsGoalSliceAndDragsSpendable
+ok   A10RedTeamTest.d1_oldCorrectionCountsGoalMoneyTwice
+FAIL A10RedTeamTest.logic005_twoGoalsSameEuros
+      java.lang.AssertionError: expected:<1120000> but was:<820000>
+ok   A10RedTeamTest.perf1_collidingPlannedIds
+FAIL A10RedTeamTest.cardDebtIsIgnoredBySetAsideCapAndFree
+      java.lang.AssertionError: expected:<300000> but was:<250000>
+ok   A10RedTeamTest.logic003_keepModeFarBelowFloorNoWarning
+ok   A10RedTeamTest.recognitionSweep
+ok   A10RedTeamTest.travelModeLeavesTripGoalOutAndSpentHitsTripAtOnce
+ok   A10RedTeamTest.logic018_countRecurringIncludesSavingsPlanFromLockedAccount
+ok   A13InventoryTest.editingASetAsideEntryIsClampedByTheLedger
+ok   A13InventoryTest.sharesAboveTheTotalCreateMoreOwedThanPaid
+ok   A13InventoryTest.spendingFromADepotIsAccepted
+ok   A13InventoryTest.cardCorrectBalanceWithPositiveOwedBooksDoubleAsIncome
+ok   A14InventoryTest.deletingOtherMoneyInCategoryMakesItIncomeAndFillsPaydayGoal
+FAIL R3_A03JsonRoundTripTest.everyFieldSurvivesWriteRead
+      java.lang.AssertionError: Tx.photo: wrote x-photo read null | Recurring.noticeUnit: wrote YEAR read MONTH
+ok   R3_A03Scratch2Test.goalsNeverShowMoreThanIsSetAside
+FAIL R3_A03Scratch2Test.deletedPaidPlannedIsNotRecurring
+      java.lang.AssertionError: expected:<0> but was:<12000>
+FAIL R3_A03Scratch2Test.lateConfirmedPaydayCountsForTheMonthItWasSetAside
+      java.lang.AssertionError: December progress 0 (kept 30000 for 2026-11)
+FAIL R3_A03Scratch2Test.pausedRecurringShowsInMonthPauseEnds
+      java.lang.AssertionError: expected:<1> but was:<0>
+FAIL R3_A03Scratch2Test.deletingFamilyKeepsReceivedMoneyAsMoneyIn
+      java.lang.AssertionError: expected:<20000> but was:<10000>
+FAIL R3_A03Scratch2Test.paydayRetryDoesNotDependOnOtherGoals
+      java.lang.AssertionError: Phone payday result differs only because another goal exists expected:<20000> but was:<0>
+FAIL R3_A03Scratch2Test.deletingSharedBillRemovesShares
+      java.lang.AssertionError: open owed after deleting the bill expected:<0> but was:<1>
+FAIL R3_A03Scratch2Test.keepNeverCountsMoreThanReallyStaysSetAside
+      java.lang.AssertionError: kept 50000, set aside 20000
+FAIL R3_A03Scratch3Test.spentTotalMatchesCategoryBars
+      java.lang.AssertionError: expected:<22000> but was:<30000>
+FAIL R3_A03Scratch3Test.datedExpectedMoneyShowsAsComing
+      java.lang.AssertionError: expected:<1> but was:<0>
+FAIL R3_A03Scratch3Test.countRecurringInLimitUsesYourPartOnly
+      java.lang.AssertionError: expected:<600> but was:<21800>
+FAIL R3_A03ScratchTest.switchMainCurrencyConvertsEveryMonthGoalAndPayday
+      java.lang.AssertionError: target in new main currency expected:<20000> but was:<10000>
+FAIL R3_A03ScratchTest.keepIntoCashSurvivesACashCount
+      java.lang.AssertionError: kept goal money booked as 'Cash spent' expected:<0> but was:<10000>
+ok   R3_A03ScratchTest.paydayFromCashIncomeIsNotSilentlyLost
+FAIL R3_A03ScratchTest.budgetSavedCountsMoneySetAsideForGoals
+      java.lang.AssertionError: expected:<40000> but was:<0>
+ok   R3_A03ScratchTest.backupWithoutHistoryKeepsEveryMonthGoalState
+FAIL R3_A03ScratchTest.afterMainCurrencySwitchGoalsCanStillBeFilled
+      java.lang.AssertionError: no account can give to a buy goal after the switch: []
+FAIL R3_A03ScratchTest.editingPaydayIncomeDownKeepsFreeNonNegative
+      java.lang.AssertionError: free is -30000
+FAIL R3_A03ScratchTest.budgetWarningFiresWhenFarBelowKeepAmount
+      java.lang.AssertionError: no warning at all although the floor is broken: Result(alerts=[], marks=[]) (limit=0)
+FAIL R3_A03ScratchTest.deletingGoalPurchaseReopensGoal
+      java.lang.AssertionError: goal still done=true, held=0
+FAIL R3_A03ScratchTest.migrationKeepsALockedCashAccountOutOfSpendable
+      java.lang.AssertionError: spendable money changed by the update alone expected:<300000> but was:<320000>
+FAIL R3_A03ScratchTest.settingAsideTodayDoesNotRewriteLastMonthsKeepLimit
+      java.lang.AssertionError: November's limit must not move because of a December set-aside expected:<220000> but was:<70000>
+ok   R3_A03ScratchTest.migrationIsStableOverRepeatedLoads
+ok   SYN2CheckTest.inv2_08_sharesAboveTotal
+ok   SYN2CheckTest.add07_hiddenOrder
+ok   SYN2CheckTest.add06_parseOverflow
+ok   SYN2CheckTest.inv3_15_deleteTaxBackMakesIncome
+ok   SYN2CheckTest.inv2_01_cardPositiveOwedBecomesIncome
+FAIL SYNCheckTest.setAsideCapIgnoresCardDebt
+      java.lang.AssertionError: expected:<234050> but was:<184050>
+ok   SYNCheckTest.perf1_requestCodesCollide
+FAIL SYNCheckTest.sameEurosInTwoGoals
+      java.lang.AssertionError
+ok   SYNCheckTest.lockedCashUnlockedOnLoad
+ok   SYNCheckTest.receivedDoesNotCloseOwed
+ok   SYNCheckTest.currencySwitch_goalsCannotBeFilledAndPaydayNotConverted
+whole copy: total 388 fail 24 (product tests 335 all green)

@@ -1,0 +1,595 @@
+{
+ "audit_version": 6,
+ "baseline_commit": "16f780a",
+ "findings": [
+  {
+   "id": "ARC-001",
+   "agent": "A01",
+   "title": "Budget warning is posted again on every save in the last days of the month when the month starts after the 1st",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/BudgetAlerts.kt",
+     "symbol": "prune / due",
+     "lines": "38-45"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/BudgetAlerts.kt",
+     "symbol": "BudgetWarnings.check",
+     "lines": "21-29"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/BudgetPeriod.kt",
+     "symbol": "monthOf",
+     "lines": "37-44"
+    }
+   ],
+   "evidence": "BudgetAlerts.key() uses the budget month m = l.period.monthOf(today); prune() keeps only keys that start with the CALENDAR month YearMonth.from(today). With month start 25 (or payday on the 25th-28th) a day on/after the start day belongs to the NEXT budget month (monthOf(2026-12-27) = 2027-01), so every mark saved is dropped by the next prune. BudgetWarnings.check runs after every save (QuickAdd.saved). Core replay of check() for three saves at 85 % of the limit (tools/A01/A01ProbeTest.kt): calendar month -> alerts per save [1, 0, 0]; monthStart = 25 on 27 Dec -> [1, 1, 1]. Output: evidence/A01/probe-test-output.txt.",
+   "problem": "From the start day to the end of the calendar month (up to 7 days every month with a payday start), each new entry re-posts '80 %/100 % of your budget is used' with sound (same tag replaces, no setOnlyAlertOnce). Users learn to press 'Turn off' and lose the feature.",
+   "root_cause": "Two notions of 'month' in one feature: prune was written before BudgetPeriod (PR 91) and was not switched to it.",
+   "recommendation": "prune(sent, m) with m = Ledger.period.monthOf(today) (or keep the current and previous budget month). Add a core test with monthStart 25 replaying two saves.",
+   "expected_benefit": "Warnings fire once per budget month as designed.",
+   "effort": "S",
+   "regression_risk": "Low: only the prune key changes; old marks keyed by calendar month expire once.",
+   "verification": "Run A01ProbeTest.budgetWarningRepeatsOnEverySaveWhenMonthStartsOn25; after the fix it must give [1, 0, 0].",
+   "related": [
+    "ARC-009"
+   ],
+   "mockups": [],
+   "decision_ref": "D-20",
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ARC-002",
+   "agent": "A01",
+   "title": "Edit many › Account moves an income but leaves its savings part (and a lend's 'owes you' account) on the old account",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Bulk.kt",
+     "symbol": "setAccount",
+     "lines": "20-30"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "save (edit branch)",
+     "lines": "1238-1266"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "followReceivedPart",
+     "lines": "457-464"
+    }
+   ],
+   "evidence": "Single edit (EntrySheet) = Ops.updateTx + Ops.followReceivedPart (+ owed.accountId sync for a LEND). Bulk.setAccount only calls Ops.updateTx. Core test bulkAccountChangeLeavesIncomeSavingsPartBehind: salary 2.000 on A with 500 kept set aside in A, moved to B. Single edit -> part on B, savedPart A=0 B=500, free A=3.000 B=2.500. Bulk -> part stays on A, savedPart A=500 B=0, free A=2.500 B=3.000. Bulk.canAccount allows IN and LEND.",
+   "problem": "After correcting the account of several salaries at once, 'Free to spend' is wrong on both accounts (500 too little on A, too much on B) and the set-aside sits where the money never was; for a 'Saved from' MOVE part, A keeps a transfer it never made. Lends keep the old account for paybacks.",
+   "root_cause": "The edit rules for linked entries live in the UI (EntrySheet.save), so the new bulk path (PR 92) re-implemented editing without them (see ARC-011).",
+   "recommendation": "Move the edit rules into one core Ops.editTx(old, new) (updateTx + followReceivedPart + lend/owed sync + bills rule) and call it from EntrySheet and Bulk. Simplest stop-gap: in Bulk.setAccount call followReceivedPart for IN and update owed.accountId for LEND.",
+   "expected_benefit": "Bulk edit gives the same result as editing one by one.",
+   "effort": "S",
+   "regression_risk": "Low; add core tests for IN with SAVE part, IN with MOVE part, LEND.",
+   "verification": "A01ProbeTest.bulkAccountChangeLeavesIncomeSavingsPartBehind must report the part on B after the fix.",
+   "related": [
+    "ARC-011"
+   ],
+   "mockups": [],
+   "decision_ref": "D-20",
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ARC-003",
+   "agent": "A01",
+   "title": "Bank-notification switch is stored twice; after Delete all or a restore the listener keeps reading bank notifications while Settings shows it Off (or shows On while nothing arrives)",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/BankNotifListener.kt",
+     "symbol": "onNotificationPosted / BankNotifs.on, setOn",
+     "lines": "19-41"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "bank notifications toggle",
+     "lines": "966-970"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/HomeScreen.kt",
+     "symbol": "BankNotifCard gate",
+     "lines": "140"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "deleteAll / importText",
+     "lines": "588-595, 750-768"
+    }
+   ],
+   "evidence": "Settings toggle writes BOTH settings.bankNotifs (wallet.json, goes into backups) and prefs 'banknotifs/on'. The listener only checks the prefs; Home only checks the setting. deleteAll() resets settings to fresh (bankNotifs=false) and importText() replaces settings from the backup; neither touches the prefs or bank-notifs.json.",
+   "problem": "(1) Delete all data or restore an older backup: Settings and Home say Off, but every Sparkasse/PayPal payment notification is still parsed and stored in bank-notifs.json, invisibly. (2) Restore a backup made with it On onto a new phone: Settings says On and access may be granted, but the listener ignores everything. The owner made this OFF by default for privacy (D-20).",
+   "root_cause": "Side state outside wallet.json with no single owner (round 3 ARC-11 pattern, grown by PR 93).",
+   "recommendation": "One source of truth: let the listener read the setting (via the wallet file it can already read) or make the prefs flag follow the wallet on every save (QuickAdd.saved) and on deleteAll/import; clear bank-notifs.json when it turns off that way.",
+   "expected_benefit": "The feature is really off when it says off.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "Static: trace deleteAll -> settings.bankNotifs=false while BankNotifs.on() stays true. Device: turn on, Delete all data, post a test notification from a listed bank package, check filesDir/bank-notifs.json.",
+   "related": [
+    "ARC-011(round3)",
+    "ARC-010"
+   ],
+   "mockups": [],
+   "decision_ref": "D-20",
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ARC-004",
+   "agent": "A01",
+   "title": "Morning auto backup writes a silently incomplete copy of a partly unreadable wallet and rotates good backups out, even while the app shows the recovery screen",
+   "type": "RISK",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/AutoBackupFolder.kt",
+     "symbol": "fromFile",
+     "lines": "121-130"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Json.kt",
+     "symbol": "read vs readReport",
+     "lines": "129-131"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "autoBackupIfDue / needsRecovery",
+     "lines": "525-534, 199-202"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Backup.kt",
+     "symbol": "AutoBackup.KEEP / toDelete",
+     "lines": "70, 86-88"
+    }
+   ],
+   "evidence": "Background readers (AutoBackupFolder.fromFile, Widget.readWallet, PaymentReminders.check, StockPrices) use WalletJson.read(), which returns readReport(...).data and drops the skipped count. Core test: one entry with a broken date -> readReport.skipped=1, read() returns 0 of 1 entries with no signal. The ViewModel never auto-backs-up while recovery != null, but fromFile has no such guard and writes a backup every 7 days; AutoBackup.toDelete keeps only 5 automatic files.",
+   "problem": "If wallet.json is partly damaged and the owner does not resolve the recovery screen, each weekly backup is a lossy copy marked as a successful backup (lastOk), and after 5 weeks the last complete automatic backups are deleted. Widgets/reminders meanwhile show numbers without the lost entries.",
+   "root_cause": "wallet.json is read in 7 places with different rules (round 3 CODE-08, still open); the lossy read() is the convenient one.",
+   "recommendation": "Background readers use readReport() and skip (widget: show 'Open the app') when skipped > 0; AutoBackupFolder.fromFile must never write or prune from a partly read file. Better: one shared WalletFile.readForBackground(ctx) used by all background surfaces.",
+   "expected_benefit": "No backup rotation can replace good copies with damaged ones.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "A01ProbeTest.partlyBrokenFileReadsSilentlyForBackgroundJobs (core part). App part static.",
+   "related": [
+    "CODE-08(round3)",
+    "ARC-010"
+   ],
+   "mockups": [],
+   "decision_ref": null,
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ARC-005",
+   "agent": "A01",
+   "title": "'This week' widget, the Budget calendar Week view and the Budget use three different definitions of what was spent",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/WidgetData.kt",
+     "symbol": "week",
+     "lines": "14-22"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Calendar.kt",
+     "symbol": "MoneyCalendar.items / week",
+     "lines": "35-45, 90-91"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "computeMonthStats / countsHere",
+     "lines": "467-490"
+    }
+   ],
+   "evidence": "Core test weekWidgetAndCalendarWeekDisagree: Monday 50 € groceries, Tuesday 30 € recurring payment (BILL), Wednesday 10 € refund. Week ring widget = 50 € (BILL left out, refund clamped away per day by maxOf(0, out-back)); calendar Week = spent 80 €, received 10 € (refund as income); Budget = 40 € everyday + 30 € recurring. WidgetData.week also counts the partner's entries in non-shared categories (no countsHere) and leaves out trade fees.",
+   "problem": "The same week shows three different 'spent' amounts on the phone; a refund on a day without spending disappears from the widget. Confusing in exactly the place meant for a quick look.",
+   "root_cause": "Each surface sums Tx kinds itself instead of asking one core definition (C5 totals consistency).",
+   "recommendation": "Add Ledger.spentOn(day) / spentBetween(from,to) (OUT + trade costs - refunds, countsHere, optional BILL) and use it in WidgetData.week and MoneyCalendar; decide once whether recurring payments count in 'spent this week' (owner question).",
+   "expected_benefit": "One number for one quantity.",
+   "effort": "M",
+   "regression_risk": "Calendar day cells change values; update CalendarTest/WidgetDataTest.",
+   "verification": "A01ProbeTest.weekWidgetAndCalendarWeekDisagree.",
+   "related": [
+    "ARC-009"
+   ],
+   "mockups": [],
+   "decision_ref": "D-21",
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ARC-006",
+   "agent": "A01",
+   "title": "Coming-up widget dates ignore the date-style setting when Android started the app for the widget",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Rows.kt",
+     "symbol": "Dates.style / shortDate",
+     "lines": "34-45"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/Widget.kt",
+     "symbol": "readWallet",
+     "lines": "71-79"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/MoreWidgets.kt",
+     "symbol": "coming list",
+     "lines": "502"
+    }
+   ],
+   "evidence": "shortDate() defaults to the global Dates.style (initial \"dmy\"), which only WalletApp() sets (App.kt 255). Widget.readWallet sets Money.currency and Tr.lang from the file but not Dates.style. Reminders pass style = Dates.of(settings) explicitly; the widget does not.",
+   "problem": "A user on 'Dec 8' or month-first style sees '12.08.'-type day-first dates in the Coming-up widget after the morning update, and the right style after opening the app: for month-first users 08.12. vs 12.08. means a different day.",
+   "root_cause": "Process-wide mutable display globals (Money.currency, Tr.lang, Dates.style) instead of a display context passed to background surfaces.",
+   "recommendation": "Pass style = Dates.of(l.data.settings) in MoreWidgets (as Reminders do), or set Dates.style in readWallet. Long-term: a Display(settings) object for all non-Compose surfaces.",
+   "expected_benefit": "Dates on the widget match the app.",
+   "effort": "S",
+   "regression_risk": "None.",
+   "verification": "Static. Device: date style 'month first', force-stop app, trigger widget update, compare.",
+   "related": [
+    "ARC-010",
+    "ARC-008"
+   ],
+   "mockups": [],
+   "decision_ref": null,
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ARC-007",
+   "agent": "A01",
+   "title": "'Count recurring in your limit?' dialog shows the limit and recurring totals with Hide amounts on, and reads the calendar month instead of the budget month",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/BudgetScreen.kt",
+     "symbol": "limit raise question",
+     "lines": "325-346"
+    }
+   ],
+   "evidence": "Body and both buttons use app.simplewallet.core.Money.format(...) directly (lines 337-344), bypassing Fmt (which masks) and the confirm dialog does not run maskAmounts. monthStats is taken for YearMonth.from(vm.today) (line 329) instead of vm.ledger.curMonth.",
+   "problem": "With amounts hidden, the dialog prints 'Raise limit to 1.230 €' etc.; with a payday month start it proposes a raise based on the previous budget month's recurring total.",
+   "root_cause": "Amount masking is opt-in per call site (Fmt, maskAmounts or raw Money.format).",
+   "recommendation": "Use fmt.small / maskAmounts here and curMonth. Consider masking every vm.confirm body/buttons in App.kt the way ToastBar does.",
+   "expected_benefit": "Hide amounts holds everywhere in the app.",
+   "effort": "S",
+   "regression_risk": "None.",
+   "verification": "Static. Hide amounts on, upgrade path with limitRecAsk=true, open Budget.",
+   "related": [
+    "ARC-001",
+    "ARC-008"
+   ],
+   "mockups": [],
+   "decision_ref": "D-07",
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ARC-008",
+   "agent": "A01",
+   "title": "Display settings stop at the app: widgets, tile and notifications ignore 'Show amounts in', rounding, the app's theme/black theme and money colours",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/Widget.kt",
+     "symbol": "shown / look",
+     "lines": "100-123, 236-239"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/MoreWidgets.kt",
+     "symbol": "Ctx.money",
+     "lines": "104-115"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/QuickTile.kt",
+     "symbol": "onStartListening",
+     "lines": "25-27"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/Reminders.kt",
+     "symbol": "amountText",
+     "lines": "113"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/BudgetAlerts.kt",
+     "symbol": "amount",
+     "lines": "31"
+    }
+   ],
+   "evidence": "See evidence/A01/settings-surfaces.md. Widgets/tile/notifications format with Money.format in the main currency and fixed Rounding.EURO/EXACT; widget colours are fixed resources and follow the phone's night mode (values-night), not Settings › Look theme or pure black. Category and goal colours and see-through are honoured.",
+   "problem": "You decided 'Show amounts in' converts on screen only (D-10) and many look settings exist (D-03). It costs: with amounts shown in CHF the app says '≈ 1.150 CHF left' and the widget '1.234 €'; a dark-theme user on a light phone gets light widgets. Keep or change?",
+   "root_cause": "Settings are read through the Compose-only Fmt/palette; non-Compose surfaces have no shared display layer.",
+   "recommendation": "Owner question first. If wanted: a small Display(settings) helper in app (currency view + rounding + date style) used by Fmt and by widgets/notifications.",
+   "expected_benefit": "Consistent numbers between app and home screen.",
+   "effort": "M",
+   "regression_risk": "Widget text widths change (C1 cut-off checks again).",
+   "verification": "Compare app vs widget with Show amounts in set.",
+   "related": [
+    "ARC-006",
+    "ARC-010"
+   ],
+   "mockups": [],
+   "decision_ref": "D-10",
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ARC-009",
+   "agent": "A01",
+   "title": "Month start is applied inconsistently: the Review month card mixes budget-month totals with calendar-month 'biggest buy' and goal moves",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Review.kt",
+     "symbol": "month review",
+     "lines": "86-96, 114"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/MoreWidgets.kt",
+     "symbol": "coming list total",
+     "lines": "WidgetData.chargesThisMonth"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Export.kt",
+     "symbol": "totals",
+     "lines": "85-87"
+    }
+   ],
+   "evidence": "Review.month uses l.monthStats(m) (budget period) for kept/limit/top categories but biggest(l, m.atDay(1), m.atEndOfMonth()) and goalMoves(...) over the calendar month; year review filters 'month < YearMonth.from(l.today)'. Coming-up widget 'this month' sum and export totals use calendar months. (Known gap told to the owner covers wrap-up, Goals, Coming up only, not Review or the budget warnings in ARC-001.)",
+   "problem": "With month start 25 the December story can name a 'biggest buy' from 1-24 Dec that is not in its own totals, and miss one from 25-30 Nov that is.",
+   "root_cause": "BudgetPeriod (PR 91) added after these features; each caller chooses its own window.",
+   "recommendation": "Give Review one window: period.start(m)..period.end(m). List the remaining calendar-month users and decide per surface (owner question for Calendar and export).",
+   "expected_benefit": "Stories agree with their own totals.",
+   "effort": "S",
+   "regression_risk": "Review tests need month-start cases.",
+   "verification": "Core test: monthStart=25, a big purchase on 26 Nov and one on 10 Dec; Review.month(Dec).biggest should be inside the period.",
+   "related": [
+    "ARC-001",
+    "ARC-005"
+   ],
+   "mockups": [],
+   "decision_ref": "D-20",
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ARC-010",
+   "agent": "A01",
+   "title": "WalletViewModel and the Ui holder have become god objects; background surfaces depend on UI code and process-wide globals",
+   "type": "DESIGN_ISSUE",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "whole class",
+     "lines": "46-770"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/App.kt",
+     "symbol": "class Ui",
+     "lines": "95-195"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/MoreWidgets.kt",
+     "symbol": "imports app.simplewallet.ui.*",
+     "lines": "26-35"
+    }
+   ],
+   "evidence": "WalletViewModel (770 lines) holds: load/recovery (140-266), rates HTTP client (272-329), stock prices (337-408), day processing (411-432), safety copies (440-490), backup reminders and auto backup (498-582), MediaStore export (706-747), restore (750-768), persistence (597-634), plus UI state (toast, confirm, billsAsk, movedAsk, billsChange). Ui holds 42 mutable fields and 15 sheets can be open independently (App.kt 389-402). Widgets/notifications import 18 ui.* symbols (sortedTxs from HomeScreen, shortDate, catArgb, goalName, tr) and set Money.currency/Tr.lang globals from background threads.",
+   "problem": "Every new feature (partner sync, bank notifications, auto backup) adds another branch to the same class; nothing is testable without Android; display globals produce bugs like ARC-006; the round 3 ARC-09/CODE-08 problems grew rather than shrank.",
+   "root_cause": "No application layer between Android entry points and Compose (round 3 ARC-09).",
+   "recommendation": "Incremental: (1) WalletStore (load/save/recovery/safety copies) and a shared background reader; (2) RatesService/StockService; (3) BackupService (auto, Downloads, export); (4) Display(settings) for non-Compose surfaces; (5) move sortedTxs and friends to core. Keep WalletViewModel as a thin coordinator. Do it opportunistically when touching each area.",
+   "expected_benefit": "Smaller blast radius per change; background surfaces testable in core.",
+   "effort": "L",
+   "regression_risk": "Moderate: pure moves, but persistence code is critical; do with C3 round-trip tests green.",
+   "verification": "Line counts and import graph after refactor.",
+   "related": [
+    "ARC-004",
+    "ARC-006",
+    "ARC-011",
+    "ARC-09(round3)",
+    "CODE-08(round3)"
+   ],
+   "mockups": [],
+   "decision_ref": null,
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ARC-011",
+   "agent": "A01",
+   "title": "Money rules live in UI code: editing rules in EntrySheet.save are not in core, so other edit paths diverge",
+   "type": "DESIGN_ISSUE",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "save",
+     "lines": "1177-1311"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "refundLeft",
+     "lines": "181-182"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "refundedFor",
+     "lines": "456"
+    }
+   ],
+   "evidence": "EntrySheet.save (135 lines) decides: stored title for lends, which category survives a kind change, trade kept only for IN on the same account, when old cash bills are kept or dropped, refund link, lend<->owed sync (inline copy of owed), followReceivedPart, learning. refundLeft() re-implements Ledger.refundedFor. EntrySheet.kt is 1.5k lines with 38 direct Money.format calls. Bulk.setAccount (core) lacks these rules -> ARC-002.",
+   "problem": "Rules that change balances cannot be unit tested and are silently skipped by every new path (bulk edit, CSV import, partner merge, future widgets).",
+   "root_cause": "Feature work went straight into the sheet that needed it.",
+   "recommendation": "Extract Ops.editTx(d, oldId, newFields) and Ops.addFromForm in core with tests; EntrySheet only builds the input. Replace refundLeft with Ledger.refundedFor.",
+   "expected_benefit": "Every path that edits an entry behaves the same.",
+   "effort": "M",
+   "regression_risk": "Medium: the sheet's save is the main write path; cover with core tests first.",
+   "verification": "After extraction, core tests for each rule; EntrySheet.save under ~40 lines.",
+   "related": [
+    "ARC-002",
+    "ARC-010"
+   ],
+   "mockups": [],
+   "decision_ref": null,
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ARC-012",
+   "agent": "A01",
+   "title": "The exported MainActivity accepts data-changing intents from any app; the 'Looks right' bills action also ignores App lock",
+   "type": "RISK",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+     "symbol": "handle",
+     "lines": "102-123"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/QuickAdd.kt",
+     "symbol": "take / open WARN_OFF",
+     "lines": "67-84"
+    }
+   ],
+   "evidence": "handle() acts on extras without checking the caller: quickAdd=warnOff (turns budget warnings off once unlocked), payPlanned=<id> (marks a planned payment paid; waits for unlock unless payUnlocked), billsTx=<id> with action BILLS_OK (sets bills to checked immediately, no lock check, unlike Mark paid). Planned/tx ids are small sequential numbers.",
+   "problem": "Another installed app could switch off budget warnings or mark guessed bills/planned payments as done; low impact, but the lock rule differs between 'Mark paid' and 'Looks right'.",
+   "root_cause": "PendingIntents are immutable, but MainActivity is exported (launcher) and trusts extras.",
+   "recommendation": "Route notification actions through the non-exported ReminderReceiver (as 'Later' already does) or add a per-install random token to the PendingIntent data and check it; apply the same lock rule to BILLS_OK as to Mark paid.",
+   "expected_benefit": "Only the app's own notifications/widgets can change data.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "adb shell am start -n app.simplewallet/.MainActivity --es quickAdd warnOff (device needed). Flagged to A07.",
+   "related": [],
+   "mockups": [],
+   "decision_ref": null,
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "ARC-013",
+   "agent": "A01",
+   "title": "Orphaned settings and dead code from replaced features are still shipped (round 3 CODE-07 still open)",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Model.kt",
+     "symbol": "Settings",
+     "lines": "347, 393, 395, 462-463, 482"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Json.kt",
+     "symbol": "write/read",
+     "lines": "75-91, 236-268"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Rows.kt",
+     "symbol": "TxRow",
+     "lines": "133"
+    }
+   ],
+   "evidence": "Read and written only by Json.kt, used nowhere else: homeGoals, plusFollowsPage, recurringInBudget (the replaced predecessor of limitCountsRecurring), fxLent, fxMove, plusMoreOpen. Unreferenced functions: TxRow, FillChoice, Centered, Dot, inName/outName, ViewMemory.getSet/setSet, Goals.protectReached, MoneyIn.otherCats, Ledger.isHidden, Trip.budgetFor, Tags.groupOf, MoneyCalendar.years; Ops.unpayPlanned/unsettleOwed only from tests (grep counts, 1 reference = the declaration).",
+   "problem": "Every backup carries six meaningless switches; readers of the model must guess which of limitCountsRecurring/recurringInBudget matters.",
+   "root_cause": "Features replaced without removing their stored flags.",
+   "recommendation": "Delete the six fields from Settings/Json (reading an old file just ignores the key) and the unused functions. Keep Tags.groupOf if split editing will use it (A03 question).",
+   "expected_benefit": "Smaller model, less confusion.",
+   "effort": "S",
+   "regression_risk": "None if JSON reading stays tolerant (it is).",
+   "verification": "grep -w each name in app/src/main and core/src/main.",
+   "related": [
+    "CODE-07(round3)"
+   ],
+   "mockups": [],
+   "decision_ref": null,
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  }
+ ],
+ "clusters": [
+  {
+   "id": "RC-A01-1",
+   "title": "No single owner for wallet reading, display settings and side state outside wallet.json",
+   "finding_ids": [
+    "ARC-003",
+    "ARC-004",
+    "ARC-006",
+    "ARC-008",
+    "ARC-010"
+   ],
+   "fundamental_fix": "An app-level WalletStore + background reader + Display(settings) shared by Compose, widgets and notifications; side-state flags follow the wallet on save/restore/delete.",
+   "fixes_made_unnecessary": [
+    "ARC-004",
+    "ARC-006"
+   ]
+  },
+  {
+   "id": "RC-A01-2",
+   "title": "Business rules split between UI and core; each new path re-implements them",
+   "finding_ids": [
+    "ARC-002",
+    "ARC-005",
+    "ARC-011"
+   ],
+   "fundamental_fix": "Core Ops.editTx and Ledger.spentBetween used by every path.",
+   "fixes_made_unnecessary": [
+    "ARC-002"
+   ]
+  },
+  {
+   "id": "RC-A01-3",
+   "title": "Budget month (BudgetPeriod) not adopted by older callers",
+   "finding_ids": [
+    "ARC-001",
+    "ARC-007",
+    "ARC-009"
+   ],
+   "fundamental_fix": "Audit every YearMonth.from(today)/atDay(1) in budget-related code and route through Ledger.period.",
+   "fixes_made_unnecessary": []
+  }
+ ]
+}

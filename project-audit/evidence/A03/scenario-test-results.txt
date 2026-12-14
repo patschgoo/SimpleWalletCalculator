@@ -1,0 +1,130 @@
+== app.simplewallet.core.AuditA03MoreTest tests 6 fail 4 err 0
+FAIL partnerEntryIntoSharedCountedCash
+    java.lang.AssertionError: partner cash entry changes the balance but not the count, and nothing asks for bills
+FAIL cashIncomeSavedToBankKeepsCount
+    java.lang.AssertionError
+ok   borrowInKeepMode
+ok   limitModesObservation
+FAIL bulkDeleteOfReadOnlyEntryDoesNotDeletePartnersLend
+    java.lang.AssertionError: deleting a read-only partner entry with Edit many deletes the partner's own lend on their phone expected:<1> but was:<0>
+FAIL monthlyGoalWithPaydayStart
+    java.lang.AssertionError: monthly goal asks again inside the same budget month expected:<true> but was:<false>
+A03[sharedCash] Paul cash balance=3000 counted=5000 unsure=0
+A03[cashSaveToBank] balance=6000 counted=11000 unsure=0 move bills=null
+A03[borrowKeep] keepRoom before=50000 after borrowing 300=50000 total=130000 openOwed=0 afterAll=100000
+A03[limits] SPEND: spent=10000 recurringDue=1800 (your part 600) left=38200 stillDue=1800
+A03[limits] TRAVEL: counts=false limit=298200 left=288200 travelSpendable=290000
+A03[limits] KEEP: counts=false limit=198200 left=188200 keepRoom=188200 spendable=290000
+A03[limits] old file without the switch: counts=true ask=false
+A03[roDelete] Anna sees ADJ -5000 ro=true
+A03[roDelete] Paul after sync: lends=0 owed=0 k1=0
+A03[goalPayday] budget month on 26 Dec=2027-01, on 1 Jan=2027-01; doneThisMonth 26 Dec=true 1 Jan=false room 1 Jan=20000
+
+== app.simplewallet.core.AuditA03ScenarioTest tests 26 fail 19 err 0
+ok   refundEdges
+FAIL refundOfRecurringPaymentLowersCounted
+    java.lang.AssertionError: refund of a recurring payment does not lower what counts against the limit expected:<0> but was:<1799>
+FAIL reviewVsBudget
+    org.junit.ComparisonFailure: Month review's biggest buy comes from the calendar month, not the budget month it reviews expected:<[TV]> but was:<[Bread]>
+FAIL partnerBudgetFollowsMySharedCategories
+    java.lang.AssertionError: partner budget list counted although groceries are not shared on this phone expected:<0> but was:<12000>
+FAIL deleteCashIncomeWithSavedPartKeepsCounts
+    java.lang.AssertionError: counted bills drift from the balance after deleting cash income with a savings part expected:<1000> but was:<6000>
+FAIL exportCsvEscapesAllCells
+    java.lang.AssertionError: account name starting with = is written unescaped
+FAIL splitEdges
+    java.lang.AssertionError: split whose parts take the whole amount is saved as one entry, parts dropped expected:<3> but was:<1>
+ok   bulkOnLinkedEntriesObservations
+FAIL notificationAmounts
+    java.lang.AssertionError: English-format amount over 1.000 read as 1,23 € expected:<-123456> but was:<-123>
+FAIL tradeUndoOrderDoesNotCreateShares
+    java.lang.AssertionError: shares appear although no trade is left expected:<0.0> but was:<10.0>
+ok   formatting
+FAIL exportTradeSigns
+    java.lang.AssertionError: export shows a buy as money in
+ok   exportTotalsVsBudget
+FAIL csvImportSkipsIncomingMove
+    java.lang.AssertionError: incoming Move is imported again as money in expected:<DUPLICATE> but was:<NONE>
+FAIL savingsPlanDoesNotJumpLeftToSpend
+    java.lang.AssertionError: left to spend jumps when the savings plan is booked expected:<40000> but was:<50000>
+FAIL csvFormats
+    java.lang.AssertionError: comdirect file ("Umsatz in EUR") is not recognised expected null, but was:<noHeader>
+FAIL categoryRowsAddUpToSpent
+    java.lang.AssertionError: Budget total and its category rows disagree after a refund for last month's purchase expected:<2000> but was:<10000>
+FAIL bulkMoveOfIncomeKeepsSavingsPartConsistent
+    java.lang.AssertionError: k1 goes below 0: the savings move still leaves k1 after the income moved away
+FAIL untrackedCashEntriesAreListed
+    java.lang.AssertionError: a cash entry with no bills (null) silently drifts the count and is never listed
+FAIL deletingBorrowRemovesPayback
+    java.lang.AssertionError: pay-back item stays after the borrowed entry is deleted
+ok   tradesTotalsObservation
+FAIL favouritePriceAfterCurrencySwitch
+    java.lang.AssertionError: favourite fixed price stays 58 although the main currency is now USD expected:<6380> but was:<5800>
+FAIL partnerBillOutsideSharedCategoriesNotCounted
+    java.lang.AssertionError: partner BILL outside shared categories counts in my limit expected:<0> but was:<9000>
+ok   weekViewVsWeekWidget
+FAIL budgetAlertSentOncePerMonthWithPaydayStart
+    java.lang.AssertionError: 80 % note repeats after every save while the budget month name differs from the calendar month
+ok   paydayStartGapNumbers
+A03[refundEdges] refundedFor=7000 > amount 5000; spent=0 family=5000 other=0
+A03[refundEdges] after bulk category: clothes=4000 shop=0 spent=0
+A03[refundRecurring] spent=0 recurring=1799 counted=1799 left=48201
+A03[review] Budget Dec (25 Nov-24 Dec) spent=91000; Review Dec out=91000 biggest=Bread:1000
+A03[partnerBudget] cats=[] spent=12000
+A03[cashDelete] after receive: balance=11000 counted=11000 spend={1000=1, 5000=1} saved={5000=1}
+A03[cashDelete] after delete: balance=1000 counted=6000 spend={1000=1, 5000=1} saved={}
+A03[exportCsv] 14.12.2026;'=1+1;Groceries;"=HYPERLINK(""http://x"",""a"")";-1,00;EUR;Spending;;
+A03[split] parts fill whole amount (rest 0): entries=[shop:3000]
+A03[split] 1001 split: [shop:335:g1, groc:333:g1, drug:333:g1] sum=1001
+A03[bulkRo] read-only partner entry changed by bulk category: n=1 cat=shop
+A03[bulkLend] n=1 lend now in cash, owed item account k1
+A03[notif] de=-123456/MediaMarkt en=-123/IKEA whole=null refund=1999/Zalando usd=-2310
+A03[tradeUndo] after delete buy: shares=0.0 | after delete sale: shares=10.0 cost=100100 depotCash=200000 value=310000 trades left=0
+A03[format] 1234550 exact -> '12.345,50 €'
+A03[format] 40 euro-round -> '0 €'
+A03[format] -40 euro-round -> '0 €'
+A03[format] 1234 TEN -> '12 €'
+A03[format] 123456 TEN -> '≈ 1.230 €'
+A03[format] 123456 HUNDRED -> '≈ 1.200 €'
+A03[format] -123456 HUNDRED -> '≈ −1.200 €'
+A03[format] USD 123450 -> '$1,234.50'
+A03[format] JPY 123456 -> '¥1,235'
+A03[format] JPY 150 (1,50 yen) -> '¥2'
+A03[format] CHF 123450 -> '1'234.50 CHF'
+A03[format] 0 -> '0 €'
+A03[exportTrade] TRADE:10000, TRADE:-12000
+A03[exportTotals] Budget spent=4990 recurring=70000 counted=74990 | export out=75000 in=1000 rows=[Home:70000/0, Shopping:5000/1000]
+A03[csvMove] Max Muster IN family skip=NONE
+A03[savingsPlan] 15 Dec: recurringDue=10000 left=40000 | 21 Dec (booked): recurring=0 left=50000 txs=[MOVE, TRADE]
+A03[csvFormats] comdirect error=noHeader lines=[] | Volksbank (old, unnamed S/H column) lines=[Line(date=2026-12-11, cents=2345, name=, purpose=)]
+A03[csvFormats] amounts: '1,234'=null '1.234'=123400 '1,234.56'=123456 '12.5'=1250 '-0,99'=-99 '1 234,56'=123456
+A03[catSum] Dec spent=2000 sum(categories)=10000 ; Nov spent=8000 ; refundedFor=8000
+A03[bulkIncome] n=1 before k1=80000 k2=20000 k3=0 | after k1=-20000 k2=20000 k3=100000
+A03[cashUntracked] balance=3000 counted=5000 unsure=0
+A03[borrow] after borrow: total=50000 spendable=50000 stillDue=50000 freeAfterBills=0 income=0 open planned=[Pay back Anna]
+A03[borrow] after delete: total=0 stillDue=50000 freeAfterBills=-50000 open planned=[Pay back Anna]
+A03[trades] total before=0 after buy=-500 (fee 500) after sell 15 of 10 for 1500 net=49500 shares=0.0 price=15050; depotCash=250734 spent(fees+tax)=1000 otherIn=1234 income=0
+A03[favFx] main=USD fav price=5800 limit=110000
+A03[partnerBill] spent=0 recurring=9000 counted=9000 bills=0
+A03[week] Week view 'Paid this week'=6000 ; week ring widget 'This week'=3000 ; Budget spent=3000
+A03[alertsPayday] first=[2027-01|limit|80] marks=[2027-01|limit|80] afterPrune=[] second=[2027-01|limit|80]
+A03[paydayGap] curMonth=2027-01 period=2026-12-05..2027-01-04 spent=15000 recurringDue=3000 stillDue=3000 widgetChargesThisMonth=3000
+A03[paydayGap] wrapUp on 20 Dec=null ; wrapUp on 1 Jan=2026-12 (budget month 2026-11-05..2026-12-04)
+A03[paydayGap] export this month rows=2 sum out=15000 vs Budget spent=15000
+
+== app.simplewallet.core.AuditA03WatchlistTest tests 6 fail 2 err 0
+FAIL w3_refundsAndImportedMoneyDoNotFillPaydayGoals
+    java.lang.AssertionError: an imported bank line with no category counts as income and fills payday goals
+FAIL w3b_partnerSalaryFillsMyPaydayGoal
+    java.lang.AssertionError: partner's salary fills my payday goal
+ok   w6_switchMainCurrencyRebasesRates
+ok   w4_putInCappedToSource
+ok   w1_goalMoneyCountedOnce
+ok   w2_correctBalanceCountsAsSpending
+A03[w3] refund fills=[] | csv line cat=null fills=[payday|1|5000] | notif cat=null fills=[payday|1|5000]
+A03[w3b] msgs=[payday|1|5000] held=5000 my income this month=0
+A03[w6] rates after switch={CHF=0.8636363636363635, EUR=0.9090909090909091} total before=800000 after=880000
+A03[w4] asked 9000, held=300000 free k1=0
+A03[w1] total before=800000 after put in=800000 held=100000 | no-history backup total=800000 held=100000 free k1=200000/200000
+A03[w2] spent=10000 groc=10000
+

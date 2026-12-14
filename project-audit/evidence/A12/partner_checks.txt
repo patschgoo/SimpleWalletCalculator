@@ -1,0 +1,53 @@
+A12 partner merge checks (core Partner.kt at 16f780a)
+
+--- P1: A restores a 'Balances' / 'This month' backup (or safety copy) while paired
+  before: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries)
+  scope=2 restored A: joint=186000 entries=0 share kept=true stamps=4
+  after next sync: A.joint=186000 (0 entries)  B.a5000=200000 (0 entries)  B tombstones applied=4
+  => B lost 4 entries incl. its OWN ones; joint balances now differ by -14000
+  before: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries)
+  scope=1 restored A: joint=186000 entries=2 share kept=true stamps=4
+  after next sync: A.joint=186000 (2 entries)  B.a5000=192500 (2 entries)  B tombstones applied=2
+  => B lost 2 entries incl. its OWN ones; joint balances now differ by -6500
+
+--- P2: A restores an older 'Everything' backup, then a new private entry reuses an id the partner knows
+  A booked id=100 on joint, synced. B has it: true
+  after restore A books a PRIVATE entry, gets id=100 on k1 (same id as the shared one: true)
+  after sync, A's entry 100 is now: 'Baumarkt (shared)' 7700 on joint  (private entry overwritten: true)
+  A.k1=100000 (expected 98701); A.joint=192300 (1 entries)  B.a5000=192300 (1 entries)
+
+--- P3: B moves one of its entries from the shared account to its private account (edit account)
+  before: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries)
+  B right after its edit: Edeka on k1, B.k1=97500
+  after: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries); B's Edeka is now on a5000, B.k1=100000
+  A still has 'Edeka' on joint: true -> shared balances differ by 0
+
+--- P4: clock skew: A's clock ran 2h ahead when it made an entry, then was corrected; both phones edit it before the next sync
+  after sync: A=5500 B=6000  converged=false  stampA=1765008760001
+  after another sync: A=5500 B=6000
+
+--- P5: B's salary / refund lands in the shared account; A has a goal with payday filling (any income)
+  on A, partner refund category=null isIncome=true
+  Goals.automatic on A after the partner packet: msgs=[payday|1|40000] goal held=40000 joint goalIn=40000
+
+--- P6: unpair on both phones, pair again, share the same account again
+  before: A.joint=186000 (4 entries)  B.a5000=186000 (4 entries) B accounts=4
+  after re-pair: B accounts=5 (B Giro=100000, Bar=5000, B Spar=300000, Gemeinsam=186000, Gemeinsam=186000)
+  B entries named Rewe: 2, A entries named Edeka: 1; B total 591000 -> 777000
+  B also shares its old copy: A accounts=5, A entries named Rewe=2, A total 591000 -> 777000
+
+--- P7: shared cash account with counted bills; partner edits the amount of A's cash entry
+  A before: balance=4000 counted=4000 counts={2000=2}
+  A after partner changed 10,00 -> 12,00: balance=3800 counted=5000 counts={2000=2, 1000=1}  bills on entry=null
+  => counted 5000 vs balance 3800: gap -1200 (was 0)
+  partner pays 20,00 cash from the shared cash account: A balance=1800 counted=5000 counts={2000=2, 1000=1} gap -3200; entry bills=null
+
+--- P8: A deletes an entry, B edits the same entry later (newer stamp), then sync
+  A Rewe=[(104, 4400)] B Rewe=[(f8ee66f64a10:104, 4400)]  A.joint=185600 (4 entries)  B.a5000=185600 (4 entries)
+
+--- P9: shared account kept in USD, the two phones have different saved USD rates
+  A us native=95000 USD-cents, B copy native=94444 USD-cents (same money, rates 1.08 vs 1.20)
+
+--- P10: B moves money from its private account into the shared one, later deletes the move
+  on A it arrives as kind=ADJ amt=50000 ro=true; A.joint=250000 (1 entries)  B.a5000=250000 (1 entries)
+  after B deletes it: A.joint=200000 (0 entries)  B.a5000=200000 (0 entries)

@@ -1,0 +1,2214 @@
+[
+ {
+  "id": "SEG-budget-view",
+  "screen": "Budget top",
+  "kind": "segmented",
+  "width": 328,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "List",
+   "Chart",
+   "Calendar"
+  ],
+  "de": [
+   "Liste",
+   "Diagramm",
+   "Kalender"
+  ]
+ },
+ {
+  "id": "SEG-cal-mode",
+  "screen": "Budget › Calendar",
+  "kind": "segmented",
+  "width": 328,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Day",
+   "Week",
+   "Month",
+   "Year"
+  ],
+  "de": [
+   "Tag",
+   "Woche",
+   "Monat",
+   "Jahr"
+  ]
+ },
+ {
+  "id": "SEG-money-part",
+  "screen": "Money top",
+  "kind": "segmented",
+  "width": 328,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": true,
+  "en": [
+   "Accounts",
+   "Goals",
+   "Coming up"
+  ],
+  "de": [
+   "Konten",
+   "Ziele",
+   "Demnächst"
+  ]
+ },
+ {
+  "id": "SEG-cat-tabs",
+  "screen": "Settings › Categories list",
+  "kind": "segmented",
+  "width": 328,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Spending",
+   "Money in",
+   "On +"
+  ],
+  "de": [
+   "Ausgaben",
+   "Geld rein",
+   "Bei +"
+  ]
+ },
+ {
+  "id": "SEG-cat-dir",
+  "screen": "Categories picker tabs",
+  "kind": "segmented",
+  "width": 328,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": true,
+  "en": [
+   "When I spend",
+   "When money comes in"
+  ],
+  "de": [
+   "Wenn ich ausgebe",
+   "Wenn Geld reinkommt"
+  ]
+ },
+ {
+  "id": "SEG-cat-income",
+  "screen": "Category sheet",
+  "kind": "segmented",
+  "width": 292,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Income",
+   "Other money in"
+  ],
+  "de": [
+   "Einkommen",
+   "Sonstige Einnahmen"
+  ]
+ },
+ {
+  "id": "SEG-lend",
+  "screen": "+ Lent tab (EntryExtras)",
+  "kind": "segmented",
+  "width": 324,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "I lent",
+   "I borrowed"
+  ],
+  "de": [
+   "Ich habe verliehen",
+   "Ich habe geliehen"
+  ]
+ },
+ {
+  "id": "SEG-limit",
+  "screen": "Budget limit sheet",
+  "kind": "segmented",
+  "width": 324,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Spend up to",
+   "Keep at least"
+  ],
+  "de": [
+   "Höchstens ausgeben",
+   "Mindestens behalten"
+  ]
+ },
+ {
+  "id": "SEG-export",
+  "screen": "Export sheet",
+  "kind": "segmented",
+  "width": 332,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Excel",
+   "CSV",
+   "PDF report"
+  ],
+  "de": [
+   "Excel",
+   "CSV",
+   "PDF-Bericht"
+  ]
+ },
+ {
+  "id": "SEG-goal-mode",
+  "screen": "New goal sheet",
+  "kind": "segmented",
+  "width": 324,
+  "size": 12.5,
+  "weight": 600,
+  "fitLabels": true,
+  "en": [
+   "To buy",
+   "Savings account",
+   "Every month"
+  ],
+  "de": [
+   "Zum Kaufen",
+   "Sparkonto",
+   "Jeden Monat"
+  ]
+ },
+ {
+  "id": "SEG-rec-kind",
+  "screen": "Recurring form",
+  "kind": "segmented",
+  "width": 324,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Payment",
+   "Money in"
+  ],
+  "de": [
+   "Zahlung",
+   "Geld rein"
+  ]
+ },
+ {
+  "id": "SEG-rec-once",
+  "screen": "Recurring form",
+  "kind": "segmented",
+  "width": 324,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Recurring",
+   "One time"
+  ],
+  "de": [
+   "Wiederkehrend",
+   "Einmalig"
+  ]
+ },
+ {
+  "id": "SEG-contract-renew",
+  "screen": "Recurring form › contract",
+  "kind": "segmented",
+  "width": 324,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "1 month",
+   "12 months"
+  ],
+  "de": [
+   "1 Monat",
+   "12 Monate"
+  ]
+ },
+ {
+  "id": "SEG-monthstart",
+  "screen": "Settings › Budget › My month starts",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "1st of the month",
+   "On a day",
+   "When pay arrives"
+  ],
+  "de": [
+   "Am 1. des Monats",
+   "An einem Tag",
+   "Wenn Gehalt kommt"
+  ]
+ },
+ {
+  "id": "SEG-fxstyle",
+  "screen": "Settings › Accounts & currency",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Both amounts",
+   "Small badge"
+  ],
+  "de": [
+   "Beide Beträge",
+   "Kleines Zeichen"
+  ]
+ },
+ {
+  "id": "SEG-rateold",
+  "screen": "Settings › Accounts & currency",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "1 month",
+   "3 months",
+   "Never"
+  ],
+  "de": [
+   "1 Monat",
+   "3 Monate",
+   "Nie"
+  ]
+ },
+ {
+  "id": "SEG-guess",
+  "screen": "Settings › Categories › bills guess",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Ask me",
+   "Only Home",
+   "Trust it"
+  ],
+  "de": [
+   "Fragen",
+   "Nur Start",
+   "Vertrauen"
+  ]
+ },
+ {
+  "id": "SEG-remind",
+  "screen": "Settings › Reminders",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Same day",
+   "1 day before",
+   "3 days before"
+  ],
+  "de": [
+   "Am Tag",
+   "1 Tag davor",
+   "3 Tage davor"
+  ]
+ },
+ {
+  "id": "SEG-lockafter",
+  "screen": "Settings › App lock",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Right away",
+   "1 min",
+   "5 min"
+  ],
+  "de": [
+   "Sofort",
+   "1 Min.",
+   "5 Min."
+  ]
+ },
+ {
+  "id": "SEG-theme",
+  "screen": "Settings › Look",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "System",
+   "Light",
+   "Dark"
+  ],
+  "de": [
+   "System",
+   "Hell",
+   "Dunkel"
+  ]
+ },
+ {
+  "id": "SEG-caticons",
+  "screen": "Settings › Customise",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Solid",
+   "3D pictures"
+  ],
+  "de": [
+   "Gefüllt",
+   "3D-Bilder"
+  ]
+ },
+ {
+  "id": "SEG-homeshows",
+  "screen": "Settings › Customise",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Both",
+   "Total",
+   "Accounts"
+  ],
+  "de": [
+   "Beides",
+   "Gesamt",
+   "Konten"
+  ]
+ },
+ {
+  "id": "SEG-coming",
+  "screen": "Settings › Customise",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Tiles",
+   "Compact",
+   "Dates"
+  ],
+  "de": [
+   "Kacheln",
+   "Kompakt",
+   "Datum"
+  ]
+ },
+ {
+  "id": "SEG-rectotal",
+  "screen": "Settings › Customise",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Tiles",
+   "Split bar",
+   "30 days"
+  ],
+  "de": [
+   "Kacheln",
+   "Balken",
+   "30 Tage"
+  ]
+ },
+ {
+  "id": "SEG-moneylist",
+  "screen": "Settings › Customise",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Buttons",
+   "Tick off"
+  ],
+  "de": [
+   "Knöpfe",
+   "Abhaken"
+  ]
+ },
+ {
+  "id": "SEG-paid",
+  "screen": "Settings › Customise",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "In brackets",
+   "Two lines"
+  ],
+  "de": [
+   "In Klammern",
+   "Zwei Zeilen"
+  ]
+ },
+ {
+  "id": "SEG-backupscope",
+  "screen": "Settings › Backup",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Everything",
+   "This month",
+   "Balances"
+  ],
+  "de": [
+   "Alles",
+   "Dieser Monat",
+   "Kontostände"
+  ]
+ },
+ {
+  "id": "SEG-backupremind",
+  "screen": "Settings › Backup",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Off",
+   "Weekly",
+   "Monthly"
+  ],
+  "de": [
+   "Aus",
+   "Wöchentlich",
+   "Monatlich"
+  ]
+ },
+ {
+  "id": "SEG-safety",
+  "screen": "Settings › Backup › safety copies",
+  "kind": "segmented",
+  "width": 296,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Daily",
+   "Weekly",
+   "Monthly"
+  ],
+  "de": [
+   "Täglich",
+   "Wöchentlich",
+   "Monatlich"
+  ]
+ },
+ {
+  "id": "SEG-owed",
+  "screen": "Owed sheet",
+  "kind": "segmented",
+  "width": 324,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "I'll pay",
+   "I'll get money"
+  ],
+  "de": [
+   "Ich zahle",
+   "Ich bekomme Geld"
+  ]
+ },
+ {
+  "id": "SEG-acctkind",
+  "screen": "New account sheet",
+  "kind": "segmented",
+  "width": 324,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Bank",
+   "Cash",
+   "Depot",
+   "Card"
+  ],
+  "de": [
+   "Bank",
+   "Bargeld",
+   "Depot",
+   "Karte"
+  ]
+ },
+ {
+  "id": "SEG-cashsavings",
+  "screen": "Cash account sheet",
+  "kind": "segmented",
+  "width": 324,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Spending",
+   "Savings",
+   "Both"
+  ],
+  "de": [
+   "Ausgaben",
+   "Ersparnis",
+   "Beides"
+  ]
+ },
+ {
+  "id": "SEG-aside",
+  "screen": "Set aside sheet",
+  "kind": "segmented",
+  "width": 324,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Everyday",
+   "Savings"
+  ],
+  "de": [
+   "Alltagskonto",
+   "Sparkonto"
+  ]
+ },
+ {
+  "id": "SEG-barcode",
+  "screen": "Loyalty card form",
+  "kind": "segmented",
+  "width": 324,
+  "size": 13,
+  "weight": 600,
+  "fitLabels": false,
+  "en": [
+   "Barcode",
+   "QR code"
+  ],
+  "de": [
+   "Barcode",
+   "QR-Code"
+  ]
+ },
+ {
+  "id": "ROW-review",
+  "screen": "Budget › Chart: review buttons",
+  "kind": "buttonrow",
+  "width": 296,
+  "n": 2,
+  "size": 14,
+  "weight": 600,
+  "pad": 8,
+  "extra": 6,
+  "gap": 8,
+  "group": true,
+  "weights": null,
+  "en": [
+   "Month review",
+   "Year review"
+  ],
+  "de": [
+   "Monatsrückblick",
+   "Jahresrückblick"
+  ]
+ },
+ {
+  "id": "ROW-trade",
+  "screen": "Stock page: Buy / Sell / Dividend (plain Row: no shared size)",
+  "kind": "buttonrow",
+  "width": 324,
+  "n": 3,
+  "size": 14,
+  "weight": 600,
+  "pad": 8,
+  "extra": 6,
+  "gap": 8,
+  "group": false,
+  "weights": null,
+  "en": [
+   "Buy",
+   "Sell",
+   "Dividend"
+  ],
+  "de": [
+   "Kaufen",
+   "Verkaufen",
+   "Dividende"
+  ]
+ },
+ {
+  "id": "ROW-pair-match",
+  "screen": "Partner: Code scanned panel",
+  "kind": "buttonrow",
+  "width": 332,
+  "n": 2,
+  "size": 14,
+  "weight": 600,
+  "pad": 8,
+  "extra": 6,
+  "gap": 8,
+  "group": false,
+  "weights": null,
+  "en": [
+   "They don't match",
+   "They match"
+  ],
+  "de": [
+   "Sie sind anders",
+   "Sie sind gleich"
+  ]
+ },
+ {
+  "id": "ROW-receipt",
+  "screen": "Receipt viewer",
+  "kind": "buttonrow",
+  "width": 332,
+  "n": 2,
+  "size": 14,
+  "weight": 600,
+  "pad": 8,
+  "extra": 6,
+  "gap": 8,
+  "group": false,
+  "weights": null,
+  "en": [
+   "Remove photo",
+   "Done"
+  ],
+  "de": [
+   "Foto entfernen",
+   "Fertig"
+  ]
+ },
+ {
+  "id": "ROW-recovery",
+  "screen": "Lock backups dialog: recovery key",
+  "kind": "buttonrow",
+  "width": 240,
+  "n": 2,
+  "size": 14,
+  "weight": 600,
+  "pad": 8,
+  "extra": 6,
+  "gap": 8,
+  "group": true,
+  "weights": null,
+  "en": [
+   "Copy",
+   "Save as file"
+  ],
+  "de": [
+   "Kopieren",
+   "Als Datei speichern"
+  ]
+ },
+ {
+  "id": "ROW-guess",
+  "screen": "I guessed the bills dialog (weights 1/1/1.2, text wraps)",
+  "kind": "buttonrow",
+  "width": 264,
+  "n": 3,
+  "size": 13,
+  "weight": 600,
+  "pad": 4,
+  "extra": 0,
+  "gap": 8,
+  "group": false,
+  "weights": [
+   1,
+   1,
+   1.2
+  ],
+  "en": [
+   "Later",
+   "Change",
+   "Looks right"
+  ],
+  "de": [
+   "Später",
+   "Ändern",
+   "Passt"
+  ]
+ },
+ {
+  "id": "ROW-unsure",
+  "screen": "Cash: bills to check row",
+  "kind": "buttonrow",
+  "width": 296,
+  "n": 2,
+  "size": 13,
+  "weight": 600,
+  "pad": 4,
+  "extra": 0,
+  "gap": 8,
+  "group": false,
+  "weights": null,
+  "en": [
+   "Looks right",
+   "Change"
+  ],
+  "de": [
+   "Passt",
+   "Ändern"
+  ]
+ },
+ {
+  "id": "TITLE-Share with a partner",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "kind": "line",
+  "width": 272,
+  "size": 22,
+  "weight": 600,
+  "rule": "one-line-preferred",
+  "en": [
+   "Share with a partner"
+  ],
+  "de": [
+   "Mit Partner teilen"
+  ]
+ },
+ {
+  "id": "TITLE-Accounts & currency",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "kind": "line",
+  "width": 272,
+  "size": 22,
+  "weight": 600,
+  "rule": "one-line-preferred",
+  "en": [
+   "Accounts & currency"
+  ],
+  "de": [
+   "Konten & Währung"
+  ]
+ },
+ {
+  "id": "TITLE-Reminders & lock",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "kind": "line",
+  "width": 272,
+  "size": 22,
+  "weight": 600,
+  "rule": "one-line-preferred",
+  "en": [
+   "Reminders & lock"
+  ],
+  "de": [
+   "Erinnerungen & Sperre"
+  ]
+ },
+ {
+  "id": "TITLE-Backup & about",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "kind": "line",
+  "width": 272,
+  "size": 22,
+  "weight": 600,
+  "rule": "one-line-preferred",
+  "en": [
+   "Backup & about"
+  ],
+  "de": [
+   "Sicherung & Info"
+  ]
+ },
+ {
+  "id": "TITLE-Categories",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "kind": "line",
+  "width": 272,
+  "size": 22,
+  "weight": 600,
+  "rule": "one-line-preferred",
+  "en": [
+   "Categories"
+  ],
+  "de": [
+   "Kategorien"
+  ]
+ },
+ {
+  "id": "TITLE-Look",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "kind": "line",
+  "width": 272,
+  "size": 22,
+  "weight": 600,
+  "rule": "one-line-preferred",
+  "en": [
+   "Look"
+  ],
+  "de": [
+   "Aussehen"
+  ]
+ },
+ {
+  "id": "TITLE-Customise…",
+  "screen": "Settings page title (22 sp, 272 dp beside Back)",
+  "kind": "line",
+  "width": 272,
+  "size": 22,
+  "weight": 600,
+  "rule": "one-line-preferred",
+  "en": [
+   "Customise…"
+  ],
+  "de": [
+   "Anpassen…"
+  ]
+ },
+ {
+  "id": "PANEL-Sync with %1$s's phone",
+  "screen": "Partner BottomPanel title (18 sp)",
+  "kind": "line",
+  "width": 324,
+  "size": 18,
+  "weight": 600,
+  "rule": "one-line-preferred",
+  "en": [
+   "Sync with Alexandra's phone"
+  ],
+  "de": [
+   "Mit dem Handy von Alexandra abgleichen"
+  ]
+ },
+ {
+  "id": "PANEL-Remove %1$s's phone",
+  "screen": "Partner BottomPanel title (18 sp)",
+  "kind": "line",
+  "width": 324,
+  "size": 18,
+  "weight": 600,
+  "rule": "one-line-preferred",
+  "en": [
+   "Remove Alexandra's phone"
+  ],
+  "de": [
+   "Handy von Alexandra entfernen"
+  ]
+ },
+ {
+  "id": "PANEL-paired",
+  "screen": "Partner paired card name (16 sp, 296-44-12)",
+  "kind": "line",
+  "width": 240,
+  "size": 16,
+  "weight": 600,
+  "rule": "one-line-preferred",
+  "en": [
+   "Alexandra's phone"
+  ],
+  "de": [
+   "Handy von Alexandra"
+  ]
+ },
+ {
+  "id": "SEC-phones-talk",
+  "screen": "Partner section label (15 sp)",
+  "kind": "line",
+  "width": 320,
+  "size": 15,
+  "weight": 600,
+  "rule": "one-line",
+  "en": [
+   "How the phones talk"
+  ],
+  "de": [
+   "Wie die Handys sich abgleichen"
+  ]
+ },
+ {
+  "id": "SUM-Budget",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "kind": "line",
+  "width": 216,
+  "size": 12,
+  "weight": 400,
+  "rule": "ellipsis",
+  "en": [
+   "1.500 € a month · recurring counted"
+  ],
+  "de": [
+   "1.500 € im Monat · mit Wiederkehrendem"
+  ]
+ },
+ {
+  "id": "SUM-Budget (not counted)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "kind": "line",
+  "width": 216,
+  "size": 12,
+  "weight": 400,
+  "rule": "ellipsis",
+  "en": [
+   "1.500 € a month · recurring not counted"
+  ],
+  "de": [
+   "1.500 € im Monat · ohne Wiederkehrendes"
+  ]
+ },
+ {
+  "id": "SUM-Accounts",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "kind": "line",
+  "width": 216,
+  "size": 12,
+  "weight": 400,
+  "rule": "ellipsis",
+  "en": [
+   "⚠ 6 accounts · EUR · live rates off"
+  ],
+  "de": [
+   "⚠ 6 Konten · EUR · Live-Kurse aus"
+  ]
+ },
+ {
+  "id": "SUM-Share (off)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "kind": "line",
+  "width": 216,
+  "size": 12,
+  "weight": 400,
+  "rule": "ellipsis",
+  "en": [
+   "Off · share accounts and a budget"
+  ],
+  "de": [
+   "Aus · Konten und ein Budget teilen"
+  ]
+ },
+ {
+  "id": "SUM-Share (on)",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "kind": "line",
+  "width": 216,
+  "size": 12,
+  "weight": 400,
+  "rule": "ellipsis",
+  "en": [
+   "With Alexandra · 3 shared"
+  ],
+  "de": [
+   "Mit Alexandra · 3 geteilt"
+  ]
+ },
+ {
+  "id": "SUM-Categories",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "kind": "line",
+  "width": 216,
+  "size": 12,
+  "weight": 400,
+  "rule": "ellipsis",
+  "en": [
+   "38 · pictures, colours, limits, words"
+  ],
+  "de": [
+   "38 · Bilder, Farben, Limits, Wörter"
+  ]
+ },
+ {
+  "id": "SUM-Reminders & lock",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "kind": "line",
+  "width": 216,
+  "size": 12,
+  "weight": 400,
+  "rule": "ellipsis",
+  "en": [
+   "App lock off · 3 days before · 80 %"
+  ],
+  "de": [
+   "App-Sperre aus · 3 Tage vorher · 80 %"
+  ]
+ },
+ {
+  "id": "SUM-Look",
+  "screen": "Settings main row summary (12 sp, 1 line, …)",
+  "kind": "line",
+  "width": 216,
+  "size": 12,
+  "weight": 400,
+  "rule": "ellipsis",
+  "en": [
+   "Calm · System theme · English"
+  ],
+  "de": [
+   "Ruhig · System-Design · Deutsch"
+  ]
+ },
+ {
+  "id": "PIC-Bear",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Bear"
+  ],
+  "de": [
+   "Bär"
+  ]
+ },
+ {
+  "id": "PIC-Apple",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Apple"
+  ],
+  "de": [
+   "Apfel"
+  ]
+ },
+ {
+  "id": "PIC-Cloud",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Cloud"
+  ],
+  "de": [
+   "Wolke"
+  ]
+ },
+ {
+  "id": "PIC-Bike",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Bike"
+  ],
+  "de": [
+   "Fahrrad"
+  ]
+ },
+ {
+  "id": "PIC-Fish",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Fish"
+  ],
+  "de": [
+   "Fisch"
+  ]
+ },
+ {
+  "id": "PIC-Moon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Moon"
+  ],
+  "de": [
+   "Mond"
+  ]
+ },
+ {
+  "id": "PIC-Guitar",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Guitar"
+  ],
+  "de": [
+   "Gitarre"
+  ]
+ },
+ {
+  "id": "PIC-Cactus",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Cactus"
+  ],
+  "de": [
+   "Kaktus"
+  ]
+ },
+ {
+  "id": "PIC-Fox",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Fox"
+  ],
+  "de": [
+   "Fuchs"
+  ]
+ },
+ {
+  "id": "PIC-Anchor",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Anchor"
+  ],
+  "de": [
+   "Anker"
+  ]
+ },
+ {
+  "id": "PIC-Lemon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Lemon"
+  ],
+  "de": [
+   "Zitrone"
+  ]
+ },
+ {
+  "id": "PIC-Rocket",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Rocket"
+  ],
+  "de": [
+   "Rakete"
+  ]
+ },
+ {
+  "id": "PIC-Turtle",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Turtle"
+  ],
+  "de": [
+   "Schildkröte"
+  ]
+ },
+ {
+  "id": "PIC-Key",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Key"
+  ],
+  "de": [
+   "Schlüssel"
+  ]
+ },
+ {
+  "id": "PIC-Sunflower",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Sunflower"
+  ],
+  "de": [
+   "Sonnenblume"
+  ]
+ },
+ {
+  "id": "PIC-Balloon",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Balloon"
+  ],
+  "de": [
+   "Ballon"
+  ]
+ },
+ {
+  "id": "PIC-Bee",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Bee"
+  ],
+  "de": [
+   "Biene"
+  ]
+ },
+ {
+  "id": "PIC-Mushroom",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Mushroom"
+  ],
+  "de": [
+   "Pilz"
+  ]
+ },
+ {
+  "id": "PIC-Boat",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Boat"
+  ],
+  "de": [
+   "Boot"
+  ]
+ },
+ {
+  "id": "PIC-Owl",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Owl"
+  ],
+  "de": [
+   "Eule"
+  ]
+ },
+ {
+  "id": "PIC-Cherries",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Cherries"
+  ],
+  "de": [
+   "Kirschen"
+  ]
+ },
+ {
+  "id": "PIC-Bell",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Bell"
+  ],
+  "de": [
+   "Glocke"
+  ]
+ },
+ {
+  "id": "PIC-Penguin",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Penguin"
+  ],
+  "de": [
+   "Pinguin"
+  ]
+ },
+ {
+  "id": "PIC-Rainbow",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Rainbow"
+  ],
+  "de": [
+   "Regenbogen"
+  ]
+ },
+ {
+  "id": "PIC-Pretzel",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Pretzel"
+  ],
+  "de": [
+   "Brezel"
+  ]
+ },
+ {
+  "id": "PIC-Elephant",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Elephant"
+  ],
+  "de": [
+   "Elefant"
+  ]
+ },
+ {
+  "id": "PIC-Star",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Star"
+  ],
+  "de": [
+   "Stern"
+  ]
+ },
+ {
+  "id": "PIC-Pizza",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Pizza"
+  ],
+  "de": [
+   "Pizza"
+  ]
+ },
+ {
+  "id": "PIC-Butterfly",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Butterfly"
+  ],
+  "de": [
+   "Schmetterling"
+  ]
+ },
+ {
+  "id": "PIC-Hat",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Hat"
+  ],
+  "de": [
+   "Hut"
+  ]
+ },
+ {
+  "id": "PIC-Octopus",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Octopus"
+  ],
+  "de": [
+   "Krake"
+  ]
+ },
+ {
+  "id": "PIC-Tree",
+  "screen": "Partner pairing pictures (page card: 4 x 68 dp)",
+  "kind": "line",
+  "width": 68,
+  "size": 12,
+  "weight": 500,
+  "rule": "clip",
+  "en": [
+   "Tree"
+  ],
+  "de": [
+   "Baum"
+  ]
+ },
+ {
+  "id": "MENU-Set aside",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "kind": "line",
+  "width": 220,
+  "size": 12,
+  "weight": 400,
+  "rule": "clip",
+  "en": [
+   "Put money into this goal"
+  ],
+  "de": [
+   "Geld in dieses Ziel legen"
+  ]
+ },
+ {
+  "id": "MENU-Spent",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "kind": "line",
+  "width": 220,
+  "size": 12,
+  "weight": 400,
+  "rule": "clip",
+  "en": [
+   "You bought it"
+  ],
+  "de": [
+   "Du hast es gekauft"
+  ]
+ },
+ {
+  "id": "MENU-Keep",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "kind": "line",
+  "width": 220,
+  "size": 12,
+  "weight": 400,
+  "rule": "clip",
+  "en": [
+   "Keep this month's money"
+  ],
+  "de": [
+   "Geld dieses Monats behalten"
+  ]
+ },
+ {
+  "id": "MENU-Finish",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "kind": "line",
+  "width": 220,
+  "size": 12,
+  "weight": 400,
+  "rule": "clip",
+  "en": [
+   "Mark the goal as done"
+  ],
+  "de": [
+   "Ziel als erledigt markieren"
+  ]
+ },
+ {
+  "id": "MENU-Release",
+  "screen": "Goal Money ▾ menu hint (12 sp, max 220)",
+  "kind": "line",
+  "width": 220,
+  "size": 12,
+  "weight": 400,
+  "rule": "clip",
+  "en": [
+   "Money becomes free again"
+  ],
+  "de": [
+   "Geld wird wieder frei"
+  ]
+ },
+ {
+  "id": "STOCK-gainline",
+  "screen": "Stock page 'Bought for … · avg …' (13 sp) in 324 dp",
+  "kind": "line",
+  "width": 324,
+  "size": 13,
+  "weight": 400,
+  "rule": "one-line-preferred",
+  "en": [
+   "Bought for 1,234.56 € · avg 12.35 € · +123.45 € (+10.0%)"
+  ],
+  "de": [
+   "Gekauft für 1.234,56 € · Ø 12,35 € · +123,45 € (+10,0 %)"
+  ]
+ },
+ {
+  "id": "REFUND-row",
+  "screen": "+ Received: refund-from-purchase row",
+  "kind": "line",
+  "width": 242,
+  "size": 14,
+  "weight": 600,
+  "rule": "ellipsis",
+  "en": [
+   "Refund for a purchase? Pick it"
+  ],
+  "de": [
+   "Erstattung für einen Kauf? Auswählen"
+  ]
+ },
+ {
+  "id": "NAV-Home",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "kind": "line",
+  "width": 68.8,
+  "size": 12,
+  "weight": 600,
+  "rule": "ellipsis",
+  "en": [
+   "Home"
+  ],
+  "de": [
+   "Start"
+  ]
+ },
+ {
+  "id": "NAV-Budget",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "kind": "line",
+  "width": 68.8,
+  "size": 12,
+  "weight": 600,
+  "rule": "ellipsis",
+  "en": [
+   "Budget"
+  ],
+  "de": [
+   "Budget"
+  ]
+ },
+ {
+  "id": "NAV-Money",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "kind": "line",
+  "width": 68.8,
+  "size": 12,
+  "weight": 600,
+  "rule": "ellipsis",
+  "en": [
+   "Money"
+  ],
+  "de": [
+   "Geld"
+  ]
+ },
+ {
+  "id": "NAV-Settings",
+  "screen": "Bottom nav label (12 sp, ellipsis)",
+  "kind": "line",
+  "width": 68.8,
+  "size": 12,
+  "weight": 600,
+  "rule": "ellipsis",
+  "en": [
+   "Settings"
+  ],
+  "de": [
+   "Optionen"
+  ]
+ },
+ {
+  "id": "W-small-title",
+  "screen": "Main widget 2x1 (100 dp): title 12 sp (min 9)",
+  "kind": "line",
+  "width": 54,
+  "size": 12,
+  "weight": 500,
+  "rule": "autosize:9",
+  "en": [
+   "Left · Dec"
+  ],
+  "de": [
+   "Übrig · Dez"
+  ]
+ },
+ {
+  "id": "W-left-title-4",
+  "screen": "Main widget 4x1 (215 dp): title 13 sp (min 9)",
+  "kind": "line",
+  "width": 139,
+  "size": 13,
+  "weight": 500,
+  "rule": "autosize:9",
+  "en": [
+   "Left to spend in December"
+  ],
+  "de": [
+   "Noch übrig im Dezember"
+  ]
+ },
+ {
+  "id": "W-left-title-over",
+  "screen": "Main widget 4x1: over title",
+  "kind": "line",
+  "width": 139,
+  "size": 13,
+  "weight": 500,
+  "rule": "autosize:9",
+  "en": [
+   "Over budget in September"
+  ],
+  "de": [
+   "Über Budget im September"
+  ]
+ },
+ {
+  "id": "W-big-Spend-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "kind": "line",
+  "width": 35.666666666666664,
+  "size": 12,
+  "weight": 500,
+  "rule": "autosize:9",
+  "en": [
+   "Spend"
+  ],
+  "de": [
+   "Ausgabe"
+  ]
+ },
+ {
+  "id": "W-big-Cash-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "kind": "line",
+  "width": 35.666666666666664,
+  "size": 12,
+  "weight": 500,
+  "rule": "autosize:9",
+  "en": [
+   "Cash"
+  ],
+  "de": [
+   "Bargeld"
+  ]
+ },
+ {
+  "id": "W-big-Received-215",
+  "screen": "Buttons widget at 215 dp: label 12 sp (min 9)",
+  "kind": "line",
+  "width": 35.666666666666664,
+  "size": 12,
+  "weight": 500,
+  "rule": "autosize:9",
+  "en": [
+   "Received"
+  ],
+  "de": [
+   "Erhalten"
+  ]
+ },
+ {
+  "id": "W-big-Spend-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "kind": "line",
+  "width": 54.66666666666667,
+  "size": 12,
+  "weight": 500,
+  "rule": "autosize:9",
+  "en": [
+   "Spend"
+  ],
+  "de": [
+   "Ausgabe"
+  ]
+ },
+ {
+  "id": "W-big-Cash-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "kind": "line",
+  "width": 54.66666666666667,
+  "size": 12,
+  "weight": 500,
+  "rule": "autosize:9",
+  "en": [
+   "Cash"
+  ],
+  "de": [
+   "Bargeld"
+  ]
+ },
+ {
+  "id": "W-big-Received-272",
+  "screen": "Buttons widget at 272 dp: label 12 sp (min 9)",
+  "kind": "line",
+  "width": 54.66666666666667,
+  "size": 12,
+  "weight": 500,
+  "rule": "autosize:9",
+  "en": [
+   "Received"
+  ],
+  "de": [
+   "Erhalten"
+  ]
+ },
+ {
+  "id": "W-ql-Groceries-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 63.66666666666667,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Groceries"
+  ],
+  "de": [
+   "Lebensmittel"
+  ]
+ },
+ {
+  "id": "W-ql-Eating out-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 63.66666666666667,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Eating out"
+  ],
+  "de": [
+   "Essen gehen"
+  ]
+ },
+ {
+  "id": "W-ql-Family & friends-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 63.66666666666667,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Family & friends"
+  ],
+  "de": [
+   "Familie & Freunde"
+  ]
+ },
+ {
+  "id": "W-ql-Phone & internet-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 63.66666666666667,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Phone & internet"
+  ],
+  "de": [
+   "Handy & Internet"
+  ]
+ },
+ {
+  "id": "W-ql-Coffee & snacks-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 63.66666666666667,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Coffee & snacks"
+  ],
+  "de": [
+   "Kaffee & Snacks"
+  ]
+ },
+ {
+  "id": "W-ql-Hair & beauty-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 63.66666666666667,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Hair & beauty"
+  ],
+  "de": [
+   "Friseur & Beauty"
+  ]
+ },
+ {
+  "id": "W-ql-Hobbies & fun-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 63.66666666666667,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Hobbies & fun"
+  ],
+  "de": [
+   "Hobbys & Freizeit"
+  ]
+ },
+ {
+  "id": "W-ql-Sport & fitness-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 63.66666666666667,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Sport & fitness"
+  ],
+  "de": [
+   "Sport & Fitness"
+  ]
+ },
+ {
+  "id": "W-ql-Fees & bank-215",
+  "screen": "Quick log 3 tiles at 215 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 63.66666666666667,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Fees & bank"
+  ],
+  "de": [
+   "Gebühren & Bank"
+  ]
+ },
+ {
+  "id": "W-ql-Groceries-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 61.0,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Groceries"
+  ],
+  "de": [
+   "Lebensmittel"
+  ]
+ },
+ {
+  "id": "W-ql-Eating out-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 61.0,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Eating out"
+  ],
+  "de": [
+   "Essen gehen"
+  ]
+ },
+ {
+  "id": "W-ql-Family & friends-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 61.0,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Family & friends"
+  ],
+  "de": [
+   "Familie & Freunde"
+  ]
+ },
+ {
+  "id": "W-ql-Phone & internet-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 61.0,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Phone & internet"
+  ],
+  "de": [
+   "Handy & Internet"
+  ]
+ },
+ {
+  "id": "W-ql-Coffee & snacks-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 61.0,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Coffee & snacks"
+  ],
+  "de": [
+   "Kaffee & Snacks"
+  ]
+ },
+ {
+  "id": "W-ql-Hair & beauty-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 61.0,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Hair & beauty"
+  ],
+  "de": [
+   "Friseur & Beauty"
+  ]
+ },
+ {
+  "id": "W-ql-Hobbies & fun-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 61.0,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Hobbies & fun"
+  ],
+  "de": [
+   "Hobbys & Freizeit"
+  ]
+ },
+ {
+  "id": "W-ql-Sport & fitness-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 61.0,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Sport & fitness"
+  ],
+  "de": [
+   "Sport & Fitness"
+  ]
+ },
+ {
+  "id": "W-ql-Fees & bank-272",
+  "screen": "Quick log 4 tiles at 272 dp: 11 sp (min 8, then …)",
+  "kind": "line",
+  "width": 61.0,
+  "size": 11,
+  "weight": 500,
+  "rule": "autosize:8",
+  "en": [
+   "Fees & bank"
+  ],
+  "de": [
+   "Gebühren & Bank"
+  ]
+ },
+ {
+  "id": "W-cash-label",
+  "screen": "Cash strip 150 dp: label 11 sp (min 8)",
+  "kind": "line",
+  "width": 98,
+  "size": 11,
+  "weight": 400,
+  "rule": "autosize:8",
+  "en": [
+   "In your wallet"
+  ],
+  "de": [
+   "In deinem Geldbeutel"
+  ]
+ },
+ {
+  "id": "W-locked",
+  "screen": "Any money widget, locked (message 40 dp min)",
+  "kind": "line",
+  "width": 80,
+  "size": 12,
+  "weight": 400,
+  "rule": "wrap",
+  "en": [
+   "Unlock to see"
+  ],
+  "de": [
+   "Entsperren zum Ansehen"
+  ]
+ },
+ {
+  "id": "FLOW-extras",
+  "screen": "+ sheet chips under the account (FlowRow, 324 dp)",
+  "kind": "flow",
+  "width": 324,
+  "size": 13,
+  "weight": 600,
+  "chrome": [
+   47,
+   47,
+   47,
+   47,
+   28,
+   47
+  ],
+  "gap": 6,
+  "en": [
+   "Note",
+   "Tag",
+   "Receipt",
+   "Favourite",
+   "Same price each time",
+   "Split"
+  ],
+  "de": [
+   "Notiz",
+   "Tag",
+   "Beleg",
+   "Favorit",
+   "Immer gleicher Preis",
+   "Aufteilen"
+  ]
+ },
+ {
+  "id": "FLOW-export",
+  "screen": "Export: which months (FlowRow, 332 dp)",
+  "kind": "flow",
+  "width": 332,
+  "size": 13,
+  "weight": 600,
+  "chrome": [
+   28,
+   28,
+   28,
+   28,
+   28
+  ],
+  "gap": 6,
+  "en": [
+   "December",
+   "November",
+   "2026",
+   "Everything",
+   "Pick…"
+  ],
+  "de": [
+   "Dezember",
+   "November",
+   "2026",
+   "Alles",
+   "Wählen…"
+  ]
+ }
+]

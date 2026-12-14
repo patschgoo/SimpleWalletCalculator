@@ -1,0 +1,24 @@
+# A07PartnerSecTest: tests=9 failures=0 errors=0 (run 2026-12-14, /tmp/audit-run/A07, baseline 16f780a, JVM 21)
+  unshareThenPartnerDelete_deletesEntryInPrivateAccount 0.004s ok
+  replayOfOldPacketIsHarmless 0.005s ok
+  futureVersionDoesNotFreezeLocalEdits 0.002s ok
+  picturesCollisionCost 0.595s ok
+  tamperAndWrongKey 0.001s ok
+  unshareThenSync_movesPrivateEntriesIntoANewDuplicateAccount 0.006s ok
+  repairAfterRemove_partnerSideDuplicates 0.004s ok
+  futureClockFreezesSharedBudget 0.002s ok
+  ownSidReachesAnyLocalEntry 0.002s ok
+--- stdout ---
+paul txs after partner delete: []
+replay: changed=0 error=null rewe back=false
+stamp after future ver: Stamp(hash=da2b03b8a58fceb0247a, ver=9223372036854775802)
+stamp after local edit: Stamp(hash=d0e8db1989a99db7940e, ver=9223372036854775803)
+pictures collision after 560358 keys in 591 ms (expected ~1,048,576)
+before unshare: accounts=[k1/Konto 1/2da9b1d05be9, k2/Konto 2/null, k3/Konto 3/null, cash/Cash 1/null, tr/Stocks 1/null] k1=-4920
+after unshare+sync: accounts=[k1/Konto 1/null, k2/Konto 2/null, k3/Konto 3/null, cash/Cash 1/null, tr/Stocks 1/null, a3/Konto 1/2da9b1d05be9]
+txs=[1:Rewe@a3, 2:Apotheke@a3]  k1=0
+re-pair: anna accounts=[k1/Konto 1/null, k2/Konto 2/null, k3/Konto 3/null, cash/Cash 1/null, tr/Stocks 1/null, a1/Konto 1/null, a3/Konto 1/d4117d0a1329] txs=[Rewe@a1, Rewe@a3]
+re-pair: anna total before=-3420 after=-6840; paul txs=[Rewe@k1]
+shared budget after fixed clock: [1000] budgetAt=4000000000000
+private entry present after crafted gone: false changed=1
+
