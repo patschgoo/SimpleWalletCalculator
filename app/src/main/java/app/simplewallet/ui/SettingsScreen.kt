@@ -215,7 +215,12 @@ fun SettingsBudgetPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Divider()
                     ToggleRow(tr("Count recurring payments in my limit"),
                         if (s.limitCountsRecurring) tr("On: the month's recurring payments, paid and still due, come off Left this month too.") else tr("Off: Left this month is only everyday spending."),
-                        s.limitCountsRecurring, { vm.update { it.copy(settings = it.settings.copy(limitCountsRecurring = !it.settings.limitCountsRecurring)) } })
+                        s.limitCountsRecurring, {
+                            val turningOn = !vm.data.settings.limitCountsRecurring
+                            vm.update { it.copy(settings = it.settings.copy(limitCountsRecurring = !it.settings.limitCountsRecurring, limitRecAsk = false)) }
+                            // Pick 2A: turning it on offers to raise the limit by the month's recurring payments.
+                            if (turningOn) askRaiseLimit(vm)
+                        })
                 }
             }
         }
@@ -680,6 +685,16 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(16.dp)
+            // The Budget bar when recurring payments count in the limit (14 Dec pick 1B, with the user's note: colours to pick).
+            EvenText(tr("Budget bar"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("When recurring payments count in your limit, the bar shows them apart from everyday spending."), color = p.muted, fontSize = 12.sp)
+            Gap(10.dp)
+            SplitBar(BAR_SAMPLE, s, 0.4f)
+            Gap(12.dp)
+            BarColourRow(tr("Recurring"), BAR_COLORS, s.barRecColor.takeIf { it != 0L } ?: app.simplewallet.core.BAR_REC_DEFAULT) { c -> set { it.copy(barRecColor = c) } }
+            Gap(8.dp)
+            BarColourRow(tr("Everyday"), listOf(0L) + BAR_COLORS, s.barSpentColor) { c -> set { it.copy(barSpentColor = c) } }
+            Gap(16.dp)
             EvenText(tr("Over budget"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1028,6 +1043,29 @@ private fun QuickSwitch(label: String, on: Boolean, onInfo: () -> Unit, onFlip: 
 }
 
 /** Own colours for goal amounts: gold (default) first. */
+/** Colours for the parts of the Budget bar; 0 in the everyday row is grey. */
+private val BAR_COLORS = listOf(app.simplewallet.core.BAR_REC_DEFAULT, 0xFFDB2777L, 0xFF0284C7L, 0xFF0D9488L, 0xFFEA580CL, 0xFFCA8A04L)
+
+/** A sample month for the bar preview: 300 recurring paid, 100 still due, 200 everyday, of 1.000. */
+private val BAR_SAMPLE = app.simplewallet.core.Ledger.MonthStats(
+    month = java.time.YearMonth.of(2026, 1), spentCents = 20_000, limitCents = 100_000, incomeCents = 0, savedCents = 0, billsCents = 0,
+    byCategory = emptyList(), txCount = 0, recurringCents = 30_000, recurringDueCents = 10_000, countsRecurring = true
+)
+
+/** One row of colour dots for a part of the Budget bar. */
+@Composable
+private fun BarColourRow(label: String, colors: List<Long>, picked: Long, onPick: (Long) -> Unit) {
+    val p = P
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        colors.forEach { c ->
+            val on = picked == c
+            Box(Modifier.size(32.dp).clip(CircleShape).background(if (c == 0L) p.muted else p.cat(c)).then(if (on) Modifier.border(3.dp, p.text, CircleShape) else Modifier)
+                .tap { onPick(c) }.semanticsLabel(if (c == 0L) tr("Grey") else tr("Colour")))
+        }
+    }
+}
+
 private val GOAL_AMT_COLORS = listOf(GOAL_GOLD, 0xFFF472B6L, 0xFF4ADE80L, 0xFF60A5FAL, 0xFFA78BFAL)
 
 @Composable

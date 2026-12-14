@@ -60,11 +60,14 @@ fun inDays(n: Long): String = when {
 }
 
 /** [approx]: the main currency amount under a foreign one; [badge]: a small currency mark by the title. */
-data class TxLook(val icon: String, val color: Color, val meta: String, val amount: String, val amountColor: Color, val approx: String? = null, val badge: String? = null)
+data class TxLook(val icon: String, val color: Color, val meta: String, val amount: String, val amountColor: Color, val approx: String? = null, val badge: String? = null,
+    /** A purchase money came back for: "↩ 20 € back" under the amount (14 Dec pick 4B). */
+    val back: String? = null)
 
 @Composable
 fun txLook(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
-    val base = txLookMain(t, l, fmt, today)
+    val back0 = if (t.kind == TxKind.OUT) l.refundedFor(t.id) else 0L
+    val base = txLookMain(t, l, fmt, today).let { if (back0 > 0) it.copy(back = tr("↩ %1\$s back", fmt.small(back0))) else it }
     // Paid in another currency: show it the way chosen in Settings.
     val fx = t.fx?.takeIf { it.code != app.simplewallet.core.Money.currency.code } ?: return base
     val sign = base.amount.takeWhile { it == '−' || it == '+' }
@@ -220,6 +223,7 @@ private fun AmountColumn(look: TxLook, size: androidx.compose.ui.unit.TextUnit) 
     Column(horizontalAlignment = Alignment.End) {
         Text(look.amount, style = num(size, FontWeight.SemiBold, look.amountColor), maxLines = 1, softWrap = false)
         look.approx?.let { Text(it, color = P.muted, fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        look.back?.let { Text(it, color = P.pos, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
     }
 }
 

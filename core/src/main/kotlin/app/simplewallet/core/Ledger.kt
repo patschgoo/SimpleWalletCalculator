@@ -437,6 +437,19 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** Money back: received money with a spending category (not Family & friends). It lowers that category's spending. */
     fun isRefund(t: Tx): Boolean = t.kind == TxKind.IN && MoneyIn.isBack(data, t.categoryId)
 
+    /** Money that came back for each purchase (refunds linked with [Tx.refundOf]), by the purchase's id. */
+    private val refundsByPurchase: Map<Long, Cents> by lazy {
+        data.txs.filter { it.kind == TxKind.IN && it.refundOf != null }.groupBy { it.refundOf!! }.mapValues { (_, l) -> l.sumOf { it.amountCents } }
+    }
+
+    /** How much came back for purchase [id] so far (0 when nothing did). */
+    fun refundedFor(id: Long): Cents = refundsByPurchase[id] ?: 0
+
+    /** Purchases a refund can be for, newest first: spending that has not fully come back yet ([keep] stays in). */
+    fun refundable(keep: Long? = null): List<Tx> =
+        data.txs.filter { it.kind == TxKind.OUT && it.amountCents > 0 && (it.id == keep || refundedFor(it.id) < it.amountCents) }
+            .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
+
     private val statsCache = HashMap<YearMonth, MonthStats>()
 
     /** A month's numbers; worked out once per month for this Ledger. */

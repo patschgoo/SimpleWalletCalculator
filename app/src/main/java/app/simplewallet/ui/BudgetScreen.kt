@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,8 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val idx = months.indexOf(month)
     val isNow = month == current
     val st = l.monthStats(month)
+    // Counting recurring was turned on by the 14 Dec update: ask once about the limit (pick 2A).
+    LaunchedEffect(d.settings.limitRecAsk) { if (d.settings.limitRecAsk && vm.confirm == null) askRaiseLimit(vm) }
     val recItems = l.recurringOut(month)
     val inItems = l.moneyInItems(month)
     val openIn = { ui.showEntries(EntryFilter(tr("Money in") + " · " + monthName(month), txIds = l.booked.filter { it.kind == app.simplewallet.core.TxKind.IN && !l.isRefund(it) && l.inMonth(it, month) }.map { it.id }.toSet())) }
@@ -140,14 +143,19 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val big = fmt.small(if (over) -st.leftCents else st.leftCents)
             FitLine(big, num(fitSize(big, 40.sp, 10), FontWeight.SemiBold, if (over) p.over else p.text))
             Gap(14.dp)
+            val recAll = st.recurringCents + st.recurringDueCents
+            // Recurring counted (pick 1B): the bar shows recurring (paid, striped = still due) and everyday spending before what is left.
+            val split = st.countsRecurring && recAll > 0
             if (over) Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).border(2.dp, p.over, CircleShape))
+            else if (split) SplitBar(st, d.settings, drain)
             else ProgressBar(drain, p.acc, p.track, height = 12.dp)
             Gap(10.dp)
-            val spentText = fmt.small(st.spentCents) + if (st.countsRecurring && st.recurringCents + st.recurringDueCents > 0) " + " + fmt.small(st.recurringCents + st.recurringDueCents) + " ↻" else ""
+            val spentText = fmt.small(st.spentCents) + if (split) " + " + fmt.small(recAll) + " ↻" else ""
             // Every month goals (main currency), added into one "saved this month" number between Spent and Keeping.
             val monthlyGoals = d.goals.filter { it.monthly && Goals.currencyOf(l, it) == null }
             // "Keep at least": two small stats, label above the number (fits in German on small phones).
-            if (monthlyGoals.isEmpty() && d.settings.limitMode == LimitMode.KEEP && !d.settings.travelMode) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Recurring counted makes "Spent" long: label above the number too, so the limit keeps its place.
+            if (monthlyGoals.isEmpty() && (split || d.settings.limitMode == LimitMode.KEEP) && !d.settings.travelMode) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Stat(tr("Spent"), spentText, p.text, Modifier.weight(1f), 14.sp)
                 Stat(limitLabel, limitValue, p.text, Modifier.weight(1f), 14.sp, Alignment.End)
             } else if (monthlyGoals.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -163,14 +171,12 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Stat(limitLabel, limitValue, p.text, Modifier.weight(1f), 14.sp, Alignment.End)
             }
             // Whether recurring payments come off what is left ("Spend up to" only; switch in Settings).
-            val recAll = st.recurringCents + st.recurringDueCents
-            if (recAll > 0 && d.settings.limitMode == LimitMode.SPEND && !d.settings.travelMode) {
+            if (split) {
+                Gap(8.dp)
+                SplitLegend(st, d.settings, fmt, over)
+            } else if (recAll > 0 && d.settings.limitMode == LimitMode.SPEND && !d.settings.travelMode) {
                 Gap(6.dp)
-                EvenText(
-                    if (st.countsRecurring) (if (st.recurringDueCents > 0) tr("Recurring counted · %1\$s of it still due", fmt.small(st.recurringDueCents)) else tr("Recurring counted"))
-                    else tr("Recurring %1\$s not counted · change in Settings", fmt.small(recAll)),
-                    color = if (over) p.over else p.muted, fontSize = 12.sp
-                )
+                EvenText(tr("Recurring %1\$s not counted · change in Settings", fmt.small(recAll)), color = if (over) p.over else p.muted, fontSize = 12.sp)
             }
         }
 
@@ -240,3 +246,101 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt, ofWidth: androidx.compose.
         }
     }
 }
+
+/** Budget bar colours from Settings › Customise › Colours (0 = grey for the everyday part). */
+@Composable
+internal fun barRecColor(s: app.simplewallet.core.Settings): androidx.compose.ui.graphics.Color = P.cat(s.barRecColor.takeIf { it != 0L } ?: app.simplewallet.core.BAR_REC_DEFAULT)
+
+@Composable
+internal fun barSpentColor(s: app.simplewallet.core.Settings): androidx.compose.ui.graphics.Color = if (s.barSpentColor == 0L) P.muted else P.cat(s.barSpentColor)
+
+/**
+ * The limit as one bar (14 Dec pick 1B): recurring paid, recurring still due (striped), everyday spending, then
+ * what is left in the accent colour. [left] is the left fraction (animated).
+ */
+@Composable
+internal fun SplitBar(st: Ledger.MonthStats, s: app.simplewallet.core.Settings, left: Float) {
+    val p = P
+    val rec = barRecColor(s)
+    val spent = barSpentColor(s)
+    val acc = p.acc
+    val lim = st.limitCents.coerceAtLeast(1).toFloat()
+    val paidF = (st.recurringCents / lim).coerceIn(0f, 1f)
+    val dueF = (st.recurringDueCents / lim).coerceIn(0f, 1f - paidF)
+    val spentF = (st.spentCents / lim).coerceIn(0f, 1f - paidF - dueF)
+    val leftF = left.coerceIn(0f, 1f - paidF - dueF - spentF)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(p.track)) {
+        val w = size.width
+        val h = size.height
+        val gap = 2.dp.toPx()
+        var x = 0f
+        fun part(f: Float, draw: (Float, Float) -> Unit) {
+            if (f <= 0f) return
+            val pw = (f * w - gap).coerceAtLeast(1f)
+            draw(x, pw)
+            x += f * w
+        }
+        part(paidF) { x0, pw -> drawRect(rec, androidx.compose.ui.geometry.Offset(x0, 0f), androidx.compose.ui.geometry.Size(pw, h)) }
+        part(dueF) { x0, pw ->
+            drawRect(rec.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(x0, 0f), androidx.compose.ui.geometry.Size(pw, h))
+            androidx.compose.ui.graphics.drawscope.clipRect(x0, 0f, x0 + pw, h) {
+                val step = 6.dp.toPx()
+                var sx = x0 - h
+                while (sx < x0 + pw) {
+                    drawLine(rec, androidx.compose.ui.geometry.Offset(sx, h), androidx.compose.ui.geometry.Offset(sx + h, 0f), strokeWidth = 3.dp.toPx())
+                    sx += step
+                }
+            }
+        }
+        part(spentF) { x0, pw -> drawRect(spent, androidx.compose.ui.geometry.Offset(x0, 0f), androidx.compose.ui.geometry.Size(pw, h)) }
+        if (leftF > 0f) drawRect(acc, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Size((leftF * w).coerceAtMost(w - x), h))
+    }
+}
+
+/** Under the split bar: which colour is which, and how much recurring is still due. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun SplitLegend(st: Ledger.MonthStats, s: app.simplewallet.core.Settings, fmt: Fmt, over: Boolean) {
+    val p = P
+    val muted = if (over) p.over else p.muted
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(barRecColor(s)))
+            Text(tr("Recurring %1\$s", fmt.small(st.recurringCents + st.recurringDueCents)), color = muted, fontSize = 12.sp, maxLines = 1)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(barSpentColor(s)))
+            Text(tr("Everyday %1\$s", fmt.small(st.spentCents)), color = muted, fontSize = 12.sp, maxLines = 1)
+        }
+    }
+    if (st.recurringDueCents > 0) EvenText(tr("Striped: %1\$s recurring still due", fmt.small(st.recurringDueCents)), color = muted, fontSize = 12.sp)
+}
+
+/**
+ * Counting recurring payments in the limit just got turned on (14 Dec pick 2A): offer once to raise the limit by
+ * this month's recurring payments, so the switch doesn't suddenly put you over.
+ */
+fun askRaiseLimit(vm: WalletViewModel) {
+    val d = vm.data
+    val s = d.settings
+    val done = { if (vm.data.settings.limitRecAsk) vm.update(undoable = false) { it.copy(settings = it.settings.copy(limitRecAsk = false)) } }
+    if (s.limitMode != LimitMode.SPEND || !s.limitCountsRecurring || s.travelMode) { done(); return }
+    val st = vm.ledger.monthStats(YearMonth.from(vm.today))
+    val rec = st.recurringCents + st.recurringDueCents
+    if (rec <= 0) { done(); return }
+    val lim = s.monthlyLimitCents
+    val after = lim - st.spentCents - rec
+    val raised = lim + rec
+    vm.choose(
+        tr("Count recurring in your limit?"),
+        tr("Your recurring payments come to %1\$s this month.", app.simplewallet.core.Money.format(rec)) + " " +
+            (if (after < 0) tr("With your limit of %1\$s you would be %2\$s over right now.", app.simplewallet.core.Money.format(lim), app.simplewallet.core.Money.format(-after))
+            else tr("With your limit of %1\$s you would have %2\$s left.", app.simplewallet.core.Money.format(lim), app.simplewallet.core.Money.format(after))),
+        tr("Raise limit to %1\$s", app.simplewallet.core.Money.format(raised)),
+        tr("Keep %1\$s", app.simplewallet.core.Money.format(lim)),
+        onNo = done
+    ) {
+        vm.update(tr("Limit is now %1\$s", app.simplewallet.core.Money.format(raised))) { it.copy(settings = it.settings.copy(monthlyLimitCents = raised, limitRecAsk = false)) }
+    }
+}
+

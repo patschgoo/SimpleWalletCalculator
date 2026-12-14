@@ -74,7 +74,8 @@ sealed class Entry {
     /** [fromPlus]: opened with the + button, so it may start on the type used last. */
     data class New(val kind: TxKind = TxKind.OUT, val accountId: String? = null, val toAccountId: String? = null, val fromPlus: Boolean = false, /** Reopened from a half-typed draft after Android closed the app. */ val draft: Boolean = false,
         /** From the calculator widget's ✓: the amount, in [currency] (14 Dec pick 5A). */ val amountCents: Long? = null, val currency: String? = null,
-        /** From the Quick log widget: the category to start on. */ val categoryId: String? = null) : Entry()
+        /** From the Quick log widget: the category to start on. */ val categoryId: String? = null,
+        /** A refund for this purchase, filled in from it (14 Dec pick 5A). */ val refundOf: Long? = null) : Entry()
     data class Edit(val txId: Long) : Entry()
     data class SetBalance(val accountId: String) : Entry()
     data class Aside(val accountId: String, val takeOut: Boolean) : Entry()
@@ -373,12 +374,12 @@ fun WalletApp(vm: WalletViewModel) {
                 GuessedBillsHost(vm, ui)
                 vm.confirm?.let { q ->
                     androidx.compose.material3.AlertDialog(
-                        onDismissRequest = { vm.confirm = null },
+                        onDismissRequest = { vm.confirm = null; q.onNo?.invoke() },
                         title = { EvenText(q.title) },
                         text = q.body?.let { b -> { EvenText(b, color = pal.muted, fontSize = 14.sp) } },
                         // One dialog style everywhere: grey Cancel; orange only for deleting or removing, else the accent.
                         confirmButton = { TextButtonSmall(q.yes, if (isDanger(q.yes)) pal.warn else pal.acc) { vm.confirm = null; q.action() } },
-                        dismissButton = { TextButtonSmall(tr("Cancel"), pal.muted) { vm.confirm = null } },
+                        dismissButton = { TextButtonSmall(q.no ?: tr("Cancel"), pal.muted) { vm.confirm = null; q.onNo?.invoke() } },
                         containerColor = pal.surface
                     )
                 }
