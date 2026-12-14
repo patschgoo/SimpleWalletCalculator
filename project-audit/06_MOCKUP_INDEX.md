@@ -1,6 +1,6 @@
 # 06 Mockup index — round 4 decision page
 
-Spec: `mockups/items-spec.json` (30 items, written by SYN). Page to be drawn by the orchestrator: `mockups/decision-page.html`, with the render check in `mockups/render-check/`. The page does not exist yet, so Gate 7 stays open until it is drawn and checked.
+Spec: `mockups/items-spec.json` (30 items, written by SYN). **Published page: https://claude.ai/artifact/LAcNH4NzVGaqgT43CPmphn** (source `mockups/decision-page/index.html` + scripts, also in `/mnt/project-files/mockups/audit4-14dec/`). Look rebuilt from the Compose source (ui/Theme.kt palette, bundled Inter fonts, 360x800 dp phone, framework of the 14 Dec decision pages). Render check (Playwright, Chromium, `tools/render-check.js`): 30 items, 0 JS errors, 0 cut-off texts in English and German (item 5 Today is cut on purpose, drawn with the app's own ellipsis); strip screenshots in `mockups/render-check/`.
 
 Rules applied (owner profile §6, pack `07`):
 - Dark mode, with each option on its own 360 dp phone (Today, A, B, C) and an EN/DE switch.

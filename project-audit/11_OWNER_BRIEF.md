@@ -2,7 +2,7 @@
 
 ## In short
 
-The money maths underneath is solid. We simulated three years of daily use on two phones, and every total stayed right. No goal money was counted twice, and old files from earlier versions still open without losing anything. The app has almost doubled since the last audit, though, and most of that new part has never been tried on a phone. The problems we found are where new features meet old ones. The most serious is partner sharing, which can damage data on the other person's phone. I'd fix that before your partner pairs a phone.
+The money maths underneath is solid. We simulated three years of daily use on two phones, and every total stayed right. No goal money was counted twice, and old files from earlier versions still open without losing anything. The app has almost doubled since the last audit, though, and most of that new part has never been tried on a phone (nothing since 11 Dec). The problems we found are where new features meet old ones. The most serious is partner sharing, which can damage data on the other person's phone. I'd fix that before your partner pairs a phone.
 
 ## Really broken: you can run into these today
 
@@ -59,7 +59,7 @@ My recommendation comes first for each one. Every question also has its own pict
 | Backups with receipt photos | Big backups can't be restored | Restore any size / photos in their own file / warning only | **Restore any size** |
 | Number style for other currencies | Your notes say German style everywhere, the app shows $1,234.50 | German style everywhere / each currency's own style | **German style everywhere** |
 | Is the Play Store a goal? | It would need a build without the updater, a privacy page and permission notes | GitHub only / add a Play build | **GitHub only**, unless you plan it |
-| One phone test before the next feature? | Nothing since mid-December was tried on a phone | Now / every 5 updates | **Now** (one evening) |
+| One phone test before the next feature? | Nothing since 11 Dec was tried on a phone | Now / every 5 updates | **Now** (one evening) |
 | Where should the bank features live in Settings? | They sit under Backup today | Under Accounts / own row / keep | **Under Accounts** |
 | Quick log widget: favourites or categories? | Favourites with a fixed price would log in one tap | Favourites first / keep categories | **Favourites first** |
 | Setup text: explain that recurring counts, or switch it off for new users? | Switching it off would reverse your 14 Dec choice for new installs | Explain it / off for new users | **Explain it** |
@@ -72,7 +72,7 @@ My recommendation comes first for each one. Every question also has its own pict
 
 ## Decision page
 
-There are 30 items, each with "Today" and the options side by side, in dark mode with an EN/DE switch. Each item says "Really broken today", "Preventive" or "Your choice". The link will be added here once the page is drawn.
+There are 30 items, each with "Today" and the options side by side, in dark mode with an EN/DE switch. Each item says "Really broken today", "Preventive" or "Your choice". Page: https://claude.ai/artifact/LAcNH4NzVGaqgT43CPmphn
 
 ---
 

@@ -54,7 +54,7 @@ There are 30 decision-page items (`mockups/items-spec.json`, index in `06`). No 
 | 4 Evidence | PASS | Every P0/P1 finding has a core test or a file:line. SYN re-ran the probes: 399 tests, 335 product tests green, 25 probes reproduce findings (`evidence/SYN/rerun_summary.txt`). PROD-214 is a process finding backed by those results. |
 | 5 Cross-system | PASS | A01 took on A09: integration seams, QuickAdd contract, C6 matrix, race check. |
 | 6 Independent review | PASS | A10 challenged every HIGH finding and changed 3 severities or types. SYN ran in a fresh context. |
-| 7 Visuals | **OPEN** | SYN wrote the item spec (30 items). The orchestrator draws the page and runs the `07` render check afterwards. The gate passes only once that check is clean. |
+| 7 Visuals | PASS | 30-item decision page drawn from the spec and published (https://claude.ai/artifact/LAcNH4NzVGaqgT43CPmphn); Playwright render check clean (0 JS errors, 0 cut texts EN/DE), screenshots in `mockups/render-check/`. |
 | 8 Prioritization | PASS | 4 P0 and 11 P1 out of 91 open findings, ordered by cluster and dependency (`03`). |
 | 9 Files | PASS | Files 01–11 and FINDINGS.json exist and validate. Every finding ID in the spec and the clusters resolves. The only mockup path referenced is `mockups/items-spec.json`. |
 | 10 Integrity | PASS | `git diff 16f780a HEAD` outside `project-audit/` is empty, and `git status --porcelain` is clean. |
