@@ -192,14 +192,14 @@
 <LinearLayout
     android:id="@+id/acc_cash"
     android:layout_width="0dp"
-    android:layout_marginStart="6dp"
     android:layout_height="30dp"
     android:orientation="horizontal"
     android:gravity="center"
     android:background="@drawable/widget_btn_bg"
     android:paddingStart="8dp"
     android:paddingEnd="8dp"
-    android:layout_weight="1">
+    android:layout_weight="1"
+    android:layout_marginStart="6dp">
 <ImageView
     android:layout_width="14dp"
     android:layout_height="14dp"

@@ -54,7 +54,7 @@ class WeekRingWidget : SwWidget()
 class GoalsWidget : SwWidget()
 /** Picks 3A+B+C, 4 cells or wider: the rate (one row), or the converter (2 rows), the trip budget instead while a trip runs. */
 class CurrencyWidget : SwWidget()
-/** Picks 4A+B+C, 4 cells or wider: the next charge (one row), the next three (2 rows), the week on top (3 rows). */
+/** Picks 4A+B+C, 4 cells or wider: the next charge (one row), the next four (2 rows), the week on top and five charges (3 rows). */
 class ComingWidget : SwWidget()
 /** Pick 6A: the last three entries and +. */
 class RecentWidget : SwWidget()
@@ -257,9 +257,13 @@ object MoreWidgets {
                 setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.goal(main.id)))
             }
         }
-        fun strip(button: Boolean) =
+        fun strip(button: Boolean, icon: Boolean) =
             RemoteViews(c.ctx.packageName, R.layout.widget_goal_strip).apply {
-                setTextViewText(R.id.goal_name, goalName(main) + " · ${pct(main)} %")
+                // Narrower than 5 cells: no icon (2–3 cells also no button), the percent goes next to the bar so the name keeps its room.
+                setTextViewText(R.id.goal_name, if (icon) goalName(main) + " · ${pct(main)} %" else goalName(main))
+                setTextViewText(R.id.goal_pct2, "${pct(main)} %")
+                setViewVisibility(R.id.goal_pct2, if (icon) View.GONE else View.VISIBLE)
+                setViewVisibility(R.id.goal_icon, if (icon) View.VISIBLE else View.GONE)
                 setImageViewBitmap(R.id.goal_bar, bar(c, pct(main) / 100f, R.color.widget_pos))
                 setTextViewText(R.id.goal_aside, tr("Set aside"))
                 // Narrow and one row high: no room for the button, the whole strip opens the goal instead.
@@ -267,7 +271,7 @@ object MoreWidgets {
                 setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.goal(main.id)))
                 setOnClickPendingIntent(R.id.goal_aside_btn, c.pi(QuickAdd.goal(main.id)))
             }
-        val list = {
+        fun list(amounts: Boolean) =
             RemoteViews(c.ctx.packageName, R.layout.widget_goal_list).apply {
                 setTextViewText(R.id.goal_title, tr("Goals"))
                 val rows = listOf(
@@ -280,14 +284,18 @@ object MoreWidgets {
                     if (g == null) { setViewVisibility(r[0], View.GONE); return@forEachIndexed }
                     setViewVisibility(r[0], View.VISIBLE)
                     setTextViewText(r[1], goalName(g))
-                    setTextViewText(r[2], if (c.hide) "${pct(g)} %" else Money.format(Goals.progress(c.l, g), Rounding.EURO) + " / " + Money.format(g.targetCents, Rounding.EURO))
+                    // 3 cells wide: only the percent, so names keep their room.
+                    setTextViewText(r[2], if (c.hide || !amounts) "${pct(g)} %" else Money.format(Goals.progress(c.l, g), Rounding.EURO) + " / " + Money.format(g.targetCents, Rounding.EURO))
                     setImageViewBitmap(r[3], bar(c, pct(g) / 100f, if (pct(g) >= 100) R.color.widget_pos else R.color.widget_acc))
                     setOnClickPendingIntent(r[0], c.pi(QuickAdd.goal(g.id)))
                 }
                 setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.MONEY))
             }
-        }
-        put(c.ctx, GoalsWidget::class.java, listOf(SizeF(90f, 40f) to { strip(false) }, SizeF(90f, 110f) to one, SizeF(180f, 40f) to { strip(true) }, SizeF(200f, 110f) to list))
+        put(c.ctx, GoalsWidget::class.java, listOf(
+            SizeF(90f, 40f) to { strip(button = false, icon = false) }, SizeF(90f, 110f) to one,
+            SizeF(180f, 40f) to { strip(button = true, icon = false) }, SizeF(260f, 40f) to { strip(button = true, icon = true) },
+            SizeF(150f, 110f) to { list(false) }, SizeF(200f, 110f) to { list(true) }
+        ))
     }
 
     /** A thin rounded bar, [f] of it filled. */
@@ -317,13 +325,18 @@ object MoreWidgets {
         }
         val rate = code?.let { c.l.rate(it) }
         val rateText = if (code != null && rate != null) Money.format(100, Rounding.EURO) + " = " + Money.format(Math.round(100 * rate), Rounding.EXACT, Currency.of(code)) else ""
-        val strip = {
+        fun strip(example: Boolean) =
             RemoteViews(c.ctx.packageName, R.layout.widget_fx_strip).apply {
                 setTextViewText(R.id.fx_rate, rateText.ifEmpty { tr("Trip budget") })
                 setTextViewText(R.id.fx_sub, tr("Tap to convert"))
+                // 5 cells wide: "100 $ = 92,59 €" on the right fills the strip.
+                val k = code
+                if (example && k != null) {
+                    setTextViewText(R.id.fx_example, Money.format(10_000, Rounding.EURO, Currency.of(k)) + " = " + Money.format(c.l.toMain(10_000, k)))
+                    setViewVisibility(R.id.fx_example, View.VISIBLE)
+                } else setViewVisibility(R.id.fx_example, View.GONE)
                 setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.CALC))
             }
-        }
         val conv = {
             RemoteViews(c.ctx.packageName, R.layout.widget_fx_conv).apply {
                 val k = code ?: main
@@ -355,7 +368,7 @@ object MoreWidgets {
                 setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.MONEY))
             }
         }
-        put(c.ctx, CurrencyWidget::class.java, listOf(SizeF(200f, 40f) to strip, SizeF(200f, 110f) to if (trip) tripViews else conv))
+        put(c.ctx, CurrencyWidget::class.java, listOf(SizeF(200f, 40f) to { strip(false) }, SizeF(260f, 40f) to { strip(true) }, SizeF(200f, 110f) to if (trip) tripViews else conv))
     }
 
     // ---------------------------------------------------------------- coming up
@@ -387,11 +400,15 @@ object MoreWidgets {
             val rows = listOf(
                 listOf(R.id.cl_row1, R.id.cl_name1, R.id.cl_date1, R.id.cl_amt1),
                 listOf(R.id.cl_row2, R.id.cl_name2, R.id.cl_date2, R.id.cl_amt2),
-                listOf(R.id.cl_row3, R.id.cl_name3, R.id.cl_date3, R.id.cl_amt3)
+                listOf(R.id.cl_row3, R.id.cl_name3, R.id.cl_date3, R.id.cl_amt3),
+                listOf(R.id.cl_row4, R.id.cl_name4, R.id.cl_date4, R.id.cl_amt4),
+                listOf(R.id.cl_row5, R.id.cl_name5, R.id.cl_date5, R.id.cl_amt5)
             )
             rows.forEachIndexed { i, r ->
                 val u = items.getOrNull(i)
                 when {
+                    // 3 rows high (with the week): five charges; 2 rows: four, so neither has empty space.
+                    i >= 4 && !week -> setViewVisibility(r[0], View.GONE)
                     u != null -> {
                         setViewVisibility(r[0], View.VISIBLE)
                         setTextViewText(r[1], u.name)
@@ -487,16 +504,17 @@ object MoreWidgets {
             return
         }
         val amount = c.money(c.l.balance(id))
-        fun views(layout: Int) = RemoteViews(c.ctx.packageName, layout).apply {
+        fun views(layout: Int, icon: Boolean = true) = RemoteViews(c.ctx.packageName, layout).apply {
             setTextViewText(R.id.cs_amt, amount)
             setTextViewText(R.id.cs_label, tr("In your wallet"))
             setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.account(id)))
             if (layout == R.layout.widget_cash_strip) {
+                setViewVisibility(R.id.cs_icon, if (icon) View.VISIBLE else View.GONE)
                 setTextViewText(R.id.cs_count, trAs("widget.count", "Count"))
                 setOnClickPendingIntent(R.id.cs_count_btn, c.pi(QuickAdd.account(id)))
             }
         }
-        put(c.ctx, CashWidget::class.java, listOf(SizeF(90f, 40f) to { views(R.layout.widget_cash_small) }, SizeF(180f, 40f) to { views(R.layout.widget_cash_strip) }))
+        put(c.ctx, CashWidget::class.java, listOf(SizeF(90f, 40f) to { views(R.layout.widget_cash_small) }, SizeF(150f, 40f) to { views(R.layout.widget_cash_strip, icon = false) }, SizeF(200f, 40f) to { views(R.layout.widget_cash_strip) }))
     }
 
     // ---------------------------------------------------------------- accounts
