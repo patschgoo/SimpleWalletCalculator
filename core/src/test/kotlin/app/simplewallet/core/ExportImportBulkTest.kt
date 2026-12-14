@@ -78,3 +78,20 @@ class ExportImportBulkTest {
         assertTrue(d3.txs.none { it.id in ids })
     }
 }
+
+class WeekViewTest {
+    @Test fun weekTotalsAndCompare() {
+        val today = java.time.LocalDate.of(2026, 12, 17)
+        var d = WalletData.fresh(today)
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 2000, "a", "k1", java.time.LocalDate.of(2026, 12, 14), "groc")).first
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 5000, "b", "k1", java.time.LocalDate.of(2026, 12, 8), "groc")).first
+        d = Ops.addTx(d, Tx(0, TxKind.OUT, 9000, "c", "k1", java.time.LocalDate.of(2026, 12, 12), "groc")).first
+        val cal = MoneyCalendar(Ledger(d, today))
+        val start = cal.weekStart(today)
+        assertEquals(java.time.LocalDate.of(2026, 12, 14), start)
+        assertEquals(2000L, cal.week(start).values.sumOf { it.spent })
+        // Mon–Thu this week (20 €) vs Mon–Thu last week (50 €); Saturday's 90 € doesn't count yet.
+        assertEquals(-3000L, cal.vsLastWeek(start))
+        assertEquals(null, cal.vsLastWeek(start.plusDays(7)))
+    }
+}

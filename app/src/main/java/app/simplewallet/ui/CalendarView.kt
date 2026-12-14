@@ -55,9 +55,11 @@ fun MoneyCalendarView(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val today = vm.today
     val cal = MoneyCalendar(Ledger(vm.data, today))
     val col = CalColors(p.moneyOut, p.moneyIn)
-    Segmented(listOf(0 to tr("Day"), 1 to tr("Month"), 2 to tr("Year")), ui.calMode, { ui.calMode = it })
+    // Week = 3 so saved choices (0 Day, 1 Month, 2 Year) keep their meaning.
+    Segmented(listOf(0 to tr("Day"), 3 to tr("Week"), 1 to tr("Month"), 2 to tr("Year")), ui.calMode, { ui.calMode = it })
     when (ui.calMode) {
         0 -> DayView(cal, ui, fmt, col, today, vm.data.categories)
+        3 -> WeekView(cal, ui, fmt, col, today, vm.data.categories)
         2 -> YearView(cal, ui, fmt, col, today)
         else -> MonthView(cal, ui, fmt, col, today, vm.data.categories)
     }
@@ -167,6 +169,68 @@ private fun DayCell(date: LocalDate, s: CalSum?, isToday: Boolean, picked: Boole
             ).take(2)
             lines.forEach { (t, c) -> Text(t, style = num(11.sp, FontWeight.SemiBold, c), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
         }
+    }
+}
+
+// ---------- week (14 Dec picks 1B, 2A) ----------
+
+@Composable
+private fun WeekView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today: LocalDate, cats: List<Category>) {
+    val p = P
+    val start = ui.calWeek ?: cal.weekStart(today)
+    val end = start.plusDays(6)
+    val days = cal.week(start)
+    val thisWeek = cal.weekStart(today)
+    val sub = when (start) {
+        thisWeek -> tr("This week")
+        thisWeek.minusDays(7) -> tr("Last week")
+        thisWeek.plusDays(7) -> tr("Next week")
+        else -> null
+    }
+    val title = if (start.month == end.month) "${start.dayOfMonth}.–" + shortDate(end, end.year != today.year) else shortDate(start) + " – " + shortDate(end, end.year != today.year)
+    StepHeader(title, sub, { ui.calWeek = start.minusDays(7); ui.calPicked = null }, { ui.calWeek = start.plusDays(7); ui.calPicked = null })
+    // The picked day: tapped, else today in this week, else the last day with something.
+    val picked = ui.calPicked?.takeIf { !it.isBefore(start) && !it.isAfter(end) }
+        ?: today.takeIf { !it.isBefore(start) && !it.isAfter(end) }
+        ?: (0L..6L).map { start.plusDays(it) }.lastOrNull { days[it]?.isEmpty == false } ?: start
+    val max = (0L..6L).maxOf { i -> days[start.plusDays(i)]?.let { maxOf(it.spent, it.comingOut) } ?: 0L }.coerceAtLeast(1L)
+    Card(padding = 12.dp) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (i in 0L..6L) {
+                val d = start.plusDays(i)
+                val s = days[d] ?: CalSum()
+                val v = if (s.spent > 0) s.spent else s.comingOut
+                val isPicked = d == picked
+                val isToday = d == today
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (isPicked) p.accSoft else Color.Transparent)
+                        .tap { ui.calPicked = d }.semanticsLabel(dayTitle(d) + if (v > 0) ", " + fmt.short(v) else "").padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(if (v > 0) fmt.short(v) else "", style = num(10.sp, FontWeight.Medium, p.muted), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                    Box(Modifier.height(110.dp).width(22.dp), contentAlignment = Alignment.BottomCenter) {
+                        val h = if (v > 0) (110f * v / max).coerceAtLeast(4f) else 3f
+                        Box(Modifier.fillMaxWidth().height(h.dp).clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
+                            .background(when { s.spent > 0 -> p.acc; s.comingOut > 0 -> col.comingOut; else -> p.track }))
+                    }
+                    Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, appLocale()).take(2), color = if (isToday || isPicked) p.acc else p.muted, fontSize = 11.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                    Text("${d.dayOfMonth}", color = if (isToday || isPicked) p.acc else p.muted, fontSize = 11.sp, maxLines = 1)
+                }
+            }
+        }
+    }
+    DayList(cal.items(picked, picked), picked, today, fmt, col, cats, header = true) { ui.showEntries(EntryFilter(dayTitle(picked), from = picked, to = picked)) }
+    Legend(col)
+    val total = days.values.fold(CalSum()) { a, b -> a + b }
+    Totals(total, fmt, col, tr("Paid this week"))
+    // Compared with the same weekdays of the week before (pick 2A): green when less, orange when more.
+    cal.vsLastWeek(start)?.takeIf { it != 0L }?.let { diff ->
+        val running = !today.isAfter(end)
+        EvenText(
+            if (diff < 0) (if (running) tr("%1\$s less than last week by today", fmt.small(-diff)) else tr("%1\$s less than the week before", fmt.small(-diff)))
+            else (if (running) tr("%1\$s more than last week by today", fmt.small(diff)) else tr("%1\$s more than the week before", fmt.small(diff))),
+            color = if (diff < 0) p.pos else p.warn, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp)
+        )
     }
 }
 

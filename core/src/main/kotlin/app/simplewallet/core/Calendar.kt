@@ -83,6 +83,25 @@ class MoneyCalendar(private val l: Ledger) {
     fun days(m: YearMonth): Map<LocalDate, CalSum> =
         items(m.atDay(1), m.atEndOfMonth()).groupBy { it.date }.mapValues { sum(it.value) }
 
+    /** The Monday of [d]'s week. */
+    fun weekStart(d: LocalDate): LocalDate = d.minusDays((d.dayOfWeek.value - 1).toLong())
+
+    /** Totals for the 7 days from [start] (Week view, 14 Dec pick 1B). */
+    fun week(start: LocalDate): Map<LocalDate, CalSum> =
+        items(start, start.plusDays(6)).groupBy { it.date }.mapValues { sum(it.value) }
+
+    /**
+     * Spent this week minus spent on the same weekdays of the week before (pick 2A): for the current week up to
+     * today, for a past week all 7 days. Null for a week that hasn't started.
+     */
+    fun vsLastWeek(start: LocalDate): Cents? {
+        if (start.isAfter(today)) return null
+        val upto = minOf(start.plusDays(6), today)
+        val now = sum(items(start, upto).filter { !it.coming }).spent
+        val before = sum(items(start.minusDays(7), upto.minusDays(7)).filter { !it.coming }).spent
+        return now - before
+    }
+
     /** Totals for every month of [year]. */
     fun months(year: Int): Map<YearMonth, CalSum> {
         val all = items(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)).groupBy { YearMonth.from(it.date) }

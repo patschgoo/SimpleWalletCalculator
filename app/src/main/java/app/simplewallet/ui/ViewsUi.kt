@@ -48,7 +48,7 @@ private fun viewLabel(id: String): String = when (id) {
 private fun viewChoice(id: String, v: Int): String = when (id) {
     Views.TAB -> when (v) { 1 -> tr("Budget"); 2 -> tr("Money"); else -> tr("Home") }
     Views.BUDGET -> when (v) { 1 -> tr("Calendar"); 2 -> tr("Chart"); else -> tr("List") }
-    Views.CAL -> when (v) { 0 -> tr("Day"); 2 -> tr("Year"); else -> tr("Month") }
+    Views.CAL -> when (v) { 0 -> tr("Day"); 2 -> tr("Year"); 3 -> tr("Week"); else -> tr("Month") }
     Views.MONEY -> when (v) { 1 -> tr("Goals"); 2 -> tr("Coming up"); else -> tr("Accounts") }
     Views.REC_TOTAL -> if (v == 1) tr("Per year") else tr("Per month")
     Views.REC_SORT -> if (v == 1) tr("Price") else tr("Next payment")

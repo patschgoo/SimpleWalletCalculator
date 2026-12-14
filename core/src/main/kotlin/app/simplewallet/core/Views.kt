@@ -38,7 +38,9 @@ object Views {
 
     /** Values a default can take. */
     fun defaultChoices(id: String): List<Int> = when (id) {
-        TAB, CAL, MONEY -> listOf(0, 1, 2)
+        TAB, MONEY -> listOf(0, 1, 2)
+        // Day, Week (3, added 14 Dec), Month, Year
+        CAL -> listOf(0, 3, 1, 2)
         BUDGET -> listOf(0, 2, 1)
         else -> listOf(0, 1)
     }

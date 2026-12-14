@@ -153,6 +153,8 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
         get() = budgetMonth
         set(v) { budgetMonth = v }
     var calDay by mutableStateOf<java.time.LocalDate?>(null)
+    /** Week view: the Monday of the week shown (null = this week). */
+    var calWeek by mutableStateOf<java.time.LocalDate?>(null)
     var calPicked by mutableStateOf<java.time.LocalDate?>(null)
     var calYear by mutableStateOf<Int?>(null)
     // Year view Tiles or Chart goes with "Calendar shows".
@@ -179,7 +181,7 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
      * defaults (except ones set to always remember).
      */
     private fun leftBudget() {
-        budgetMonth = null; calDay = null; calPicked = null; calYear = null
+        budgetMonth = null; calDay = null; calWeek = null; calPicked = null; calYear = null
         val p = prefs()
         if (!Views.remembers(p, Views.BUDGET)) budgetViewState = Views.default(p, Views.BUDGET)
         if (!Views.remembers(p, Views.CAL)) { calModeState = Views.default(p, Views.CAL); calYearChartState = false }
