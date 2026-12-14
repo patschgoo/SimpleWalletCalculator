@@ -173,7 +173,9 @@ data class Tx(
     /** A receipt photo: a file name in the app's receipts folder (pick 2A). */
     val photo: String? = null,
     /** Parts of one payment split over categories share this id (pick 15A): the id of the first part. */
-    val group: Long? = null
+    val group: Long? = null,
+    /** A refund ([TxKind.IN] money back): the id of the purchase it came back for (14 Dec pick 3A). */
+    val refundOf: Long? = null
 )
 
 /**
@@ -314,6 +316,9 @@ enum class GoalAmtColor { PLAIN, GREY, COLOR }
 const val GOAL_GOLD: Long = 0xFFFBBF24L
 enum class OutColor { PLAIN, GREY, RED }
 
+/** Default colour of the recurring part of the Budget bar: purple. */
+const val BAR_REC_DEFAULT: Long = 0xFF7C3AEDL
+
 /** How the monthly budget is worked out. */
 enum class LimitMode {
     /** A fixed amount you may spend each month. */
@@ -342,8 +347,13 @@ data class Settings(
     val roundBig: Rounding = Rounding.EXACT,
     val limitMode: LimitMode = LimitMode.SPEND,
     val monthlyLimitCents: Cents = 100_000,
-    /** "Spend up to" only: recurring payments of the month (paid and still due) also come off what is left. */
-    val limitCountsRecurring: Boolean = false,
+    /** "Spend up to" only: recurring payments of the month (paid and still due) also come off what is left (on by default since 14 Dec pick 1B). */
+    val limitCountsRecurring: Boolean = true,
+    /** Counting recurring was turned on by the 14 Dec update: Budget asks once whether to raise the limit (pick 2A). */
+    val limitRecAsk: Boolean = false,
+    /** Budget card bar: the colour of the recurring part and of the everyday part (0 = grey). Settings › Customise › Colours. */
+    val barRecColor: Long = BAR_REC_DEFAULT,
+    val barSpentColor: Long = 0L,
     /** For [LimitMode.KEEP]: the least amount of money you want to keep in total. */
     val keepCents: Cents = 0,
     /** False until the first-start setup (accounts and limit) is done. */

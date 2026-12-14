@@ -95,7 +95,7 @@ object Ops {
         // A trade's shares go back (a buy's come off, a sale's come back on).
         val d0 = undoBills(Stocks.undo(d, t), gone)
         // Money received takes its savings part (tagged "in:<id>") with it.
-        var out = d0.copy(txs = d0.txs.filter { it.id != id && it.sourceId != "in:$id" }, hidden = d0.hidden - "t:$id")
+        var out = d0.copy(txs = d0.txs.filter { it.id != id && it.sourceId != "in:$id" }.map { if (it.refundOf == id) it.copy(refundOf = null) else it }, hidden = d0.hidden - "t:$id")
         val src = t.sourceId
         if (src != null) {
             when (t.kind) {

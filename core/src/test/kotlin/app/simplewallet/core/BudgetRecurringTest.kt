@@ -52,7 +52,9 @@ class BudgetRecurringTest {
     }
 
     @Test fun switchOffKeepsLimitEverydayOnly() {
-        val st = Ledger(data(), day).monthStats(m)
+        // On by default since 14 Dec (pick 1B): turned off here.
+        val d = data().let { it.copy(settings = it.settings.copy(limitCountsRecurring = false)) }
+        val st = Ledger(d, day).monthStats(m)
         assertFalse(st.countsRecurring)
         assertEquals(130_000L, st.leftCents)
     }

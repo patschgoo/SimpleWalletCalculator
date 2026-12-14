@@ -140,6 +140,8 @@ internal class Form {
     var arrived by mutableStateOf("")
     /** Correct balance: the difference was spent (or got), booked as an entry; false: just correct it. */
     var gapEntry by mutableStateOf(true)
+    /** A refund linked to the purchase it came back for (14 Dec pick 3A); null: not linked. */
+    var refundOf by mutableStateOf<Long?>(null)
     /** Received into a depot as Interest & dividends: the stock it came from (pick 4C shortcut). */
     var stock by mutableStateOf<String?>(null)
     /** Correct balance: the category the difference goes to (null: Other, or Income for money in). */
@@ -157,6 +159,27 @@ internal class Form {
     var split by mutableStateOf<List<Pair<String, String>>>(emptyList())
     /** The Lent tab switched to "I borrowed" (pick 8A): money in that you owe back. */
     var borrow by mutableStateOf(false)
+}
+
+/** What is still to come back for purchase [t] (all of it when nothing came back yet). */
+internal fun refundLeft(l: Ledger, t: Tx, except: Long? = null): Long =
+    (t.amountCents - l.data.txs.filter { it.kind == TxKind.IN && it.refundOf == t.id && it.id != except }.sumOf { it.amountCents }).coerceAtLeast(0)
+
+/** The spending category a refund for [t] lowers: the purchase's own, or Other when that one can't take money back. */
+internal fun refundCat(d: WalletData, t: Tx): String =
+    t.categoryId?.takeIf { MoneyIn.isBack(d, it) } ?: "other"
+
+/** Fills Received from a purchase (14 Dec picks 3A, 5A): name, what is left to come back, category and account. */
+internal fun Form.fillRefund(l: Ledger, t: Tx) {
+    val d = l.data
+    kind = TxKind.IN
+    refundOf = t.id
+    note = sysTitle(t.title)
+    amount = Money.toInput(refundLeft(l, t).takeIf { it > 0 } ?: t.amountCents)
+    setInCat(d, refundCat(d, t)); inCatTouched = false; guess = null
+    d.accounts.firstOrNull { it.id == t.accountId && !it.archived }?.let { acct = it.id }
+    foreign = null; rate = ""; bank = ""; manual = false; autoSet = false
+    save = ""; payback = false
 }
 
 /** Whether this entry can be typed in another currency (tap the currency sign by the amount). */
@@ -249,7 +272,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.setInCat(d, MoneyIn.SALARY); f.inCatTouched = false
         f.cat = d.categories.firstOrNull { it.id == "other" && !it.isIncome }?.id ?: d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def && !it.archived }?.id ?: def
-        f.stock = null
+        f.stock = null; f.refundOf = null
         f.memo = ""; f.memoOpen = false; f.photo = null; f.borrow = false; f.split = emptyList(); f.tags = StickyTag.get(ctx, d)
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.payback = true; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
@@ -267,6 +290,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 e.amountCents?.let { f.amount = Money.toInput(it) }
                 e.categoryId?.takeIf { id -> d.categories.any { it.id == id } }?.let { f.cat = it; f.catTouched = true }
                 if (e.draft) EntryDraft.apply(ctx, f, d)
+                e.refundOf?.let { id -> d.txs.firstOrNull { it.id == id }?.let { t -> f.fillRefund(vm.ledger, t) } }
             }
             is Entry.Edit -> {
                 val t = d.txs.firstOrNull { it.id == e.txId }
@@ -280,7 +304,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     f.amount = Money.toInput(fx.cents, signed = t.kind == TxKind.ADJ || t.kind == TxKind.SAVE)
                     if (Math.round(fx.cents / fx.rate) + fx.feeCents != t.amountCents && t.kind != TxKind.ADJ && t.kind != TxKind.SAVE) f.bank = Money.toInput(t.amountCents)
                 }
-                if (t.kind == TxKind.IN) { f.setInCat(d, MoneyIn.validReceived(d, t.categoryId) ?: MoneyIn.SALARY); f.inCatTouched = true }
+                if (t.kind == TxKind.IN) { f.setInCat(d, MoneyIn.validReceived(d, t.categoryId) ?: MoneyIn.SALARY); f.inCatTouched = true; f.refundOf = t.refundOf }
                 if (t.kind == TxKind.OUT) {
                     f.cat = t.categoryId ?: "other"; f.catTouched = true
                 }
@@ -770,7 +794,23 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         // A refund (money back into a spending category, e.g. "Rückerstattung Zalando"): one chip says so; tap it to pick
         // the spending category it lowers. Income is picked in the list below.
         var refundPick by remember { mutableStateOf(false) }
-        if (f.refund && c != null) {
+        var purchasePick by remember { mutableStateOf(false) }
+        val linked = f.refundOf?.takeIf { f.refund }?.let { id -> d.txs.firstOrNull { it.id == id && it.kind == TxKind.OUT } }
+        if (linked != null) RefundLink(vm.ledger, linked, f, (e as? Entry.Edit)?.txId, fmt, onPick = { purchasePick = true }, onUnlink = { f.refundOf = null })
+        else if (e is Entry.New && vm.ledger.refundable().isNotEmpty()) {
+            // Pick 3A: a refund can start from the purchase it came back for.
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.accSoft).tap { purchasePick = true }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                LineIcon("undo", p.acc, 18.dp)
+                Text(tr("Refund for a purchase? Pick it"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                LineIcon("chevron", p.acc, 16.dp)
+            }
+        }
+        if (purchasePick) PurchasePicker(vm.ledger, fmt, (e as? Entry.Edit)?.txId, onClose = { purchasePick = false }) { t -> f.fillRefund(vm.ledger, t); purchasePick = false }
+        if (f.refund && c != null && linked == null) {
             val col = p.cat(c.color)
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap { refundPick = true }
@@ -952,6 +992,17 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     }
     if (editTx != null) {
         val key = "t:${editTx.id}"
+        // Pick 5A: money came back for this purchase: Received opens filled in from it.
+        if (editTx.kind == TxKind.OUT && f.kind == TxKind.OUT && refundLeft(vm.ledger, editTx) > 0) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(p.posSoft).tap { ui.entry = Entry.New(kind = TxKind.IN, refundOf = editTx.id) }
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            ) {
+                LineIcon("undo", p.pos, 18.dp)
+                Text(tr("Got money back · add refund"), color = p.pos, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(if (key in d.hidden) tr("Unhide") else tr("Hide from lists"), Modifier.weight(1f), bg = p.surface) {
                 vm.update(if (key in d.hidden) tr("Showing it again") else tr("Hidden · still counted")) { Ops.toggleHidden(it, key) }
@@ -1170,6 +1221,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> f.inCat; else -> editTx.categoryId?.takeIf { f.kind == editTx.kind } },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null,
                         trade = editTx.trade?.takeIf { f.kind == TxKind.IN && f.acct == editTx.accountId },
+                        refundOf = f.refundOf?.takeIf { f.kind == TxKind.IN && f.refund },
                         // Cash: the bills picked again for the new amount; an edit that changed the money without
                         // asking (no cash left in it) drops the old ones.
                         bills = if (asked) bills else if (editTx.kind == f.kind && editTx.amountCents == amt && editTx.accountId == f.acct && (f.kind != TxKind.MOVE || editTx.toAccountId == f.to)) editTx.bills else null,
@@ -1200,7 +1252,8 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> f.inCat; else -> null },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null, fx = fx, bills = bills,
                         trade = f.stock?.takeIf { f.kind == TxKind.IN && f.inCat == app.simplewallet.core.Stocks.DIVIDEND_CAT && app.simplewallet.core.Stocks.stock(vm.data, f.acct, it) != null }?.let { app.simplewallet.core.Trade(it) },
-                        memo = f.memo.trim(), tags = f.tags, photo = f.photo
+                        memo = f.memo.trim(), tags = f.tags, photo = f.photo,
+                        refundOf = f.refundOf?.takeIf { f.kind == TxKind.IN && f.refund }
                     )
                     val laterNote = if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else ""
                     val msg = when (f.kind) {
@@ -1340,3 +1393,80 @@ internal fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current:
         }
     }
 }
+
+/**
+ * The purchase a refund is linked to (14 Dec pick 4B): tap to pick another, × to unlink; then "All of it" or
+ * "Part of it", and a hint that the purchase will show the money that came back.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun RefundLink(l: Ledger, t: Tx, f: Form, editing: Long?, fmt: Fmt, onPick: () -> Unit, onUnlink: () -> Unit) {
+    val p = P
+    val c = l.category(t.categoryId) ?: l.category("other")
+    val col = p.cat(c?.color ?: 0xFF64748B)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap(onPick)
+            .semanticsLabel(tr("Refund for %1\$s", sysTitle(t.title).ifBlank { c?.name ?: "" }) + ", " + tr("tap to pick another purchase"))
+            .padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(col.copy(alpha = if (p.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) {
+            LineIcon("undo", col, 18.dp)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(tr("Refund for %1\$s", sysTitle(t.title).ifBlank { c?.name ?: "" }), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(shortDate(t.date), "−" + fmt.small(t.amountCents), c?.name).joinToString(" · "), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        SmallIconButton("close", tr("Not for this purchase")) { onUnlink() }
+    }
+    val left = refundLeft(l, t, editing)
+    val leftText = Money.toInput(left)
+    val all = left > 0 && Money.parse(f.amount) == left
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (left > 0) Pill(tr("All of it · %1\$s", fmt.small(left)), all, if (all) "check" else null) { f.amount = leftText }
+        Pill(tr("Part of it"), !all) { if (all) f.amount = "" }
+    }
+    if (left < t.amountCents) EvenText(tr("%1\$s came back already", fmt.small(t.amountCents - left)), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 2.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 2.dp)) {
+        LineIcon("sparkle", p.acc, 11.dp)
+        val shown = Money.parse(f.amount)?.takeIf { it > 0 }?.let { it + t.amountCents - left } ?: (t.amountCents - left)
+        EvenText(tr("%1\$s in Recent will show “↩ %2\$s back”", sysTitle(t.title).ifBlank { c?.name ?: "" }, fmt.small(shown.coerceAtLeast(0))), color = p.muted, fontSize = 12.sp)
+    }
+}
+
+/** Pick the purchase money came back for (14 Dec pick 3A): search, then newest first. */
+@Composable
+private fun PurchasePicker(l: Ledger, fmt: Fmt, editing: Long?, onClose: () -> Unit, onPick: (Tx) -> Unit) {
+    val p = P
+    var q by remember { mutableStateOf("") }
+    BottomPanel(tr("Which purchase came back?"), onClose) {
+        InputField(q, { q = it }, tr("Search purchases"), icon = "search")
+        val words = q.trim().lowercase().split(" ").filter { it.isNotEmpty() }
+        val all = l.refundable()
+        val hits = all.filter { t ->
+            val hay = (sysTitle(t.title) + " " + (l.category(t.categoryId)?.name ?: "") + " " + Money.toInput(t.amountCents)).lowercase()
+            words.all { it in hay }
+        }.take(60)
+        if (hits.isEmpty()) EvenText(if (all.isEmpty()) tr("No purchases yet.") else tr("No purchase matches."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+        else EvenText(if (words.isEmpty()) tr("Recent purchases") else tr("Found %1\$s", hits.size.toString()), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                hits.forEachIndexed { i, t ->
+                    if (i > 0) Divider()
+                    val c = l.category(t.categoryId) ?: l.category("other")
+                    val col = p.cat(c?.color ?: 0xFF64748B)
+                    val back = t.amountCents - refundLeft(l, t, editing)
+                    Row(Modifier.fillMaxWidth().tap { onPick(t) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Chip(c?.let { catIcon(it) } ?: "grid", col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp, 11.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(sysTitle(t.title).ifBlank { c?.name ?: tr("Other") }, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(listOfNotNull(c?.name, shortDate(t.date), if (back > 0) tr("%1\$s back", fmt.small(back)) else null).joinToString(" · "), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("−" + fmt.small(t.amountCents), style = num(15.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        }
+    }
+}
+

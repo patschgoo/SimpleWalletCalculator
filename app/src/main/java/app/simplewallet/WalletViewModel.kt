@@ -110,11 +110,14 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     /** An "Are you sure?" question waiting for an answer (deletes, discarding typed text). */
-    class Confirm(val title: String, val body: String?, val yes: String, val action: () -> Unit)
+    /** [no]: the second button's word (Cancel when null); [onNo] runs on it and on tapping outside. */
+    class Confirm(val title: String, val body: String?, val yes: String, val action: () -> Unit, val no: String? = null, val onNo: (() -> Unit)? = null)
     var confirm: Confirm? by mutableStateOf(null)
 
     /** Asks first, then runs [action] on yes. */
     fun ask(title: String, body: String?, yes: String, action: () -> Unit) { confirm = Confirm(title, body, yes, action) }
+    /** Asks with two answers that both do something. */
+    fun choose(title: String, body: String?, yes: String, no: String, onNo: () -> Unit, onYes: () -> Unit) { confirm = Confirm(title, body, yes, onYes, no, onNo) }
     private var toastJob: Job? = null
 
     /** "Check for updates" in Settings › About; only runs when tapped. */
