@@ -4,6 +4,7 @@
     <color name="icon_bg">#3447D4</color>
     <!-- Home-screen widget (light; dark in values-night), from the app's palette. -->
     <color name="widget_bg">#FFFFFFFF</color>
+    <color name="widget_bg_clear">#A6FFFFFF</color>
     <color name="widget_text">#FF15171A</color>
     <color name="widget_muted">#FF61656D</color>
     <color name="widget_over">#FFB03A0B</color>

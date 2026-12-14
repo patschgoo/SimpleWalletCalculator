@@ -706,6 +706,8 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Segmented(listOf(CatIconStyle.SOLID to tr("Solid"), CatIconStyle.PICTURE to tr("3D pictures")), s.catIconStyle, { v -> set { it.copy(catIconStyle = v) } })
             Gap(6.dp)
             EvenText(tr("Solid: shapes in each category's colour. 3D pictures: colourful pictures on a tile in that colour."), color = p.muted, fontSize = 12.sp)
+            Gap(8.dp)
+            ToggleRow(tr("See-through widgets"), tr("The home-screen widgets let your wallpaper show through."), s.widgetClear, { set { it.copy(widgetClear = !it.widgetClear) } })
         }
 
         SectionLabel(tr("Home and lists"))

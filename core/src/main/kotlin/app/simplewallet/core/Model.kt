@@ -380,6 +380,8 @@ data class Settings(
     val colorCatIcons: Boolean = false,
     /** Settings › Look › Category icons. */
     val catIconStyle: CatIconStyle = CatIconStyle.SOLID,
+    /** Home-screen widgets on a see-through card, the wallpaper showing behind (14 Dec polish pick 3A). */
+    val widgetClear: Boolean = false,
     val inColor: InColor = InColor.GREEN,
     val outColor: OutColor = OutColor.RED,
     val paidStyle: PaidStyle = PaidStyle.TWO_LINES,

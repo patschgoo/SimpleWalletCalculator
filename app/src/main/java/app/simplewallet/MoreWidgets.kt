@@ -26,6 +26,7 @@ import app.simplewallet.core.WidgetData
 import app.simplewallet.ui.CatArt
 import app.simplewallet.ui.Ic
 import app.simplewallet.ui.appLocale
+import app.simplewallet.ui.catArgb
 import app.simplewallet.ui.goalName
 import app.simplewallet.ui.inDays
 import app.simplewallet.ui.shortDate
@@ -86,15 +87,15 @@ object MoreWidgets {
         val mgr = AppWidgetManager.getInstance(ctx)
         val ids = ids(ctx, cls)
         if (ids.isEmpty()) return
-        if (looks.size == 1) { mgr.updateAppWidget(ids, looks[0].second()); return }
-        if (Build.VERSION.SDK_INT >= 31) mgr.updateAppWidget(ids, RemoteViews(looks.associate { it.first to it.second() }))
+        if (looks.size == 1) { mgr.updateAppWidget(ids, Widget.look(ctx, looks[0].second())); return }
+        if (Build.VERSION.SDK_INT >= 31) mgr.updateAppWidget(ids, RemoteViews(looks.associate { it.first to Widget.look(ctx, it.second()) }))
         else ids.forEach { id ->
             val o = mgr.getAppWidgetOptions(id)
             val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
             val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110)
             val fit = looks.filter { it.first.width <= w && it.first.height <= h }.maxByOrNull { it.first.width * it.first.height }
                 ?: looks.minBy { it.first.width * it.first.height }
-            mgr.updateAppWidget(id, fit.second())
+            mgr.updateAppWidget(id, Widget.look(ctx, fit.second()))
         }
     }
 
@@ -113,6 +114,9 @@ object MoreWidgets {
         fun pi(action: String) = QuickAdd.pendingIntent(ctx, action)
         fun color(id: Int) = ctx.getColor(id)
         fun dp(v: Float) = v * ctx.resources.displayMetrics.density
+        val dark = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        /** A category or goal colour, lighter in dark mode as in the app. */
+        fun cat(c: Long) = catArgb(c, dark)
     }
 
     /** [l] null: no wallet or not set up. [locked]: App lock is on. */
@@ -152,6 +156,7 @@ object MoreWidgets {
             return
         }
         val cats = WidgetData.quickCats(l, today, 4)
+        val cx = Ctx(ctx, l, today, false)
         val pictures = l.data.settings.catIconStyle == CatIconStyle.PICTURE
         fun views(n: Int) = RemoteViews(ctx.packageName, R.layout.widget_quicklog).apply {
             listOf(Triple(R.id.ql_tile1, R.id.ql_icon1, R.id.ql_name1), Triple(R.id.ql_tile2, R.id.ql_icon2, R.id.ql_name2),
@@ -162,7 +167,7 @@ object MoreWidgets {
                 setTextViewText(name, cat.name)
                 val art = CatArt.artFor(cat.id, cat.icon)
                 val pic = if (pictures && art != null) CatArt.picture(art) else 0
-                if (pic != 0) setImageViewResource(icon, pic) else setImageViewBitmap(icon, catIcon(ctx, cat, art))
+                if (pic != 0) setImageViewResource(icon, pic) else setImageViewBitmap(icon, catIcon(ctx, cat, art, 30f, cx.cat(cat.color)))
                 setContentDescription(tile, tr("Spent") + ": " + cat.name)
                 setOnClickPendingIntent(tile, QuickAdd.pendingIntent(ctx, QuickAdd.cat(cat.id)))
             }
@@ -171,16 +176,15 @@ object MoreWidgets {
     }
 
     /** A category's icon in its colour on a soft circle of that colour, as on + (solid shape, else the line icon). */
-    private fun catIcon(ctx: Context, cat: app.simplewallet.core.Category, art: String?): Bitmap {
+    private fun catIcon(ctx: Context, cat: app.simplewallet.core.Category, art: String?, sizeDp: Float, color: Int): Bitmap {
         val dens = ctx.resources.displayMetrics.density
-        val s = (30 * dens).toInt()
+        val s = (sizeDp * dens).toInt()
         val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val cv = Canvas(b)
-        val color = cat.color.toInt()
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = (color and 0x00FFFFFF) or 0x2E000000 }
         cv.drawCircle(s / 2f, s / 2f, s / 2f, p)
         p.color = color
-        val g = 17 * dens
+        val g = s * 0.57f
         val off = (s - g) / 2f
         try {
             val solid = art?.let { CatArt.solidPath(it) }
@@ -193,9 +197,24 @@ object MoreWidgets {
             else { p.style = Paint.Style.STROKE; p.strokeWidth = 2f * g / 24f; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND }
             cv.drawPath(path, p)
         } catch (e: Exception) {
-            cv.drawCircle(s / 2f, s / 2f, 4 * dens, p)
+            cv.drawCircle(s / 2f, s / 2f, s / 7f, p)
         }
         return b
+    }
+
+    /** A row's category icon: the 3D picture when chosen in Settings, else the drawn icon; no category: a soft dot. */
+    private fun catImage(c: Ctx, v: RemoteViews, id: Int, cat: app.simplewallet.core.Category?, sizeDp: Float) {
+        if (cat == null) {
+            val s = c.dp(sizeDp).toInt()
+            val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.color(R.color.widget_track) }
+            Canvas(b).drawCircle(s / 2f, s / 2f, s / 2f, p)
+            v.setImageViewBitmap(id, b)
+            return
+        }
+        val art = CatArt.artFor(cat.id, cat.icon)
+        val pic = if (c.l.data.settings.catIconStyle == CatIconStyle.PICTURE && art != null) CatArt.picture(art) else 0
+        if (pic != 0) v.setImageViewResource(id, pic) else v.setImageViewBitmap(id, catIcon(c.ctx, cat, art, sizeDp, c.cat(cat.color)))
     }
 
     // ---------------------------------------------------------------- rings
@@ -210,19 +229,20 @@ object MoreWidgets {
         val segs = cats.map { it.spentCents / whole to it.category.color.toInt() } +
             listOf((st.spentCents - cats.sumOf { it.spentCents }).coerceAtLeast(0) / whole to c.color(R.color.widget_muted))
         v.setImageViewBitmap(R.id.widget_ring, donut(c, segs, st.limitCents > 0 && st.spentCents > st.limitCents))
-        val rows = listOf(Triple(R.id.cat_row1, R.id.cat_dot1, R.id.cat_name1) to R.id.cat_amt1, Triple(R.id.cat_row2, R.id.cat_dot2, R.id.cat_name2) to R.id.cat_amt2, Triple(R.id.cat_row3, R.id.cat_dot3, R.id.cat_name3) to R.id.cat_amt3)
+        val rows = listOf(Triple(R.id.cat_row1, R.id.cat_icon1, R.id.cat_name1) to R.id.cat_amt1, Triple(R.id.cat_row2, R.id.cat_icon2, R.id.cat_name2) to R.id.cat_amt2, Triple(R.id.cat_row3, R.id.cat_icon3, R.id.cat_name3) to R.id.cat_amt3)
         rows.forEachIndexed { i, (r, amt) ->
             val cs = cats.getOrNull(i)
             when {
                 cs != null -> {
                     v.setViewVisibility(r.first, View.VISIBLE)
-                    v.setTextColor(r.second, cs.category.color.toInt())
+                    v.setViewVisibility(r.second, View.VISIBLE)
+                    catImage(c, v, r.second, cs.category, 18f)
                     v.setTextViewText(r.third, cs.category.name)
                     v.setTextViewText(amt, c.money(cs.spentCents, Rounding.EURO))
                 }
                 i == 0 -> {
                     v.setViewVisibility(r.first, View.VISIBLE)
-                    v.setTextViewText(r.second, "")
+                    v.setViewVisibility(r.second, View.GONE)
                     v.setTextViewText(r.third, tr("No spending yet"))
                     v.setTextViewText(amt, "")
                 }
@@ -314,7 +334,7 @@ object MoreWidgets {
                 val got = Goals.progress(c.l, main)
                 setTextViewText(R.id.goal_name, goalName(main))
                 setTextViewText(R.id.goal_pct, "${pct(main)} %")
-                setImageViewBitmap(R.id.goal_ring, ring(pct(main) / 100f, false, 70f, 8f, c.color(R.color.widget_pos)))
+                setImageViewBitmap(R.id.goal_ring, ring(pct(main) / 100f, false, 70f, 8f, c.cat(main.color)))
                 setTextViewText(R.id.goal_sub, if (Goals.reached(c.l, main)) tr("Reached") else tr("%1\$s to go", c.money(main.targetCents - got, Rounding.EURO)))
                 setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.goal(main.id)))
             }
@@ -326,7 +346,7 @@ object MoreWidgets {
                 setTextViewText(R.id.goal_pct2, "${pct(main)} %")
                 setViewVisibility(R.id.goal_pct2, if (icon) View.GONE else View.VISIBLE)
                 setViewVisibility(R.id.goal_icon, if (icon) View.VISIBLE else View.GONE)
-                setImageViewBitmap(R.id.goal_bar, bar(c, pct(main) / 100f, R.color.widget_pos))
+                setImageViewBitmap(R.id.goal_bar, barColor(c, pct(main) / 100f, c.cat(main.color)))
                 setTextViewText(R.id.goal_aside, tr("Set aside"))
                 // Narrow and one row high: no room for the button, the whole strip opens the goal instead.
                 setViewVisibility(R.id.goal_aside_btn, if (button) View.VISIBLE else View.GONE)
@@ -337,9 +357,9 @@ object MoreWidgets {
             RemoteViews(c.ctx.packageName, R.layout.widget_goal_list).apply {
                 setTextViewText(R.id.goal_title, tr("Goals"))
                 val rows = listOf(
-                    listOf(R.id.goal_row1, R.id.goal_name1, R.id.goal_amt1, R.id.goal_bar1),
-                    listOf(R.id.goal_row2, R.id.goal_name2, R.id.goal_amt2, R.id.goal_bar2),
-                    listOf(R.id.goal_row3, R.id.goal_name3, R.id.goal_amt3, R.id.goal_bar3)
+                    listOf(R.id.goal_row1, R.id.goal_name1, R.id.goal_amt1, R.id.goal_bar1, R.id.goal_dot1),
+                    listOf(R.id.goal_row2, R.id.goal_name2, R.id.goal_amt2, R.id.goal_bar2, R.id.goal_dot2),
+                    listOf(R.id.goal_row3, R.id.goal_name3, R.id.goal_amt3, R.id.goal_bar3, R.id.goal_dot3)
                 )
                 rows.forEachIndexed { i, r ->
                     val g = open.getOrNull(i)
@@ -348,7 +368,9 @@ object MoreWidgets {
                     setTextViewText(r[1], goalName(g))
                     // 3 cells wide: only the percent, so names keep their room.
                     setTextViewText(r[2], if (c.hide || !amounts) "${pct(g)} %" else Money.format(Goals.progress(c.l, g), Rounding.EURO) + " / " + Money.format(g.targetCents, Rounding.EURO))
-                    setImageViewBitmap(r[3], bar(c, pct(g) / 100f, if (pct(g) >= 100) R.color.widget_pos else R.color.widget_acc))
+                    // Polish pick 1A: each goal in the colour set for it in the app.
+                    setImageViewBitmap(r[3], barColor(c, pct(g) / 100f, c.cat(g.color)))
+                    setTextColor(r[4], c.cat(g.color))
                     setOnClickPendingIntent(r[0], c.pi(QuickAdd.goal(g.id)))
                 }
                 setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.MONEY))
@@ -361,7 +383,9 @@ object MoreWidgets {
     }
 
     /** A thin rounded bar, [f] of it filled. */
-    private fun bar(c: Ctx, f: Float, colorRes: Int): Bitmap {
+    private fun bar(c: Ctx, f: Float, colorRes: Int): Bitmap = barColor(c, f, c.color(colorRes))
+
+    private fun barColor(c: Ctx, f: Float, color: Int): Bitmap {
         val w = c.dp(240f).toInt(); val h = c.dp(6f).toInt()
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val cv = Canvas(b)
@@ -369,7 +393,7 @@ object MoreWidgets {
         p.color = c.color(R.color.widget_track)
         cv.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), h / 2f, h / 2f, p)
         if (f > 0f) {
-            p.color = c.color(colorRes)
+            p.color = color
             cv.drawRoundRect(RectF(0f, 0f, (w * f.coerceIn(0f, 1f)).coerceAtLeast(h.toFloat()), h.toFloat()), h / 2f, h / 2f, p)
         }
         return b
@@ -528,9 +552,9 @@ object MoreWidgets {
         setTextViewText(R.id.rc_title, tr("Recent"))
         val txs = sortedTxs(c.l, false).take(3)
         val rows = listOf(
-            listOf(R.id.rc_row1, R.id.rc_dot1, R.id.rc_name1, R.id.rc_amt1),
-            listOf(R.id.rc_row2, R.id.rc_dot2, R.id.rc_name2, R.id.rc_amt2),
-            listOf(R.id.rc_row3, R.id.rc_dot3, R.id.rc_name3, R.id.rc_amt3)
+            listOf(R.id.rc_row1, R.id.rc_icon1, R.id.rc_name1, R.id.rc_amt1),
+            listOf(R.id.rc_row2, R.id.rc_icon2, R.id.rc_name2, R.id.rc_amt2),
+            listOf(R.id.rc_row3, R.id.rc_icon3, R.id.rc_name3, R.id.rc_amt3)
         )
         rows.forEachIndexed { i, r ->
             val t = txs.getOrNull(i)
@@ -538,8 +562,9 @@ object MoreWidgets {
                 t != null -> {
                     val cat = c.l.category(t.categoryId)
                     setViewVisibility(r[0], View.VISIBLE)
-                    setTextColor(r[1], cat?.color?.toInt() ?: c.color(R.color.widget_muted))
-                    setTextViewText(r[1], "●")
+                    // Polish pick 2A: the category icon, as in the app (moves and the like: a plain dot).
+                    setViewVisibility(r[1], View.VISIBLE)
+                    catImage(c, this, r[1], cat, 22f)
                     setTextViewText(r[2], t.title.ifBlank { cat?.name ?: "" })
                     val sign = when (t.kind) { TxKind.OUT, TxKind.BILL, TxKind.LEND -> "−"; TxKind.IN, TxKind.REPAY -> "+"; else -> "" }
                     setTextViewText(r[3], sign + c.money(kotlin.math.abs(t.amountCents)))
@@ -547,7 +572,7 @@ object MoreWidgets {
                 }
                 i == 0 -> {
                     setViewVisibility(r[0], View.VISIBLE)
-                    setTextViewText(r[1], "")
+                    setViewVisibility(r[1], View.GONE)
                     setTextViewText(r[2], tr("Nothing logged yet"))
                     setTextViewText(r[3], "")
                 }

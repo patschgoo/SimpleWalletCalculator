@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +56,13 @@ data class Palette(
         if (!dark) return base
         return DARK_CAT[c and 0xFFFFFFFF]?.let { Color(it) } ?: lerp(base, Color.White, 0.25f)
     }
+}
+
+/** A category or goal colour as the widgets draw it: the same lighter shade in dark mode as in the app. */
+fun catArgb(c: Long, dark: Boolean): Int {
+    if (!dark) return c.toInt()
+    DARK_CAT[c and 0xFFFFFFFF]?.let { return it.toInt() }
+    return lerp(Color(c), Color.White, 0.25f).toArgb()
 }
 
 private val DARK_CAT = mapOf(
