@@ -191,9 +191,6 @@ fun ExportSheet(vm: WalletViewModel, fmt: Fmt, onClose: () -> Unit) {
     }
 }
 
-private fun monthName(m: YearMonth): String =
-    m.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, if (Tr.lang == Lang.DE) java.util.Locale.GERMAN else java.util.Locale.ENGLISH)
-
 private fun periodText(from: YearMonth?, to: YearMonth?): String = when {
     from == null || to == null -> tr("All entries")
     from == to -> monthName(from) + " " + from.year
