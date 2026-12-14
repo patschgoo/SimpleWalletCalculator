@@ -6,6 +6,10 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +42,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import app.simplewallet.Receipts
 import app.simplewallet.WalletViewModel
+import app.simplewallet.core.Favourite
+import app.simplewallet.core.Favs
 import app.simplewallet.core.Money
 import app.simplewallet.core.Tags
 import app.simplewallet.core.TxKind
@@ -96,6 +102,12 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
         Pill(if (f.tags.isEmpty()) tr("Tag") else "+", false, if (f.tags.isEmpty()) "tag" else null) { tagOpen = true }
         if (f.kind == TxKind.OUT || f.kind == TxKind.IN) Pill(if (f.photo == null) tr("Receipt") else tr("Receipt ✓"), f.photo != null, "camera") {
             if (f.photo == null) photoOpen = true else viewPhoto = true
+        }
+        // Favourite (pick 14C): star this name for the chips above the amount; a second chip keeps the price too.
+        if (spend) {
+            val on = f.favOn(d)
+            Pill(tr("Favourite"), on, "star") { f.favTouched = true; f.fav = !on }
+            if (on && (amt ?: 0L) > 0 && f.foreign == null) Pill(tr("Same price each time"), f.favPriceOn(d), null) { f.favPrice = !f.favPriceOn(d) }
         }
         if (canSplit && f.split.isEmpty()) Pill(tr("Split"), false, "split") {
             val other = d.categories.firstOrNull { !it.isIncome && it.id != f.cat && it.onSpent }?.id ?: return@Pill
@@ -192,5 +204,47 @@ internal fun ReceiptViewer(name: String, onClose: () -> Unit, onRemove: (() -> U
             if (onRemove != null) SoftButton(tr("Remove photo"), Modifier.weight(1f), bg = p.surface, fg = p.warn) { onRemove() }
             SoftButton(tr("Done"), Modifier.weight(1f), bg = p.surface) { onClose() }
         }
+    }
+}
+
+/**
+ * The chips above the amount on + (pick 14C): starred favourites first (with their price, if kept), then recent names.
+ * Tap fills the sheet; hold a favourite to take its star off.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun FavRow(vm: WalletViewModel, f: Form) {
+    val p = P
+    val d = vm.data
+    val favs = Favs.all(d)
+    val recent = Favs.recent(d, vm.today, 6)
+    if (favs.isEmpty() && recent.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(if (favs.isEmpty()) tr("Recent") else if (recent.isEmpty()) tr("Favourites") else tr("Favourites and recent"),
+            color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            favs.forEach { v -> FavChip(v, true, { f.fillFav(d, v) }) {
+                vm.update(tr("%1\$s is no longer a favourite", v.name)) { Favs.unstar(it, v.name) }
+            } }
+            recent.forEach { v -> FavChip(v, false, { f.fillFav(d, v) }, null) }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun FavChip(v: Favourite, star: Boolean, onTap: () -> Unit, onHold: (() -> Unit)?) {
+    val p = P
+    val label = v.name + (v.amountCents?.let { " " + Money.format(it) } ?: "")
+    Row(
+        Modifier.heightIn(min = 36.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (star) p.accSoft else androidx.compose.ui.graphics.Color.Transparent)
+            .then(if (star) Modifier else Modifier.border(1.dp, p.line, androidx.compose.foundation.shape.CircleShape))
+            .combinedClickable(onClick = onTap, onLongClick = onHold)
+            .padding(start = 11.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        LineIcon("star", if (star) p.acc else p.muted, 16.dp)
+        Text(label, color = if (star) p.acc else p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }

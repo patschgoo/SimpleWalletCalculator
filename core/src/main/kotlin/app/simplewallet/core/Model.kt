@@ -552,6 +552,12 @@ data class Goal(
     val autoKeep: Boolean = false
 )
 
+/**
+ * A starred spend on + (14 Dec pick 14C): one tap fills the name, category and account. [amountCents] is a fixed
+ * price (e.g. Deutschlandticket 58 €) that fills the amount too; null when the price changes each time.
+ */
+data class Favourite(val name: String, val categoryId: String? = null, val accountId: String? = null, val amountCents: Cents? = null)
+
 data class WalletData(
     val accounts: List<Account>,
     val categories: List<Category>,
@@ -575,7 +581,9 @@ data class WalletData(
     /** Named savings goals (Money › Goals). */
     val goals: List<Goal> = emptyList(),
     /** Loyalty and member cards (Money › Pay & cards), shown as a barcode or QR code at the till. */
-    val cards: List<LoyaltyCard> = emptyList()
+    val cards: List<LoyaltyCard> = emptyList(),
+    /** Starred spending on + (14 Dec pick 14C), newest first. */
+    val favs: List<Favourite> = emptyList()
 ) {
     companion object {
         fun fresh(today: LocalDate): WalletData = WalletData(
