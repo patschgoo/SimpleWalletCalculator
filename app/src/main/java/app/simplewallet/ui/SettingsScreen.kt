@@ -585,6 +585,8 @@ fun SettingsLookPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Segmented(listOf(ThemeMode.SYSTEM to tr("System"), ThemeMode.LIGHT to tr("Light"), ThemeMode.DARK to tr("Dark")), s.theme, { t -> set { it.copy(theme = t) } })
             Gap(6.dp)
             EvenText(tr("System follows your phone's light or dark mode."), color = p.muted, fontSize = 12.sp)
+            // Pick 17A: pure black instead of dark grey (saves battery on OLED screens).
+            if (s.theme != ThemeMode.LIGHT) ToggleRow(tr("Pure black"), tr("Black background in dark mode. Deeper, and saves battery on OLED screens."), s.blackTheme, { set { it.copy(blackTheme = !it.blackTheme) } })
             Gap(14.dp)
             EvenText(tr("Language"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
@@ -616,8 +618,14 @@ fun SettingsLookPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card {
             EvenText(tr("Accent colour"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
+            // Pick 18A: Android 12+ can take the colour from your wallpaper (Material You).
+            val wall = s.accent == "wallpaper"
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                ToggleRow(tr("Wallpaper colours"), tr("Takes the accent colour from your wallpaper, like Android's own apps."), wall, { set { it.copy(accent = if (wall) "cobalt" else "wallpaper") } })
+                Gap(4.dp)
+            }
             // Four ready colours and your own, all in one row.
-            Row(Modifier.fillMaxWidth()) {
+            if (!wall) Row(Modifier.fillMaxWidth()) {
                 ACCENTS.forEach { a ->
                     val c = if (p.dark) a.dark else a.light
                     val on = s.accent == a.id
@@ -933,6 +941,18 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 NavRow(tr("Import from your bank"), sub = tr("A CSV file from your banking app or website")) {
                     vm.lock.openingOwnScreen()
                     csvPicker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"))
+                }
+                Divider()
+                // Pick 11A: payments from banking app notifications wait on Home (off by default).
+                ToggleRow(tr("Payments from bank app notifications"), tr("Reads only banking and wallet apps' notifications (Sparkasse, ING, DKB, N26, PayPal, Google Wallet…). Each payment waits on Home with Add / Skip; nothing is booked by itself."), s.bankNotifs, {
+                    val on = !s.bankNotifs
+                    set { it.copy(bankNotifs = on) }
+                    app.simplewallet.BankNotifs.setOn(ctx, on)
+                    if (on && !app.simplewallet.BankNotifs.allowed(ctx)) { vm.lock.openingOwnScreen(); app.simplewallet.BankNotifs.openAccessSettings(ctx) }
+                })
+                if (s.bankNotifs && !app.simplewallet.BankNotifs.allowed(ctx)) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    EvenText(tr("Notification access is off, so nothing arrives yet."), color = p.warn, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButtonSmall(tr("Allow")) { vm.lock.openingOwnScreen(); app.simplewallet.BankNotifs.openAccessSettings(ctx) }
                 }
             }
         }

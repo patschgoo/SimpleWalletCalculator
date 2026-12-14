@@ -1,0 +1,67 @@
+package app.simplewallet
+
+import android.app.Notification
+import android.content.ComponentName
+import android.content.Context
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationManagerCompat
+import app.simplewallet.core.BankNotif
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * Reads the notifications of banking and wallet apps (14 Dec pick 11A, off by default). A payment in one becomes a
+ * waiting item on Home (bank-notifs.json); nothing is booked until you tap Add. Other apps' notes are ignored.
+ */
+class BankNotifListener : NotificationListenerService() {
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        val n = sbn ?: return
+        if (n.packageName !in BankNotif.APPS) return
+        if (!BankNotifs.on(this)) return
+        val ex = n.notification?.extras ?: return
+        val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+        val day = Instant.ofEpochMilli(n.postTime).atZone(ZoneId.systemDefault()).toLocalDate()
+        val p = BankNotif.parse(n.packageName, title, text, day) ?: return
+        BankNotifs.add(this, p)
+    }
+}
+
+/** The waiting list on disk and the on/off switch the listener reads. */
+object BankNotifs {
+    private val lock = Any()
+    private fun file(ctx: Context) = File(ctx.filesDir, "bank-notifs.json")
+
+    fun on(ctx: Context): Boolean = ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).getBoolean("on", false)
+    fun setOn(ctx: Context, on: Boolean) {
+        ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
+        if (!on) save(ctx, emptyList())
+    }
+
+    /** Android's "Notification access" for this app is granted. */
+    fun allowed(ctx: Context): Boolean = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+
+    fun openAccessSettings(ctx: Context) {
+        val i = if (android.os.Build.VERSION.SDK_INT >= 30)
+            android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(ctx, BankNotifListener::class.java).flattenToString())
+        else android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+        try { ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (e: Exception) { try { ctx.startActivity(android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e2: Exception) { } }
+    }
+
+    fun load(ctx: Context): List<BankNotif.Pending> = synchronized(lock) {
+        val f = file(ctx)
+        if (!f.exists()) emptyList() else BankNotif.read(runCatching { f.readText() }.getOrNull())
+    }
+
+    fun save(ctx: Context, list: List<BankNotif.Pending>) = synchronized(lock) {
+        runCatching { file(ctx).writeText(BankNotif.write(list)) }
+    }
+
+    fun add(ctx: Context, p: BankNotif.Pending) = synchronized(lock) { save(ctx, BankNotif.add(load(ctx), p)) }
+
+    fun remove(ctx: Context, key: String) = synchronized(lock) { save(ctx, load(ctx).filter { it.key != key }) }
+}
