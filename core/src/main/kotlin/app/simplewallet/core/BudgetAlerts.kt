@@ -42,8 +42,8 @@ object BudgetAlerts {
     fun due(l: Ledger, today: LocalDate, sent: Set<String>): Result {
         val s = l.data.settings
         if (!s.budgetWarnOn || s.travelMode) return Result(emptyList(), emptySet())
-        val m = YearMonth.from(today)
-        val daysLeft = m.lengthOfMonth() - today.dayOfMonth + 1
+        val m = l.period.monthOf(today)
+        val daysLeft = (l.period.end(m).toEpochDay() - today.toEpochDay() + 1).toInt()
         val st = l.monthStats(m)
         val wanted = thresholds(s)
         val alerts = ArrayList<Alert>()

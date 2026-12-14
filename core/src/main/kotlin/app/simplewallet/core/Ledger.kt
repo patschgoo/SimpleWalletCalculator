@@ -290,7 +290,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     /** Payments still to come this month: recurring ones not booked yet, and open planned ones (undated count too). */
     fun stillDueThisMonth(): Cents {
-        val end = YearMonth.from(today).atEndOfMonth()
+        val end = period.end(curMonth)
         var sum = 0L
         // Payments from locked accounts don't come out of spendable money (in travel mode everything is spendable).
         fun counts(accountId: String) = data.settings.travelMode || account(accountId)?.locked != true
@@ -398,9 +398,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** Later payments of [r] within [m] (after today, from its next date; none while paused or for past months). */
     private fun comingIn(r: Recurring, m: YearMonth): List<LocalDate> {
         // Waiting for "Ask me first" (not booked yet): still to come, shown on today.
-        val waiting = AskFirst.isWaiting(r, today) && m == YearMonth.from(today)
-        if ((r.pausedNext != null && !waiting) || m < YearMonth.from(today)) return emptyList()
-        val start = m.atDay(1); val end = m.atEndOfMonth()
+        val waiting = AskFirst.isWaiting(r, today) && m == curMonth
+        if ((r.pausedNext != null && !waiting) || m < curMonth) return emptyList()
+        val start = period.start(m); val end = period.end(m)
         val out = ArrayList<LocalDate>()
         var next = r.nextDate
         var guard = 0
@@ -432,7 +432,12 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         return done.sortedBy { it.date } + coming.sortedBy { it.date }
     }
 
-    fun inMonth(t: Tx, m: YearMonth) = t.date.year == m.year && t.date.monthValue == m.monthValue
+    fun inMonth(t: Tx, m: YearMonth) = if (period.custom) period.contains(m, t.date) else t.date.year == m.year && t.date.monthValue == m.monthValue
+
+    /** The budget month (pick 5B): the calendar month unless Settings › Budget says it starts on another day. */
+    val period: BudgetPeriod by lazy { BudgetPeriod(data) }
+    /** The budget month today is in. */
+    val curMonth: YearMonth get() = period.monthOf(today)
 
     /** Money back: received money with a spending category (not Family & friends). It lowers that category's spending. */
     fun isRefund(t: Tx): Boolean = t.kind == TxKind.IN && MoneyIn.isBack(data, t.categoryId)
@@ -485,7 +490,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             txCount = txs.size,
             recurringCents = rec.filter { it.done }.sumOf { it.amountCents },
             recurringDueCents = rec.filter { !it.done }.sumOf { it.amountCents },
-            countsRecurring = data.settings.limitCountsRecurring && data.settings.limitMode == LimitMode.SPEND && !(data.settings.travelMode && m >= YearMonth.from(today))
+            countsRecurring = data.settings.limitCountsRecurring && data.settings.limitMode == LimitMode.SPEND && !(data.settings.travelMode && m >= curMonth)
         )
     }
 
@@ -495,11 +500,11 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
      */
     private fun limitFor(m: YearMonth, spent: Cents): Cents {
         val s = data.settings
-        val now = YearMonth.from(today)
+        val now = curMonth
         if (s.travelMode && m >= now) return max(0, spent + keepRoomSigned())
         if (s.limitMode == LimitMode.SPEND) return s.monthlyLimitCents
         // Going below the amount you keep shows as being over the limit.
-        return max(0, spent + if (m < now) spendableOn(m.atEndOfMonth()) - s.keepCents else keepRoomSigned())
+        return max(0, spent + if (m < now) spendableOn(period.end(m)) - s.keepCents else keepRoomSigned())
     }
 
     /** Money put aside plus money moved into a savings account, minus the reverse. */
@@ -520,7 +525,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     /** Months that have any entries, oldest first, always including [current]. */
     fun monthsWithData(current: YearMonth): List<YearMonth> {
-        val set = data.txs.map { YearMonth.of(it.date.year, it.date.monthValue) }.toMutableSet()
+        val set = data.txs.map { period.monthOf(it.date) }.toMutableSet()
         set.add(current)
         return set.filter { it <= current }.sorted()
     }
@@ -528,9 +533,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     data class Pace(val daysLeft: Int, val expectedCents: Cents, val perDayCents: Cents, val ahead: Boolean, val fraction: Float)
 
     fun pace(today: LocalDate): Pace {
-        val m = YearMonth.from(today)
-        val dim = m.lengthOfMonth()
-        val day = today.dayOfMonth
+        val m = period.monthOf(today)
+        val dim = period.days(m)
+        val day = (today.toEpochDay() - period.start(m).toEpochDay() + 1).toInt().coerceIn(1, dim)
         val stats = monthStats(m)
         val expected = stats.limitCents * day / dim
         val daysLeft = dim - day + 1

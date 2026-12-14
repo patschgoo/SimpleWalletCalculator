@@ -157,6 +157,8 @@ internal class Form {
     var photo by mutableStateOf<String?>(null)
     /** Other parts of a split payment (pick 15A): category id and typed amount. */
     var split by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    /** The Lent tab switched to "I borrowed" (pick 8A): money in that you owe back. */
+    var borrow by mutableStateOf(false)
 }
 
 /** What is still to come back for purchase [t] (all of it when nothing came back yet). */
@@ -271,7 +273,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.cat = d.categories.firstOrNull { it.id == "other" && !it.isIncome }?.id ?: d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def && !it.archived }?.id ?: def
         f.stock = null; f.refundOf = null
-        f.memo = ""; f.memoOpen = false; f.photo = null; f.split = emptyList(); f.tags = StickyTag.get(ctx, d)
+        f.memo = ""; f.memoOpen = false; f.photo = null; f.borrow = false; f.split = emptyList(); f.tags = StickyTag.get(ctx, d)
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.payback = true; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
             is Entry.New -> {
@@ -438,7 +440,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             val room = Ledger(d.copy(settings = d.settings.copy(keepCents = keep))).keepRoom()
             tr("Free to spend now (after cards): %1\$s. Keeping at least %2\$s leaves %3\$s to spend this month, after payments still due.", fmt.plain(l.spendable), fmt.plain(keep), fmt.plain(room))
         } else {
-            val m = YearMonth.from(vm.today)
+            val m = l.curMonth
             val past = (1..3).map { l.monthStats(m.minusMonths(it.toLong())) }.filter { it.txCount > 0 }
             if (past.isEmpty()) (if (d.settings.limitCountsRecurring) tr("Now %1\$s. Recurring payments are counted too.", fmt.plain(d.settings.monthlyLimitCents)) else tr("Now %1\$s. Recurring payments are not counted.", fmt.plain(d.settings.monthlyLimitCents)))
             else tr("Now %1\$s. You spent about %2\$s a month lately.", fmt.plain(d.settings.monthlyLimitCents), fmt.plain(past.sumOf { it.spentCents } / past.size))
@@ -446,7 +448,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         Entry.Goal -> tr("Now %1\$s. 0 means no goal.", fmt.plain(d.settings.savingsGoalCents))
         is Entry.PayCard -> tr("You owe %1\$s. It's taken from %2\$s; your totals stay the same.", fmt.plain(-l.balance(e.cardId)), l.account(l.account(e.cardId)?.payFromId)?.name ?: tr("the paying account"))
         is Entry.CategoryLimit -> tr("Now %1\$s. 0 means no limit.", l.category(e.categoryId)?.limitCents?.takeIf { it > 0 }?.let { fmt.plain(it) } ?: tr("no limit"))
-        else -> if (f.kind == TxKind.LEND) tr("Lending isn't spending. It goes to money owed to you.") else null
+        else -> if (f.kind == TxKind.LEND && f.borrow) tr("Borrowing isn't income. Paying it back waits under Coming up › To pay.") else if (f.kind == TxKind.LEND) tr("Lending isn't spending. It goes to money owed to you.") else null
     }
     if (e is Entry.Limit) {
         Segmented(listOf(LimitMode.SPEND to tr("Spend up to"), LimitMode.KEEP to tr("Keep at least")), f.limitMode, { f.limitMode = it }, height = 40.dp, fontSize = 13.sp, onSheet = true)
@@ -1072,6 +1074,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         e is Entry.Edit && amt != null && amt != 0L -> tr("Save changes")
         amt == null && foreignCur != null && (Money.parse(f.amount) ?: 0L) != 0L -> tr("Needs a rate first")
         amt == null || amt <= 0 -> tr("Enter an amount")
+        f.kind == TxKind.LEND && f.borrow -> if (f.note.isBlank()) tr("Type who you borrowed from") else tr("Borrow %1\$s", shownAmt(amt))
         f.kind == TxKind.LEND -> if (f.note.isBlank()) tr("Type who you lent it to") else tr("Lend %1\$s", shownAmt(amt))
         f.kind == TxKind.MOVE -> if (f.acct == f.to) tr("Pick two different accounts") else tr("Move %1\$s", shownAmt(amt))
         f.kind == TxKind.IN && f.refund -> tr("Add refund +%1\$s", shownAmt(amt)) + (validCats.firstOrNull { it.id == f.inCat }?.let { " · " + it.name } ?: "")
@@ -1097,6 +1100,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     // Who or what goes on a small second line, so the button never wraps.
     val labelSub = when {
         e !is Entry.New || amt == null || amt <= 0 -> null
+        f.kind == TxKind.LEND && f.borrow -> f.note.trim().takeIf { it.isNotEmpty() }?.let { tr("from %1\$s", it) }
         f.kind == TxKind.LEND -> f.note.trim().takeIf { it.isNotEmpty() }?.let { tr("to %1\$s", it) }
         f.kind == TxKind.OUT -> validCats.firstOrNull { it.id == f.cat }?.name
         f.kind == TxKind.IN && !f.refund -> d.categories.firstOrNull { it.id == f.inCat }?.name
@@ -1108,7 +1112,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     val toComingUp = e is Entry.New && (f.kind == TxKind.OUT || f.kind == TxKind.IN) && (f.noDate || f.date.isAfter(vm.today))
     val laterEdit = editTx != null && f.date.isAfter(vm.today)
     // Cash (12 Dec picks): which bills and coins moved, asked right after Add so the count never drifts.
-    val billsAsk = if (toComingUp || amt == null || amt <= 0) null else cashBillsAsk(vm, e, f, editTx, amt)
+    val billsAsk = if (toComingUp || amt == null || amt <= 0 || (f.kind == TxKind.LEND && f.borrow)) null else cashBillsAsk(vm, e, f, editTx, amt)
     var asking by remember(e) { mutableStateOf(false) }
     BigButton(if (toComingUp && amt != null && amt > 0) tr("Add to Coming up · ") + (if (f.kind == TxKind.IN) "+" else "−") + shownAmt(amt) else label, ok, sub = if (toComingUp) approx else (gapSub ?: labelSub)) {
         if (billsAsk != null) asking = true else save(vm, ui, e, f, editTx, amt ?: 0)
@@ -1199,6 +1203,8 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                 d1.copy(settings = d1.settings.copy(lastForeign = if (f.autoSet) d1.settings.lastForeign else fc.code))
             } }
             when {
+                e is Entry.New && f.kind == TxKind.LEND && f.borrow ->
+                    vm.update(tr("Borrowed %1\$s from %2\$s · paying it back is under Coming up", Money.format(amt), title)) { Ops.borrow(it, title, tr("Pay back %1\$s", title), amt, f.acct, f.date) }
                 e is Entry.New && f.kind == TxKind.LEND ->
                     vm.update(tr("Lent %1\$s to %2\$s · added to money owed to you", Money.format(amt), title)) { Ops.lend(it, title, amt, f.acct, f.date, fx, bills) }
                 e is Entry.Edit && editTx == null -> Unit // it was removed meanwhile (e.g. by Undo): nothing to save

@@ -222,7 +222,7 @@ object MoreWidgets {
     private fun catRing(c: Ctx, ring: (Float, Boolean, Float, Float, Int) -> Bitmap, fill: (RemoteViews) -> Unit): RemoteViews {
         val v = RemoteViews(c.ctx.packageName, R.layout.widget_catring)
         fill(v)
-        val m = YearMonth.from(c.today)
+        val m = c.l.period.monthOf(c.today)
         val st = c.l.monthStats(m)
         val cats = WidgetData.topCats(c.l, m)
         val whole = maxOf(st.limitCents, st.spentCents, 1L).toFloat()
@@ -257,9 +257,9 @@ object MoreWidgets {
         val v = RemoteViews(c.ctx.packageName, R.layout.widget_weekring)
         fill(v)
         v.setTextViewText(R.id.widget_title, tr("This week"))
-        val m = YearMonth.from(c.today)
+        val m = c.l.period.monthOf(c.today)
         val st = c.l.monthStats(m)
-        val perDay = if (st.limitCents > 0) st.limitCents / m.lengthOfMonth() else 0L
+        val perDay = if (st.limitCents > 0) st.limitCents / c.l.period.days(m) else 0L
         val week = WidgetData.week(c.l, c.today)
         v.setImageViewBitmap(R.id.widget_week, weekBars(c, week, perDay))
         v.setContentDescription(R.id.widget_week, tr("This week") + ": " + week.joinToString(", ") { (d, x) ->

@@ -224,6 +224,28 @@ fun SettingsBudgetPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
+        // When the budget month starts (14 Dec pick 5B): the 1st by default, a day, or when pay arrives.
+        SectionLabel(tr("My month starts"))
+        Card {
+            val mode = if (s.monthStartPay) 2 else if (s.monthStart > 1) 1 else 0
+            Segmented(listOf(0 to tr("1st of the month"), 1 to tr("On a day"), 2 to tr("When pay arrives")), mode, { m ->
+                vm.setSettings { it.copy(monthStartPay = m == 2, monthStart = if (m == 1) (if (it.monthStart > 1) it.monthStart else 25) else 1) }
+            })
+            Gap(10.dp)
+            val per = vm.ledger.period
+            val cur = vm.ledger.curMonth
+            if (mode == 1) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EvenText(tr("Day of the month"), color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    TextButtonSmall("−") { vm.setSettings { it.copy(monthStart = (it.monthStart - 1).coerceIn(2, 28)) } }
+                    Text(s.monthStart.toString(), style = num(17.sp))
+                    TextButtonSmall("+") { vm.setSettings { it.copy(monthStart = (it.monthStart + 1).coerceIn(2, 28)) } }
+                }
+                Gap(6.dp)
+            }
+            if (mode == 2 && !per.custom) EvenText(tr("Add your salary as recurring money in (monthly) first. Until then the month starts on the 1st."), color = p.warn, fontSize = 12.sp)
+            else EvenText(if (mode == 0) tr("Budget, Home and widgets count the calendar month.") else tr("This month: %1\$s – %2\$s. Budget, Home and widgets count from that day.", shortDate(per.start(cur)), shortDate(per.end(cur))), color = p.muted, fontSize = 12.sp)
+        }
         SectionLabel(tr("Rounding"))
         Card {
             EvenText(tr("Everyday amounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)

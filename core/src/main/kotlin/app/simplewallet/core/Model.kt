@@ -241,7 +241,12 @@ data class Recurring(
     val askAgain: LocalDate? = null,
     /** A savings plan (Sparplan): each time, the money moves to [depotId] and buys this stock at its latest price. */
     val stockId: String? = null,
-    val depotId: String? = null
+    val depotId: String? = null,
+    /** Contract (14 Dec pick 9B): when the minimum term ends (null = no contract), the notice period, and how long it runs on if not cancelled. */
+    val contractEnd: LocalDate? = null,
+    val notice: Int = 0,
+    val noticeUnit: RepeatUnit = RepeatUnit.MONTH,
+    val renewMonths: Int = 12
 )
 
 /** One person's part of a shared recurring payment. */
@@ -493,7 +498,15 @@ data class Settings(
     /** Budget warnings (Settings › Reminders): a note at 80 % and/or 100 % of the month's limit (0 both, 80, 100), and for category limits. */
     val budgetWarnOn: Boolean = true,
     val budgetWarnAt: Int = 0,
-    val budgetWarnCats: Boolean = false
+    val budgetWarnCats: Boolean = false,
+    /** Budget month start (14 Dec pick 5B): 1 = calendar month, 2-28 = that day; see [BudgetPeriod]. */
+    val monthStart: Int = 1,
+    /** The month starts when the recurring salary is booked (follows it when it comes a few days early). */
+    val monthStartPay: Boolean = false,
+    /** Pure black background in dark mode (pick 17A). */
+    val blackTheme: Boolean = false,
+    /** Payments from banking app notifications wait on Home to be added (pick 11A); needs notification access. */
+    val bankNotifs: Boolean = false
 )
 
 /**

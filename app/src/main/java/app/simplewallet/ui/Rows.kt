@@ -96,7 +96,7 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
     }
     return when (t.kind) {
         TxKind.LEND -> TxLook("user", p.cat(0xFF0284C7), tr("%1\$s · Lent from %2\$s · not spending", date, acct), "−" + fmt.small(t.amountCents), p.moneyOut)
-        TxKind.REPAY -> TxLook("user", p.cat(0xFF0284C7), tr("%1\$s · Back to %2\$s · not income", date, acct), "+" + fmt.small(t.amountCents), p.moneyIn)
+        TxKind.REPAY -> TxLook("user", p.cat(0xFF0284C7), if (t.title.startsWith("Borrowed from ")) tr("%1\$s · Into %2\$s · borrowed, not income", date, acct) else tr("%1\$s · Back to %2\$s · not income", date, acct), "+" + fmt.small(t.amountCents), p.moneyIn)
         TxKind.SAVE -> TxLook("piggy", p.cat(0xFF16A34A), tr("%1\$s · set aside in %2\$s", date, acct), (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.GOAL -> TxLook("move", p.cat(0xFF64748B), if (t.amountCents >= 0) tr("%1\$s · set aside in %2\$s", date, acct) else tr("%1\$s · free again in %2\$s", date, acct), fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.MOVE -> TxLook("move", p.cat(0xFF64748B), "${date} · ${acct} → ${l.account(t.toAccountId)?.name ?: "?"}", fmt.small(t.amountCents), p.muted)
@@ -173,6 +173,7 @@ fun sysTitle(title: String): String {
         app.simplewallet.core.Ops.UNLOGGED_OUT -> tr("Unlogged spending")
         app.simplewallet.core.Ops.UNLOGGED_IN -> tr("Unlogged money in")
         else -> after("Lent to ")?.let { tr("Lent to %1\$s", it) }
+            ?: after("Borrowed from ")?.let { tr("Borrowed from %1\$s", it) }
             ?: after("Saved from ")?.let { tr("Saved from %1\$s", if (it == "income") tr("income") else it) }
             ?: before(" paid back part")?.let { tr("%1\$s paid back part", it) }
             ?: before(" paid back")?.let { tr("%1\$s paid back", it) }
