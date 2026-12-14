@@ -19,7 +19,11 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     fun category(id: String?): Category? = data.categories.firstOrNull { it.id == id }
 
     /** Change a transaction makes to one account's balance. */
-    fun effect(t: Tx, accountId: String): Cents = when (t.kind) {
+    fun effect(t: Tx, accountId: String): Cents = effectOf(t, accountId)
+
+    companion object {
+        /** Change a transaction makes to one account's balance. */
+        fun effectOf(t: Tx, accountId: String): Cents = when (t.kind) {
         // Set aside (plain or in a goal) stays in the account: no balance effect.
         TxKind.SAVE, TxKind.GOAL -> 0
         TxKind.MOVE -> when (accountId) {
@@ -32,6 +36,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             TxKind.IN, TxKind.REPAY, TxKind.ADJ, TxKind.TRADE -> t.amountCents
             else -> 0
         }
+    }
     }
 
     // ---------- accounts kept in another currency ----------
@@ -455,13 +460,28 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         data.txs.filter { it.kind == TxKind.OUT && it.amountCents > 0 && (it.id == keep || refundedFor(it.id) < it.amountCents) }
             .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
 
+    /**
+     * Sharing (pick 12b B): the partner's entries in shared accounts change balances, but count in this budget only
+     * in the shared-budget categories.
+     */
+    private fun countsHere(t: Tx): Boolean {
+        val sh = data.share ?: return true
+        if (t.sid == null || t.sid.startsWith(sh.me + ":")) return true
+        return t.kind != TxKind.ADJ && (t.categoryId ?: "other") in sh.cats
+    }
+
+    /** The partner's spending in shared-budget categories from their own accounts (money back as a refund). */
+    private fun partnerBudget(m: YearMonth): List<Tx> = data.share?.budget.orEmpty()
+        .filter { !it.date.isAfter(today) && inMonth(Tx(-1, TxKind.OUT, 0, "", "", it.date), m) }
+        .map { b -> Tx(-1, if (b.cents >= 0) TxKind.OUT else TxKind.IN, kotlin.math.abs(b.cents), "", "", b.date, b.categoryId) }
+
     private val statsCache = HashMap<YearMonth, MonthStats>()
 
     /** A month's numbers; worked out once per month for this Ledger. */
     fun monthStats(m: YearMonth): MonthStats = synchronized(statsCache) { statsCache[m] } ?: computeMonthStats(m).also { synchronized(statsCache) { statsCache[m] = it } }
 
     private fun computeMonthStats(m: YearMonth): MonthStats {
-        val txs = booked.filter { inMonth(it, m) }
+        val txs = booked.filter { inMonth(it, m) && countsHere(it) } + partnerBudget(m)
         // A trade's fee and tax are spending (Fees & bank, Taxes paid); the trade itself is not.
         val out = txs.filter { it.kind == TxKind.OUT } + Stocks.costsAsSpending(this, txs)
         val refunds = txs.filter { isRefund(it) }

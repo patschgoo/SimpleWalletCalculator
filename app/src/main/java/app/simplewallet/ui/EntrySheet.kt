@@ -313,6 +313,8 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             is Entry.Edit -> {
                 val t = d.txs.firstOrNull { it.id == e.txId }
                 if (t == null) { ui.entry = null; return@LaunchedEffect }
+                // From the partner and not changeable here (e.g. their move to an account that isn't shared).
+                if (t.ro) { vm.showToast(tr("Only %1\$s can change this entry", partnerName(vm))); ui.entry = null; return@LaunchedEffect }
                 // Corrections and savings changes can be negative: keep the sign.
                 f.kind = t.kind; f.amount = Money.toInput(t.amountCents, signed = t.kind == TxKind.ADJ || t.kind == TxKind.SAVE)
                 f.note = if (t.kind == TxKind.LEND) lentName(t.title) else sysTitle(t.title); f.acct = t.accountId; f.to = t.toAccountId ?: f.to; f.date = t.date

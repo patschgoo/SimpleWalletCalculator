@@ -55,6 +55,8 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         vm.lock.left()
+        // Sharing (pick 12): this phone's latest goes into the shared folder, if one is set.
+        try { PartnerFolder.writeOnly(this, vm) } catch (e: Exception) { }
         // The widget follows App lock and Hide amounts changed while the app was open.
         val d = vm.data; val t = vm.today
         Thread { try { Widget.update(applicationContext, d, t) } catch (e: Exception) { } }.start()
@@ -130,6 +132,8 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         vm.refreshDay()
+        // Sharing (pick 12): the partner's file from the shared folder, if one is set.
+        try { PartnerFolder.sync(this, vm, quiet = true) } catch (e: Exception) { }
         // A backup was shared to an app (the share sheet tells us only when one was picked).
         getSharedPreferences("backup", MODE_PRIVATE).let { pr -> if (pr.getBoolean("shared", false)) { pr.edit().putBoolean("shared", false).apply(); vm.markBackedUp() } }
         reminders()

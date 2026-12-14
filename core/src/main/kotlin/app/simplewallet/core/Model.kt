@@ -104,7 +104,9 @@ data class Account(
      */
     val currency: String? = null,
     /** Fee in percent the bank or card adds to payments in another currency (e.g. 1.75). */
-    val feePercent: Double = 0.0
+    val feePercent: Double = 0.0,
+    /** Shared with the partner's phone (pick 12b B): the same id on both phones; null = only on this phone. */
+    val shareId: String? = null
 ) {
     /** True once the cash has been counted bill by bill. */
     val cashCounted: Boolean get() = cashSpend.isNotEmpty() || cashSaved.isNotEmpty()
@@ -175,7 +177,11 @@ data class Tx(
     /** Parts of one payment split over categories share this id (pick 15A): the id of the first part. */
     val group: Long? = null,
     /** A refund ([TxKind.IN] money back): the id of the purchase it came back for (14 Dec pick 3A). */
-    val refundOf: Long? = null
+    val refundOf: Long? = null,
+    /** An entry that came from the partner's phone (pick 12): its id there ("<phone>:<id>"); null = made here. */
+    val sid: String? = null,
+    /** From the partner, shown but not changeable here (e.g. their move to an account that isn't shared). */
+    val ro: Boolean = false
 )
 
 /**
@@ -583,7 +589,9 @@ data class WalletData(
     /** Loyalty and member cards (Money › Pay & cards), shown as a barcode or QR code at the till. */
     val cards: List<LoyaltyCard> = emptyList(),
     /** Starred spending on + (14 Dec pick 14C), newest first. */
-    val favs: List<Favourite> = emptyList()
+    val favs: List<Favourite> = emptyList(),
+    /** Sharing with a partner's phone (pick 12); null = not paired. */
+    val share: ShareState? = null
 ) {
     companion object {
         fun fresh(today: LocalDate): WalletData = WalletData(

@@ -123,6 +123,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Divider()
                 GroupRow("bank", tr("Accounts & currency"), accountsSum) { ui.openPage(Page.SET_ACCOUNTS) }
                 Divider()
+                GroupRow("user", tr("Share with a partner"), d.share?.let { sh ->
+                    if (sh.partnerId == null) tr("Waiting for the other phone") else tr("With %1\$s · %2\$s shared", sh.partnerName.ifBlank { tr("partner") }, d.accounts.count { it.shareId != null }.toString())
+                } ?: tr("Off · share accounts and a budget")) { ui.openPage(Page.SET_SHARE) }
+                Divider()
                 GroupRow("grid", tr("Categories"), tr("%1\$s · pictures, colours, limits, words", d.categories.size)) { ui.openPage(Page.SET_CATEGORIES) }
                 Divider()
                 GroupRow("calendar", tr("Reminders & lock"), "$lockSum · $remindSum") { ui.openPage(Page.SET_PRIVACY) }
@@ -158,7 +162,7 @@ private fun GroupRow(icon: String, title: String, summary: String, onClick: () -
 
 /** A Settings page: Back and the title on top, then its cards. Back (and the system back) returns to where it was opened. */
 @Composable
-private fun SettingsPage(title: String, ui: Ui, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsPage(title: String, ui: Ui, content: @Composable ColumnScope.() -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(LocalRowIcons provides SETTINGS_ICONS) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
