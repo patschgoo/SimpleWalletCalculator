@@ -3,6 +3,7 @@
     <color name="bg">#0F1013</color>
     <!-- Home-screen widget, dark. -->
     <color name="widget_bg">#FF17191D</color>
+    <color name="widget_bg_clear">#8C17191D</color>
     <color name="widget_text">#FFF1F2F4</color>
     <color name="widget_muted">#FF9BA1AB</color>
     <color name="widget_over">#FFFB923C</color>

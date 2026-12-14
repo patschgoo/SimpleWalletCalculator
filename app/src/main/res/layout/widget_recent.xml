@@ -34,15 +34,13 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:minHeight="28dp">
-<TextView
-    android:id="@+id/rc_dot1"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:textColor="@color/widget_text"
-    android:textSize="9sp"
-    android:maxLines="1"
-    android:text="●"
-    android:layout_marginEnd="8dp" />
+<ImageView
+    android:id="@+id/rc_icon1"
+    android:layout_width="22dp"
+    android:layout_height="22dp"
+    android:importantForAccessibility="no"
+    android:layout_marginEnd="8dp"
+    android:scaleType="fitCenter" />
 <TextView
     android:id="@+id/rc_name1"
     android:layout_width="0dp"
@@ -72,15 +70,13 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:minHeight="28dp">
-<TextView
-    android:id="@+id/rc_dot2"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:textColor="@color/widget_text"
-    android:textSize="9sp"
-    android:maxLines="1"
-    android:text="●"
-    android:layout_marginEnd="8dp" />
+<ImageView
+    android:id="@+id/rc_icon2"
+    android:layout_width="22dp"
+    android:layout_height="22dp"
+    android:importantForAccessibility="no"
+    android:layout_marginEnd="8dp"
+    android:scaleType="fitCenter" />
 <TextView
     android:id="@+id/rc_name2"
     android:layout_width="0dp"
@@ -110,15 +106,13 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:minHeight="28dp">
-<TextView
-    android:id="@+id/rc_dot3"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:textColor="@color/widget_text"
-    android:textSize="9sp"
-    android:maxLines="1"
-    android:text="●"
-    android:layout_marginEnd="8dp" />
+<ImageView
+    android:id="@+id/rc_icon3"
+    android:layout_width="22dp"
+    android:layout_height="22dp"
+    android:importantForAccessibility="no"
+    android:layout_marginEnd="8dp"
+    android:scaleType="fitCenter" />
 <TextView
     android:id="@+id/rc_name3"
     android:layout_width="0dp"

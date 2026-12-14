@@ -124,6 +124,8 @@ object Widget {
 
     private fun draw(ctx: Context, d: WalletData?, today: LocalDate) {
         val mgr = AppWidgetManager.getInstance(ctx)
+        val clear = d?.settings?.widgetClear == true
+        if (clear != clear(ctx)) ctx.getSharedPreferences("widgetlook", Context.MODE_PRIVATE).edit().putBoolean("clear", clear).commit()
         val s = shown(ctx, d, today)
         val main = ids(ctx, WalletWidget::class.java)
         if (main.isNotEmpty()) {
@@ -168,7 +170,7 @@ object Widget {
         v.setTextViewText(R.id.widget_days, s.days)
         v.setImageViewBitmap(R.id.widget_ring, ring(ctx, if (s.bar) 1f - s.used else 0f, s.over, 78f, 8f))
         v.setOnClickPendingIntent(R.id.widget_root, QuickAdd.pendingIntent(ctx, QuickAdd.BUDGET))
-        return v
+        return look(ctx, v)
     }
 
     private fun amountViews(v: RemoteViews, s: Shown) {
@@ -190,7 +192,8 @@ object Widget {
         }
         else {
             v.setTextViewText(R.id.widget_title, s.title)
-            v.setTextViewText(R.id.widget_days, if (s.days.isEmpty()) "" else "· " + s.days)
+            // Polish pick 4A: when the number was last worked out ("· 19 days · 9:41"); the text shrinks to fit.
+            v.setTextViewText(R.id.widget_days, if (s.days.isEmpty()) "" else "· " + s.days + " · " + updatedTime())
             if (s.bar) {
                 v.setImageViewBitmap(R.id.widget_bar, monthBar(ctx, s.used, s.time, s.over))
                 v.setViewVisibility(R.id.widget_bar, View.VISIBLE)
@@ -208,7 +211,7 @@ object Widget {
         v.setContentDescription(R.id.widget_plus, tr("New entry"))
         v.setOnClickPendingIntent(R.id.widget_root, QuickAdd.pendingIntent(ctx, QuickAdd.BUDGET))
         v.setOnClickPendingIntent(R.id.widget_plus, QuickAdd.pendingIntent(ctx, QuickAdd.PLUS))
-        return v
+        return look(ctx, v)
     }
 
     private fun ringViews(ctx: Context, s: Shown): RemoteViews {
@@ -219,6 +222,19 @@ object Widget {
         v.setContentDescription(R.id.widget_plus, tr("New entry"))
         v.setOnClickPendingIntent(R.id.widget_root, QuickAdd.pendingIntent(ctx, QuickAdd.BUDGET))
         v.setOnClickPendingIntent(R.id.widget_plus, QuickAdd.pendingIntent(ctx, QuickAdd.PLUS))
+        return look(ctx, v)
+    }
+
+    /** The time now, as the clock shows it in the app's language (9:41 / 09:41). */
+    private fun updatedTime(): String =
+        java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern(if (Tr.lang == app.simplewallet.core.Lang.DE) "HH:mm" else "H:mm"))
+
+    /** See-through widgets (Settings › Look, polish pick 3A), saved here so key taps on the calculator know it too. */
+    fun clear(ctx: Context): Boolean = ctx.getSharedPreferences("widgetlook", Context.MODE_PRIVATE).getBoolean("clear", false)
+
+    /** Every widget's card: solid, or see-through when switched on. */
+    fun look(ctx: Context, v: RemoteViews): RemoteViews {
+        if (clear(ctx)) v.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_clear)
         return v
     }
 

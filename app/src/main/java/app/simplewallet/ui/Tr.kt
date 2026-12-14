@@ -1443,6 +1443,8 @@ private val DE: Map<String, String> = hashMapOf(
     "+ Add planned or owed money" to "+ Geplant oder ausstehend hinzufügen",
     "Coloured account icons" to "Farbige Konto-Symbole",
     "Coloured category icons" to "Farbige Kategorie-Symbole",
+    "See-through widgets" to "Durchsichtige Widgets",
+    "The home-screen widgets let your wallpaper show through." to "Dein Hintergrundbild scheint durch die Widgets auf dem Startbildschirm.",
     "Category icons" to "Kategorie-Symbole",
     "Solid" to "Gefüllt",
     "3D pictures" to "3D-Bilder",
