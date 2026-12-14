@@ -62,7 +62,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             EvenText(tr("Budget"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -135,7 +135,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EvenText(if (over) tr("Over budget by") else tr("Left this month"), color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                IconButtonBox("pencil", tr("Change the limit"), bg = if (over) Color.Transparent else p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
+                SmallIconButton("pencil", tr("Change the limit")) { ui.entry = Entry.Limit }
             }
             val big = fmt.small(if (over) -st.leftCents else st.leftCents)
             FitLine(big, num(fitSize(big, 40.sp, 10), FontWeight.SemiBold, if (over) p.over else p.text))

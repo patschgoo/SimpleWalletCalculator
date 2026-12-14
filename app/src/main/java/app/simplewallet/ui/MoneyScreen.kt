@@ -55,7 +55,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         EvenText(tr("Money"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
 
@@ -71,14 +71,23 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val after = l.afterAll(d.settings.showOwed)
         val afterLabel = if (d.settings.showOwed) tr("After planned & owed") else tr("After planned payments")
         Card(padding = 18.dp) {
+            // The explanation hides behind a small (i) (14 Dec "less space" pick 6B).
+            var why by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                EvenText(tr("Net worth today"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(tr("Net worth today"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Box(Modifier.size(24.dp).clip(androidx.compose.foundation.shape.CircleShape).tap { why = !why }.semanticsLabel(tr("What counts here")), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(18.dp).border(1.5.dp, if (why) p.acc else p.muted, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                            Text("i", color = if (why) p.acc else p.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 if (!d.settings.travelMode) Pill(tr("Trip"), false, icon = "plane") { askStartTrip(vm) }
             }
             val big = fmt.big(l.total)
             FitLine(big, num(fitSize(big, 40.sp, 11), FontWeight.SemiBold, p.text))
             if (fmt.showing) Text("= " + fmt.main(l.total) + " · " + tr("1 %1\$s = %2\$s %3\$s", Money.currency.code, d.settings.rates[fmt.view?.code]?.let { rateText(it) } ?: "?", fmt.view?.code ?: ""), color = p.muted, fontSize = 13.sp)
-            EvenText(tr("Accounts, cash and stocks. Money owed to you counts when it arrives."), color = p.muted, fontSize = 13.sp)
+            if (why) EvenText(tr("Accounts, cash and stocks. Money owed to you counts when it arrives."), color = p.muted, fontSize = 13.sp)
             Gap(14.dp)
             if (d.settings.moneySummaryStyle == MoneySummaryStyle.TILES) {
                 val stocks = d.accounts.filter { it.kind == AccountKind.DEPOT }.sumOf { l.balance(it.id) }

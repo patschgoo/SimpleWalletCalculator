@@ -155,10 +155,13 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     accts.forEach { a ->
                         val bal = l.shown(a.id)
                         // Tap: open the account. Hold: sort accounts.
-                        Card(Modifier.width(148.dp).clip(RoundedCornerShape(20.dp)).combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = { ui.page = Page.ACCOUNTS }), padding = 14.dp) {
-                            Chip(a.icon, p.surface2, p.text, 32.dp, 18.dp, 10.dp)
-                            Gap(10.dp)
-                            Text(a.name, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // Small icon beside the name, card a bit wider so long names fit (14 Dec "less space" pick 3A).
+                        Card(Modifier.width(160.dp).clip(RoundedCornerShape(20.dp)).combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = { ui.page = Page.ACCOUNTS }), padding = 14.dp) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Chip(a.icon, p.surface2, p.text, 22.dp, 14.dp, 7.dp)
+                                Text(a.name, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Gap(6.dp)
                             val amt = fmt.acctShown(l, a)
                             FitLine(amt, num(fitSize(amt, 18.sp, 10), FontWeight.SemiBold, if (bal < 0) p.minus else p.text))
                             fmt.acctReal(l, a)?.let { Text(it, color = p.muted, fontSize = 12.sp, maxLines = 1, softWrap = false) }
@@ -375,7 +378,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (travel) Box(Modifier.touch48().heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap { askEndTrip(vm, fmt) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                 EvenText(tr("Turn off"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            } else IconButtonBox("pencil", tr("Change the limit"), bg = p.surface2, tint = p.muted, size = 40.dp) { ui.entry = Entry.Limit }
+            } else SmallIconButton("pencil", tr("Change the limit")) { ui.entry = Entry.Limit }
         }
         Gap(4.dp)
         FlowRow(verticalArrangement = Arrangement.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -398,26 +401,27 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val markerX = maxWidth * (1f - pace.fraction).coerceIn(0f, 1f)
             if (st.limitCents > 0 && !trip) Box(Modifier.offset(x = markerX - 1.dp).width(2.dp).height(16.dp).clip(RoundedCornerShape(1.dp)).background(p.text.copy(alpha = 0.45f)))
         }
-        Gap(16.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val first = when {
-                trip -> (tripC?.let { fmt.inCur(l.tripSpentNative, it) } ?: fmt.small(l.tripSpent)) to tr("on this trip")
-                over -> fmt.plain(0L) to tr("a day left")
-                !limitSet -> "–" to tr("no limit set")
-                else -> "≈ ${fmt.small(pace.perDayCents)}" to tr("a day")
-            }
-            val second = if (pace.daysLeft == 1) tr("Last day") to tr("of the month") else tr("%1\$s days", pace.daysLeft) to tr("left in the month")
-            listOf(first, second).forEach { (v, t) ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    FitLine(v, num(16.sp, FontWeight.SemiBold, p.text))
-                    Text(t, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+        // Per day and days left in one line under the bar (14 Dec "less space" pick 1A).
+        Gap(10.dp)
+        val first = when {
+            trip -> (tripC?.let { fmt.inCur(l.tripSpentNative, it) } ?: fmt.small(l.tripSpent)) to tr("on this trip")
+            over -> fmt.plain(0L) to tr("a day left")
+            !limitSet -> "–" to tr("no limit set")
+            else -> "≈ ${fmt.small(pace.perDayCents)}" to tr("a day")
         }
+        val second = if (pace.daysLeft == 1) tr("Last day") to tr("of the month") else tr("%1\$s days", pace.daysLeft) to tr("left")
+        Text(androidx.compose.ui.text.buildAnnotatedString {
+            listOf(first, second).forEachIndexed { i, (v, t) ->
+                if (i > 0) append(" · ")
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = p.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
+                append(v.replace(' ', '\u00A0')); pop()
+                append("\u00A0"); append(t)
+            }
+        }, color = p.muted, fontSize = 13.sp)
         // "Spend up to" mode: the real money behind the limit, after bills still due (decision 3 A).
         if (!trip && !travel && vm.data.settings.limitMode == LimitMode.SPEND) {
             val fab = l.freeAfterBills()
-            Gap(10.dp)
+            Gap(6.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr("Free after bills still due:"), color = p.muted, fontSize = 12.sp)
                 Text(fmt.plain(fab), style = num(12.sp, FontWeight.SemiBold, if (fab < 0) p.over else p.text))
@@ -504,7 +508,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             .tap(r.onClick).padding(14.dp)
                     ) {
                         Text(short(r.date).replaceFirstChar { it.uppercase() }, color = ink.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Gap(18.dp)
+                        Gap(4.dp)
                         Text(r.name, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         FitLine(r.amount, num(fitSize(r.amount, 18.sp, 10), FontWeight.Bold, if (tile != null) ink else r.tone))
                     }
