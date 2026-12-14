@@ -165,6 +165,9 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     var recentCat by mutableStateOf<String?>(null)
     /** Recent filtered by a tag (pick 6A). */
     var recentTag by mutableStateOf<String?>(null)
+    /** Entries picked with a long press (pick 16A); the bottom bar turns into the selection bar. */
+    var selTx by mutableStateOf<Set<Long>>(emptySet())
+    fun toggleSel(id: Long) { selTx = if (id in selTx) selTx - id else selTx + id }
     var showHidden by mutableStateOf(false)
     var owedPeek by mutableStateOf(false)
 
@@ -348,10 +351,14 @@ fun WalletApp(vm: WalletViewModel) {
                         }
                     }
                     // While typing, the keyboard takes the nav's place. Wide screens have the side rail instead.
-                    if (!imeOpen && !wide) BottomNav(ui, vm)
+                    if (ui.selTx.isNotEmpty()) SelectBar(vm, ui, fmt)
+                    else if (!imeOpen && !wide) BottomNav(ui, vm)
                 }
                 }
-                if (ui.page != null) BackHandler { ui.page = null }
+                // A new tab or page ends a selection.
+                androidx.compose.runtime.LaunchedEffect(ui.tab, ui.page) { ui.selTx = emptySet() }
+                if (ui.selTx.isNotEmpty()) BackHandler { ui.selTx = emptySet() }
+                else if (ui.page != null) BackHandler { ui.page = null }
                 else if (ui.tab != Tab.HOME) BackHandler { ui.tab = Tab.HOME }
 
                 AccountSheet(vm, ui, fmt)
