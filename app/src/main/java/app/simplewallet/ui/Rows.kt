@@ -219,12 +219,21 @@ fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, 
                 if (t.photo != null) LineIcon("camera", P.muted, 14.dp)
                 if (t.group != null) LineIcon("split", P.muted, 14.dp)
                 if (hidden) LineIcon("eyeOff", P.muted, 14.dp)
+                // From the partner's phone (pick 3A): their name as a small tag.
+                if (app.simplewallet.core.Partner.isPartners(l.data, t)) PartnerTag(l.data.share?.partnerName ?: "")
             }
             if (showAccount) Text(l.account(t.accountId)?.name ?: "", color = P.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             TxExtrasLine(t, 12.5f)
         }
         AmountColumn(look, 15.sp)
     }
+}
+
+/** The partner's name on an entry that came from their phone (pick 3A). */
+@Composable
+fun PartnerTag(name: String) {
+    Text(name.ifBlank { tr("Partner") }, color = P.acc, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).background(P.accSoft).padding(horizontal = 6.dp, vertical = 1.dp))
 }
 
 /** A note and tags under an entry's name (14 Dec picks 1B, 6A); nothing when it has neither. */

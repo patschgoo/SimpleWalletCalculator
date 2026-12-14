@@ -66,7 +66,9 @@ enum class Tab { HOME, BUDGET, MONEY, SETTINGS }
 enum class Page {
     RECURRING, CATEGORIES, ACCOUNTS, RATES, CALC, ENTRIES, HELP, LEARNED, COMING,
     /** Settings' own pages: the six rows of the Settings tab, and Look › Customise. */
-    SET_BUDGET, SET_ACCOUNTS, SET_CATEGORIES, SET_PRIVACY, SET_LOOK, SET_CUSTOMISE, SET_BACKUP
+    SET_BUDGET, SET_ACCOUNTS, SET_CATEGORIES, SET_PRIVACY, SET_LOOK, SET_CUSTOMISE, SET_BACKUP,
+    /** Settings › Share with a partner (pick 12). */
+    SET_SHARE
 }
 
 /** What the entry sheet is doing. */
@@ -344,6 +346,7 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.SET_LOOK -> SettingsLookPage(vm, ui, fmt)
                             Page.SET_CUSTOMISE -> SettingsCustomisePage(vm, ui, fmt)
                             Page.SET_BACKUP -> SettingsBackupPage(vm, ui, fmt)
+                            Page.SET_SHARE -> SettingsSharePage(vm, ui, fmt)
                             null -> when (ui.tab) {
                                 Tab.HOME -> HomeScreen(vm, ui, fmt)
                                 Tab.BUDGET -> BudgetScreen(vm, ui, fmt)
