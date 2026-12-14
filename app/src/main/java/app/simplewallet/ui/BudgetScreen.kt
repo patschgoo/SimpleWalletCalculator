@@ -26,6 +26,7 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -283,7 +284,7 @@ internal fun SplitBar(st: Ledger.MonthStats, s: app.simplewallet.core.Settings, 
         part(paidF) { x0, pw -> drawRect(rec, androidx.compose.ui.geometry.Offset(x0, 0f), androidx.compose.ui.geometry.Size(pw, h)) }
         part(dueF) { x0, pw ->
             drawRect(rec.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(x0, 0f), androidx.compose.ui.geometry.Size(pw, h))
-            androidx.compose.ui.graphics.drawscope.clipRect(x0, 0f, x0 + pw, h) {
+            clipRect(x0, 0f, x0 + pw, h) {
                 val step = 6.dp.toPx()
                 var sx = x0 - h
                 while (sx < x0 + pw) {
