@@ -45,7 +45,8 @@ object BankNotif {
         val app = APPS[pkg] ?: return null
         val all = "$title\n$text"
         val low = all.lowercase()
-        if (listOf("tan", "anmeld", "login", "code", "passwort", "password").any { w -> Regex("""\b$w""").containsMatchIn(low) } && !low.contains("zahlung") && !low.contains("payment")) return null
+        // Whole words for tan/login/code, so "Tankstelle", "Tanja" or "Codecademy" still count (audit SEC-008).
+        if (listOf("tan\\b", "anmeld", "login\\b", "code\\b", "passwort", "password").any { w -> Regex("\\b$w").containsMatchIn(low) } && !low.contains("zahlung") && !low.contains("payment")) return null
         // Needs a currency sign or word next to the number, so dates and card digits aren't taken for money.
         val m = AMOUNT.findAll(all).firstOrNull { it.value.contains('€') || it.value.contains("EUR") } ?: return null
         val cents = BankCsv.amount(m.groupValues[2].replace(" ", "")) ?: return null
@@ -70,8 +71,14 @@ object BankNotif {
     /** The entry it becomes, with a guessed category. */
     fun toTx(d: WalletData, p: Pending, accountId: String): Tx {
         val cat = if (p.out) Recognition.guess(p.name, d.learned, Cats.guessIds(d, received = false), Recognition.peopleOf(d))?.categoryId ?: "other"
-            else MoneyIn.guessReceived(d, p.name)?.categoryId
+            else MoneyIn.guessReceived(d, p.name)?.categoryId ?: MoneyIn.OTHER_IN
         return Tx(0, if (p.out) TxKind.OUT else TxKind.IN, Math.abs(p.cents), p.name, accountId, p.date, cat)
+    }
+
+    /** Adds [p] as an entry in [accountId]; unknown money in becomes other money in (audit 4 pick 9A). */
+    fun add(d: WalletData, p: Pending, accountId: String): WalletData {
+        val d1 = if (!p.out) MoneyIn.otherIn(d).first else d
+        return Ops.addTx(d1, toTx(d1, p, accountId)).first
     }
 
     fun write(list: List<Pending>): String = JSONArray(list.map { JSONObject().put("key", it.key).put("app", it.app).put("cents", it.cents).put("name", it.name).put("date", it.date.toString()) }).toString()

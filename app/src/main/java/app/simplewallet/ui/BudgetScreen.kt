@@ -185,7 +185,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 val withLimit = st.byCategory.filter { it.category.limitCents > 0 }
-                val noLimit = st.byCategory.filter { it.category.limitCents == 0L && it.spentCents > 0 }
+                val noLimit = st.byCategory.filter { it.category.limitCents == 0L && it.spentCents != 0L }
                 if (withLimit.isEmpty() && noLimit.isEmpty()) EvenText(tr("No category limits yet. Tap Edit limits to add some."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
                 // "Spent of limit" sits beside each bar in one column as wide as the widest of them, so every bar has the same length.
                 val measurer = androidx.compose.ui.text.rememberTextMeasurer()
@@ -222,7 +222,9 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt, ofWidth: androidx.compose.
     val p = P
     val col = p.cat(c.category.color)
     val lim = c.category.limitCents
-    val sp = c.spentCents
+    // Below 0: money back this month for an earlier purchase (audit 4 pick 15A).
+    val refund = c.spentCents < 0
+    val sp = maxOf(0L, c.spentCents)
     val over = lim > 0 && sp > lim
     val near = lim > 0 && !over && sp * 100 >= lim * 85
     val w by animateFloatAsState(if (lim == 0L) 0f else if (over) 1f else (lim - sp).toFloat() / lim, tween(500), label = "cat")
@@ -233,12 +235,13 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt, ofWidth: androidx.compose.
                 Text(c.category.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (near) Box(Modifier.size(7.dp).clip(CircleShape).background(p.over))
                 val right = when {
+                    refund -> tr("refund %1\$s", "−" + fmt.small(-c.spentCents))
                     lim == 0L -> fmt.small(sp)
                     over -> fmt.small(sp - lim) + tr(" over")
                     sp == 0L -> tr("Nothing yet")
                     else -> fmt.small(lim - sp) + tr(" left")
                 }
-                Text(right, style = num(if (lim == 0L) 15.sp else 14.sp, FontWeight.SemiBold, if (over) p.over else p.text), maxLines = 1, softWrap = false)
+                Text(right, style = num(if (lim == 0L) 15.sp else 14.sp, FontWeight.SemiBold, if (over) p.over else if (refund) p.pos else p.text), maxLines = 1, softWrap = false)
             }
             if (lim > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f)) { ProgressBar(w, if (over) p.over else col, p.track, height = 6.dp) }
@@ -326,22 +329,25 @@ fun askRaiseLimit(vm: WalletViewModel) {
     val s = d.settings
     val done = { if (vm.data.settings.limitRecAsk) vm.update(undoable = false) { it.copy(settings = it.settings.copy(limitRecAsk = false)) } }
     if (s.limitMode != LimitMode.SPEND || !s.limitCountsRecurring || s.travelMode) { done(); return }
-    val st = vm.ledger.monthStats(YearMonth.from(vm.today))
+    // The budget month, and amounts hidden when Hide amounts is on (audit ARC-007).
+    val st = vm.ledger.monthStats(vm.ledger.curMonth)
     val rec = st.recurringCents + st.recurringDueCents
     if (rec <= 0) { done(); return }
     val lim = s.monthlyLimitCents
     val after = lim - st.spentCents - rec
     val raised = lim + rec
+    val hide = s.hideAmounts
+    fun mf(c: Long): String = maskAmounts(app.simplewallet.core.Money.format(c), hide)
     vm.choose(
         tr("Count recurring in your limit?"),
-        tr("Your recurring payments come to %1\$s this month.", app.simplewallet.core.Money.format(rec)) + " " +
-            (if (after < 0) tr("With your limit of %1\$s you would be %2\$s over right now.", app.simplewallet.core.Money.format(lim), app.simplewallet.core.Money.format(-after))
-            else tr("With your limit of %1\$s you would have %2\$s left.", app.simplewallet.core.Money.format(lim), app.simplewallet.core.Money.format(after))),
-        tr("Raise limit to %1\$s", app.simplewallet.core.Money.format(raised)),
-        tr("Keep %1\$s", app.simplewallet.core.Money.format(lim)),
+        tr("Your recurring payments come to %1\$s this month.", mf(rec)) + " " +
+            (if (after < 0) tr("With your limit of %1\$s you would be %2\$s over right now.", mf(lim), mf(-after))
+            else tr("With your limit of %1\$s you would have %2\$s left.", mf(lim), mf(after))),
+        tr("Raise limit to %1\$s", mf(raised)),
+        tr("Keep %1\$s", mf(lim)),
         onNo = done
     ) {
-        vm.update(tr("Limit is now %1\$s", app.simplewallet.core.Money.format(raised))) { it.copy(settings = it.settings.copy(monthlyLimitCents = raised, limitRecAsk = false)) }
+        vm.update(tr("Limit is now %1\$s", mf(raised))) { it.copy(settings = it.settings.copy(monthlyLimitCents = raised, limitRecAsk = false)) }
     }
 }
 

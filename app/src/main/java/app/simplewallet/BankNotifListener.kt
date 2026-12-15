@@ -34,6 +34,12 @@ object BankNotifs {
     private val lock = Any()
     private fun file(ctx: Context) = File(ctx.filesDir, "bank-notifs.json")
 
+    /** The account payments from one bank app go into (audit 4 pick 11A); null until the first Add asked. */
+    fun accountFor(ctx: Context, app: String): String? = ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).getString("acct:$app", null)
+    fun setAccountFor(ctx: Context, app: String, accountId: String) {
+        ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).edit().putString("acct:$app", accountId).apply()
+    }
+
     fun on(ctx: Context): Boolean = ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).getBoolean("on", false)
     fun setOn(ctx: Context, on: Boolean) {
         ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()

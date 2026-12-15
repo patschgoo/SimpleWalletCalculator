@@ -11,7 +11,7 @@ import java.time.format.DateTimeFormatter
 object BankCsv {
     data class Line(val date: LocalDate, val cents: Cents, val name: String, val purpose: String)
 
-    enum class Skip { NONE, DUPLICATE, RECURRING }
+    enum class Skip { NONE, DUPLICATE, RECURRING, MOVE }
 
     data class Item(val line: Line, val title: String, val kind: TxKind, val categoryId: String?, val skip: Skip)
 
@@ -79,7 +79,9 @@ object BankCsv {
             val amt = Math.abs(ln.cents)
             val title = title(ln)
             val match = d.txs.firstOrNull { t ->
-                t.id !in used && t.accountId == accountId && t.amountCents == amt &&
+                t.id !in used && t.amountCents == amt &&
+                    // A move into this account is money in here (audit 4 pick 10A, LOGIC-104).
+                    (t.accountId == accountId || (!out && t.kind == TxKind.MOVE && t.toAccountId == accountId)) &&
                     Math.abs(t.date.toEpochDay() - ln.date.toEpochDay()) <= 3 &&
                     (if (out) t.kind in setOf(TxKind.OUT, TxKind.BILL, TxKind.LEND, TxKind.MOVE) else t.kind in setOf(TxKind.IN, TxKind.REPAY, TxKind.MOVE))
             }
@@ -87,6 +89,7 @@ object BankCsv {
             val skip = when {
                 match == null -> Skip.NONE
                 match.sourceId != null && d.recurring.any { it.id == match.sourceId } -> Skip.RECURRING
+                match.kind == TxKind.MOVE -> Skip.MOVE
                 else -> Skip.DUPLICATE
             }
             val text = "$title ${ln.purpose}"
@@ -96,13 +99,18 @@ object BankCsv {
         }
     }
 
-    /** Adds the lines that aren't skipped. Returns the new data and how many were added. */
-    fun apply(d: WalletData, items: List<Item>, accountId: String): Pair<WalletData, Int> {
+    /**
+     * Adds the lines that aren't skipped, or with [picked] (indexes into [items]) exactly the ticked ones
+     * (audit 4 pick 10A). Returns the new data and how many were added.
+     */
+    fun apply(d: WalletData, items: List<Item>, accountId: String, picked: Set<Int>? = null): Pair<WalletData, Int> {
         var out = d
         var n = 0
-        for (it in items) if (it.skip == Skip.NONE) {
+        for ((i, it) in items.withIndex()) if (if (picked != null) i in picked else it.skip == Skip.NONE) {
             val note = it.line.purpose.take(200).takeIf { p -> p.isNotBlank() && p != it.title } ?: ""
-            out = Ops.addTx(out, Tx(0, it.kind, Math.abs(it.line.cents), it.title, accountId, it.line.date, it.categoryId ?: if (it.kind == TxKind.OUT) "other" else null, memo = note)).first
+            // Money in nothing recognised is other money in, never income (pick 9A).
+            val cat = it.categoryId ?: if (it.kind == TxKind.OUT) "other" else MoneyIn.otherIn(out).let { (o2, c) -> out = o2; c }
+            out = Ops.addTx(out, Tx(0, it.kind, Math.abs(it.line.cents), it.title, accountId, it.line.date, cat, memo = note)).first
             n++
         }
         return out to n

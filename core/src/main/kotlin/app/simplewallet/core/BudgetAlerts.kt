@@ -35,8 +35,8 @@ object BudgetAlerts {
 
     fun key(m: YearMonth, categoryId: String?, percent: Int): String = "$m|${categoryId?.let { "cat:$it" } ?: "limit"}|$percent"
 
-    /** Marks from earlier months are no longer needed. */
-    fun prune(sent: Set<String>, today: LocalDate): Set<String> = YearMonth.from(today).toString().let { m -> sent.filter { it.startsWith("$m|") }.toSet() }
+    /** Marks from earlier months are no longer needed. [month] is the budget month (audit ARC-001: else payday starts repeat the note). */
+    fun prune(sent: Set<String>, today: LocalDate, month: YearMonth = YearMonth.from(today)): Set<String> = month.toString().let { m -> sent.filter { it.startsWith("$m|") }.toSet() }
 
     /** The notes that are newly due this month. At most one note per limit at a time (the highest threshold reached). */
     fun due(l: Ledger, today: LocalDate, sent: Set<String>): Result {

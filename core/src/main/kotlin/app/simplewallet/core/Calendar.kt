@@ -32,6 +32,9 @@ data class CalSum(val spent: Cents = 0, val received: Cents = 0, val comingOut: 
 class MoneyCalendar(private val l: Ledger) {
     private val today = l.today
 
+    /** Budget months start on another day: the calendar's months say "Calendar month" (audit 4 pick 12B). */
+    val calendarLabel: Boolean get() = l.period.custom
+
     fun items(from: LocalDate, to: LocalDate): List<CalItem> {
         val out = mutableListOf<CalItem>()
         fun inRange(d: LocalDate) = !d.isBefore(from) && !d.isAfter(to)

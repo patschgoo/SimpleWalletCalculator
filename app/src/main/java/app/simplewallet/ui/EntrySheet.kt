@@ -119,6 +119,8 @@ internal class Form {
     var saveTo by mutableStateOf<String?>(null)
     /** Received money from someone who owes you: counts as paid back (on by default, PROD-103). */
     var payback by mutableStateOf(true)
+    /** Spent to someone you borrowed from: counts as paying back (on by default, audit 4 pick 17A). */
+    var payOff by mutableStateOf(true)
     /** The number pad can be folded away to see every option at once. */
     var keypad by mutableStateOf(true)
     /** "Later, no date": goes to Coming up without a day. */
@@ -889,6 +891,15 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             }
         }
     }
+    // Spent to someone you borrowed from: count it as paying back, so it isn't spending (audit 4 pick 17A).
+    if (isNewOrEdit && e is Entry.New && f.kind == TxKind.OUT && f.foreign == null && !f.noDate && !f.date.isAfter(vm.today)) {
+        val owe = Ops.borrowedFor(d, f.note)
+        if (owe != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(horizontal = 14.dp)) {
+            ToggleRow(tr("You owe %1\$s %2\$s · count this as paying back", owe.from, Money.format(owe.planned.amountCents)),
+                if (f.payOff) tr("Not spending; lowers or closes it in Coming up") else tr("Booked as spending; you still owe %1\$s", owe.from),
+                f.payOff, { f.payOff = !f.payOff })
+        }
+    }
 
     // ---- account and date: one summary line, tap for a sheet ----
     var whereOpen by remember { mutableStateOf(false) }
@@ -1299,6 +1310,13 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         if (payback != null) Ops.receivePayback(d0, payback.id, tx, save, to) else Ops.receive(d0, tx, save, to)
                     if (saveAmt > 0 && saveTo != null) {
                         vm.update(tr("Added +%1\$s · %2\$s to savings", Money.format(amt), Money.format(saveAmt)) + if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else "") { received(it, saveAmt, saveTo) }
+                        ui.entry = null
+                        return
+                    }
+                    // Paying back borrowed money (pick 17A): not spending, lowers or closes "Pay back".
+                    val payOff = if (f.kind == TxKind.OUT && e is Entry.New && f.payOff && fx == null && !f.date.isAfter(today) && f.split.isEmpty()) Ops.borrowedFor(d00, title) else null
+                    if (payOff != null) {
+                        vm.update(tr("Paid back %1\$s to %2\$s", Money.format(minOf(amt, payOff.planned.amountCents)), payOff.from)) { Ops.payBack(it, payOff.planned.id, amt, f.acct, f.date, tx) }
                         ui.entry = null
                         return
                     }

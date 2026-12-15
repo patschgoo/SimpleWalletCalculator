@@ -13,7 +13,8 @@ object Backup {
      */
     fun withoutHistory(d: WalletData, today: LocalDate, keepUpcoming: Boolean = true, keepLearned: Boolean = true, keepMonth: Boolean = false): WalletData {
         // With [keepMonth], balances are baked in as of the end of last month and this month's entries stay.
-        val cut = if (keepMonth) today.withDayOfMonth(1).minusDays(1) else today
+        // The budget month (audit 4 pick 12B, DATA-010): with a payday start it began before the 1st.
+        val cut = if (keepMonth) BudgetPeriod(d).let { it.start(it.monthOf(today)) }.minusDays(1) else today
         val l = Ledger(d, cut)
         val accounts = d.accounts.map { a ->
             a.copy(

@@ -114,7 +114,9 @@ private fun MonthView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, toda
     val p = P
     val m = ui.calMonth ?: YearMonth.from(today)
     val days = cal.days(m)
-    StepHeader(if (m.year == today.year) monthName(m) else "${monthName(m)} ${m.year}", null,
+    // With a payday month start the calendar still shows calendar months, and says so (audit 4 pick 12B).
+    val custom = cal.calendarLabel
+    StepHeader(if (m.year == today.year) monthName(m) else "${monthName(m)} ${m.year}", if (custom) tr("Calendar month") else null,
         { ui.calMonth = m.minusMonths(1); ui.calPicked = null }, { ui.calMonth = m.plusMonths(1); ui.calPicked = null })
     Card(padding = 8.dp) {
         Row(Modifier.fillMaxWidth()) {
