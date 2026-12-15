@@ -309,7 +309,7 @@ private fun InSortedCard(vm: WalletViewModel, ui: Ui) {
     Card {
         EvenText(tr("Received money now has categories"), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Gap(4.dp)
-        EvenText(tr("%1\$s received entries got one from their names, like Kirchensteuer → Tax back or Pizza Lena → Eating out (money back).", n),
+        EvenText(tr("%1\$s received entries got one from their names, like Tax refund → Tax back or Pizza Lena → Eating out (money back).", n),
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
         Gap(12.dp)
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

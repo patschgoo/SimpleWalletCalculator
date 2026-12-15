@@ -72,10 +72,28 @@ object StockQuotes {
         return out
     }
 
-    /** German listings first (Xetra, then Frankfurt and the other German exchanges), then other euro ones; else Yahoo's order. */
-    fun rank(h: StockHit): Int {
+    /** Yahoo's listing suffixes (and exchange names) per country, for "your country's exchanges first" (15 Dec pick 11A). */
+    private val HOME: Map<String, Pair<Set<String>, Set<String>>> = mapOf(
+        "US" to (setOf("") to setOf("NMS", "NYQ", "NGM", "NCM", "ASE", "PCX", "BTS", "NASDAQ", "NYSE", "NYSEARCA", "NYSE AMERICAN")),
+        "GB" to (setOf("L", "IL") to setOf("LSE", "LONDON")), "IE" to (setOf("IR") to setOf("ISE", "IRISH")),
+        "FR" to (setOf("PA") to setOf("PAR", "PARIS")), "IT" to (setOf("MI") to setOf("MIL", "MILAN")), "ES" to (setOf("MC") to setOf("MCE", "MADRID")),
+        "NL" to (setOf("AS") to setOf("AMS", "AMSTERDAM")), "BE" to (setOf("BR") to setOf("BRU", "BRUSSELS")), "PT" to (setOf("LS") to setOf("LIS", "LISBON")),
+        "AT" to (setOf("VI") to setOf("VIE", "VIENNA")), "CH" to (setOf("SW") to setOf("EBS", "SWISS")), "PL" to (setOf("WA") to setOf("WSE", "WARSAW")),
+        "TR" to (setOf("IS") to setOf("IST", "ISTANBUL")), "CA" to (setOf("TO", "V", "NE", "CN") to setOf("TOR", "VAN", "TORONTO")), "AU" to (setOf("AX") to setOf("ASX")),
+        "SE" to (setOf("ST") to setOf("STO", "STOCKHOLM")), "DK" to (setOf("CO") to setOf("CPH", "COPENHAGEN")), "NO" to (setOf("OL") to setOf("OSL", "OSLO")),
+        "FI" to (setOf("HE") to setOf("HEL", "HELSINKI")), "JP" to (setOf("T") to setOf("JPX", "TOKYO")), "IN" to (setOf("NS", "BO") to setOf("NSI", "BSE", "NSE")),
+        "HK" to (setOf("HK") to setOf("HKG", "HKSE"))
+    )
+
+    /**
+     * German listings first (Xetra, then Frankfurt and the other German exchanges), then other euro ones; else
+     * Yahoo's order. For a user in another country ([country], 15 Dec pick 11A) that country's exchanges come first.
+     */
+    fun rank(h: StockHit, country: String = Region.countryNow): Int {
         val sx = h.symbol.substringAfterLast('.', "").uppercase()
         val ex = h.exchange.uppercase()
+        val home = HOME[country.uppercase()]
+        if (home != null) return if (sx in home.first || ex in home.second) 0 else 5 + rank(h, "DE")
         return when {
             sx == "DE" || ex == "GER" || ex == "XETRA" -> 0
             sx == "F" || ex == "FRA" || ex == "FRANKFURT" -> 1
@@ -85,8 +103,8 @@ object StockQuotes {
         }
     }
 
-    /** Hits of a search answer, shares and funds only, German listings first. */
-    fun parseSearch(json: String): List<StockHit> {
+    /** Hits of a search answer, shares and funds only, the user's country's listings first ([rank]). */
+    fun parseSearch(json: String, country: String = Region.countryNow): List<StockHit> {
         val arr = JSONObject(json).optJSONArray("quotes") ?: return emptyList()
         val out = mutableListOf<StockHit>()
         for (i in 0 until arr.length()) {
@@ -100,7 +118,7 @@ object StockQuotes {
             val coin = type == "CRYPTOCURRENCY"
             out += StockHit(sym, if (coin) name.trim().replace(Regex("\\s+[A-Z]{3}$"), "") else name.trim(), ex, type, if (coin) sym.substringBefore('-') else "")
         }
-        return out.distinctBy { it.symbol }.withIndex().sortedWith(compareBy({ rank(it.value) }, { it.index })).map { it.value }
+        return out.distinctBy { it.symbol }.withIndex().sortedWith(compareBy({ rank(it.value, country) }, { it.index })).map { it.value }
     }
 
     /** The latest price in a chart answer, or null. Prices in pence (GBp, ZAc, ILA) become pounds, rand, shekels. */

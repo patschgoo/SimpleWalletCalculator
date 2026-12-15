@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -101,5 +104,57 @@ fun BankNotifCard(vm: WalletViewModel, fmt: Fmt) {
                 if (pickAdds) addIt(pn, id)
             }
         }
+    }
+}
+
+/**
+ * The apps whose notifications are read (15 Dec pick 8A): known banks found on this phone (German ones and banks
+ * elsewhere) plus any app the user added, with "+ Add an app".
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun BankAppsRow() {
+    val ctx = LocalContext.current
+    val p = P
+    var extra by remember { mutableStateOf(BankNotifs.extra(ctx)) }
+    var adding by remember { mutableStateOf(false) }
+    val all by androidx.compose.runtime.produceState<List<PayApp>?>(null) { value = withContext(Dispatchers.IO) { allApps(ctx) } }
+    val found = all.orEmpty().filter { BankNotif.known(it.pkg) != null }
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        EvenText(tr("Apps it reads"), color = p.muted, fontSize = 12.sp)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            found.forEach { a -> Pill(BankNotif.known(a.pkg) ?: a.label, false) { } }
+            extra.forEach { (pkg, name) ->
+                Pill("$name ×", true) { extra = extra - pkg; BankNotifs.setExtra(ctx, extra) }
+            }
+            Pill(tr("+ Add an app"), false) { adding = true }
+        }
+        if (found.isEmpty() && extra.isEmpty()) EvenText(tr("No known banking app on this phone yet. Add yours."), color = p.muted, fontSize = 12.sp)
+    }
+    if (adding) {
+        var query by remember { mutableStateOf("") }
+        val list = all.orEmpty().filter { BankNotif.known(it.pkg) == null && it.pkg !in extra }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { adding = false },
+            title = { Text(tr("Add an app")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EvenText(tr("Pick your banking or wallet app. Only its notifications with an amount are read."), color = p.muted, fontSize = 13.sp)
+                    InputField(query, { query = it }, tr("Search"), icon = "search", bg = p.surface2)
+                    Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                        list.filter { query.isBlank() || it.label.contains(query.trim(), true) }.forEachIndexed { i, a ->
+                            if (i > 0) Divider()
+                            Row(Modifier.fillMaxWidth().tap { extra = extra + (a.pkg to a.label); BankNotifs.setExtra(ctx, extra); adding = false }.padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                AppIcon(a.pkg, 28.dp, a.label)
+                                Text(a.label, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButtonSmall(tr("Cancel"), P.muted) { adding = false } },
+            containerColor = P.surface
+        )
     }
 }

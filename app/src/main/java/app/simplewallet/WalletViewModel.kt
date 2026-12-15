@@ -647,7 +647,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (recovery != null) return
         save(d)
         // One switch for bank notifications: the listener's flag follows the wallet (Delete all, restore; audit ARC-003).
-        try { val ctx = getApplication<Application>(); if (BankNotifs.on(ctx) != d.settings.bankNotifs) BankNotifs.setOn(ctx, d.settings.bankNotifs) } catch (_: Exception) { }
+        try { val ctx = getApplication<Application>(); if (BankNotifs.on(ctx) != d.settings.bankNotifs) BankNotifs.setOn(ctx, d.settings.bankNotifs); if (d.settings.bankNotifs) BankNotifs.setMain(ctx, d.settings.currency) } catch (_: Exception) { }
     }
 
     /**

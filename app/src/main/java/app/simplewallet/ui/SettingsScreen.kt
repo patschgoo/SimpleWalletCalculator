@@ -359,12 +359,14 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Divider()
                 // Pick 11A: payments from banking app notifications wait on Home (off by default).
-                ToggleRow(tr("Payments from bank app notifications"), tr("Reads only banking and wallet apps' notifications (Sparkasse, ING, DKB, N26, PayPal, Google Wallet…). Each payment waits on Home with Add / Skip; nothing is booked by itself."), s.bankNotifs, {
+                ToggleRow(tr("Payments from bank app notifications"), tr("Reads only the banking and wallet apps below, in any currency. Each payment waits on Home with Add / Skip; nothing is booked by itself."), s.bankNotifs, {
                     val on = !s.bankNotifs
                     set { it.copy(bankNotifs = on) }
                     app.simplewallet.BankNotifs.setOn(ctx, on)
                     if (on && !app.simplewallet.BankNotifs.allowed(ctx)) { vm.lock.openingOwnScreen(); app.simplewallet.BankNotifs.openAccessSettings(ctx) }
                 })
+                // Which apps are read: known banks on the phone plus any added one (15 Dec pick 8A).
+                if (s.bankNotifs) BankAppsRow()
                 if (s.bankNotifs && !app.simplewallet.BankNotifs.allowed(ctx)) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     EvenText(tr("Notification access is off, so nothing arrives yet."), color = p.warn, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     TextButtonSmall(tr("Allow")) { vm.lock.openingOwnScreen(); app.simplewallet.BankNotifs.openAccessSettings(ctx) }
@@ -452,7 +454,7 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(6.dp)
             EvenText(tr("Now: %1\$s. Cash accounts always use their own currency, moves the currency of the From account. Hold the sign on + to make a currency the default.", curLabel(app.simplewallet.core.PlusCurrency.default(s))), color = p.muted, fontSize = 12.sp)
             Gap(14.dp)
-            ToggleRow(tr("Favourite currencies on +"), tr("Tap € on + for any currency. Your favourites show first."), s.multiCurrency, {
+            ToggleRow(tr("Favourite currencies on +"), tr("Tap the currency sign on + for any currency. Your favourites show first."), s.multiCurrency, {
                 set { it.copy(multiCurrency = !it.multiCurrency) }; vm.refreshRates()
             })
             if (s.multiCurrency) {
@@ -507,7 +509,7 @@ fun SettingsCategoriesPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         SectionLabel(tr("Adding entries"))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                ToggleRow(tr("Recognise category from text"), tr("Type “Lidl”, “tanken” or “Amazon” and the category is picked for you. German and English. It learns when you change it."), s.recognise, { set { it.copy(recognise = !it.recognise) } })
+                ToggleRow(tr("Recognise category from text"), tr("Type “Lidl”, “Shell” or “Amazon” and the category is picked for you. Shops and words from many countries, in English and German. It learns when you change it."), s.recognise, { set { it.copy(recognise = !it.recognise) } })
                 if (d.learned.isNotEmpty()) {
                     Divider()
                     NavRow(tr("Learned words"), "${d.learned.size}", sub = tr("What it learned when you changed a category")) { ui.openPage(Page.LEARNED) }
