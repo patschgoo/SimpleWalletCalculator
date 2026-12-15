@@ -148,6 +148,8 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onOpen: (
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(goalName(g), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = actions.isNotEmpty()))
                 if ((g.monthly || Goals.isAccount(g)) && g.autoKeep) Text(tr("Auto"), color = p.acc, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clip(CircleShape).background(p.accSoft).padding(horizontal = 8.dp, vertical = 2.dp))
+                // Shared with the partner (audit 4 pick 6B).
+                if (g.sid != null) PartnerTag(tr("with %1\$s", partnerName(vm)))
                 if (reached) Text(tr("Reached"), color = p.pos, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clip(CircleShape).background(p.posSoft).padding(horizontal = 8.dp, vertical = 2.dp))
                 if (actions.isNotEmpty()) GoalMoneyMenu(actions)
             }
@@ -164,7 +166,8 @@ private fun GoalRow(vm: WalletViewModel, fmt: Fmt, l: Ledger, g: Goal, onOpen: (
             val payday = g.payCents.takeIf { it > 0 }?.let { tr("+ %1\$s on payday", fmt.main(it)) }
             // Goal money kept in cash shows where it is (pick 1B), e.g. "Bargeld 40 €".
             val inCash = if (Goals.holdsMoney(g)) Goals.heldBy(l.data, g).mapNotNull { (id, c) -> l.account(id)?.takeIf { it.kind == AccountKind.CASH }?.let { it.name + " " + fmt.main(c) } }.joinToString(" · ").takeIf { it.isNotEmpty() } else null
-            listOfNotNull(where, inCash, pace, payday).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { EvenText(it, color = p.muted, fontSize = 12.sp) }
+            val fromPartner = if (g.sid != null) tr("+%1\$s from you, +%2\$s from %3\$s", fmt.main(Goals.ownProgress(l, g)), fmt.main(g.partnerCents), partnerName(vm)) else null
+            listOfNotNull(fromPartner, where, inCash, pace, payday).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { EvenText(it, color = p.muted, fontSize = 12.sp) }
         }
     }
 }
@@ -279,6 +282,9 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null,
     var pickDate by remember { mutableStateOf(false) }
     // Payday amount and colour sit under "More options" (open when the goal already fills on payday).
     var more by remember { mutableStateOf((g?.payCents ?: 0L) > 0L) }
+    // "With Anna" (audit 4 pick 6B): only while paired, and not for a savings account goal (its money is the account).
+    var shared by remember { mutableStateOf(g?.sid != null) }
+    val canShare = d.share != null && mode != 1
     val amount = Money.parse(target)
     val ok = name.isNotBlank() && amount != null && amount > 0 && (!linked || acct != null)
     // Decision 1 C (13 Dec): compact so it fits without scrolling, and Save pinned at the bottom.
@@ -293,8 +299,10 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null,
             val inc = payIncome?.takeIf { id -> incomes.any { it.id == id } }
             fun extras(data: app.simplewallet.core.WalletData, id: String) = Goals.setPayday(data, id, payCents, if (payCents > 0) inc else null, if (payCents > 0) payFrom else null)
                 .let { x -> x.copy(goals = x.goals.map { if (it.id == id) it.copy(autoKeep = (monthly || linked) && autoKeep) else it }) }
-            if (g == null) { val newId = "g${vm.data.nextId}"; vm.update { val id = "g${it.nextId}"; extras(Goals.add(it, saveName, amount!!, by, a, color, monthly), id) }; onCreated(newId) }
-            else vm.update { extras(Goals.update(it, g.copy(name = saveName.trim(), targetCents = amount!!, by = if (monthly) null else by, accountId = a, color = color, monthly = monthly, protect = false), vm.today), g.id) }
+            fun share(data: app.simplewallet.core.WalletData, id: String) =
+                if (d.share == null) data else app.simplewallet.core.Partner.setGoalShared(data, id, shared && canShare)
+            if (g == null) { val newId = "g${vm.data.nextId}"; vm.update { val id = "g${it.nextId}"; share(extras(Goals.add(it, saveName, amount!!, by, a, color, monthly), id), id) }; onCreated(newId) }
+            else vm.update { share(extras(Goals.update(it, g.copy(name = saveName.trim(), targetCents = amount!!, by = if (monthly) null else by, accountId = a, color = color, monthly = monthly, protect = false), vm.today), g.id), g.id) }
             onClose()
         }
     }) {
@@ -353,6 +361,16 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null,
                         EvenText(if (mode == 1) tr("Moves to Done goals once it's full. Off: it waits for your Finish.") else tr("Stays set aside by itself once it's full."), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
                     }
                     Switch(autoKeep)
+                }
+            }
+            if (canShare) {
+                Gap(10.dp)
+                Row(Modifier.fillMaxWidth().tap { shared = !shared }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        EvenText(tr("With %1\$s", partnerName(vm)), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        EvenText(tr("Both phones see this goal and both can set aside for it. Each one's money stays in their own accounts."), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
+                    }
+                    Switch(shared)
                 }
             }
             Gap(12.dp)

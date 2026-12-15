@@ -223,8 +223,10 @@ private fun WeekView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today
     }
     DayList(cal.items(picked, picked), picked, today, fmt, col, cats, header = true) { ui.showEntries(EntryFilter(dayTitle(picked), from = picked, to = picked)) }
     Legend(col)
-    val total = days.values.fold(CalSum()) { a, b -> a + b }
-    Totals(total, fmt, col, tr("Paid this week"))
+    // Audit 4 pick 14C: everyday spending minus refunds, as on the week widget; bills on their own line.
+    val (total, sp) = cal.weekTotal(start)
+    Totals(total, fmt, col, tr("Spent this week"))
+    if (sp.bills > 0) EvenText(billsLine(sp, fmt.small(sp.bills)), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
     // Compared with the same weekdays of the week before (pick 2A): green when less, orange when more.
     cal.vsLastWeek(start)?.takeIf { it != 0L }?.let { diff ->
         val running = !today.isAfter(end)
@@ -399,3 +401,8 @@ private fun YearChart(months: Map<YearMonth, CalSum>, today: LocalDate, col: Cal
         }
     }
 }
+
+/** "+ bills 900 € (Rent)": the week's recurring and planned payments, shown apart from everyday spending (pick 14C). */
+internal fun billsLine(sp: app.simplewallet.core.Ledger.SpendIn, amount: String): String =
+    if (sp.billNames.isEmpty()) tr("+ bills %1\$s", amount)
+    else tr("+ bills %1\$s (%2\$s)", amount, sp.billNames.take(2).joinToString(", ") + if (sp.billNames.size > 2) " …" else "")

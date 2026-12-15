@@ -26,6 +26,7 @@ import app.simplewallet.core.WidgetData
 import app.simplewallet.ui.CatArt
 import app.simplewallet.ui.Ic
 import app.simplewallet.ui.appLocale
+import app.simplewallet.ui.billsLine
 import app.simplewallet.ui.catArgb
 import app.simplewallet.ui.goalName
 import app.simplewallet.ui.inDays
@@ -267,6 +268,10 @@ object MoreWidgets {
         val perDay = if (st.limitCents > 0) st.limitCents / c.l.period.days(m) else 0L
         val week = WidgetData.week(c.l, c.today)
         v.setImageViewBitmap(R.id.widget_week, weekBars(c, week, perDay))
+        // Audit 4 pick 14C: the week as one number (as in the week view), with the week's bills in a small line.
+        val wt = WidgetData.weekTotal(c.l, c.today)
+        v.setTextViewText(R.id.widget_days, tr("%1\$s this week", c.money(wt.everyday, Rounding.EXACT)) +
+            if (wt.bills > 0) " · " + billsLine(wt, c.money(wt.bills, Rounding.EXACT)) else "")
         v.setContentDescription(R.id.widget_week, tr("This week") + ": " + week.joinToString(", ") { (d, x) ->
             d.dayOfWeek.getDisplayName(TextStyle.SHORT, appLocale()) + " " + c.money(x, Rounding.EURO)
         })

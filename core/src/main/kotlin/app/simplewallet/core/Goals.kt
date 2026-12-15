@@ -98,14 +98,21 @@ object Goals {
     fun shown(l: Ledger, g: Goal): Cents = when {
         isAccount(g) -> min(accountSavings(l, g), g.targetCents)
         g.monthly && keptThisMonth(l, g) >= g.targetCents && g.targetCents > 0 -> g.targetCents
-        else -> min(held(l, g), shownTarget(l, g))
+        else -> min(held(l, g) + g.partnerCents, shownTarget(l, g))
+    }
+
+    /** What this phone put towards a goal (a shared goal without the partner's part), sent to the partner (pick 6B). */
+    fun ownProgress(l: Ledger, g: Goal): Cents = when {
+        isAccount(g) -> accountSavings(l, g)
+        g.monthly -> held(l, g) + keptThisMonth(l, g)
+        else -> held(l, g)
     }
 
     /** What was saved towards a goal (an Every month goal: in it plus kept this month), capped at the target. */
     fun progress(l: Ledger, g: Goal): Cents = when {
         isAccount(g) -> min(accountSavings(l, g), g.targetCents)
-        g.monthly -> min(held(l, g) + keptThisMonth(l, g), g.targetCents)
-        else -> min(held(l, g), g.targetCents)
+        g.monthly -> min(held(l, g) + keptThisMonth(l, g) + g.partnerCents, g.targetCents)
+        else -> min(held(l, g) + g.partnerCents, g.targetCents)
     }
 
     fun reached(l: Ledger, g: Goal): Boolean = g.targetCents > 0 && progress(l, g) >= g.targetCents
@@ -116,7 +123,7 @@ object Goals {
     /** How much Put in can still take. */
     fun room(l: Ledger, g: Goal): Cents = when {
         isAccount(g) -> max(0, g.targetCents - accountSavings(l, g))
-        else -> max(0, shownTarget(l, g) - held(l, g))
+        else -> max(0, shownTarget(l, g) - held(l, g) - g.partnerCents)
     }
 
     /** About how much a month is needed to reach the goal by its date; null without a date or when reached. */

@@ -445,6 +445,24 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     }
 
     /** Recurring payments of a month: booked ones first, then those still to come; each by date. */
+    /** Spending between two days (audit 4 pick 14C): everyday spending minus refunds, and bills on their own. */
+    data class SpendIn(val everyday: Cents, val bills: Cents, val billNames: List<String>)
+
+    /**
+     * The one "spent" rule for the week view, "vs last week" and the week widget (LOGIC-121, ARC-005): what you buy
+     * day to day minus money back, like the month budget; recurring and planned payments (only your part) apart.
+     * The partner's entries count only in shared-budget categories.
+     */
+    fun spendIn(from: LocalDate, to: LocalDate): SpendIn {
+        val recs = data.recurring.associateBy { it.id }
+        val ts = booked.filter { !it.date.isBefore(from) && !it.date.isAfter(to) && countsHere(it) }
+        val out = ts.filter { it.kind == TxKind.OUT }.sumOf { it.amountCents }
+        val back = ts.filter { isRefund(it) }.sumOf { it.amountCents }
+        val bills = ts.filter { it.kind == TxKind.BILL }
+        val billSum = bills.sumOf { t -> max(0, t.amountCents - (recs[t.sourceId]?.shares?.sumOf { it.amountCents } ?: 0)) }
+        return SpendIn(max(0, out - back), billSum, bills.map { it.title }.filter { it.isNotBlank() }.distinct())
+    }
+
     fun recurringOut(m: YearMonth): List<MonthItem> {
         val recs = data.recurring.associateBy { it.id }
         // Audit 4 pick 16A: only your part of a shared payment (Spotify Family) counts; a savings plan counts the

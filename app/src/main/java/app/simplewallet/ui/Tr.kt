@@ -81,6 +81,17 @@ fun withCategoryLanguage(d: app.simplewallet.core.WalletData, to: Lang): app.sim
 }
 
 private val DE: Map<String, String> = hashMapOf(
+    "Spent this week" to "Diese Woche ausgegeben",
+    "%1\$s this week" to "%1\$s diese Woche",
+    "+ bills %1\$s" to "+ Rechnungen %1\$s",
+    "+ bills %1\$s (%2\$s)" to "+ Rechnungen %1\$s (%2\$s)",
+    "Receipt photos in backups" to "Belegfotos in Sicherungen",
+    "Backups carry your receipt photos, so a restore brings them back. Files get bigger." to "Sicherungen enthalten deine Belegfotos, eine Wiederherstellung bringt sie zurück. Die Dateien werden größer.",
+    "Backups are smaller; receipt photos stay only on this phone." to "Sicherungen sind kleiner; Belegfotos bleiben nur auf diesem Handy.",
+    "with %1\$s" to "mit %1\$s",
+    "With %1\$s" to "Mit %1\$s",
+    "+%1\$s from you, +%2\$s from %3\$s" to "+%1\$s von dir, +%2\$s von %3\$s",
+    "Both phones see this goal and both can set aside for it. Each one's money stays in their own accounts." to "Beide Handys sehen dieses Ziel und beide können dafür zurücklegen. Das Geld bleibt jeweils auf den eigenen Konten.",
     "Logged %1\$s" to "%1\$s eingetragen",
     "Delete %1\$s entry?" to "%1\$s Eintrag löschen?",
     "%1\$s entry deleted" to "%1\$s Eintrag gelöscht",

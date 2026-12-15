@@ -54,7 +54,10 @@ data class ShareState(
      * Shared entries a restored copy doesn't have (a backup without history bakes them into the balances): they are
      * never sent as deleted and not taken in again unless the partner changes them (audit DATA-001).
      */
-    val quiet: Set<String> = emptySet()
+    val quiet: Set<String> = emptySet(),
+    /** Shared goals (pick 6B): versions of their name, target, date and colour, and the ones deleted or unshared. */
+    val goalStamps: Map<String, Stamp> = emptyMap(),
+    val goalsGone: Map<String, Long> = emptyMap()
 )
 
 object Partner {
@@ -125,7 +128,8 @@ object Partner {
     private fun forget(d: WalletData): WalletData = d.copy(
         pastShare = null,
         accounts = d.accounts.map { if (it.shareId != null || it.fromPartner) it.copy(shareId = null, fromPartner = false) else it },
-        txs = d.txs.map { if (it.sid != null || it.ro) it.copy(sid = null, ro = false) else it }
+        txs = d.txs.map { if (it.sid != null || it.ro) it.copy(sid = null, ro = false) else it },
+        goals = d.goals.map { if (it.sid != null) it.copy(sid = null, partnerCents = 0) else it }
     )
 
     fun cleanName(s: String): String = s.trim().replace(Regex("\\s+"), " ").take(30)
@@ -140,7 +144,9 @@ object Partner {
         return d.copy(
             share = null,
             pastShare = st.copy(partnerId = st.partnerId ?: st.prev, paused = false, left = emptyMap(), held = emptyMap(), budget = emptyList()),
-            txs = d.txs.map { if (it.ro) it.copy(ro = false) else it }
+            txs = d.txs.map { if (it.ro) it.copy(ro = false) else it },
+            // Shared goals stay as this phone's own; only the partner's part is no longer known.
+            goals = d.goals.map { if (it.partnerCents != 0L) it.copy(partnerCents = 0) else it }
         )
     }
 
@@ -256,7 +262,84 @@ object Partner {
         }
         val old = now - 400L * 24 * 3600 * 1000
         gone.entries.removeIf { it.value < old }
-        return d.copy(share = st.copy(stamps = stamps, gone = gone, quiet = st.quiet.filter { it in stamps && it !in items }.toSet()))
+        return refreshGoals(d.copy(share = st.copy(stamps = stamps, gone = gone, quiet = st.quiet.filter { it in stamps && it !in items }.toSet())), now)
+    }
+
+    // ---------- shared goals (audit 4 pick 6B) ----------
+
+    /** What both phones keep the same of a shared goal; the money each put in stays on its own phone. */
+    fun goalMeta(g: Goal): JSONObject = JSONObject().put("name", g.name).put("target", g.targetCents).putOpt("by", g.by?.toString())
+        .put("color", g.color).put("monthly", g.monthly).put("done", g.done)
+
+    /** A goal can be "with Anna" while paired, if it holds its own money (not a savings account's balance). */
+    fun canShareGoal(d: WalletData, g: Goal): Boolean = d.share != null && Goals.holdsMoney(g)
+
+    /** Marks a goal as shared or only this phone's; unsharing tells the partner's phone to drop its copy. */
+    fun setGoalShared(d: WalletData, goalId: String, on: Boolean): WalletData =
+        d.copy(goals = d.goals.map { g ->
+            if (g.id != goalId) g
+            else if (on) (if (canShareGoal(d, g)) g.copy(sid = g.sid ?: newId()) else g)
+            else g.copy(sid = null, partnerCents = 0)
+        })
+
+    private fun refreshGoals(d: WalletData, now: Long): WalletData {
+        val st = d.share ?: return d
+        if (st.paused) return d
+        val mine = d.goals.filter { it.sid != null }.associateBy { it.sid!! }
+        val stamps = HashMap(st.goalStamps)
+        val gone = HashMap(st.goalsGone)
+        for ((sid, g) in mine) {
+            val h = hash(goalMeta(g))
+            val s = stamps[sid]
+            if (s == null || s.hash != h) stamps[sid] = Stamp(h, maxOf(now, (s?.ver ?: 0) + 1, (gone[sid] ?: 0) + 1))
+            gone.remove(sid)
+        }
+        for (sid in st.goalStamps.keys - mine.keys) {
+            stamps.remove(sid)
+            gone[sid] = maxOf(now, (st.goalStamps[sid]?.ver ?: 0) + 1)
+        }
+        val old = now - 400L * 24 * 3600 * 1000
+        gone.entries.removeIf { it.value < old }
+        return d.copy(share = st.copy(goalStamps = stamps, goalsGone = gone))
+    }
+
+    /** The partner's shared goals: new ones appear here, newer names/targets win, their part is noted, gone ones go. */
+    private fun applyGoals(d: WalletData, o: JSONObject, now: Long): Pair<WalletData, Int> {
+        var w = d
+        var changed = 0
+        val st = w.share ?: return w to 0
+        val stamps = HashMap(st.goalStamps)
+        val gone = HashMap(st.goalsGone)
+        o.optJSONObject("goalsGone")?.let { g ->
+            for (sid in g.keys()) {
+                val t = minOf(g.optLong(sid), now)
+                if (t < (stamps[sid]?.ver ?: 0)) continue
+                w.goals.firstOrNull { it.sid == sid }?.let { local -> w = Goals.delete(w, local.id); changed++ }
+                stamps.remove(sid)
+                gone[sid] = maxOf(gone[sid] ?: 0, t)
+            }
+        }
+        val arr = o.optJSONArray("goals")
+        if (arr != null) for (i in 0 until arr.length()) {
+            val g = arr.optJSONObject(i) ?: continue
+            val sid = g.optString("sid").takeIf { it.isNotBlank() } ?: continue
+            val ver = minOf(g.optLong("ver"), now)
+            if ((gone[sid] ?: -1) >= ver) continue
+            val local = w.goals.firstOrNull { it.sid == sid }
+            val newer = local == null || ver > (stamps[sid]?.ver ?: 0)
+            var ng = local ?: Goal("g${w.nextId}", "", 0, sid = sid).also { w = w.copy(nextId = w.nextId + 1) }
+            if (newer) ng = ng.copy(
+                name = g.optString("name").trim().take(60).ifBlank { ng.name.ifBlank { "Goal" } },
+                targetCents = g.optLong("target").coerceAtLeast(0),
+                by = g.optString("by").takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                color = g.optLong("color", ng.color), monthly = g.optBoolean("monthly"), done = g.optBoolean("done")
+            )
+            ng = ng.copy(partnerCents = g.optLong("have").coerceAtLeast(0))
+            if (local == null) { w = w.copy(goals = w.goals + ng); changed++ }
+            else if (ng != local) { w = if (ng.monthly != local.monthly) Goals.update(w, ng) else w.copy(goals = w.goals.map { if (it.id == local.id) ng else it }); if (newer) changed++ }
+            if (newer) stamps[sid] = Stamp(hash(goalMeta(ng)), ver)
+        }
+        return w.copy(share = w.share!!.copy(goalStamps = stamps, goalsGone = gone)) to changed
     }
 
     // ---------- packets ----------
@@ -290,6 +373,11 @@ object Partner {
                 .put("amt", if (t.kind == TxKind.OUT) t.amountCents else -t.amountCents)
         }))
         o.put("cats", JSONArray(st.cats.toList()))
+        // Shared goals (pick 6B): each phone sends what it put in; names and targets travel with their version.
+        o.put("goals", JSONArray(d1.goals.filter { it.sid != null }.map { g ->
+            goalMeta(g).put("sid", g.sid).put("ver", st.goalStamps[g.sid]?.ver ?: if (st.paused) 0 else now).put("have", Goals.ownProgress(l, g))
+        }))
+        o.put("goalsGone", JSONObject().also { g -> st.goalsGone.forEach { (k, v) -> g.put(k, v) } })
         return d1 to o.toString()
     }
 
@@ -445,6 +533,9 @@ object Partner {
             } ?: emptyList()
             budgetAt = time
         }
+        val (wg, goalChanges) = applyGoals(w, o, now)
+        w = wg
+        changed += goalChanges
         st = w.share!!.copy(
             partnerId = from, partnerName = cleanName(o.optString("name")).ifBlank { st.partnerName },
             stamps = stamps, gone = gone, budget = budget, budgetAt = budgetAt,
@@ -490,6 +581,8 @@ object ShareJson {
         .put("left", JSONObject().also { o -> s.left.forEach { (k, v) -> o.put(k, v) } })
         .put("held", JSONObject().also { o -> s.held.forEach { (k, v) -> o.put(k, v) } })
         .put("paused", s.paused).putOpt("prev", s.prev).put("quiet", JSONArray(s.quiet.toList()))
+        .put("goalStamps", JSONObject().also { o -> s.goalStamps.forEach { (k, v) -> o.put(k, JSONArray().put(v.hash).put(v.ver)) } })
+        .put("goalsGone", JSONObject().also { o -> s.goalsGone.forEach { (k, v) -> o.put(k, v) } })
 
     fun read(o: JSONObject): ShareState {
         val me = o.getString("me")
@@ -498,6 +591,8 @@ object ShareJson {
         o.optJSONObject("stamps")?.let { m -> m.keys().forEach { k -> m.optJSONArray(k)?.let { a -> stamps[k] = Stamp(a.optString(0), a.optLong(1)) } } }
         val gone = HashMap<String, Long>()
         o.optJSONObject("gone")?.let { m -> m.keys().forEach { k -> gone[k] = m.optLong(k) } }
+        val goalStamps = HashMap<String, Stamp>()
+        o.optJSONObject("goalStamps")?.let { m -> m.keys().forEach { k -> m.optJSONArray(k)?.let { a -> goalStamps[k] = Stamp(a.optString(0), a.optLong(1)) } } }
         val budget = o.optJSONArray("budget")?.let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.let { b -> runCatching { PartnerSpend(LocalDate.parse(b.getString(0)), b.getString(1), b.getLong(2)) }.getOrNull() } }
         } ?: emptyList()
@@ -509,7 +604,8 @@ object ShareJson {
             lastSync = o.optLong("lastSync"), lastCount = o.optInt("lastCount"),
             left = longs(o.optJSONObject("left")), held = longs(o.optJSONObject("held")), paused = o.optBoolean("paused", false),
             prev = if (o.has("prev") && !o.isNull("prev")) o.getString("prev") else null,
-            quiet = o.optJSONArray("quiet")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet()
+            quiet = o.optJSONArray("quiet")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
+            goalStamps = goalStamps, goalsGone = longs(o.optJSONObject("goalsGone"))
         )
     }
 

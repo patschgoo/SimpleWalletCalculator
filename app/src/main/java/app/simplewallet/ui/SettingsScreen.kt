@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.Color
@@ -941,6 +942,10 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }, color = p.muted, fontSize = 12.sp)
             Gap(8.dp)
             Divider()
+            // Audit 4 pick 19A: receipt photos in backups can be switched off (on by default).
+            ToggleRow(tr("Receipt photos in backups"), if (s.backupReceipts) tr("Backups carry your receipt photos, so a restore brings them back. Files get bigger.") else tr("Backups are smaller; receipt photos stay only on this phone."),
+                s.backupReceipts, { set { it.copy(backupReceipts = !it.backupReceipts) } })
+            Divider()
             NavRow(tr("Back up"), sub = if (s.backupHistory) tr("Saves a file with everything to your Downloads folder") else tr("Saves a file without your history to your Downloads folder")) {
                 val name = vm.saveToDownloads()
                 if (name != null) vm.showToast(tr("Saved to Downloads · %1\$s", name))
@@ -1155,20 +1160,27 @@ private fun ColourChoice(sample: String, color: Color, on: Boolean, modifier: Mo
  * Opens the file picker for a backup and hands its text on; a file that can't be read shows a message. A locked
  * file first asks for its password or recovery key; then [onText] gets the opened text and when it was made.
  */
+/** The biggest backup file the app opens: room for hundreds of receipt photos. */
+private const val MAX_BACKUP_BYTES = 300_000_000
+
 @Composable
 fun rememberBackupPicker(vm: WalletViewModel, onText: (String, String?) -> Unit): () -> Unit {
     val ctx = LocalContext.current
     var lockedFile by remember { mutableStateOf<String?>(null) }
     lockedFile?.let { f -> UnlockBackupDialog(f, { text -> lockedFile = null; onText(text, app.simplewallet.core.BackupLock.made(f) ?: "") }, { lockedFile = null }) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            val text = try { ctx.contentResolver.openInputStream(uri)?.use { input ->
-                    // A real backup is far smaller; a huge file is refused instead of freezing the phone.
+        if (uri != null) scope.launch {
+            // Read off the main thread: a backup with many receipt photos can be large (audit 4 pick 19A, SEC-002).
+            // Only a file far beyond any backup (or one the phone has no memory for) is refused.
+            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                try { ctx.contentResolver.openInputStream(uri)?.use { input ->
                     val out = java.io.ByteArrayOutputStream()
                     val buf = ByteArray(64 * 1024)
-                    while (out.size() <= 20_000_000) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
-                    if (out.size() > 20_000_000) null else out.toString("UTF-8")
-                } } catch (e: Exception) { null }
+                    while (out.size() <= MAX_BACKUP_BYTES) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                    if (out.size() > MAX_BACKUP_BYTES) null else out.toString("UTF-8")
+                } } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
+            }
             when {
                 text == null -> vm.showToast(tr("Couldn't read that file"))
                 app.simplewallet.core.BackupLock.isLocked(text) -> lockedFile = text
