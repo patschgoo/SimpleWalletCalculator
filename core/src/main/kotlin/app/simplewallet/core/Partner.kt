@@ -41,12 +41,26 @@ data class ShareState(
     val seen: Long = 0,
     val lastSync: Long = 0,
     /** Entries that came in or changed with the last sync. */
-    val lastCount: Int = 0
+    val lastCount: Int = 0,
+    /** Accounts this phone stopped sharing (shared id -> when), so the partner drops its copy (audit 4 pick 1A). */
+    val left: Map<String, Long> = emptyMap(),
+    /** What the partner holds back in each shared account (shared id -> set aside + goal money on their phone; pick 7A). */
+    val held: Map<String, Long> = emptyMap(),
+    /** After a restore: nothing is sent as new or deleted until the partner's packet was taken in (pick 3A). */
+    val paused: Boolean = false,
+    /** The partner of the sharing this one continues (re-pairing, pick 2A); a first packet from another phone starts fresh. */
+    val prev: String? = null,
+    /**
+     * Shared entries a restored copy doesn't have (a backup without history bakes them into the balances): they are
+     * never sent as deleted and not taken in again unless the partner changes them (audit DATA-001).
+     */
+    val quiet: Set<String> = emptySet()
 )
 
 object Partner {
     private val rnd = SecureRandom()
     const val MAGIC = "SWS1"
+    private const val DAY = 24L * 3600 * 1000
     private const val PAIR = "SWPAIR1"
     private const val AAD = "SimpleWallet share v1"
 
@@ -68,8 +82,16 @@ object Partner {
 
     // ---------- pairing ----------
 
-    /** Starts sharing on this phone; it shows the QR code and waits for the partner's first sync. */
-    fun start(d: WalletData, myName: String): WalletData = d.copy(share = ShareState(me = newId(), myName = cleanName(myName)))
+    /**
+     * Starts sharing on this phone; it shows the QR code and waits for the partner's first sync. A sharing removed
+     * before is continued (same phone id, versions and shared accounts), so pairing again duplicates nothing.
+     */
+    fun start(d: WalletData, myName: String): WalletData {
+        val past = d.pastShare
+        val st = if (past == null) ShareState(me = newId(), myName = cleanName(myName))
+        else ShareState(me = past.me, myName = cleanName(myName), partnerName = past.partnerName, cats = past.cats, stamps = past.stamps, gone = past.gone, prev = past.partnerId)
+        return d.copy(share = st, pastShare = null)
+    }
 
     /** What the QR code holds: this phone's id, the key and the name. */
     fun pairText(st: ShareState, key: ByteArray): String =
@@ -84,9 +106,27 @@ object Partner {
         return Pairing(p[1], key, cleanName(p.getOrElse(3) { "" }))
     }
 
-    /** The scanning phone: paired with [p] at once. */
-    fun join(d: WalletData, p: Pairing, myName: String): WalletData =
-        d.copy(share = ShareState(me = newId(), partnerId = p.partnerId, partnerName = p.name, myName = cleanName(myName)))
+    /**
+     * The scanning phone: paired with [p] at once. Pairing again with the same phone continues the old sharing
+     * (pick 2A: the joint account is reconnected, not copied); another phone starts fresh.
+     */
+    fun join(d: WalletData, p: Pairing, myName: String): WalletData {
+        val past = d.pastShare
+        if (past != null && past.partnerId == p.partnerId)
+            return d.copy(pastShare = null, share = ShareState(me = past.me, partnerId = p.partnerId, partnerName = p.name.ifBlank { past.partnerName },
+                myName = cleanName(myName), cats = past.cats, stamps = past.stamps, gone = past.gone, prev = past.partnerId))
+        return forget(d).copy(share = ShareState(me = past?.me ?: newId(), partnerId = p.partnerId, partnerName = p.name, myName = cleanName(myName)))
+    }
+
+    /** Accounts that will be shared again when pairing continues an old sharing. */
+    fun reconnectable(d: WalletData): List<Account> = d.accounts.filter { it.shareId != null && !it.archived }
+
+    /** Drops every trace of an earlier sharing: accounts and entries become plain ones of this phone. */
+    private fun forget(d: WalletData): WalletData = d.copy(
+        pastShare = null,
+        accounts = d.accounts.map { if (it.shareId != null || it.fromPartner) it.copy(shareId = null, fromPartner = false) else it },
+        txs = d.txs.map { if (it.sid != null || it.ro) it.copy(sid = null, ro = false) else it }
+    )
 
     fun cleanName(s: String): String = s.trim().replace(Regex("\\s+"), " ").take(30)
 
@@ -94,18 +134,55 @@ object Partner {
      * "Remove partner's phone" (pick 4A): sharing ends here; the app also forgets the key. Entries that came from
      * the partner stay as ordinary entries of this phone.
      */
-    fun remove(d: WalletData): WalletData = d.copy(
-        share = null,
-        accounts = d.accounts.map { if (it.shareId != null) it.copy(shareId = null) else it },
-        txs = d.txs.map { if (it.sid != null || it.ro) it.copy(sid = null, ro = false) else it }
-    )
+    fun remove(d: WalletData): WalletData {
+        val st = d.share ?: return d
+        // The ids stay (as [WalletData.pastShare]), so pairing again with the same partner reconnects instead of copying.
+        return d.copy(
+            share = null,
+            pastShare = st.copy(partnerId = st.partnerId ?: st.prev, paused = false, left = emptyMap(), held = emptyMap(), budget = emptyList()),
+            txs = d.txs.map { if (it.ro) it.copy(ro = false) else it }
+        )
+    }
 
-    fun setAccount(d: WalletData, accountId: String, on: Boolean): WalletData = d.copy(accounts = d.accounts.map {
-        if (it.id != accountId) it else if (on) it.copy(shareId = it.shareId ?: newId()) else it.copy(shareId = null)
-    })
+    /**
+     * Shares an account or stops sharing it. Stopping (pick 1A) tells the partner's phone to drop its copy; the
+     * entries here stay as they are and are no longer sent.
+     */
+    fun setAccount(d: WalletData, accountId: String, on: Boolean): WalletData {
+        val a = d.accounts.firstOrNull { it.id == accountId } ?: return d
+        val st = d.share
+        if (on) {
+            val sid = a.shareId ?: newId()
+            return d.copy(accounts = d.accounts.map { if (it.id == accountId) it.copy(shareId = sid) else it },
+                share = st?.copy(left = st.left - sid))
+        }
+        val sid = a.shareId ?: return d
+        val d1 = d.copy(accounts = d.accounts.map { if (it.id == accountId) it.copy(shareId = null) else it })
+        if (st == null) return d1
+        // Its entries are forgotten here (no deletion is sent); the partner drops the account as a whole.
+        val before = items(d).keys
+        val after = items(d1).keys
+        val dropped = before - after
+        return d1.copy(share = st.copy(left = st.left + (sid to System.currentTimeMillis()), stamps = st.stamps - dropped))
+    }
 
     fun setCategory(d: WalletData, categoryId: String, on: Boolean): WalletData =
         d.share?.let { st -> d.copy(share = st.copy(cats = if (on) st.cats + categoryId else st.cats - categoryId)) } ?: d
+
+    /**
+     * After a backup or safety copy was put back while paired (pick 3A): sharing pauses until the partner's packet
+     * was taken in, so nothing missing from the copy is deleted on the partner's phone, and new entries get ids the
+     * partner has never seen (audit DATA-001, DATA-002).
+     */
+    fun afterRestore(d: WalletData): WalletData {
+        val st = d.share ?: return d
+        val own = (st.stamps.keys + st.gone.keys).filter { it.startsWith(st.me + ":") }.mapNotNull { it.substringAfter(':').toLongOrNull() }.maxOrNull() ?: 0
+        val quiet = st.quiet + (st.stamps.keys - items(d).keys)
+        return d.copy(share = st.copy(paused = true, quiet = quiet), nextId = maxOf(d.nextId, own + 1000))
+    }
+
+    /** What the partner holds back in this (shared) account on their phone: set aside + goal money (pick 7A). */
+    fun heldByPartner(d: WalletData, a: Account): Cents = a.shareId?.let { d.share?.held?.get(it) } ?: 0
 
     fun isPartners(d: WalletData, t: Tx): Boolean = t.sid != null && d.share?.let { !t.sid.startsWith(it.me + ":") } == true
 
@@ -157,6 +234,7 @@ object Partner {
     /** Notes what changed here since the last look: new or changed entries get a new version, deleted ones a tombstone. */
     fun refresh(d: WalletData, now: Long): WalletData {
         val st = d.share ?: return d
+        if (st.paused) return d
         val items = items(d)
         val stamps = HashMap(st.stamps)
         val gone = HashMap(st.gone)
@@ -166,15 +244,16 @@ object Partner {
             if (s == null || s.hash != h) stamps[sid] = Stamp(h, maxOf(now, (s?.ver ?: 0) + 1, (gone[sid] ?: 0) + 1))
             gone.remove(sid)
         }
-        val here = d.txs.map { sidOf(st, it) }.toSet()
         for (sid in st.stamps.keys - items.keys) {
+            if (sid in st.quiet) continue
             stamps.remove(sid)
-            // Deleted here: the partner deletes it too. Only no longer shared (account switched off): just forgotten.
-            if (sid !in here) gone[sid] = maxOf(now, (st.stamps[sid]?.ver ?: 0) + 1)
+            // Deleted here, or moved out of the shared accounts: the partner deletes its copy too (else the next
+            // sync would move it back). An account switched off drops its stamps in [setAccount] and isn't seen here.
+            gone[sid] = maxOf(now, (st.stamps[sid]?.ver ?: 0) + 1)
         }
         val old = now - 400L * 24 * 3600 * 1000
         gone.entries.removeIf { it.value < old }
-        return d.copy(share = st.copy(stamps = stamps, gone = gone))
+        return d.copy(share = st.copy(stamps = stamps, gone = gone, quiet = st.quiet.filter { it in stamps && it !in items }.toSet()))
     }
 
     // ---------- packets ----------
@@ -186,10 +265,16 @@ object Partner {
         val items = items(d1)
         val m = shareMap(d1)
         val o = JSONObject().put("v", 1).put("from", st.me).putOpt("to", st.partnerId).put("name", st.myName).put("time", now)
+        val l = Ledger(d1, today)
         o.put("accounts", JSONArray(d1.accounts.filter { it.shareId != null }.map { a ->
+            // What this phone holds back in it (set aside + goal money), so the partner doesn't see it as free (pick 7A).
+            val held = if (a.savings == SavingsMode.WHOLE) 0L else l.savingsOf(a.id)
             JSONObject().put("sid", a.shareId).put("name", a.name).put("kind", a.kind.name).put("savings", a.savings.name).put("opening", a.openingCents).putOpt("cur", a.currency)
+                .put("held", held)
         }))
-        o.put("items", JSONArray(items.map { (sid, it) -> JSONObject(it.toString()).put("sid", sid).put("ver", st.stamps[sid]?.ver ?: now) }))
+        // While paused after a restore nothing counts as newer than what the partner has.
+        o.put("items", JSONArray(items.map { (sid, it) -> JSONObject(it.toString()).put("sid", sid).put("ver", st.stamps[sid]?.ver ?: if (st.paused) 0 else now) }))
+        o.put("left", JSONObject().also { g -> st.left.forEach { (k, v) -> g.put(k, v) } })
         o.put("gone", JSONObject().also { g -> st.gone.forEach { (k, v) -> g.put(k, v) } })
         // Shared budget: spending in those categories from accounts that aren't shared (shared ones travel as entries).
         val from = today.minusDays(400)
@@ -217,22 +302,51 @@ object Partner {
         if (st0.partnerId != null && from != st0.partnerId) return Result(d, 0, "another phone")
         val to = if (o.has("to") && !o.isNull("to")) o.getString("to") else null
         if (to != null && to != st0.me) return Result(d, 0, "another phone")
-        val time = o.optLong("time")
+        // A phone whose clock runs ahead must not freeze anything here (audit SEC-006).
+        val time = minOf(o.optLong("time"), now)
 
         var w = refresh(d, now)
+        // A first packet from another phone than the one an old sharing was with: that old sharing's versions don't apply.
+        if (st0.partnerId == null && st0.prev != null && from != st0.prev) w = w.copy(share = w.share!!.copy(stamps = emptyMap(), gone = emptyMap(), prev = null))
+        // Accounts the partner stopped sharing (pick 1A): a copy made here goes, with its entries, unless this phone
+        // added entries of its own to it; an account of this phone just stops being shared and keeps everything.
+        val leftNow = HashMap<String, Long>()
+        o.optJSONObject("left")?.let { g ->
+            for (sid in g.keys()) {
+                leftNow[sid] = g.optLong(sid)
+                val a = w.accounts.firstOrNull { it.shareId == sid } ?: continue
+                val st1 = w.share!!
+                val inIt = w.txs.filter { it.accountId == a.id || it.toAccountId == a.id }
+                val partners = inIt.filter { it.sid != null && !it.sid.startsWith(st1.me + ":") }
+                val dropStamps = inIt.map { sidOf(st1, it) }.toSet()
+                if (a.fromPartner && inIt.size == partners.size) {
+                    var w2 = w
+                    for (t in partners) w2 = Ops.deleteTx(w2, t.id)
+                    w = w2.copy(accounts = w2.accounts.filter { it.id != a.id })
+                } else {
+                    w = w.copy(accounts = w.accounts.map { if (it.id == a.id) it.copy(shareId = null, fromPartner = false) else it },
+                        txs = w.txs.map { if (it in partners) it.copy(sid = null, ro = false) else it })
+                }
+                w = w.copy(share = w.share!!.copy(stamps = w.share!!.stamps - dropStamps, held = w.share!!.held - sid))
+            }
+        }
+        val heldNow = HashMap(w.share!!.held)
         // Shared accounts: matched by their shared id; new ones are added here.
         val map = HashMap<String, String>()
         o.optJSONArray("accounts")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val a = arr.getJSONObject(i)
                 val sid = a.optString("sid").takeIf { it.isNotEmpty() } ?: continue
+                // One this phone stopped sharing is never made again from the partner's copy (audit SEC-001).
+                if (sid in w.share!!.left || sid in leftNow) continue
+                heldNow[sid] = a.optLong("held").coerceAtLeast(0)
                 val local = w.accounts.firstOrNull { it.shareId == sid }
                 if (local != null) { map[sid] = local.id; continue }
                 val id = "a${w.nextId}"
                 val kind = runCatching { AccountKind.valueOf(a.optString("kind")) }.getOrDefault(AccountKind.BANK)
                 val savings = runCatching { SavingsMode.valueOf(a.optString("savings")) }.getOrDefault(SavingsMode.PART)
                 val cur = if (a.has("cur") && !a.isNull("cur")) a.getString("cur").takeIf { Currency.known(it) && it != w.settings.currency } else null
-                w = w.copy(nextId = w.nextId + 1, accounts = w.accounts + Account(id, a.optString("name").ifBlank { "Shared" }, kind, savings, openingCents = a.optLong("opening"), currency = cur, shareId = sid))
+                w = w.copy(nextId = w.nextId + 1, accounts = w.accounts + Account(id, a.optString("name").ifBlank { "Shared" }, kind, savings, openingCents = a.optLong("opening"), currency = cur, shareId = sid, fromPartner = true))
                 map[sid] = id
             }
         }
@@ -245,6 +359,9 @@ object Partner {
         fun findLocal(sid: String): Tx? =
             if (sid.startsWith(st.me + ":")) sid.substringAfter(':').toLongOrNull()?.let { id -> w.txs.firstOrNull { it.id == id && it.sid == null } }
             else w.txs.firstOrNull { it.sid == sid }
+
+        /** An own entry may only be changed by the partner while it is in a shared account (audit SEC-001, DATA-002). */
+        fun shared(t: Tx): Boolean = t.accountId in shareOf || (t.toAccountId != null && t.toAccountId in shareOf)
 
         fun catFor(item: JSONObject, kind: TxKind): String? {
             val c = item.optString("cat").takeIf { it.isNotEmpty() }
@@ -261,7 +378,9 @@ object Partner {
                 val sid = it.optString("sid").takeIf { s -> s.contains(':') } ?: continue
                 val ver = it.optLong("ver")
                 val localVer = maxOf(stamps[sid]?.ver ?: -1, gone[sid] ?: -1)
-                if (ver <= localVer) continue
+                if (ver < localVer) continue
+                // Same version on both phones (e.g. after a clock fix): the phone with the smaller id wins on both (DATA-005).
+                if (ver == localVer && (gone[sid] == ver || st.me < from || stamps[sid]?.hash == hash(JSONObject(it.toString()).apply { remove("sid"); remove("ver") }))) continue
                 val kind = runCatching { TxKind.valueOf(it.optString("k")) }.getOrNull() ?: continue
                 if (kind !in setOf(TxKind.OUT, TxKind.IN, TxKind.BILL, TxKind.MOVE, TxKind.ADJ)) continue
                 val acct = map[it.optString("acct")] ?: w.accounts.firstOrNull { a -> a.shareId == it.optString("acct") }?.id ?: continue
@@ -272,6 +391,7 @@ object Partner {
                 val tags = it.optJSONArray("tags")?.let { a -> (0 until a.length()).map { j -> a.optString(j) }.filter { s -> s.isNotBlank() } } ?: emptyList()
                 val old = findLocal(sid)
                 val own = sid.startsWith(st.me + ":")
+                if (own && old != null && !shared(old)) continue
                 val base = old ?: Tx(0, kind, amt, "", acct, date)
                 val tx = base.copy(
                     kind = kind, amountCents = amt, title = it.optString("title"), accountId = acct, toAccountId = toAcct, date = date,
@@ -280,26 +400,35 @@ object Partner {
                     fx = old?.fx?.takeIf { old.amountCents == amt && old.accountId == acct }, toFx = null,
                     bills = old?.bills?.takeIf { old.amountCents == amt && old.accountId == acct }
                 )
-                val saved: Tx
+                var saved: Tx
                 if (old != null) { w = Ops.updateTx(w, tx); saved = w.txs.first { t -> t.id == tx.id } }
                 else { val (w2, t2) = Ops.addTx(w, tx); w = w2; saved = t2 }
+                // Counted cash (pick 8A): the partner's entry gets a bills guess to check on Home, so the count never drifts silently.
+                if (saved.bills == null) Cash.guessFor(w, saved)?.let { b -> w = Ops.setBills(w, saved.id, b); saved = w.txs.first { t -> t.id == saved.id } }
                 itemOf(w, saved, shareOf)?.let { o2 -> stamps[sid] = Stamp(hash(o2), ver) }
                 gone.remove(sid)
                 changed++
             }
         }
+        val quietNow = st.quiet.filter { q -> q in stamps && w.txs.none { t -> sidOf(st, t) == q } }.toSet()
         o.optJSONObject("gone")?.let { g ->
             for (sid in g.keys()) {
                 val time2 = g.optLong(sid)
                 if (time2 <= (stamps[sid]?.ver ?: -1)) continue
-                findLocal(sid)?.let { t -> w = Ops.deleteTx(w, t.id); changed++ }
+                val t0 = findLocal(sid)
+                // A correction this phone sends as read-only can't be deleted over there (audit LOGIC-101): send it again.
+                if (t0 != null && sid.startsWith(st.me + ":") && itemOf(w, t0, shareOf)?.optBoolean("ro") == true) {
+                    stamps[sid] = Stamp(stamps[sid]?.hash ?: "", maxOf(now, time2 + 1)); continue
+                }
+                if (t0 != null && sid.startsWith(st.me + ":") && !shared(t0)) continue
+                t0?.let { t -> w = Ops.deleteTx(w, t.id); changed++ }
                 stamps.remove(sid)
                 gone[sid] = maxOf(gone[sid] ?: 0, time2)
             }
         }
         var budget = st.budget
         var budgetAt = st.budgetAt
-        if (time > st.budgetAt) {
+        if (time > st.budgetAt || st.budgetAt > now) {
             budget = o.optJSONArray("budget")?.let { arr ->
                 (0 until arr.length()).mapNotNull { i ->
                     val b = arr.getJSONObject(i)
@@ -313,7 +442,9 @@ object Partner {
         st = w.share!!.copy(
             partnerId = from, partnerName = cleanName(o.optString("name")).ifBlank { st.partnerName },
             stamps = stamps, gone = gone, budget = budget, budgetAt = budgetAt,
-            seen = maxOf(st.seen, time), lastSync = now, lastCount = changed
+            seen = maxOf(st.seen, time), lastSync = now, lastCount = changed,
+            held = heldNow.filterKeys { k -> w.accounts.any { it.shareId == k } }, paused = false, quiet = quietNow.filter { it in stamps }.toSet(),
+            left = st.left.filterValues { v -> v > now - 400L * 24 * 3600 * 1000 }
         )
         return Result(w.copy(share = st), changed)
     }
@@ -350,6 +481,9 @@ object ShareJson {
         .put("gone", JSONObject().also { o -> s.gone.forEach { (k, v) -> o.put(k, v) } })
         .put("budget", JSONArray(s.budget.map { JSONArray().put(it.date.toString()).put(it.categoryId).put(it.cents) }))
         .put("budgetAt", s.budgetAt).put("seen", s.seen).put("lastSync", s.lastSync).put("lastCount", s.lastCount)
+        .put("left", JSONObject().also { o -> s.left.forEach { (k, v) -> o.put(k, v) } })
+        .put("held", JSONObject().also { o -> s.held.forEach { (k, v) -> o.put(k, v) } })
+        .put("paused", s.paused).putOpt("prev", s.prev).put("quiet", JSONArray(s.quiet.toList()))
 
     fun read(o: JSONObject): ShareState {
         val me = o.getString("me")
@@ -366,7 +500,16 @@ object ShareJson {
             partnerName = o.optString("partnerName"), myName = o.optString("myName"),
             cats = o.optJSONArray("cats")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
             stamps = stamps, gone = gone, budget = budget, budgetAt = o.optLong("budgetAt"), seen = o.optLong("seen"),
-            lastSync = o.optLong("lastSync"), lastCount = o.optInt("lastCount")
+            lastSync = o.optLong("lastSync"), lastCount = o.optInt("lastCount"),
+            left = longs(o.optJSONObject("left")), held = longs(o.optJSONObject("held")), paused = o.optBoolean("paused", false),
+            prev = if (o.has("prev") && !o.isNull("prev")) o.getString("prev") else null,
+            quiet = o.optJSONArray("quiet")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet()
         )
+    }
+
+    private fun longs(m: JSONObject?): Map<String, Long> {
+        val out = HashMap<String, Long>()
+        m?.keys()?.forEach { k -> out[k] = m.optLong(k) }
+        return out
     }
 }

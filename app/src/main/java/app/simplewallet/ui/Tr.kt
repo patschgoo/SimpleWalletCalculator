@@ -78,6 +78,26 @@ fun withCategoryLanguage(d: app.simplewallet.core.WalletData, to: Lang): app.sim
 }
 
 private val DE: Map<String, String> = hashMapOf(
+    // Audit 4 (partner sharing fixes)
+    "%1\$s booked this on their phone. Which bills?" to "%1\$s hat das auf dem eigenen Handy eingetragen. Welche Scheine?",
+    "%1\$s from %2\$s can't be changed here" to "%1\$s von %2\$s sind hier nicht änderbar",
+    "%1\$s's copy is removed at the next sync. Your entries stay here." to "Die Kopie bei %1\$s wird beim nächsten Abgleich entfernt. Deine Einträge bleiben hier.",
+    "%1\$s's phone isn't nearby. Turn on Bluetooth on both phones, or use the shared folder." to "Das Handy von %1\$s ist nicht in der Nähe. Schalte auf beiden Handys Bluetooth ein oder nutze den geteilten Ordner.",
+    "Entries from %1\$s's phone that you can't change here can't be picked" to "Einträge von %1\$s, die hier nicht änderbar sind, kannst du nicht auswählen",
+    "Free %1\$s · %2\$s set aside %3\$s" to "Frei %1\$s · %2\$s hat %3\$s zurückgelegt",
+    "Pairing again with %1\$s reconnects %2\$s. Nothing is copied twice." to "Neu koppeln mit %1\$s verbindet %2\$s wieder. Nichts wird doppelt kopiert.",
+    "Sharing paused after a restore" to "Teilen pausiert nach dem Wiederherstellen",
+    "Stop sharing" to "Nicht mehr teilen",
+    "Stop sharing %1\$s?" to "%1\$s nicht mehr teilen?",
+    "Sync didn't work" to "Abgleich hat nicht geklappt",
+    "That phone isn't paired with this one. If %1\$s got a new phone or removed yours, pair again." to "Dieses Handy ist nicht mit deinem gekoppelt. Wenn %1\$s ein neues Handy hat oder deins entfernt hat, koppelt neu.",
+    "The connection to %1\$s's phone broke off. Hold the phones close together and try again." to "Die Verbindung zum Handy von %1\$s ist abgebrochen. Haltet die Handys nah zusammen und versucht es nochmal.",
+    "The key for sharing isn't on this phone any more (new phone or app data cleared). Pair again with %1\$s; your shared accounts are reconnected, not copied." to "Der Schlüssel zum Teilen ist nicht mehr auf diesem Handy (neues Handy oder App-Daten gelöscht). Kopple neu mit %1\$s; geteilte Konten werden wieder verbunden, nicht kopiert.",
+    "The next sync compares everything first. Nothing is deleted on %1\$s's phone." to "Der nächste Abgleich vergleicht erst alles. Auf dem Handy von %1\$s wird nichts gelöscht.",
+    "These can't be changed here" to "Diese sind hier nicht änderbar",
+    "This account came from %1\$s's phone. Their entries go from this phone at the next sync; entries you added stay here." to "Dieses Konto kam vom Handy von %1\$s. Deren Einträge verschwinden hier beim nächsten Abgleich; deine eigenen bleiben.",
+    "Use folder" to "Ordner nutzen",
+    "You shared %1\$s with %2\$s before. It is reconnected, not copied." to "Du hast %1\$s schon mit %2\$s geteilt. Es wird wieder verbunden, nicht kopiert.",
     // ---------- locked backups (13 Dec, 7A 8B 9B) ----------
     "%1\$s accounts · %2\$s" to "%1\$s Konten · %2\$s",
     "%1\$s entries · %2\$s goals" to "%1\$s Einträge · %2\$s Ziele",

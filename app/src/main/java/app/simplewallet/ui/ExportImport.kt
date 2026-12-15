@@ -48,6 +48,12 @@ import java.time.YearMonth
 
 // ---------------------------------------------------------------- edit many at once (pick 16A)
 
+/** Ticks or unticks an entry for editing many; a partner's locked correction can't be ticked (audit 4 pick 4A). */
+fun selTap(vm: WalletViewModel, ui: Ui, t: app.simplewallet.core.Tx) {
+    if (t.id !in ui.selTx && Bulk.locked(t)) { vm.showToast(tr("Entries from %1\$s's phone that you can't change here can't be picked", partnerName(vm))); return }
+    ui.toggleSel(t.id)
+}
+
 /** Replaces the bottom bar while entries are selected: the count and sum, then Category, Account, Delete. */
 @Composable
 fun SelectBar(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
@@ -74,7 +80,10 @@ fun SelectBar(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             SelAction("grid", tr("Category")) { catPick = true }
             SelAction("bank", tr("Account")) { acctPick = true }
             SelAction("trash", tr("Delete")) {
-                vm.ask(tr("Delete %1\$s entries?", ids.size), tr("Balances change back as if they were never added. You can undo it right after."), tr("Delete")) {
+                val locked = ids.count { id -> d.txs.any { it.id == id && Bulk.locked(it) } }
+                if (locked == ids.size) { vm.showToast(tr("These can't be changed here")); return@SelAction }
+                val title = if (locked > 0) tr("Delete %1\$s entries?", ids.size - locked) + " " + tr("%1\$s from %2\$s can't be changed here", locked, partnerName(vm)) else tr("Delete %1\$s entries?", ids.size)
+                vm.ask(title, tr("Balances change back as if they were never added. You can undo it right after."), tr("Delete")) {
                     val n = Bulk.delete(vm.data, ids).second
                     vm.update(tr("%1\$s entries deleted", n)) { Bulk.delete(it, ids).first }
                     ui.selTx = emptySet()

@@ -201,7 +201,7 @@ fun kindName(k: TxKind): String = when (k) {
 /** One-line entry row for Recent: round icon, title, amount (and the account under it if wanted). */
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, showAccount: Boolean, selected: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, showAccount: Boolean, selected: Boolean = false, selecting: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val look = txLook(t, l, fmt, today)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).alpha(if (hidden) 0.55f else 1f)
@@ -219,6 +219,8 @@ fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, 
                 if (t.photo != null) LineIcon("camera", P.muted, 14.dp)
                 if (t.group != null) LineIcon("split", P.muted, 14.dp)
                 if (hidden) LineIcon("eyeOff", P.muted, 14.dp)
+                // While editing many: a partner's correction can't be ticked (audit 4 pick 4A).
+                if (selecting && app.simplewallet.core.Bulk.locked(t)) LineIcon("lock", P.muted, 14.dp)
                 // From the partner's phone (pick 3A): their name as a small tag.
                 if (app.simplewallet.core.Partner.isPartners(l.data, t)) PartnerTag(l.data.share?.partnerName ?: "")
             }

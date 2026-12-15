@@ -84,13 +84,20 @@ class PartnerTest {
         assertEquals(-10000L, Ledger(anna, today).balance(joint(anna).id) - joint(anna).openingCents)
     }
 
-    @Test fun switchingAnAccountOffDoesNotDeleteOnTheOtherPhone() {
+    @Test fun switchingAnAccountOffRemovesThePartnersCopyAndKeepsMine() {
         var (paul, anna) = pair()
         paul = Ops.addTx(paul, Tx(0, TxKind.OUT, 500, "Kiosk", "k1", today, "groc")).first
         sync(paul, anna).let { paul = it.first; anna = it.second }
+        val before = Ledger(paul, today).balance("k1")
         paul = Partner.setAccount(paul, "k1", false)
         sync(paul, anna).let { paul = it.first; anna = it.second }
-        assertEquals(1, anna.txs.size)
+        sync(paul, anna).let { paul = it.first; anna = it.second }
+        // Audit 4 pick 1A: Anna's copy goes, Paul keeps one account with all entries (no duplicate).
+        assertEquals(0, anna.txs.size)
+        assertTrue(anna.accounts.none { it.fromPartner })
+        assertEquals(1, paul.txs.size)
+        assertEquals(before, Ledger(paul, today).balance("k1"))
+        assertEquals(paul.accounts.size, paul.accounts.map { it.name }.toSet().size)
     }
 
     @Test fun sharedBudgetCountsOnlySharedCategories() {
@@ -138,7 +145,8 @@ class PartnerTest {
         assertEquals(joint(anna).shareId, joint(back).shareId)
         val gone = Partner.remove(back)
         assertNull(gone.share)
-        assertTrue(gone.accounts.all { it.shareId == null })
-        assertNull(gone.txs.single().sid)
+        // Pick 2A: the ids stay for pairing again with the same partner; the entries become editable.
+        assertEquals(back.share!!.me, gone.pastShare!!.me)
+        assertTrue(gone.txs.none { it.ro })
     }
 }

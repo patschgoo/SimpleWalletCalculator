@@ -3,11 +3,14 @@ package app.simplewallet.core
 /** Changing or deleting several entries at once (14 Dec pick 16A). Each returns the new data and how many changed. */
 object Bulk {
     /** Entries whose category can be changed: spending and payments (not trades, goals or moves). */
-    fun canCategory(t: Tx): Boolean = (t.kind == TxKind.OUT || t.kind == TxKind.BILL) && t.trade == null
+    fun canCategory(t: Tx): Boolean = (t.kind == TxKind.OUT || t.kind == TxKind.BILL) && t.trade == null && !t.ro
+
+    /** The partner's read-only entries can't be changed or deleted here (audit 4 pick 4A). */
+    fun locked(t: Tx): Boolean = t.ro
 
     /** Entries that can move to another account: not moves, set-asides, goals, trades or another currency's entries. */
     fun canAccount(d: WalletData, t: Tx): Boolean =
-        t.kind in setOf(TxKind.OUT, TxKind.IN, TxKind.BILL, TxKind.LEND, TxKind.REPAY) && t.trade == null && t.fx == null &&
+        !t.ro && t.kind in setOf(TxKind.OUT, TxKind.IN, TxKind.BILL, TxKind.LEND, TxKind.REPAY) && t.trade == null && t.fx == null &&
             Ledger(d).curOf(Ledger(d).account(t.accountId)) == null
 
     fun setCategory(d: WalletData, ids: Set<Long>, categoryId: String): Pair<WalletData, Int> {
@@ -32,7 +35,7 @@ object Bulk {
     fun delete(d: WalletData, ids: Set<Long>): Pair<WalletData, Int> {
         var out = d
         var n = 0
-        for (id in ids) if (out.txs.any { it.id == id }) { out = Ops.deleteTx(out, id); n++ }
+        for (id in ids) if (out.txs.any { it.id == id && !it.ro }) { out = Ops.deleteTx(out, id); n++ }
         return out to n
     }
 
