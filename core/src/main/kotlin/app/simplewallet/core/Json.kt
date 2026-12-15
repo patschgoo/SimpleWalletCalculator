@@ -17,11 +17,12 @@ object WalletJson {
             JSONObject().put("id", a.id).put("name", a.name).put("kind", a.kind.name).put("savings", a.savings.name)
                 .put("opening", a.openingCents).put("openingSaved", a.openingSavedCents).put("showOnHome", a.showOnHome).put("archived", a.archived)
                 .put("locked", a.locked).putOpt("payFrom", a.payFromId).put("payDay", a.payDay).putOpt("paidMonth", a.paidMonth)
-                .put("cashSpend", Cash.toJson(a.cashSpend)).put("cashSaved", Cash.toJson(a.cashSaved)).putOpt("countedOn", a.cashCountedOn?.toString()).put("keepCount", a.cashKeepCount).putOpt("cur", a.currency).put("fee", if (a.feePercent.isFinite()) a.feePercent else 0.0).putOpt("shareId", a.shareId).put("fromPartner", a.fromPartner).put("cashGuessed", a.cashGuessed).putOpt("allowance", a.allowanceCents).putOpt("nudgeAfter", a.cashNudgeAfter?.toString())
+                .put("cashSpend", Cash.toJson(a.cashSpend)).put("cashSaved", Cash.toJson(a.cashSaved)).putOpt("countedOn", a.cashCountedOn?.toString()).put("keepCount", a.cashKeepCount).putOpt("cur", a.currency).put("fee", if (a.feePercent.isFinite()) a.feePercent else 0.0).putOpt("shareId", a.shareId).put("fromPartner", a.fromPartner).put("cashGuessed", a.cashGuessed).putOpt("allowance", a.allowanceCents).putOpt("nudgeAfter", a.cashNudgeAfter?.toString()).put("crypto", a.crypto).put("coinsOnly", a.coinsOnly)
                 .put("stocks", JSONArray(a.stocks.map { s ->
                     JSONObject().put("id", s.id).put("name", s.name).put("shares", if (s.shares.isFinite()) s.shares else 0.0).put("price", s.priceCents)
                         .putOpt("sym", s.symbol).putOpt("exch", s.exchange).putOpt("priceAt", s.priceAt).put("typed", s.priceTyped).put("cost", s.costCents)
                         .put("divPs", s.divPerShare).putOpt("divLast", s.divLast?.toString()).put("divEvery", s.divEvery)
+                        .put("coin", s.coin).putOpt("ticker", s.ticker).putOpt("ch24", s.change24?.takeIf { it.isFinite() }).put("alertUp", s.alertAbove).put("alertDown", s.alertBelow)
                 }))
         }))
         o.put("categories", JSONArray(d.categories.map { c ->
@@ -36,7 +37,8 @@ object WalletJson {
                 .putOpt("fx", t.fx?.takeIf { it.rate > 0 && it.rate.isFinite() }?.let { JSONObject().put("code", it.code).put("amt", it.cents).put("rate", it.rate).put("fee", it.feeCents) })
                 .putOpt("toFx", t.toFx?.takeIf { it.rate > 0 && it.rate.isFinite() }?.let { JSONObject().put("code", it.code).put("amt", it.cents).put("rate", it.rate) })
                 .putOpt("bills", t.bills?.let { b -> JSONObject().put("paid", Cash.toJson(b.paid)).put("change", Cash.toJson(b.change)).put("mark", b.mark.name) })
-                .putOpt("trade", t.trade?.let { r -> JSONObject().put("stock", r.stockId).put("shares", if (r.shares.isFinite()) r.shares else 0.0).put("price", r.priceCents).put("fee", r.feeCents).put("tax", r.taxCents).put("cost", r.costCents).put("split", if (r.split.isFinite()) r.split else 0.0) })
+                .putOpt("trade", t.trade?.let { r -> JSONObject().put("stock", r.stockId).put("shares", if (r.shares.isFinite()) r.shares else 0.0).put("price", r.priceCents).put("fee", r.feeCents).put("tax", r.taxCents).put("cost", r.costCents).put("split", if (r.split.isFinite()) r.split else 0.0)
+                    .putOpt("move", r.move).put("costIn", r.costIn).put("value", r.valueCents).put("feeCoins", if (r.feeCoins.isFinite()) r.feeCoins else 0.0).put("link", r.link) })
                 .putOpt("memo", t.memo.takeIf { it.isNotBlank() })
                 .putOpt("tags", t.tags.takeIf { it.isNotEmpty() }?.let { JSONArray(it) })
                 .putOpt("photo", t.photo).putOpt("group", t.group)
@@ -86,7 +88,7 @@ object WalletJson {
             .put("moneyList", s.moneyListStyle.name).put("recentAccount", s.recentAccount).put("colorAcctIcons", s.colorAcctIcons).put("colorCatIcons", s.colorCatIcons).put("catIconStyle", s.catIconStyle.name).put("widgetClear", s.widgetClear).put("inColor", s.inColor.name).put("outColor", s.outColor.name)
             .put("paidStyle", s.paidStyle.name).put("currency", s.currency).put("language", s.language.name)
             .put("rates", JSONObject().also { o -> s.rates.forEach { (k, v) -> if (v > 0 && v.isFinite()) o.put(k, v) } }).put("lastForeign", s.lastForeign ?: JSONObject.NULL).put("plusStart", s.plusStart.name).putOpt("plusFixed", s.plusFixed).putOpt("lastPicked", s.lastPicked)
-            .put("multiCurrency", s.multiCurrency).put("currencies", JSONArray(s.currencies.sorted())).put("liveRates", s.liveRates).put("ratesDate", s.ratesDate ?: JSONObject.NULL).put("ratesFetched", s.ratesFetched ?: JSONObject.NULL).put("backupHistory", s.backupHistory).put("backupMonth", s.backupMonth).put("backupReceipts", s.backupReceipts).put("safetyOn", s.safetyOn).put("safetyEvery", s.safetyEvery).put("safetyKeep", s.safetyKeep).put("safetyScope", s.safetyScope).put("backupRemind", s.backupRemind).putOpt("lastBackupAt", s.lastBackupAt)
+            .put("multiCurrency", s.multiCurrency).put("currencies", JSONArray(s.currencies.sorted())).put("liveRates", s.liveRates).putOpt("cryptoMode", s.cryptoMode?.name).put("ratesDate", s.ratesDate ?: JSONObject.NULL).put("ratesFetched", s.ratesFetched ?: JSONObject.NULL).put("backupHistory", s.backupHistory).put("backupMonth", s.backupMonth).put("backupReceipts", s.backupReceipts).put("safetyOn", s.safetyOn).put("safetyEvery", s.safetyEvery).put("safetyKeep", s.safetyKeep).put("safetyScope", s.safetyScope).put("backupRemind", s.backupRemind).putOpt("lastBackupAt", s.lastBackupAt)
             .put("fxRecurring", s.fxRecurring).put("fxLent", s.fxLent).put("fxMove", s.fxMove).putOpt("tripCurrency", s.tripCurrency).put("fxStyle", s.fxStyle.name)
             .put("ratesTyped", JSONObject(s.ratesTyped as Map<*, *>)).put("pinnedRates", JSONArray(s.pinnedRates.sorted())).put("rateOldMonths", s.rateOldMonths)
             .put("quickCurrencies", JSONArray(s.quickCurrencies.sorted())).put("overColor", s.overColor.name).put("minusColor", s.minusColor.name)
@@ -152,9 +154,12 @@ object WalletJson {
                 feePercent = a.optDouble("fee", 0.0).takeIf { it.isFinite() }?.coerceIn(0.0, 20.0) ?: 0.0,
                 shareId = a.str("shareId"), fromPartner = a.optBoolean("fromPartner", false),
                 cashNudgeAfter = a.str("nudgeAfter")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                crypto = a.optBoolean("crypto", false), coinsOnly = a.optBoolean("coinsOnly", false),
                 allowanceCents = if (a.has("allowance") && !a.isNull("allowance")) a.optLong("allowance").coerceAtLeast(0) else null,
                 stocks = a.optJSONArray("stocks").list(c) { s -> Stock(s.getString("id"), s.getString("name"), s.optDouble("shares", 0.0).takeIf { it.isFinite() } ?: 0.0, s.optLong("price"), s.str("sym"), s.str("exch"), s.str("priceAt"), s.optBoolean("typed", false), s.optLong("cost").coerceAtLeast(0),
-                    s.optLong("divPs").coerceAtLeast(0), s.str("divLast")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }, s.optInt("divEvery", 0).coerceIn(0, 12)) }
+                    s.optLong("divPs").coerceAtLeast(0), s.str("divLast")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }, s.optInt("divEvery", 0).coerceIn(0, 12),
+                    coin = s.optBoolean("coin", false), ticker = s.str("ticker"), change24 = if (s.has("ch24") && !s.isNull("ch24")) s.optDouble("ch24").takeIf { it.isFinite() } else null,
+                    alertAbove = s.optLong("alertUp").coerceAtLeast(0), alertBelow = s.optLong("alertDown").coerceAtLeast(0)) }
             ).let { acc -> if (a.has("locked")) acc.copy(locked = a.optBoolean("locked")) else acc }
         }.ifEmpty { Defaults.accounts }
         val categories = o.optJSONArray("categories").list(c) { c ->
@@ -179,7 +184,8 @@ object WalletJson {
                     if (code != null && Currency.known(code) && rate > 0 && rate.isFinite()) Fx(code, f.optLong("amt"), rate) else null
                 },
                 bills = t.optJSONObject("bills")?.let { b -> CashBills(Cash.fromJson(b.optJSONObject("paid")), Cash.fromJson(b.optJSONObject("change")), enumOr(b.str("mark"), BillsMark.OK)) },
-                trade = t.optJSONObject("trade")?.let { r -> r.str("stock")?.let { sid -> Trade(sid, r.optDouble("shares", 0.0).takeIf { it.isFinite() } ?: 0.0, r.optLong("price"), r.optLong("fee").coerceAtLeast(0), r.optLong("tax").coerceAtLeast(0), r.optLong("cost").coerceAtLeast(0), r.optDouble("split", 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0) } },
+                trade = t.optJSONObject("trade")?.let { r -> r.str("stock")?.let { sid -> Trade(sid, r.optDouble("shares", 0.0).takeIf { it.isFinite() } ?: 0.0, r.optLong("price"), r.optLong("fee").coerceAtLeast(0), r.optLong("tax").coerceAtLeast(0), r.optLong("cost").coerceAtLeast(0), r.optDouble("split", 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0,
+                    move = r.str("move"), costIn = r.optLong("costIn").coerceAtLeast(0), valueCents = r.optLong("value").coerceAtLeast(0), feeCoins = r.optDouble("feeCoins", 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0, link = r.optLong("link", 0)) } },
                 memo = t.optString("memo", ""),
                 tags = t.optJSONArray("tags")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optString(i, "").trim().takeIf { it.isNotEmpty() } }.distinct() } ?: emptyList(),
                 photo = t.str("photo")?.takeIf { Tags.safeFile(it) },
@@ -263,7 +269,7 @@ object WalletJson {
             rates = so.optJSONObject("rates")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optDouble(k, 0.0).takeIf { it > 0 && it.isFinite() }?.let { k to it } }.toMap() } ?: emptyMap(),
             lastForeign = so.str("lastForeign"),
             plusStart = enumOr(so.str("plusStart"), def.plusStart), plusFixed = so.str("plusFixed")?.takeIf { Currency.known(it) }, lastPicked = so.str("lastPicked")?.takeIf { Currency.known(it) },
-            multiCurrency = so.optBoolean("multiCurrency", false), liveRates = so.optBoolean("liveRates", false), ratesDate = so.str("ratesDate"), ratesFetched = so.str("ratesFetched"), backupHistory = so.optBoolean("backupHistory", true), backupMonth = so.optBoolean("backupMonth", true), backupReceipts = so.optBoolean("backupReceipts", true), safetyOn = so.optBoolean("safetyOn", true), safetyEvery = so.optInt("safetyEvery", 7).takeIf { it in listOf(1, 7, 30) } ?: 7, safetyKeep = so.optInt("safetyKeep", 7).coerceIn(1, 60), safetyScope = so.optInt("safetyScope", 0).coerceIn(0, 2), backupRemind = so.optInt("backupRemind", 30).takeIf { it in listOf(0, 7, 30) } ?: 30, lastBackupAt = so.str("lastBackupAt"),
+            multiCurrency = so.optBoolean("multiCurrency", false), liveRates = so.optBoolean("liveRates", false), cryptoMode = so.str("cryptoMode")?.let { m -> CryptoMode.values().firstOrNull { it.name == m } }, ratesDate = so.str("ratesDate"), ratesFetched = so.str("ratesFetched"), backupHistory = so.optBoolean("backupHistory", true), backupMonth = so.optBoolean("backupMonth", true), backupReceipts = so.optBoolean("backupReceipts", true), safetyOn = so.optBoolean("safetyOn", true), safetyEvery = so.optInt("safetyEvery", 7).takeIf { it in listOf(1, 7, 30) } ?: 7, safetyKeep = so.optInt("safetyKeep", 7).coerceIn(1, 60), safetyScope = so.optInt("safetyScope", 0).coerceIn(0, 2), backupRemind = so.optInt("backupRemind", 30).takeIf { it in listOf(0, 7, 30) } ?: 30, lastBackupAt = so.str("lastBackupAt"),
             fxRecurring = so.optBoolean("fxRecurring", false), fxLent = so.optBoolean("fxLent", false), fxMove = so.optBoolean("fxMove", false),
             ratesTyped = so.optJSONObject("ratesTyped")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optString(k).takeIf { it.isNotEmpty() }?.let { k to it } }.toMap() } ?: emptyMap(),
             rateOldMonths = so.optInt("rateOldMonths", 1).takeIf { it in listOf(0, 1, 3) } ?: 1,

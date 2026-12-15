@@ -73,7 +73,15 @@ data class Stock(
      */
     val divPerShare: Cents = 0,
     val divLast: java.time.LocalDate? = null,
-    val divEvery: Int = 0
+    val divEvery: Int = 0,
+    /** A coin (15 Dec crypto picks), not a share: amounts up to 8 decimals, its short name in [ticker] ("BTC"). */
+    val coin: Boolean = false,
+    val ticker: String? = null,
+    /** Change over the last 24 hours in percent, from online (pick 4A); null = not known. */
+    val change24: Double? = null,
+    /** Price alerts (pick 14A) in the account's currency: tell me once the price is at or above / at or below; 0 = off. */
+    val alertAbove: Cents = 0,
+    val alertBelow: Cents = 0
 ) {
     val valueCents: Cents get() = Math.round(shares * priceCents)
 }
@@ -122,13 +130,20 @@ data class Account(
     /** For a depot: the yearly tax-free allowance (Sparerpauschbetrag, pick 5A) in the main currency; null = 1.000 € in euros, 0 = off. */
     val allowanceCents: Cents? = null,
     /** For cash: Later on Home's "Count your cash?" card (pick 9A) hides it until this day. */
-    val cashNudgeAfter: LocalDate? = null
+    val cashNudgeAfter: LocalDate? = null,
+    /**
+     * A crypto account (15 Dec pick 1C): a depot whose holdings are coins, with Send, Swap and Reward. [coinsOnly]
+     * (pick 2B) is your own wallet: coins only, no euro part shown.
+     */
+    val crypto: Boolean = false,
+    val coinsOnly: Boolean = false
 ) {
     /** True once the cash has been counted bill by bill. */
     val cashCounted: Boolean get() = cashSpend.isNotEmpty() || cashSaved.isNotEmpty()
     val icon: String
         get() = when {
             kind == AccountKind.CASH -> "cash"
+            crypto -> "coin"
             kind == AccountKind.DEPOT -> "trend"
             kind == AccountKind.CARD -> "card"
             savings == SavingsMode.WHOLE -> "piggy"
@@ -213,7 +228,21 @@ data class Trade(
     val taxCents: Cents = 0,
     val costCents: Cents = 0,
     /** A split (15 Dec pick 4A): each old share became this many (e.g. 4.0); [shares] are the shares it added. 0 = no split. */
-    val split: Double = 0.0
+    val split: Double = 0.0,
+    /**
+     * Coins (15 Dec crypto picks): what kind of coin move this is: "send" (to your own account, [link] is the arriving
+     * entry), "recv", "gift" (sent to someone else, [valueCents] counts as spending), "swap" / "swapin" (pick 8A),
+     * "reward" (staking, pick 9A). Null = a plain buy or sale.
+     */
+    val move: String? = null,
+    /** What coins that arrive cost (a send's or swap's coins), for the gain; 0 = use the entry's amount. */
+    val costIn: Cents = 0,
+    /** What coins that left were worth (swap, gift), for the gain and the tax year. */
+    val valueCents: Cents = 0,
+    /** A fee paid in coins (pick 6A); its worth is in [feeCents]. */
+    val feeCoins: Double = 0.0,
+    /** The entry that belongs to this one (send ↔ recv, swap ↔ swapin, reward money ↔ reward coins); deleting one deletes both. */
+    val link: Long = 0
 )
 
 /** How sure the app is about an entry's bills: you picked them, it guessed them (check on Home), or none yet. */
@@ -221,6 +250,9 @@ enum class BillsMark { OK, GUESS, NONE }
 
 /** Settings › When the app guesses bills: ask right away (a short pop-up), only show them on Home, or trust the guess. */
 enum class GuessMode { ASK, HOME, TRUST }
+
+/** How coins get their prices: AUTO (on opening the app, at most every 15 minutes, and each morning), TAP (only ↻), OFF (typed, never online). */
+enum class CryptoMode { AUTO, TAP, OFF }
 
 /**
  * The bills and coins of one cash entry, as counts per piece (in cents). [paid] is what went the entry's way (out
@@ -452,6 +484,8 @@ data class Settings(
     val currencies: Set<String> = emptySet(),
     /** Fetches today's rates for [currencies] when online; [ratesDate] is the day they are from. */
     val liveRates: Boolean = false,
+    /** Coin prices (15 Dec pick 3 note): by themselves, only when you tap ↻, or typed by you; null = by themselves with Live data on, else on tap. */
+    val cryptoMode: CryptoMode? = null,
     val ratesDate: String? = null,
     /** When rates were last fetched, as local date-time "2026-12-08T11:32". */
     val ratesFetched: String? = null,

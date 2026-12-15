@@ -4,10 +4,12 @@ import org.json.JSONObject
 import java.net.URLEncoder
 
 /** A stock or fund found by the search while you type its name. */
-data class StockHit(val symbol: String, val name: String, val exchange: String, val type: String)
+data class StockHit(val symbol: String, val name: String, val exchange: String, val type: String, val ticker: String = "") {
+    val coin: Boolean get() = type == "CRYPTOCURRENCY"
+}
 
 /** A price from online: [price] per share in [currency] (pence already turned into pounds), [time] in epoch seconds. */
-data class Quote(val symbol: String, val price: Double, val currency: String, val time: Long, val divs: List<QuoteDiv> = emptyList())
+data class Quote(val symbol: String, val price: Double, val currency: String, val time: Long, val divs: List<QuoteDiv> = emptyList(), val change24: Double? = null)
 
 /** One past dividend from online: its ex-day (epoch seconds) and what one share paid, in the quote's currency, before tax. */
 data class QuoteDiv(val time: Long, val amount: Double)
@@ -20,9 +22,55 @@ object StockQuotes {
     val hosts = listOf("https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com")
 
     fun searchPath(q: String) = "/v1/finance/search?q=" + URLEncoder.encode(q.trim(), "UTF-8") + "&quotesCount=12&newsCount=0&listsCount=0"
-    fun chartPath(symbol: String) = "/v8/finance/chart/" + URLEncoder.encode(symbol, "UTF-8") + "?range=2y&interval=1mo&events=div"
+    fun chartPath(symbol: String) = "/v8/finance/chart/" + URLEncoder.encode(symbol, "UTF-8") +
+        // A coin trades day and night: daily points give the change over the last day (pick 4A).
+        if (isYahooCoin(symbol)) "?range=5d&interval=1d" else "?range=2y&interval=1mo&events=div"
 
-    private val types = setOf("EQUITY", "ETF", "MUTUALFUND", "INDEX")
+    private val types = setOf("EQUITY", "ETF", "MUTUALFUND", "INDEX", "CRYPTOCURRENCY")
+    private val fiat = setOf("USD", "EUR", "GBP", "CHF", "JPY", "CAD", "AUD")
+
+    /** A Yahoo coin pair such as "BTC-USD" or "ETH-EUR". */
+    fun isYahooCoin(symbol: String): Boolean = Regex("^[A-Z0-9]{2,12}-([A-Z]{3})$").matchEntire(symbol)?.groupValues?.get(1) in fiat
+
+    /** The same coin priced in [cur]: "BTC-USD" -> "BTC-EUR". Null when it isn't a coin pair or already is. */
+    fun coinIn(symbol: String, cur: String): String? = if (isYahooCoin(symbol) && !symbol.endsWith("-$cur") && cur in fiat) symbol.substringBeforeLast('-') + "-" + cur else null
+
+    // ---------- CoinGecko (15 Dec pick 3 note): coins Yahoo doesn't have. Symbols are kept as "cg:<id>". ----------
+
+    const val GECKO = "https://api.coingecko.com/api/v3"
+    fun isGecko(symbol: String?) = symbol?.startsWith("cg:") == true
+    fun geckoSearchPath(q: String) = "/search?query=" + URLEncoder.encode(q.trim(), "UTF-8")
+    fun geckoPricePath(ids: Collection<String>, cur: String) = "/simple/price?ids=" + URLEncoder.encode(ids.joinToString(",") { it.removePrefix("cg:") }, "UTF-8") +
+        "&vs_currencies=" + cur.lowercase() + "&include_24hr_change=true&include_last_updated_at=true"
+
+    /** Coins of a CoinGecko search answer, biggest first (by market rank). */
+    fun parseGeckoSearch(json: String): List<StockHit> {
+        val arr = JSONObject(json).optJSONArray("coins") ?: return emptyList()
+        val out = mutableListOf<Pair<Int, StockHit>>()
+        for (i in 0 until arr.length()) {
+            val c = arr.optJSONObject(i) ?: continue
+            val id = c.optString("id").takeIf { it.isNotBlank() } ?: continue
+            val rank = c.optInt("market_cap_rank", 0).takeIf { it > 0 } ?: 100_000
+            val sym = c.optString("symbol").uppercase()
+            out += rank to StockHit("cg:$id", c.optString("name").ifBlank { id }, if (rank < 100_000) "#$rank" else "", "CRYPTOCURRENCY", sym)
+        }
+        return out.sortedBy { it.first }.map { it.second }
+    }
+
+    /** Prices of a CoinGecko simple-price answer in [cur], keyed "cg:<id>". */
+    fun parseGeckoPrices(json: String, cur: String): Map<String, Quote> {
+        val o = JSONObject(json)
+        val k = cur.lowercase()
+        val out = mutableMapOf<String, Quote>()
+        for (id in o.keys()) {
+            val v = o.optJSONObject(id) ?: continue
+            val p = v.optDouble(k, Double.NaN)
+            if (!p.isFinite() || p <= 0) continue
+            val ch = v.optDouble("${k}_24h_change", Double.NaN).takeIf { it.isFinite() }
+            out["cg:$id"] = Quote("cg:$id", p, cur.uppercase(), v.optLong("last_updated_at", 0), change24 = ch)
+        }
+        return out
+    }
 
     /** German listings first (Xetra, then Frankfurt and the other German exchanges), then other euro ones; else Yahoo's order. */
     fun rank(h: StockHit): Int {
@@ -48,7 +96,9 @@ object StockQuotes {
             if (type.isNotEmpty() && type !in types) continue
             val name = listOf("longname", "shortname").map { q.optString(it) }.firstOrNull { it.isNotBlank() } ?: sym
             val ex = q.optString("exchDisp").ifBlank { q.optString("exchange") }
-            out += StockHit(sym, name.trim(), ex, type)
+            // A coin's name on Yahoo is "Bitcoin USD": the pair's currency comes off.
+            val coin = type == "CRYPTOCURRENCY"
+            out += StockHit(sym, if (coin) name.trim().replace(Regex("\\s+[A-Z]{3}$"), "") else name.trim(), ex, type, if (coin) sym.substringBefore('-') else "")
         }
         return out.distinctBy { it.symbol }.withIndex().sortedWith(compareBy({ rank(it.value) }, { it.index })).map { it.value }
     }
@@ -71,7 +121,11 @@ object StockQuotes {
             if (m.optString("currency") in setOf("GBp", "GBX", "ZAc", "ILA")) a /= 100
             QuoteDiv(t, a)
         }?.sortedBy { it.time }?.toList() ?: emptyList()
-        return Quote(m.optString("symbol").ifBlank { "" }, price, cur.uppercase(), m.optLong("regularMarketTime", 0), divs)
+        // Daily points (coins): the change since the day before.
+        val closes = r.optJSONObject("indicators")?.optJSONArray("quote")?.optJSONObject(0)?.optJSONArray("close")
+        val prev = closes?.let { c -> (0 until c.length()).map { c.optDouble(it, Double.NaN) }.filter { it.isFinite() && it > 0 } }?.let { if (it.size >= 2) it[it.size - 2] else null }
+        val ch = if (isYahooCoin(m.optString("symbol")) && prev != null) (m.optDouble("regularMarketPrice") / prev - 1) * 100 else null
+        return Quote(m.optString("symbol").ifBlank { "" }, price, cur.uppercase(), m.optLong("regularMarketTime", 0), divs, ch)
     }
 
     /** A quote as cents of [to] (the depot's currency), converted with the saved rates when needed. Null without a rate. */
@@ -85,6 +139,15 @@ object StockQuotes {
 
     /** Stocks that update by themselves. */
     fun linked(d: WalletData): List<String> = d.accounts.filter { !it.archived }.flatMap { a -> a.stocks.mapNotNull { it.symbol } }.distinct()
+
+    /** What the morning job and opening the app fetch: stocks with Live data on, coins when they update by themselves. */
+    fun autoSymbols(d: WalletData): List<String> = d.accounts.filter { !it.archived }.flatMap { a -> a.stocks.filter { s ->
+        if (s.coin) Crypto.mode(d) == CryptoMode.AUTO else d.settings.liveRates
+    }.mapNotNull { it.symbol } }.distinct()
+
+    /** Linked coins (any mode but typed). */
+    fun coinSymbols(d: WalletData): List<String> = if (Crypto.mode(d) == CryptoMode.OFF) emptyList()
+        else d.accounts.filter { !it.archived }.flatMap { a -> a.stocks.filter { it.coin }.mapNotNull { it.symbol } }.distinct()
 
     /** Quote currencies that still need an exchange rate before [quotes] can be used. */
     fun missingRates(d: WalletData, quotes: Collection<Quote>): List<String> =
@@ -104,7 +167,8 @@ object StockQuotes {
                     if (onlyNewer && s.priceAt != null && s.priceAt >= now) return@map s
                     val c = cents(d, q, to) ?: return@map s
                     changed = true
-                    Stocks.withDivs(d, s.copy(priceCents = c, priceAt = now, priceTyped = false), q, to)
+                    if (s.coin) s.copy(priceCents = c, priceAt = now, priceTyped = false, change24 = q.change24 ?: s.change24)
+                    else Stocks.withDivs(d, s.copy(priceCents = c, priceAt = now, priceTyped = false), q, to)
                 })
             }
         }
