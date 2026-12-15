@@ -150,7 +150,7 @@ fun openPayApp(ctx: Context, vm: WalletViewModel, app: PayApp) {
 }
 
 @Composable
-private fun AppIcon(pkg: String, size: androidx.compose.ui.unit.Dp = 26.dp, fallback: String = "") {
+internal fun AppIcon(pkg: String, size: androidx.compose.ui.unit.Dp = 26.dp, fallback: String = "") {
     val ctx = LocalContext.current
     val icon by produceState<ImageBitmap?>(null, pkg) {
         value = withContext(Dispatchers.IO) {

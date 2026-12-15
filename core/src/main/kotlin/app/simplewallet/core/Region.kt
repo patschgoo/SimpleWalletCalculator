@@ -24,6 +24,8 @@ object Region {
     /** The week's first day and the clock in use, set by [apply]. */
     @Volatile var firstDay: DayOfWeek = DayOfWeek.MONDAY
     @Volatile var clock24: Boolean = true
+    /** The country in use, set by [apply] (stock search order); "" until then. */
+    @Volatile var countryNow: String = ""
 
     /** The country in use: the chosen one, else the phone's ("" when the phone has none). */
     fun country(s: Settings): String = s.country ?: phone.country.uppercase()
@@ -59,6 +61,7 @@ object Region {
         Money.currency = Currency.of(s.currency)
         firstDay = weekStart(s)
         clock24 = clock24(s)
+        countryNow = country(s)
     }
 
     /** The first day of the week [d] is in. */

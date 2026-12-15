@@ -18,13 +18,15 @@ import java.time.ZoneId
 class BankNotifListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val n = sbn ?: return
-        if (n.packageName !in BankNotif.APPS) return
+        val extra = BankNotifs.extra(this)[n.packageName]
+        if (BankNotif.known(n.packageName) == null && extra == null) return
         if (!BankNotifs.on(this)) return
         val ex = n.notification?.extras ?: return
         val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         val day = Instant.ofEpochMilli(n.postTime).atZone(ZoneId.systemDefault()).toLocalDate()
-        val p = BankNotif.parse(n.packageName, title, text, day) ?: return
+        val main = BankNotifs.main(this)
+        val p = BankNotif.parse(n.packageName, title, text, day, extra, main) ?: return
         // Two equal payments on one day are two notifications: both stay (audit LOGIC-118).
         BankNotifs.add(this, p.copy(key = p.key + "|" + n.key.hashCode()))
     }
@@ -39,6 +41,22 @@ object BankNotifs {
     fun accountFor(ctx: Context, app: String): String? = ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).getString("acct:$app", null)
     fun setAccountFor(ctx: Context, app: String, accountId: String) {
         ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).edit().putString("acct:$app", accountId).apply()
+    }
+
+    /** Apps the user added (15 Dec pick 8A): package → name. Kept on the phone, like the switch. */
+    fun extra(ctx: Context): Map<String, String> =
+        ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).getString("extra", null).orEmpty().split('\n')
+            .mapNotNull { l -> l.split('\t').takeIf { it.size == 2 && it[0].isNotBlank() }?.let { it[0] to it[1] } }.toMap()
+    fun setExtra(ctx: Context, apps: Map<String, String>) {
+        ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).edit()
+            .putString("extra", apps.entries.joinToString("\n") { it.key + "\t" + it.value.replace('\t', ' ').replace('\n', ' ') }).apply()
+    }
+
+    /** The main currency, so a notification in it isn't marked as foreign (saved by the app; euro until then). */
+    fun main(ctx: Context): String = ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).getString("main", null) ?: "EUR"
+    fun setMain(ctx: Context, code: String) {
+        val p = ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE)
+        if (p.getString("main", null) != code) p.edit().putString("main", code).apply()
     }
 
     fun on(ctx: Context): Boolean = ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).getBoolean("on", false)

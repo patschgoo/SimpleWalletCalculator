@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -323,12 +326,28 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
     val p = P
     val d = vm.data
     val l = vm.ledger
-    val parsed = remember(text) { BankCsv.parse(text) }
+    val ctx = LocalContext.current
+    val first = remember(text) { BankCsv.parse(text) }
+    // A file with unknown columns: the user says which is what, remembered for this bank's next file (15 Dec pick 9A).
+    val saved = remember(first) { first.key?.let { CsvColumns.load(ctx, it) } }
+    var cols by remember(first) { mutableStateOf(saved ?: first.guess) }
+    var useCols by remember(first) { mutableStateOf(saved != null) }
+    val parsed = remember(text, useCols, cols) { cols?.takeIf { useCols }?.let { BankCsv.parse(text, it) } ?: first }
     val accounts = d.accounts.filter { !it.archived && it.kind != AccountKind.DEPOT && l.curOf(it) == null }
     var acct by remember { mutableStateOf(accounts.firstOrNull { it.id == d.settings.defaultAccountId }?.id ?: accounts.firstOrNull()?.id) }
     BottomPanel(tr("Import from your bank"), onClose = onClose) {
+        val c = cols
+        if (!useCols && first.lines.isEmpty() && c != null && acct != null) {
+            ColumnPicker(first.headers, c, { cols = it }) {
+                useCols = true
+                first.key?.let { k -> CsvColumns.save(ctx, k, c) }
+            }
+            return@BottomPanel
+        }
         if (parsed.error != null || acct == null) {
-            EvenText(tr("This file doesn't look like a bank export. Download the account statement as CSV in your banking app or website and pick that file."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp)
+            if (useCols) EvenText(tr("No payments found with these columns."), color = p.warn, fontSize = 14.sp)
+            if (useCols) SoftButton(tr("Change columns"), Modifier.fillMaxWidth()) { useCols = false }
+            if (!useCols) EvenText(tr("This file doesn't look like a bank export. Download the account statement as CSV in your banking app or website and pick that file."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp)
             SoftButton(tr("Close"), Modifier.fillMaxWidth()) { onClose() }
             return@BottomPanel
         }
@@ -381,4 +400,50 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
             onClose()
         }
     }
+}
+
+
+/** Which column of a bank file is what, per bank layout, kept on the phone (15 Dec pick 9A). */
+object CsvColumns {
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("csvcols", Context.MODE_PRIVATE)
+    private fun id(key: String) = "k" + key.hashCode()
+    fun load(ctx: Context, key: String): BankCsv.Columns? = prefs(ctx).getString(id(key), null)?.split(',')?.mapNotNull { it.toIntOrNull() }
+        ?.takeIf { it.size == 4 }?.let { BankCsv.Columns(it[0], it[1], it[2], it[3]) }
+    fun save(ctx: Context, key: String, c: BankCsv.Columns) {
+        prefs(ctx).edit().putString(id(key), listOf(c.header, c.date, c.amount, c.name).joinToString(",")).apply()
+    }
+}
+
+/** "Which column is what?": Date, Amount and Name, each a pick from the file's columns, guessed first. */
+@Composable
+private fun ColumnPicker(headers: List<String>, c: BankCsv.Columns, onChange: (BankCsv.Columns) -> Unit, onDone: () -> Unit) {
+    val p = P
+    var picking by remember { mutableStateOf<String?>(null) }
+    EvenText(tr("Which column is what?"), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+    EvenText(tr("This bank's file is new to the app. Check the guess; it's remembered for the next file from this bank."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+    fun label(i: Int) = if (i < 0) tr("None") else headers.getOrNull(i)?.ifBlank { tr("Column %1\$s", i + 1) } ?: tr("Column %1\$s", i + 1)
+    listOf("date" to tr("Date"), "amount" to tr("Amount"), "name" to tr("Name")).forEach { (k, t) ->
+        val now = when (k) { "date" -> c.date; "amount" -> c.amount; else -> c.name }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            EvenText(t, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Pill(label(now) + " ▾", true) { picking = k }
+        }
+    }
+    BigButton(tr("Show payments"), c.date >= 0 && c.amount >= 0) { onDone() }
+    val k = picking ?: return
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { picking = null },
+        title = { Text(when (k) { "date" -> tr("Date"); "amount" -> tr("Amount"); else -> tr("Name") }) },
+        text = {
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                (if (k == "name") listOf(-1) else emptyList<Int>()).plus(headers.indices).forEach { i ->
+                    Text(label(i), color = p.text, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().tap {
+                        onChange(when (k) { "date" -> c.copy(date = i); "amount" -> c.copy(amount = i); else -> c.copy(name = i) }); picking = null
+                    }.padding(vertical = 10.dp))
+                }
+            }
+        },
+        confirmButton = { TextButtonSmall(tr("Cancel"), P.muted) { picking = null } },
+        containerColor = P.surface
+    )
 }

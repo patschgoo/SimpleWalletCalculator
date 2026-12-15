@@ -95,14 +95,45 @@ object Recognition {
 
     private val PROVIDERS = setOf("paypal", "klarna")
 
-    private val BANKS = listOf("sparkasse", "volksbank", "raiffeisen", "postbank", "commerzbank", "deutschebank", "ing", "dkb", "comdirect", "n26", "ueberweisung", "dauerauftrag", "sparplan", "sparen")
+    private val BANKS = listOf("sparkasse", "volksbank", "raiffeisen", "postbank", "commerzbank", "deutschebank", "ing", "dkb", "comdirect", "n26", "ueberweisung", "dauerauftrag", "sparplan", "sparen",
+        "transfer", "virement", "transferencia", "bonifico", "przelew", "havale", "overboeking")
+
+    /**
+     * Big chains and words outside Germany (15 Dec pick 10A): US, UK, Ireland, France, Spain, Italy, Austria,
+     * Switzerland, Netherlands, Belgium, Poland, Portugal, Turkey, Nordics. Same keys as [WORDS], added after its words.
+     */
+    private val INTL: Map<String, String> = mapOf(
+        "coffee" to "dunkin costa pret caffenero timhortons cafeteria tabac boulangerie panaderia panificio",
+        "drug" to "superdrug walgreens cvs riteaid watsons hebe kruidvat etos bipa muller",
+        "beauty" to "ulta coiffeur peluqueria parrucchiere kapper fryzjer kuafor",
+        "sport" to "planetfitness puregym anytimefitness basicfit lafitness equinox decathlon intersport",
+        "edu" to "university tuition textbooks",
+        "kids" to "toysrus smyths kidstuff",
+        "donate" to "redcross croixrouge oxfam savethechildren",
+        "car" to "jiffylube autozone halfords norauto feuvert midas pepboys",
+        "transport" to "mta tfl oyster ratp navigo sncf renfe trenitalia italo ovchipkaart sbb oebb amtrak greyhound lyft cabify blablacar metrobus",
+        "travel" to "marriott hilton hyatt ibis skyscanner vueling iberia klm airfrance britishairways southwest wizzair",
+        "hobby" to "amc odeon cineworld pathe gaumont cinesa",
+        "pets" to "petco petsmart petsathome zooplus maxizoo",
+        "groc" to "walmart kroger safeway costco target traderjoes wholefoods publix aldi heb meijer albertsons wegmans foodlion tesco sainsburys asda morrisons waitrose coop iceland ocado carrefour leclerc auchan intermarche monoprix franprix lidl mercadona eroski alcampo esselunga conad coop spar billa merkur hofer migros denner albertheijn jumbo delhaize colruyt biedronka zabka auchan pingodoce continente a101 migros ica coop rema kiwi netto grocery groceries supermarket supermarche supermercado supermercato",
+        "eat" to "chipotle wendys tacobell chickfila dominos pizzahut papajohns fiveguys shakeshack panera nandos greggs wagamama pret telepizza ubereats doordash grubhub deliveroo justeat glovo thuisbezorgd lieferando takeaway restaurante ristorante trattoria brasserie",
+        "fuel" to "chevron exxon bp texaco sunoco valero citgo speedway wawa sheetz esso repsol cepsa galp q8 tamoil statoil circlek okq8 orlen gasoline",
+        "shop" to "bestbuy homedepot lowes walmart target argos currys johnlewis fnac darty boulanger elcorteingles mediaworld unieuro bol coolblue allegro trendyol hepsiburada etsy",
+        "clothes" to "gap oldnavy primark nextclothing marksandspencer kiabi primark lefties ovs zalando",
+        "subs" to "hulu hbo paramount peacock appletv",
+        "home" to "rent mortgage utilities electricity verizon att tmobile comcast xfinity spectrum bt sky virgin edf engie sfr bouygues movistar endesa iberdrola enel vodafone homebase wilko leroymerlin castorama bricodepot",
+        "health" to "pharmacy chemist pharmacie farmacia apteka eczane dentist dentiste dentista hospital clinic",
+    )
 
     private val LIST: List<Pair<String, String>> =
-        WORDS.flatMap { (cat, words) -> words.split(' ').filter { it.isNotBlank() }.map { it to cat } }
+        WORDS.flatMap { (cat, words) -> (words + " " + (INTL[cat] ?: "")).split(' ').filter { it.isNotBlank() }.distinct().map { it to cat } }
 
     fun normalise(text: String): String = text.lowercase()
         .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
         .replace("é", "e").replace("è", "e").replace("à", "a")
+        // Other languages' letters (15 Dec pick 10A): "Café" and "Cafe", "Ziraat" and "Zıraat" match alike.
+        .let { t -> buildString { for (c in t) append(when (c) { 'á', 'â', 'ã', 'å' -> 'a'; 'ê', 'ë', 'ę' -> 'e'; 'í', 'î', 'ï', 'ı' -> 'i'; 'ó', 'ô', 'õ', 'ø' -> 'o'; 'ú', 'û' -> 'u'
+            'ñ', 'ń' -> 'n'; 'ç', 'ć' -> 'c'; 'ş', 'ś' -> 's'; 'ğ' -> 'g'; 'ł' -> 'l'; 'ż', 'ź' -> 'z'; 'ą' -> 'a'; else -> c }) } }
         .replace(Regex("[’'.\\-]"), "")
         .trim()
 
