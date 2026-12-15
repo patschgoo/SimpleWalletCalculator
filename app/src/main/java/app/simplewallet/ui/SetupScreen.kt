@@ -154,9 +154,7 @@ fun SetupScreen(vm: WalletViewModel) {
                 // Language and main currency first, so everything below is already in the right words and money.
                 val st = vm.data.settings
                 var curPick by remember { mutableStateOf(false) }
-                Segmented(listOf(Lang.EN to "English", Lang.DE to "Deutsch"), st.language, { l ->
-                    if (l != st.language) vm.update(undoable = false) { withCategoryLanguage(it.copy(settings = it.settings.copy(language = l)), l) }
-                })
+                LangPicker(st.language) { l -> if (l != st.language) vm.update(undoable = false) { withCategoryLanguage(it.copy(settings = it.settings.copy(language = l)), l) } }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     EvenText(tr("Main currency"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Pill(curLabel(st.currency), true) { curPick = true }

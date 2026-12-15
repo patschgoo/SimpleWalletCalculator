@@ -12,10 +12,24 @@ object Tr {
     var lang by mutableStateOf(Lang.EN)
 }
 
-/** Translates an English UI text. Placeholders are %1\$s, %2\$s… in both languages. */
+/** The languages the app speaks, with their own names (15 Dec pick 13A added the last six). */
+val LANGS = listOf(Lang.EN to "English", Lang.DE to "Deutsch", Lang.ES to "Español", Lang.FR to "Français",
+    Lang.IT to "Italiano", Lang.PL to "Polski", Lang.PT to "Português", Lang.TR to "Türkçe")
+
+fun langName(l: Lang): String = LANGS.firstOrNull { it.first == l }?.second ?: "English"
+
+/** The app language that fits the phone's language; English when the app doesn't speak it. */
+fun phoneLang(): Lang = Lang.entries.firstOrNull { it.name.equals(Locale.getDefault().language, true) } ?: Lang.EN
+
+/** The text map of [l]; null for English. */
+private fun texts(l: Lang): Map<String, String>? = when (l) {
+    Lang.EN -> null; Lang.DE -> DE; Lang.ES -> ES; Lang.FR -> FR; Lang.IT -> IT; Lang.PL -> PL; Lang.PT -> PT; Lang.TR -> TR
+}
+
+/** Translates an English UI text. Placeholders are %1\$s, %2\$s… in every language. */
 fun tr(en: String, vararg args: Any?): String {
     // Number examples in texts ("1.240,50") follow the main currency's style.
-    val t = app.simplewallet.core.Money.localNum(if (Tr.lang == Lang.DE) DE[en] ?: en else en)
+    val t = app.simplewallet.core.Money.localNum(texts(Tr.lang)?.get(en) ?: en)
     return if (args.isEmpty()) t else String.format(Locale.ROOT, t, *args)
 }
 
@@ -26,22 +40,29 @@ fun trN(n: Int, en: String, vararg args: Any?): String = if (n == 1) tr(en.repla
 fun fetchedText(iso: String?): String = iso?.let { runCatching { java.time.LocalDateTime.parse(it).let { t -> shortDate(t.toLocalDate()) + " " + app.simplewallet.core.Region.time(t.toLocalTime()) } }.getOrNull() } ?: tr("never")
 
 /** Like [tr], for a spot that needs its own (often shorter) German word than other uses of the same English text. */
-fun trAs(id: String, en: String): String = if (Tr.lang == Lang.DE) DE[id] ?: tr(en) else en
+fun trAs(id: String, en: String): String = if (Tr.lang == Lang.EN) en else texts(Tr.lang)?.get(id) ?: tr(en)
 
 /** Locale for month and day names. */
 /** A day of the month: "5th" in English, "5." in German. */
-fun dayOrd(n: Int): String = if (Tr.lang == Lang.DE) "$n." else n.toString() + when {
-    n % 100 in 11..13 -> "th"; n % 10 == 1 -> "st"; n % 10 == 2 -> "nd"; n % 10 == 3 -> "rd"; else -> "th"
+fun dayOrd(n: Int): String = when (Tr.lang) {
+    Lang.DE, Lang.PL, Lang.TR -> "$n."
+    Lang.EN -> n.toString() + when { n % 100 in 11..13 -> "th"; n % 10 == 1 -> "st"; n % 10 == 2 -> "nd"; n % 10 == 3 -> "rd"; else -> "th" }
+    else -> n.toString()
 }
 
 /** A percent: "50 %" in German, "50%" in English. */
-fun pct(n: Any): String = if (Tr.lang == Lang.DE) "$n\u00A0%" else "$n%"
+fun pct(n: Any): String = when (Tr.lang) { Lang.DE, Lang.FR, Lang.ES -> "$n\u00A0%"; Lang.TR -> "%$n"; else -> "$n%" }
 
-fun appLocale(): Locale = if (Tr.lang == Lang.DE) Locale.GERMANY else Locale.ENGLISH
+fun appLocale(): Locale = when (Tr.lang) {
+    Lang.DE -> Locale.GERMANY; Lang.EN -> Locale.ENGLISH
+    else -> Locale(Tr.lang.name.lowercase())
+}
 
 /** "every month" / "every 2 weeks", or "jeden Monat" / "alle 2 Wochen". */
 fun everyText(every: Int, unit: RepeatUnit): String {
-    if (Tr.lang != Lang.DE) return app.simplewallet.core.Recur.everyText(every, unit)
+    if (Tr.lang == Lang.EN) return app.simplewallet.core.Recur.everyText(every, unit)
+    if (Tr.lang != Lang.DE) return if (every == 1) when (unit) { RepeatUnit.WEEK -> tr("every week"); RepeatUnit.MONTH -> tr("every month"); RepeatUnit.YEAR -> tr("every year") }
+        else when (unit) { RepeatUnit.WEEK -> tr("every %1\$s weeks", every); RepeatUnit.MONTH -> tr("every %1\$s months", every); RepeatUnit.YEAR -> tr("every %1\$s years", every) }
     return if (every == 1) when (unit) { RepeatUnit.WEEK -> "jede Woche"; RepeatUnit.MONTH -> "jeden Monat"; RepeatUnit.YEAR -> "jedes Jahr" }
     else "alle $every " + when (unit) { RepeatUnit.WEEK -> "Wochen"; RepeatUnit.MONTH -> "Monate"; RepeatUnit.YEAR -> "Jahre" }
 }
@@ -49,6 +70,7 @@ fun everyText(every: Int, unit: RepeatUnit): String {
 /** Short, capitalised: "Monthly" / "Every 2 weeks", or "Monatlich" / "Alle 2 Wochen". For rows with little room. */
 fun shortEvery(every: Int, unit: RepeatUnit): String {
     val de = Tr.lang == Lang.DE
+    if (every == 1 && Tr.lang != Lang.EN && !de) return when (unit) { RepeatUnit.WEEK -> tr("Weekly"); RepeatUnit.MONTH -> tr("Monthly"); RepeatUnit.YEAR -> tr("Yearly") }
     if (every == 1) return when (unit) {
         RepeatUnit.WEEK -> if (de) "Wöchentlich" else "Weekly"
         RepeatUnit.MONTH -> if (de) "Monatlich" else "Monthly"
@@ -74,14 +96,30 @@ val CATEGORY_NAMES_DE = mapOf(
     "Work expenses back" to "Spesen zurück", "Pocket money" to "Taschengeld", "Winnings" to "Gewinne"
 )
 
+private fun categoryNames(l: Lang): Map<String, String>? = when (l) {
+    Lang.EN -> null; Lang.DE -> CATEGORY_NAMES_DE; Lang.ES -> CATEGORY_NAMES_ES; Lang.FR -> CATEGORY_NAMES_FR; Lang.IT -> CATEGORY_NAMES_IT
+    Lang.PL -> CATEGORY_NAMES_PL; Lang.PT -> CATEGORY_NAMES_PT; Lang.TR -> CATEGORY_NAMES_TR
+}
+
 /** Gives built-in categories that still have their built-in name the name in [to]. Renamed ones stay as they are. */
 fun withCategoryLanguage(d: app.simplewallet.core.WalletData, to: Lang): app.simplewallet.core.WalletData {
-    val map = if (to == Lang.DE) CATEGORY_NAMES_DE else CATEGORY_NAMES_DE.entries.associate { (en, de) -> de to en }
+    // Any language's built-in name back to English, then to [to].
+    val toEn = Lang.entries.mapNotNull { categoryNames(it) }.flatMap { m -> m.entries.map { (en, x) -> x to en } }.toMap()
+    val target = categoryNames(to)
+    val map = d.categories.associate { c -> c.name to (toEn[c.name] ?: c.name.takeIf { n -> CATEGORY_NAMES_DE.containsKey(n) }) }
+        .mapNotNull { (name, en) -> en?.let { name to (target?.get(it) ?: it) } }.toMap()
     return d.copy(categories = d.categories.map { c -> map[c.name]?.let { c.copy(name = it) } ?: c })
 }
 
 private val DE: Map<String, String> = hashMapOf(
-    // Work outside Germany (15 Dec picks 1A, 2A, 5C, 7B)
+    // Work outside Germany (15 Dec picks 1A, 2A, 5C, 7B, 13A)
+    "every week" to "jede Woche",
+    "every month" to "jeden Monat",
+    "every year" to "jedes Jahr",
+    "every %1\$s weeks" to "alle %1\$s Wochen",
+    "every %1\$s months" to "alle %1\$s Monate",
+    "every %1\$s years" to "alle %1\$s Jahre",
+    "Yearly" to "Jährlich",
     "Reads only the banking and wallet apps below, in any currency. Each payment waits on Home with Add / Skip; nothing is booked by itself." to "Liest nur die Bank- und Wallet-Apps unten, in jeder Währung. Jede Zahlung wartet auf Start mit Hinzufügen / Überspringen; nichts wird von selbst gebucht.",
     "Apps it reads" to "Gelesene Apps",
     "+ Add an app" to "+ App hinzufügen",

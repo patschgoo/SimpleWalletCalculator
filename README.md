@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <sub>Android 8.0 and newer &nbsp;·&nbsp; English and Deutsch &nbsp;·&nbsp; Light and dark &nbsp;·&nbsp; No account, no ads</sub>
+  <sub>Android 8.0 and newer &nbsp;·&nbsp; Works in 30 currencies &nbsp;·&nbsp; 8 languages &nbsp;·&nbsp; Light and dark &nbsp;·&nbsp; No account, no ads</sub>
 </p>
 
 <br>
@@ -47,7 +47,7 @@ It replaces the notes app, the spreadsheet and the mental arithmetic. You log wh
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="#user-content-widgets"><b>🧩 Widgets</b></a><br><sub>15 home screen widgets, from one line to a currency calculator.</sub></td>
-    <td width="50%" valign="top"><a href="#user-content-look"><b>🌍 Two languages</b></a><br><sub>English and Deutsch, switchable any time.</sub></td>
+    <td width="50%" valign="top"><a href="#user-content-look"><b>🌍 Eight languages</b></a><br><sub>English, Deutsch, Español, Français, Italiano, Polski, Português, Türkçe.</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="#user-content-sharing"><b>🤝 Share with a partner</b></a><br><sub>Shared accounts, budget and goals, phone to phone.</sub></td>
@@ -267,7 +267,10 @@ Light or dark, your accent colour, and a choice of display styles for the main l
 - Coloured or plain account and category icons
 - Money in in white, grey or green; goal amounts in white, grey or a colour
 - Round everyday amounts and big totals separately; hide all amounts with one tap
-- Date style of your choice; English or Deutsch
+- Eight languages: English, Deutsch, Español, Français, Italiano, Polski, Português, Türkçe (starts with your phone's)
+- Your country, number style (1,234.50 · 1.234,50 · 1 234,50), first day of the week and 12 or 24 hour clock; all start like your phone
+- Country rules only where they apply, such as the German tax-free allowance and crypto tax
+- Date style of your choice
 - Two-column layout on tablets and in landscape
 - Can remember which screen and view you were on
 

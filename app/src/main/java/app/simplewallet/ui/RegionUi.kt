@@ -102,3 +102,12 @@ fun applyRegion(ctx: android.content.Context?, s: Settings) {
     Region.phone = java.util.Locale.getDefault()
     Region.apply(s)
 }
+
+/** The app language as pills that wrap: eight languages don't fit one row (15 Dec pick 13A). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun LangPicker(now: app.simplewallet.core.Lang, onPick: (app.simplewallet.core.Lang) -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LANGS.forEach { (l, name) -> Pill(name, l == now) { onPick(l) } }
+    }
+}

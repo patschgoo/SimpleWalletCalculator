@@ -365,7 +365,8 @@ enum class PlusStart { MAIN, SHOWN, LAST, FIXED }
 enum class WarnColor { PLAIN, GREY, RED }
 
 /** App language. */
-enum class Lang { EN, DE }
+/** App languages (15 Dec pick 13A added ES, FR, IT, PL, PT, TR). */
+enum class Lang { EN, DE, ES, FR, IT, PL, PT, TR }
 /** Colour of money coming in and going out. */
 enum class InColor { PLAIN, GREY, GREEN }
 /** Colour of amounts made by a goal: white (plain text), grey, or a colour ([Settings.goalAmtColor]). */

@@ -137,7 +137,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Categories added by an update (e.g. money-in ones) come with English names: in German, they get German ones. */
     private fun namedNewCategories(d: WalletData): WalletData =
-        if (d.settings.language == app.simplewallet.core.Lang.DE) app.simplewallet.ui.withCategoryLanguage(d, app.simplewallet.core.Lang.DE) else d
+        if (d.settings.language != app.simplewallet.core.Lang.EN) app.simplewallet.ui.withCategoryLanguage(d, d.settings.language) else d
 
     private fun load(): WalletData {
         val now = LocalDate.now()
@@ -170,8 +170,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private fun freshWallet(now: LocalDate): WalletData {
         val fresh0 = WalletData.fresh(now)
         val fresh = fresh0.copy(settings = fresh0.settings.copy(currency = app.simplewallet.core.Region.phoneCurrency(java.util.Locale.getDefault())))
-        return if (java.util.Locale.getDefault().language != "de") fresh
-        else app.simplewallet.ui.withCategoryLanguage(fresh.copy(settings = fresh.settings.copy(language = app.simplewallet.core.Lang.DE)), app.simplewallet.core.Lang.DE)
+        // The phone's language when the app speaks it (15 Dec pick 13A), else English.
+        val lang = app.simplewallet.ui.phoneLang()
+        return if (lang == app.simplewallet.core.Lang.EN) fresh
+        else app.simplewallet.ui.withCategoryLanguage(fresh.copy(settings = fresh.settings.copy(language = lang)), lang)
     }
 
     /**

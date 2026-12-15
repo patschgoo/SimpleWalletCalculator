@@ -113,7 +113,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // Most important first, short enough for one line: the lock state, then reminders.
         val lockSum = if (vm.lock.on) tr("App lock on") else tr("App lock off")
         val themeSum = when (s.theme) { ThemeMode.SYSTEM -> tr("System theme"); ThemeMode.LIGHT -> tr("Light theme"); ThemeMode.DARK -> tr("Dark theme") }
-        val langSum = if (s.language == Lang.DE) "Deutsch" else "English"
+        val langSum = langName(s.language)
         val version = appVersion(ctx)
         val upd = vm.updater.state
         val backupSum = lastBackupShort(s, vm.today) + " · " +
@@ -636,9 +636,7 @@ fun SettingsLookPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(14.dp)
             EvenText(tr("Language"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(10.dp)
-            Segmented(listOf(Lang.EN to "English", Lang.DE to "Deutsch"), s.language, { l ->
-                if (l != s.language) vm.update { withCategoryLanguage(it.copy(settings = it.settings.copy(language = l)), l) }
-            })
+            LangPicker(s.language) { l -> if (l != s.language) vm.update { withCategoryLanguage(it.copy(settings = it.settings.copy(language = l)), l) } }
             // Country, numbers, week and clock (15 Dec "work outside Germany" picks 1A, 5C, 7B).
             Gap(14.dp)
             CountryRow(s) { c -> set { it.copy(country = c) } }
