@@ -402,6 +402,9 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val balText = fmt.acctShown(l, a)
         FitLine(balText, num(fitSize(balText, 40.sp, 11), androidx.compose.ui.text.font.FontWeight.Medium, if (bal < 0) p.minus else p.text))
         fmt.acctReal(l, a)?.let { EvenText(tr("Holds %1\$s", it), color = p.muted, fontSize = 14.sp) }
+        // A shared account: what the partner set aside in it on their phone is not free here (audit 4 pick 7A).
+        val held = l.partnerHeld(a)
+        if (held > 0) EvenText(maskAmounts(tr("Free %1\$s · %2\$s set aside %3\$s", fmt.big(l.free(a.id)), partnerName(vm), fmt.big(held)), d.settings.hideAmounts), color = p.muted, fontSize = 13.sp)
         // Everything booked in or out of this account, on its own page.
         if (d.txs.any { it.accountId == a.id || it.toAccountId == a.id }) TextButtonSmall(tr("See entries")) { ui.showEntries(EntryFilter(a.name, accountId = a.id)) }
         if (code != null && d.settings.rates[code] == null) NoRateNote(vm, code, tr("left out of totals until it has one")) { rateFor = code }

@@ -431,7 +431,8 @@ object Goals {
 
     /** Does this money count as payday for [g]: income (not other money in), and the goal's income if it names one. */
     private fun isPayday(d: WalletData, g: Goal, t: Tx): Boolean =
-        t.kind == TxKind.IN && t.id >= g.paySince && isIncome(d, t) && (g.payIncome == null || t.sourceId == g.payIncome)
+        t.kind == TxKind.IN && t.id >= g.paySince && isIncome(d, t) && (g.payIncome == null || t.sourceId == g.payIncome) &&
+            !Partner.isPartners(d, t) // the partner's salary never fills this phone's goals (audit 4 pick 6)
 
     /**
      * Received money that counts as income (a category with [Category.asIncome]: Income, Side job, Benefits…).

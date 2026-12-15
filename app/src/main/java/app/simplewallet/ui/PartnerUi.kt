@@ -64,6 +64,9 @@ fun SettingsSharePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var scanned by remember { mutableStateOf<Partner.Pairing?>(null) }
     var syncing by remember { mutableStateOf<PartnerNearby?>(null) }
     var removeAsk by remember { mutableStateOf(false) }
+    // Audit 4: stop sharing one account asks first (pick 1A); a failed sync says why and what to do (pick 5A).
+    var stopAsk by remember { mutableStateOf<app.simplewallet.core.Account?>(null) }
+    var failed by remember { mutableStateOf<String?>(null) }
 
     fun startNearby() {
         if (!PartnerNearby.bluetoothOn(ctx)) {
@@ -78,12 +81,7 @@ fun SettingsSharePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             onDone = { ok, why ->
                 if (syncing === n) syncing = null
                 if (ok) PartnerFolder.sync(ctx, vm, quiet = true)
-                else when (why) {
-                    "cancel" -> Unit
-                    "key" -> vm.showToast(tr("That phone isn't paired with this one"))
-                    "timeout" -> vm.showToast(tr("%1\$s's phone didn't answer. Both phones tap Sync now, close together.", partnerName(vm)))
-                    else -> vm.showToast(tr("Sync didn't work. Try again, close together."))
-                }
+                else if (why != "cancel") failed = why
             })
         syncing = n
         n.start()
@@ -105,6 +103,15 @@ fun SettingsSharePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     SettingsPage(tr("Share with a partner"), ui) {
         if (st == null || key == null) {
             // ---- not paired: pair once, in person ----
+            if (st != null && key == null) Card {
+                EvenText(tr("The key for sharing isn't on this phone any more (new phone or app data cleared). Pair again with %1\$s; your shared accounts are reconnected, not copied.", st.partnerName.ifBlank { tr("your partner") }),
+                    color = p.warn, fontSize = 13.sp)
+            }
+            val past = d.pastShare ?: st
+            val again = Partner.reconnectable(d)
+            if (past != null && again.isNotEmpty()) EvenText(
+                tr("Pairing again with %1\$s reconnects %2\$s. Nothing is copied twice.", past.partnerName.ifBlank { tr("your partner") }, again.joinToString(", ") { it.name }),
+                color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
             SpacedCard {
                 EvenText(tr("Share some accounts and a budget with one other phone, e.g. your partner's. Pair once, side by side: one phone shows a QR code, the other scans it."),
                     color = p.text, fontSize = 14.sp)
@@ -142,6 +149,14 @@ fun SettingsSharePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             // ---- paired ----
             val name = partnerName(vm)
             val last = if (st.lastSync == 0L) tr("Not synced yet") else tr("Last synced %1\$s", syncTime(st.lastSync, vm.today))
+            // After a restore (audit 4 pick 3A): nothing is sent as new or deleted until the next sync compared everything.
+            if (st.paused) Card {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    EvenText(tr("Sharing paused after a restore"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    EvenText(tr("The next sync compares everything first. Nothing is deleted on %1\$s's phone.", name), color = p.muted, fontSize = 13.sp)
+                    SoftButton(tr("Sync now"), Modifier.fillMaxWidth(), bg = p.acc, fg = p.accInk) { syncNow() }
+                }
+            }
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Chip("user", p.accSoft, p.acc, 44.dp, 22.dp, 14.dp)
@@ -174,7 +189,8 @@ fun SettingsSharePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     d.accounts.filter { !it.archived }.forEachIndexed { i, a ->
                         if (i > 0) Divider()
                         ToggleRow(a.name, if (a.shareId != null) tr("Shared") else tr("Only on this phone"), a.shareId != null, {
-                            vm.update(if (a.shareId == null) tr("%1\$s shared with %2\$s", a.name, name) else tr("%1\$s only on this phone now", a.name), undoable = false) { Partner.setAccount(it, a.id, a.shareId == null) }
+                            if (a.shareId != null) stopAsk = a
+                            else vm.update(tr("%1\$s shared with %2\$s", a.name, name), undoable = false) { Partner.setAccount(it, a.id, true) }
                         })
                     }
                 }
@@ -201,6 +217,11 @@ fun SettingsSharePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             EvenText(tr("Does %1\$s's phone show the same 4 pictures?", pr.name.ifBlank { tr("the other") }), color = p.text, fontSize = 15.sp)
             Pictures(pr.key)
             EvenText(tr("Different pictures mean the code isn't from that phone. Then nothing is paired."), color = p.muted, fontSize = 12.sp)
+            // Pairing again with the same phone (audit 4 pick 2A): the old shared accounts come back, never twice.
+            val again = Partner.reconnectable(d)
+            if ((d.pastShare ?: d.share)?.let { it.partnerId == pr.partnerId || it.prev == pr.partnerId } == true && again.isNotEmpty())
+                EvenText(tr("You shared %1\$s with %2\$s before. It is reconnected, not copied.", again.joinToString(", ") { it.name }, pr.name.ifBlank { tr("the other") }),
+                    color = p.text, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton(tr("They don't match"), Modifier.weight(1f), fg = p.warn) { scanned = null; vm.showToast(tr("Not paired")) }
                 SoftButton(tr("They match"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) {
@@ -219,6 +240,41 @@ fun SettingsSharePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             EvenText(tr("Waiting for %1\$s to tap Sync now…", partnerName(vm)), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             EvenText(tr("Both phones must say yes. Nothing happens in your pocket."), color = p.muted, fontSize = 13.sp)
             SoftButton(tr("Cancel"), Modifier.fillMaxWidth()) { n.stop() }
+        }
+    }
+
+    // ---- stop sharing one account (audit 4 pick 1A) ----
+    stopAsk?.let { a ->
+        val n = partnerName(vm)
+        BottomPanel(tr("Stop sharing %1\$s?", a.name), onClose = { stopAsk = null }) {
+            EvenText(if (a.fromPartner) tr("This account came from %1\$s's phone. Their entries go from this phone at the next sync; entries you added stay here.", n)
+                else tr("%1\$s's copy is removed at the next sync. Your entries stay here.", n), color = p.text, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton(tr("Cancel"), Modifier.weight(1f)) { stopAsk = null }
+                SoftButton(tr("Stop sharing"), Modifier.weight(1f), bg = p.warn, fg = Color.White) {
+                    vm.update(tr("%1\$s only on this phone now", a.name), undoable = false) { Partner.setAccount(it, a.id, false) }
+                    stopAsk = null
+                }
+            }
+        }
+    }
+
+    // ---- a sync that didn't work: why, and what to do (audit 4 pick 5A) ----
+    failed?.let { why ->
+        val n = partnerName(vm)
+        BottomPanel(tr("Sync didn't work"), onClose = { failed = null }) {
+            EvenText(when (why) {
+                "key" -> tr("That phone isn't paired with this one. If %1\$s got a new phone or removed yours, pair again.", n)
+                "timeout" -> tr("%1\$s's phone isn't nearby. Turn on Bluetooth on both phones, or use the shared folder.", n)
+                else -> tr("The connection to %1\$s's phone broke off. Hold the phones close together and try again.", n)
+            }, color = p.text, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton(tr("Use folder"), Modifier.weight(1f)) {
+                    failed = null
+                    if (PartnerFolder.uri(ctx) != null) PartnerFolder.sync(ctx, vm, quiet = false) else { vm.lock.openingOwnScreen(); folderPicker.launch(null) }
+                }
+                SoftButton(tr("Try again"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { failed = null; syncNow() }
+            }
         }
     }
 
@@ -254,12 +310,17 @@ private fun SpacedCard(content: @Composable androidx.compose.foundation.layout.C
 @Composable
 private fun Pictures(key: ByteArray) {
     val p = P
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Partner.pictures(key).forEach { i ->
-            val (emoji, word) = Partner.PICTURES[i]
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(emoji, fontSize = 30.sp)
-                Text(tr(word), color = p.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1)
+    // A 2×2 grid, so long German words (Schmetterling, Sonnenblume) fit whole (audit 4 pick 5A).
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Partner.pictures(key).chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { i ->
+                    val (emoji, word) = Partner.PICTURES[i]
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(vertical = 14.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(emoji, fontSize = 34.sp)
+                        Text(tr(word), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                    }
+                }
             }
         }
     }

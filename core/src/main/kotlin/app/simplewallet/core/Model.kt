@@ -106,7 +106,9 @@ data class Account(
     /** Fee in percent the bank or card adds to payments in another currency (e.g. 1.75). */
     val feePercent: Double = 0.0,
     /** Shared with the partner's phone (pick 12b B): the same id on both phones; null = only on this phone. */
-    val shareId: String? = null
+    val shareId: String? = null,
+    /** Made on this phone by a partner sync (a copy of the partner's account), not by this phone. */
+    val fromPartner: Boolean = false
 ) {
     /** True once the cash has been counted bill by bill. */
     val cashCounted: Boolean get() = cashSpend.isNotEmpty() || cashSaved.isNotEmpty()
@@ -591,7 +593,9 @@ data class WalletData(
     /** Starred spending on + (14 Dec pick 14C), newest first. */
     val favs: List<Favourite> = emptyList(),
     /** Sharing with a partner's phone (pick 12); null = not paired. */
-    val share: ShareState? = null
+    val share: ShareState? = null,
+    /** The last sharing that was removed: pairing again with the same partner reconnects to it (audit 4 pick 2A). */
+    val pastShare: ShareState? = null
 ) {
     companion object {
         fun fresh(today: LocalDate): WalletData = WalletData(

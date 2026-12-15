@@ -17,7 +17,7 @@ object WalletJson {
             JSONObject().put("id", a.id).put("name", a.name).put("kind", a.kind.name).put("savings", a.savings.name)
                 .put("opening", a.openingCents).put("openingSaved", a.openingSavedCents).put("showOnHome", a.showOnHome).put("archived", a.archived)
                 .put("locked", a.locked).putOpt("payFrom", a.payFromId).put("payDay", a.payDay).putOpt("paidMonth", a.paidMonth)
-                .put("cashSpend", Cash.toJson(a.cashSpend)).put("cashSaved", Cash.toJson(a.cashSaved)).putOpt("countedOn", a.cashCountedOn?.toString()).put("keepCount", a.cashKeepCount).putOpt("cur", a.currency).put("fee", if (a.feePercent.isFinite()) a.feePercent else 0.0).putOpt("shareId", a.shareId)
+                .put("cashSpend", Cash.toJson(a.cashSpend)).put("cashSaved", Cash.toJson(a.cashSaved)).putOpt("countedOn", a.cashCountedOn?.toString()).put("keepCount", a.cashKeepCount).putOpt("cur", a.currency).put("fee", if (a.feePercent.isFinite()) a.feePercent else 0.0).putOpt("shareId", a.shareId).put("fromPartner", a.fromPartner)
                 .put("stocks", JSONArray(a.stocks.map { s ->
                     JSONObject().put("id", s.id).put("name", s.name).put("shares", if (s.shares.isFinite()) s.shares else 0.0).put("price", s.priceCents)
                         .putOpt("sym", s.symbol).putOpt("exch", s.exchange).putOpt("priceAt", s.priceAt).put("typed", s.priceTyped).put("cost", s.costCents)
@@ -62,6 +62,7 @@ object WalletJson {
             JSONObject().put("id", k.id).put("name", k.name).put("number", k.number).put("format", k.format).put("color", k.color)
         }))
         d.share?.let { o.put("share", ShareJson.write(it)) }
+        d.pastShare?.let { o.put("pastShare", ShareJson.write(it)) }
         o.put("favs", JSONArray(d.favs.map { v ->
             JSONObject().put("name", v.name).putOpt("cat", v.categoryId).putOpt("acct", v.accountId).putOpt("amt", v.amountCents)
         }))
@@ -148,7 +149,7 @@ object WalletJson {
                 cashKeepCount = a.optBoolean("keepCount", true),
                 currency = a.str("cur")?.takeIf { Currency.known(it) },
                 feePercent = a.optDouble("fee", 0.0).takeIf { it.isFinite() }?.coerceIn(0.0, 20.0) ?: 0.0,
-                shareId = a.str("shareId"),
+                shareId = a.str("shareId"), fromPartner = a.optBoolean("fromPartner", false),
                 stocks = a.optJSONArray("stocks").list(c) { s -> Stock(s.getString("id"), s.getString("name"), s.optDouble("shares", 0.0).takeIf { it.isFinite() } ?: 0.0, s.optLong("price"), s.str("sym"), s.str("exch"), s.str("priceAt"), s.optBoolean("typed", false), s.optLong("cost").coerceAtLeast(0)) }
             ).let { acc -> if (a.has("locked")) acc.copy(locked = a.optBoolean("locked")) else acc }
         }.ifEmpty { Defaults.accounts }
@@ -304,6 +305,7 @@ object WalletJson {
             cards = cards,
             favs = favs,
             share = o.optJSONObject("share")?.let { runCatching { ShareJson.read(it) }.getOrNull() },
+            pastShare = o.optJSONObject("pastShare")?.let { runCatching { ShareJson.read(it) }.getOrNull() },
             inSorted = o.optJSONObject("inSorted")?.let { m -> m.keys().asSequence().associateWith { k -> m.optString(k) } } ?: emptyMap()
         )
         // Data from before money-in categories: add them and sort older received money once.

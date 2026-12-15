@@ -185,10 +185,13 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val a = account(accountId) ?: return 0
         return when (a.savings) {
             SavingsMode.WHOLE -> 0
-            SavingsMode.PART -> balance(accountId) - max(0, min(savedPart(accountId), balance(accountId))) - goalIn(accountId)
-            SavingsMode.NONE -> balance(accountId) - goalIn(accountId)
+            SavingsMode.PART -> balance(accountId) - max(0, min(savedPart(accountId), balance(accountId))) - goalIn(accountId) - partnerHeld(a)
+            SavingsMode.NONE -> balance(accountId) - goalIn(accountId) - partnerHeld(a)
         }
     }
+
+    /** A shared account: what the partner holds back in it on their phone (pick 7A), in main currency. */
+    fun partnerHeld(a: Account): Cents = Partner.heldByPartner(data, a).let { if (it == 0L) 0 else heldInMain(it, curOf(a)) }
 
     val total: Cents get() = data.accounts.sumOf { balance(it.id) }
 
@@ -232,7 +235,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         a.kind == AccountKind.CARD || a.locked -> 0
         a.kind == AccountKind.DEPOT -> cashBalance(a.id) - goalIn(a.id)
         a.savings == SavingsMode.PART -> free(a.id)
-        else -> balance(a.id) - goalIn(a.id)
+        else -> balance(a.id) - goalIn(a.id) - partnerHeld(a)
     }
 
     /** Money you can spend: unlocked accounts without their saved parts, minus what all cards owe. */

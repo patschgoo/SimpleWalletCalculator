@@ -760,7 +760,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             // Restoring from the first-start screen always leads into the app, never back to setup.
             // You just restored from a backup, so that counts as backed up now (not the date stored in the file).
             val d1 = d0.copy(settings = d0.settings.copy(lastBackupAt = nowText()))
-            val d = if (fromSetup) d1.copy(settings = d1.settings.copy(setupDone = true)) else d1
+            val d2 = if (fromSetup) d1.copy(settings = d1.settings.copy(setupDone = true)) else d1
+            // Paired: sharing pauses until the partner's phone was heard from, so nothing is deleted there (audit 4, pick 3A).
+            val d = app.simplewallet.core.Partner.afterRestore(d2)
             update(if (r.skipped > 0) app.simplewallet.ui.tr("Backup restored · %1\$s broken entries skipped", r.skipped) else app.simplewallet.ui.tr("Backup restored")) { d }
             true
         } catch (e: Exception) {

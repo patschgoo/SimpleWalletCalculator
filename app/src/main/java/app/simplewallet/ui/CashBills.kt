@@ -267,6 +267,8 @@ internal fun GuessedBillsHost(vm: WalletViewModel, ui: Ui) {
             text = {
                 Column(Modifier.dialogScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     EvenText(maskAmounts(entryLabel(t, a), hide) + " · " + dateText(t.date, vm.today), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    // From the partner's phone (audit 4 pick 8A): say who, so the check makes sense.
+                    if (app.simplewallet.core.Partner.isPartners(d, t)) EvenText(tr("%1\$s booked this on their phone. Which bills?", partnerName(vm)), color = p.text, fontSize = 13.sp)
                     EvenText(tr("Check them so your counted cash stays right."), color = p.muted, fontSize = 13.sp)
                     if (!hide) BillChips(b, a, dir)
                     if (Cash.sameBills(b, same)) EvenText(tr("Same as last time (%1\$s)", shortDate(same!!.date)), color = p.muted, fontSize = 12.sp)
