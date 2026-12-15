@@ -91,13 +91,14 @@ object Review {
             .map { Cat(it.category, it.spentCents, if (usual == null) null else pct(it.spentCents, usual[it.category.id] ?: 0)) }
         return Month(
             m, st.moneyInCents, outOf(st), st.recurringCents, st.txCount, top,
-            biggest(l, m.atDay(1), m.atEndOfMonth()), goalMoves(l, m.atDay(1), m.atEndOfMonth()),
+            // One window for everything (audit 4 pick 12B): the budget month.
+            biggest(l, l.period.start(m), l.period.end(m)), goalMoves(l, l.period.start(m), l.period.end(m)),
             st.limitCents, st.countedCents
         )
     }
 
     fun year(l: Ledger, y: Int): Year {
-        val last = YearMonth.from(l.today).let { if (it.year > y) YearMonth.of(y, 12) else it }
+        val last = l.curMonth.let { if (it.year > y) YearMonth.of(y, 12) else it }
         val months = (1..12).map { YearMonth.of(y, it) }
         val stats = months.map { m -> if (m.year < last.year || m <= last) l.monthStats(m) else null }
         val counted = stats.filterNotNull()
@@ -111,7 +112,7 @@ object Review {
         }
         val top = byCat.values.filter { it.second > 0 }.sortedByDescending { it.second }
             .map { (c, v) -> Cat(c, v, if (prevHas) pct(v, prevByCat[c.id] ?: 0) else null) }
-        val withLimit = counted.filter { it.limitCents > 0 && it.month < YearMonth.from(l.today) }
+        val withLimit = counted.filter { it.limitCents > 0 && it.month < l.curMonth }
         val from = LocalDate.of(y, 1, 1)
         val to = minOf(LocalDate.of(y, 12, 31), l.today)
         val goals = goalMoves(l, from, to)

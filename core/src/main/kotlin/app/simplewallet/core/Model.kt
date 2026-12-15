@@ -654,4 +654,6 @@ object Defaults {
 
 object MonthKey {
     fun of(d: LocalDate): String = String.format(java.util.Locale.ROOT, "%04d-%02d", d.year, d.monthValue)
+    /** The budget month [date] belongs to (month start on payday, audit 4 pick 12B). */
+    fun budget(w: WalletData, date: LocalDate): String = BudgetPeriod(w).monthOf(date).toString()
 }

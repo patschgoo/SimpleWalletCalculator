@@ -220,7 +220,7 @@ fun SetupScreen(vm: WalletViewModel) {
                 EvenText(tr("How do you want to budget?"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
                 EvenText(tr("Pick one. You can switch any time in Settings."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
                 ModeCard(
-                    tr("Spend up to"), tr("A fixed amount you may spend each month. Recurring payments are not counted."),
+                    tr("Spend up to"), tr("A fixed amount you may spend each month. Recurring payments like rent count in this amount."),
                     mode == LimitMode.SPEND
                 ) { mode = LimitMode.SPEND }
                 ModeCard(
@@ -270,6 +270,19 @@ fun SetupScreen(vm: WalletViewModel) {
                     }
                 }
                 if (!monthlyOk) EvenText(tr("Each line needs a name, an amount and a day from 1 to 31."), color = p.warn, fontSize = 13.sp)
+                // The limit counts rent and bills (audit 4 pick 13A): show what is left of it, and offer to raise it.
+                val billsSum = bills.filter { it.filled }.sumOf { it.cents ?: 0L }
+                if (mode == LimitMode.SPEND && amt != null && amt > 0 && billsSum > 0) Card {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val left = amt - billsSum
+                        EvenText(if (left < 0) tr("Your %1\$s a month includes these %2\$s: you'd be %3\$s over.", Money.format(amt), Money.format(billsSum), Money.format(-left))
+                            else tr("Your %1\$s a month includes these %2\$s: %3\$s left for everything else.", Money.format(amt), Money.format(billsSum), Money.format(left)),
+                            color = if (left < 0) p.warn else p.text, fontSize = 14.sp)
+                        SoftButton(tr("Raise to %1\$s", Money.format(amt + billsSum)), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc) {
+                            amount = Money.format(amt + billsSum).replace(Money.currency.symbol, "").trim()
+                        }
+                    }
+                }
             }
         }
         // Step 3 is optional: Skip and Start stay in view however many lines there are.

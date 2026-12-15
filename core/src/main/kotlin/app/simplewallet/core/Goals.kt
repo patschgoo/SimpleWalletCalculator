@@ -49,7 +49,7 @@ object Goals {
     fun held(l: Ledger, g: Goal): Cents = if (!holdsMoney(g)) 0 else heldBy(l.data, g).values.sum() + if (isBuy(g)) g.potCents else 0
 
     /** Every month goal: what was moved into keeping this month. */
-    fun keptThisMonth(l: Ledger, g: Goal): Cents = if (g.monthly && g.keptMonth == MonthKey.of(l.today)) g.keptCents else 0
+    fun keptThisMonth(l: Ledger, g: Goal): Cents = if (g.monthly && g.keptMonth == l.curMonth.toString()) g.keptCents else 0
 
     /** What the goal asks for now: an Every month goal only the rest after what was kept this month. */
     fun shownTarget(l: Ledger, g: Goal): Cents = if (g.monthly) max(0, g.targetCents - keptThisMonth(l, g)) else g.targetCents
@@ -351,7 +351,7 @@ object Goals {
      * aside there (a savings account holds it as a whole).
      * [forMonth] is the month it counts for (default: [date]'s); the goal then asks only for the rest that month.
      */
-    fun keep(d: WalletData, goalId: String, date: LocalDate, forMonth: String = MonthKey.of(date)): WalletData {
+    fun keep(d: WalletData, goalId: String, date: LocalDate, forMonth: String = MonthKey.budget(d, date)): WalletData {
         val g = d.goals.firstOrNull { it.id == goalId }?.takeIf { it.monthly } ?: return d
         val parts = heldBy(d, g)
         val total = parts.values.sum()
@@ -378,7 +378,9 @@ object Goals {
      * by itself, counted for the month it was put in. Returns the data and how much was kept per goal.
      */
     fun monthEnd(d: WalletData, today: LocalDate): Pair<WalletData, List<Pair<Goal, Cents>>> {
-        val start = YearMonth.from(today).atDay(1)
+        // The budget month (audit 4 pick 12B): with a payday start, money put in before payday is kept then.
+        val period = BudgetPeriod(d)
+        val start = period.start(period.monthOf(today))
         var out = d
         val done = mutableListOf<Pair<Goal, Cents>>()
         for (g in d.goals.filter { it.monthly }) {
@@ -387,7 +389,7 @@ object Goals {
             if (held <= 0) continue
             val last = mine.filter { it.amountCents > 0 }.maxOfOrNull { it.date } ?: continue
             if (!last.isBefore(start)) continue
-            out = keep(out, g.id, today, MonthKey.of(last))
+            out = keep(out, g.id, today, period.monthOf(last).toString())
             done += g to held
         }
         return out to done

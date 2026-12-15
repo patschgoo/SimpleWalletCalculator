@@ -21,8 +21,9 @@ object BudgetWarnings {
     fun check(ctx: Context, d: WalletData, today: LocalDate) {
         if (!d.settings.budgetWarnOn || !d.settings.setupDone) return
         val prefs = ctx.getSharedPreferences("budgetWarn", Context.MODE_PRIVATE)
-        val sent = BudgetAlerts.prune(prefs.getStringSet("sent", emptySet())!!.toSet(), today)
-        val r = BudgetAlerts.due(Ledger(d, today), today, sent)
+        val l = Ledger(d, today)
+        val sent = BudgetAlerts.prune(prefs.getStringSet("sent", emptySet())!!.toSet(), today, l.curMonth)
+        val r = BudgetAlerts.due(l, today, sent)
         if (r.marks.isEmpty()) return
         prefs.edit().putStringSet("sent", sent + r.marks).apply()
         r.alerts.forEach { post(ctx, d, it) }
@@ -51,7 +52,7 @@ object BudgetWarnings {
         }
         val tag = "budget:${a.key}"
         PaymentReminders.channel(ctx)
-        val b = NotificationCompat.Builder(ctx, PaymentReminders.CHANNEL)
+        val b = NotificationCompat.Builder(ctx, PaymentReminders.CHANNEL).setOnlyAlertOnce(true)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title).setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

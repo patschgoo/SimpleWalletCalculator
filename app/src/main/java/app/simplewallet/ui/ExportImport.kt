@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -47,6 +48,15 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 // ---------------------------------------------------------------- edit many at once (pick 16A)
+
+/** A tick box for a list line (bank import). */
+@Composable
+private fun TickBox(on: Boolean) {
+    val p = P
+    Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(if (on) p.acc else p.surface2), contentAlignment = Alignment.Center) {
+        if (on) LineIcon("check", p.accInk, 15.dp)
+    }
+}
 
 /** Ticks or unticks an entry for editing many; a partner's locked correction can't be ticked (audit 4 pick 4A). */
 fun selTap(vm: WalletViewModel, ui: Ui, t: app.simplewallet.core.Tx) {
@@ -176,6 +186,8 @@ fun ExportSheet(vm: WalletViewModel, fmt: Fmt, onClose: () -> Unit) {
             Pill(tr("Everything"), range == 3) { range = 3 }
             Pill(if (range == 4) monthName(picked) else tr("Pick…"), range == 4) { monthList = true }
         }
+        // Export keeps calendar months even with a payday month start, and says so (audit 4 pick 12B).
+        if (vm.ledger.period.custom) EvenText(tr("Calendar months (1st to last day), not your budget months"), color = p.muted, fontSize = 12.sp)
         EvenText(tr("Format"), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Segmented(listOf(0 to "Excel", 1 to "CSV", 2 to tr("PDF report")), format, { format = it }, onSheet = true)
         EvenText(
@@ -321,8 +333,10 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
             return@BottomPanel
         }
         val items = remember(d, acct) { BankCsv.plan(d, parsed.lines, acct!!) }
-        val add = items.count { it.skip == BankCsv.Skip.NONE }
-        val dup = items.count { it.skip == BankCsv.Skip.DUPLICATE }
+        // Every line with a tick (audit 4 pick 10A): new ones ticked, the ones already in the app not.
+        var ticked by remember(items) { mutableStateOf(items.indices.filter { items[it].skip == BankCsv.Skip.NONE }.toSet()) }
+        val add = ticked.size
+        val dup = items.count { it.skip == BankCsv.Skip.DUPLICATE || it.skip == BankCsv.Skip.MOVE }
         val rec = items.count { it.skip == BankCsv.Skip.RECURRING }
         AccountPills(tr("Into"), accounts.map { it.id to it.name }, acct) { acct = it }
         EvenText(
@@ -331,7 +345,7 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
         )
         EvenText(
             listOfNotNull(
-                tr("%1\$s new", add),
+                tr("%1\$s new", items.count { it.skip == BankCsv.Skip.NONE }),
                 if (dup > 0) tr("%1\$s already in the app", dup) else null,
                 if (rec > 0) tr("%1\$s already booked as recurring", rec) else null
             ).joinToString(" · ") + " · " + tr("categories guessed from the names"),
@@ -339,27 +353,31 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
         )
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 14.dp)) {
-                items.sortedByDescending { it.line.date }.take(40).forEachIndexed { i, it ->
+                items.indices.sortedByDescending { items[it].line.date }.forEachIndexed { i, idx ->
+                    val it = items[idx]
                     if (i > 0) Divider()
-                    val skip = it.skip != BankCsv.Skip.NONE
-                    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val on = idx in ticked
+                    val skip = !on
+                    Row(Modifier.fillMaxWidth().tap { ticked = if (on) ticked - idx else ticked + idx }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TickBox(on)
                         Column(Modifier.weight(1f)) {
                             Text(it.title, color = if (skip) p.muted else p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(shortDate(it.line.date) + " · " + when (it.skip) {
                                 BankCsv.Skip.DUPLICATE -> tr("Looks like one you typed · skipped")
                                 BankCsv.Skip.RECURRING -> tr("Already booked as recurring · skipped")
-                                else -> l.category(it.categoryId)?.name ?: if (it.line.cents > 0) tr("Money in") else tr("Other")
+                                BankCsv.Skip.MOVE -> tr("Already booked as a move · skipped")
+                                else -> l.category(it.categoryId)?.name ?: if (it.line.cents > 0) tr("Other money in") else tr("Other")
                             }, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Text((if (it.line.cents < 0) "−" else "+") + fmt.small(Math.abs(it.line.cents)), style = num(14.sp, FontWeight.SemiBold, if (skip) p.muted else if (it.line.cents < 0) p.moneyOut else p.moneyIn))
                     }
                 }
-                if (items.size > 40) EvenText(tr("and %1\$s more", items.size - 40), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 10.dp))
             }
         }
         SaveButton(if (add == 1) tr("Add 1 entry") else tr("Add %1\$s entries", add), add > 0) {
             val a = acct ?: return@SaveButton
-            vm.update(tr("Added %1\$s entries from your bank", add)) { BankCsv.apply(it, BankCsv.plan(it, parsed.lines, a), a).first }
+            val pick = ticked
+            vm.update(tr("Added %1\$s entries from your bank", add)) { BankCsv.apply(it, items, a, pick).first }
             onClose()
         }
     }

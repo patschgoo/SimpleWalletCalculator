@@ -78,6 +78,23 @@ fun withCategoryLanguage(d: app.simplewallet.core.WalletData, to: Lang): app.sim
 }
 
 private val DE: Map<String, String> = hashMapOf(
+    // Audit 4 (money in, imports, month, budget)
+    "A fixed amount you may spend each month. Recurring payments like rent count in this amount." to "Ein fester Betrag, den du pro Monat ausgeben kannst. Wiederkehrende Zahlungen wie Miete zählen mit hinein.",
+    "Already booked as a move · skipped" to "Schon als Umbuchung eingetragen · übersprungen",
+    "Booked as spending; you still owe %1\$s" to "Als Ausgabe gebucht; du schuldest %1\$s weiter",
+    "Calendar month" to "Kalendermonat",
+    "Calendar months (1st to last day), not your budget months" to "Kalendermonate (1. bis Monatsende), nicht deine Budgetmonate",
+    "Not spending; lowers or closes it in Coming up" to "Keine Ausgabe; verringert oder schließt es unter Demnächst",
+    "Paid back %1\$s to %2\$s" to "%1\$s an %2\$s zurückgezahlt",
+    "Payments from %1\$s go there from now on. You can change it on any of them." to "Zahlungen aus %1\$s landen ab jetzt dort. Du kannst es bei jeder ändern.",
+    "Raise to %1\$s" to "Auf %1\$s erhöhen",
+    "Which account is %1\$s?" to "Welches Konto ist %1\$s?",
+    "You owe %1\$s %2\$s · count this as paying back" to "Du schuldest %1\$s %2\$s · als Rückzahlung zählen",
+    "Your %1\$s a month includes these %2\$s: %3\$s left for everything else." to "Deine %1\$s im Monat enthalten diese %2\$s: %3\$s bleiben für alles andere.",
+    "Your %1\$s a month includes these %2\$s: you'd be %3\$s over." to "Deine %1\$s im Monat enthalten diese %2\$s: du wärst %3\$s drüber.",
+    "into %1\$s ▾" to "auf %1\$s ▾",
+    "refund %1\$s" to "Erstattung %1\$s",
+    "which account?" to "welches Konto?",
     // Audit 4 (partner sharing fixes)
     "%1\$s booked this on their phone. Which bills?" to "%1\$s hat das auf dem eigenen Handy eingetragen. Welche Scheine?",
     "%1\$s from %2\$s can't be changed here" to "%1\$s von %2\$s sind hier nicht änderbar",

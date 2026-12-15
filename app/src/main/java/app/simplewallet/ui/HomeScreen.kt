@@ -315,6 +315,9 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
     val acct = vm.ledger.account(vm.data.settings.defaultAccountId)
     Card {
         EvenText(tr("%1\$s is done", monthName(w.month)), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        // A payday month start: say which days the month ran (audit 4 pick 12B).
+        val per = vm.ledger.period
+        if (per.custom) EvenText(shortDate(per.start(w.month)) + " – " + shortDate(per.end(w.month)), color = p.muted, fontSize = 12.sp)
         Gap(4.dp)
         val line = if (w.stats.over) tr("You spent %1\$s of %2\$s, %3\$s over.", fmt.small(w.stats.spentCents), fmt.plain(w.stats.limitCents), fmt.small(-w.stats.leftCents))
         else tr("You spent %1\$s of %2\$s. %3\$s left over.", fmt.small(w.stats.spentCents), fmt.plain(w.stats.limitCents), fmt.small(w.leftover))

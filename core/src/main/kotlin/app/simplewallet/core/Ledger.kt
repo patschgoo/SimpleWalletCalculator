@@ -423,9 +423,14 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** Recurring payments of a month: booked ones first, then those still to come; each by date. */
     fun recurringOut(m: YearMonth): List<MonthItem> {
         val recs = data.recurring.associateBy { it.id }
-        val done = booked.filter { it.kind == TxKind.BILL && inMonth(it, m) && it.sourceId !in plannedIds }
-            .map { MonthItem(it.title, it.categoryId ?: recs[it.sourceId]?.categoryId, it.amountCents, it.date, true, it.sourceId) }
-        val coming = data.recurring.filter { !it.income }.flatMap { r -> comingIn(r, m).map { MonthItem(r.name, r.categoryId, mainAmount(r), it, false, r.id) } }
+        // Audit 4 pick 16A: only your part of a shared payment (Spotify Family) counts; a savings plan counts the
+        // same before and after it books (its move into the depot); the partner's bills only in shared categories.
+        fun part(t: Tx): Cents = max(0, t.amountCents - (recs[t.sourceId]?.shares?.sumOf { it.amountCents } ?: 0))
+        val done = booked.filter { t ->
+            inMonth(t, m) && countsHere(t) &&
+                ((t.kind == TxKind.BILL && t.sourceId !in plannedIds) || (t.kind == TxKind.MOVE && recs[t.sourceId]?.stockId != null))
+        }.map { MonthItem(it.title, it.categoryId ?: recs[it.sourceId]?.categoryId, if (it.kind == TxKind.BILL) part(it) else it.amountCents, it.date, true, it.sourceId) }
+        val coming = data.recurring.filter { !it.income }.flatMap { r -> comingIn(r, m).map { MonthItem(r.name, r.categoryId, yourPart(r), it, false, r.id) } }
         return done.sortedBy { it.date } + coming.sortedBy { it.date }
     }
 
@@ -493,7 +498,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val rec = recurringOut(m)
         val byCat = data.categories.filter { !it.isIncome }.map { c ->
             val spent = out.filter { (it.categoryId ?: "other") == c.id }.sumOf { it.amountCents }
-            CatSpend(c, max(0, spent - refunds.filter { it.categoryId == c.id }.sumOf { it.amountCents }))
+            // A refund lowers the month it arrives in (audit 4 pick 15A): a row can go below 0, so rows add up to Spent.
+            CatSpend(c, spent - refunds.filter { it.categoryId == c.id }.sumOf { it.amountCents })
         }
         // Entries whose category was removed (or is unknown) count as "Other"; entries without one already do.
         val uncategorised = out.filter { t -> t.categoryId != null && t.categoryId != "other" && data.categories.none { it.id == t.categoryId && !it.isIncome } }.sumOf { it.amountCents }

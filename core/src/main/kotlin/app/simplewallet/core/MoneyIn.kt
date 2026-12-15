@@ -46,6 +46,16 @@ object MoneyIn {
     /** What you can pick for received money: money-in categories, then the spending ones money comes back for. */
     fun receivedCats(d: WalletData, keep: String? = null): List<Category> = Cats.received(d, keep)
 
+    /**
+     * Where received money goes that nothing recognised (bank import, bank notifications): "Other money in", never
+     * income, so it doesn't fill payday goals (audit 4 pick 9A, LOGIC-102). Made once when it isn't there.
+     */
+    fun otherIn(d: WalletData): Pair<WalletData, String> {
+        d.categories.firstOrNull { it.id == OTHER_IN && it.isIncome }?.let { return d to it.id }
+        val c = Category(OTHER_IN, "Other money in", 0xFF64748B, "grid", 0, isIncome = true)
+        return d.copy(categories = d.categories + c) to c.id
+    }
+
     /** A money-in category id that exists. */
     fun valid(d: WalletData, id: String?): String? = id?.takeIf { c -> d.categories.any { it.id == c && it.isIncome } }
 

@@ -104,8 +104,12 @@ object Ops {
                     owed = out.owed.filter { it.id != src }, hidden = out.hidden - "o:$src",
                     txs = out.txs.filter { !(it.sourceId == src && it.kind == TxKind.REPAY) }
                 )
-                TxKind.REPAY, TxKind.IN -> out = out.copy(owed = out.owed.map { if (it.id == src) it.copy(done = false) else it })
-                TxKind.BILL, TxKind.OUT -> out = out.copy(planned = out.planned.map { if (it.id == src) it.copy(done = false) else it })
+                // Deleting money you borrowed takes its "Pay back" with it (audit LOGIC-111).
+                TxKind.REPAY -> out = if (t.title.startsWith("Borrowed from ") && out.planned.any { it.id == src }) out.copy(planned = out.planned.filter { it.id != src }, hidden = out.hidden - "p:$src")
+                    else out.copy(owed = out.owed.map { if (it.id == src) it.copy(done = false) else it })
+                TxKind.IN -> out = out.copy(owed = out.owed.map { if (it.id == src) it.copy(done = false) else it })
+                // A part paid back (pick 17A) is owed again; a paid one opens again.
+                TxKind.BILL, TxKind.OUT -> out = out.copy(planned = out.planned.map { if (it.id == src) (if (it.done) it.copy(done = false) else it.copy(amountCents = it.amountCents + t.amountCents)) else it })
                 else -> Unit
             }
         }
@@ -213,6 +217,41 @@ object Ops {
         val (pid, d1) = d.takeId()
         val d2 = d1.copy(planned = d1.planned + Planned("p$pid", payBackName.trim(), amount, null, accountId))
         return addTx(d2, Tx(0, TxKind.REPAY, amount, "Borrowed from ${name.trim()}", accountId, date, sourceId = "p$pid")).first
+    }
+
+    /** Money you borrowed and still owe: the open "Pay back" item and who it is from (audit 4 pick 17A). */
+    data class Borrowed(val planned: Planned, val from: String)
+
+    fun borrowedOpen(d: WalletData): List<Borrowed> = d.planned.filter { !it.done }.mapNotNull { p ->
+        d.txs.firstOrNull { it.kind == TxKind.REPAY && it.sourceId == p.id && it.title.startsWith("Borrowed from ") }
+            ?.let { Borrowed(p, it.title.removePrefix("Borrowed from ").trim()) }
+    }
+
+    /** The open borrowing whose person's name is in [text] ("Anna", "Rückzahlung Anna"). */
+    fun borrowedFor(d: WalletData, text: String): Borrowed? {
+        val words = text.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return null
+        return borrowedOpen(d).firstOrNull { b ->
+            val name = b.from.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+            name.isNotEmpty() && name.joinToString(" ").length >= 2 && words.windowed(name.size).any { it == name }
+        }
+    }
+
+    /**
+     * Paying back borrowed money from + (pick 17A): up to what is still owed is not spending; it pays (part of)
+     * the "Pay back" item. Anything above it is booked as [rest] (ordinary spending).
+     */
+    fun payBack(d: WalletData, plannedId: String, amount: Cents, accountId: String, date: LocalDate, rest: Tx? = null): WalletData {
+        val p = d.planned.firstOrNull { it.id == plannedId && !it.done } ?: return rest?.let { addTx(d, it).first } ?: d
+        val part = min(amount, p.amountCents)
+        if (part <= 0) return d
+        val (d1, _) = addTx(d, Tx(0, TxKind.BILL, part, p.name, accountId, date, sourceId = p.id))
+        val d2 = guessNew(d, d1)
+        var out = d2.copy(planned = d2.planned.map {
+            if (it.id != p.id) it else if (part >= it.amountCents) it.copy(done = true) else it.copy(amountCents = it.amountCents - part)
+        })
+        if (amount > part && rest != null) out = addTx(out, rest.copy(amountCents = amount - part)).first
+        return out
     }
 
     fun addPlanned(d: WalletData, name: String, amount: Cents, accountId: String, date: LocalDate?, categoryId: String? = null): WalletData {
@@ -787,10 +826,11 @@ object Ops {
 
     /** When a new month has started since the user last looked, the summary of the month before. */
     fun pendingWrapUp(d: WalletData, today: LocalDate): WrapUp? {
-        val now = MonthKey.of(today)
+        // Budget months (audit 4 pick 12B): with a payday start the wrap-up comes on payday.
+        val now = MonthKey.budget(d, today)
         val last = d.lastSeenMonth ?: return null
         if (last >= now) return null
-        val prev = YearMonth.from(today).minusMonths(1)
+        val prev = BudgetPeriod(d).monthOf(today).minusMonths(1)
         val l = Ledger(d)
         val stats = l.monthStats(prev)
         val leftover = max(0, stats.leftCents)
@@ -811,5 +851,5 @@ object Ops {
         return dismissWrapUp(withSave, today)
     }
 
-    fun dismissWrapUp(d: WalletData, today: LocalDate): WalletData = d.copy(lastSeenMonth = MonthKey.of(today))
+    fun dismissWrapUp(d: WalletData, today: LocalDate): WalletData = d.copy(lastSeenMonth = MonthKey.budget(d, today))
 }
