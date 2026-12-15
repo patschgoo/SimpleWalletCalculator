@@ -92,10 +92,10 @@ fun SelectBar(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             SelAction("trash", tr("Delete")) {
                 val locked = ids.count { id -> d.txs.any { it.id == id && Bulk.locked(it) } }
                 if (locked == ids.size) { vm.showToast(tr("These can't be changed here")); return@SelAction }
-                val title = if (locked > 0) tr("Delete %1\$s entries?", ids.size - locked) + " " + tr("%1\$s from %2\$s can't be changed here", locked, partnerName(vm)) else tr("Delete %1\$s entries?", ids.size)
+                val title = if (locked > 0) trN(ids.size - locked, "Delete %1\$s entries?", ids.size - locked) + " " + tr("%1\$s from %2\$s can't be changed here", locked, partnerName(vm)) else trN(ids.size, "Delete %1\$s entries?", ids.size)
                 vm.ask(title, tr("Balances change back as if they were never added. You can undo it right after."), tr("Delete")) {
                     val n = Bulk.delete(vm.data, ids).second
-                    vm.update(tr("%1\$s entries deleted", n)) { Bulk.delete(it, ids).first }
+                    vm.update(trN(n, "%1\$s entries deleted", n)) { Bulk.delete(it, ids).first }
                     ui.selTx = emptySet()
                 }
             }
@@ -105,7 +105,7 @@ fun SelectBar(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         catPick = false
         val n = Bulk.setCategory(vm.data, ids, id).second
         val skipped = ids.size - n
-        vm.update(tr("Category changed on %1\$s entries", n) + if (skipped > 0) " · " + tr("%1\$s left as they were", skipped) else "") { Bulk.setCategory(it, ids, id).first }
+        vm.update(trN(n, "Category changed on %1\$s entries", n) + if (skipped > 0) " · " + tr("%1\$s left as they were", skipped) else "") { Bulk.setCategory(it, ids, id).first }
         ui.selTx = emptySet()
     }, onClose = { catPick = false })
     if (acctPick) BottomPanel(tr("Move to account"), onClose = { acctPick = false }) {
@@ -116,7 +116,7 @@ fun SelectBar(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 acctPick = false
                 val n = Bulk.setAccount(vm.data, ids, a.id).second
                 val skipped = ids.size - n
-                vm.update(tr("%1\$s entries moved to %2\$s", n, a.name) + if (skipped > 0) " · " + tr("%1\$s left as they were", skipped) else "") { Bulk.setAccount(it, ids, a.id).first }
+                vm.update(trN(n, "%1\$s entries moved to %2\$s", n, a.name) + if (skipped > 0) " · " + tr("%1\$s left as they were", skipped) else "") { Bulk.setAccount(it, ids, a.id).first }
                 ui.selTx = emptySet()
             }
         }
@@ -172,7 +172,7 @@ fun ExportSheet(vm: WalletViewModel, fmt: Fmt, onClose: () -> Unit) {
                 }
                 ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("no stream")
             }.isSuccess
-            vm.showToast(if (ok) tr("Exported %1\$s entries", rows.size) else tr("Couldn't save the file"))
+            vm.showToast(if (ok) trN(rows.size, "Exported %1\$s entries", rows.size) else tr("Couldn't save the file"))
             if (ok) onClose()
         }
     }
@@ -200,7 +200,7 @@ fun ExportSheet(vm: WalletViewModel, fmt: Fmt, onClose: () -> Unit) {
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(12.dp)
         )
         Row { Pill(tr("Include hidden entries"), hidden) { hidden = !hidden } }
-        SaveButton(tr("Export %1\$s entries", rows.size), rows.isNotEmpty()) {
+        SaveButton(trN(rows.size, "Export %1\$s entries", rows.size), rows.isNotEmpty()) {
             vm.lock.openingOwnScreen()
             saver.launch("simplewallet-$label.$ext")
         }
@@ -340,7 +340,7 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
         val rec = items.count { it.skip == BankCsv.Skip.RECURRING }
         AccountPills(tr("Into"), accounts.map { it.id to it.name }, acct) { acct = it }
         EvenText(
-            (parsed.bank?.let { tr("%1\$s format", it) + " · " } ?: "") + tr("%1\$s entries found", items.size),
+            (parsed.bank?.let { tr("%1\$s format", it) + " · " } ?: "") + trN(items.size, "%1\$s entries found", items.size),
             color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
         )
         EvenText(
@@ -377,7 +377,7 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
         SaveButton(if (add == 1) tr("Add 1 entry") else tr("Add %1\$s entries", add), add > 0) {
             val a = acct ?: return@SaveButton
             val pick = ticked
-            vm.update(tr("Added %1\$s entries from your bank", add)) { BankCsv.apply(it, items, a, pick).first }
+            vm.update(trN(add, "Added %1\$s entries from your bank", add)) { BankCsv.apply(it, items, a, pick).first }
             onClose()
         }
     }

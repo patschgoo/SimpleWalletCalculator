@@ -77,6 +77,7 @@ sealed class Entry {
     data class New(val kind: TxKind = TxKind.OUT, val accountId: String? = null, val toAccountId: String? = null, val fromPlus: Boolean = false, /** Reopened from a half-typed draft after Android closed the app. */ val draft: Boolean = false,
         /** From the calculator widget's ✓: the amount, in [currency] (14 Dec pick 5A). */ val amountCents: Long? = null, val currency: String? = null,
         /** From the Quick log widget: the category to start on. */ val categoryId: String? = null,
+        /** From the Quick log widget: a favourite without a price, filled in (audit 4 pick 27A). */ val fav: String? = null,
         /** A refund for this purchase, filled in from it (14 Dec pick 5A). */ val refundOf: Long? = null) : Entry()
     data class Edit(val txId: Long) : Entry()
     data class SetBalance(val accountId: String) : Entry()

@@ -16,7 +16,12 @@ data class CurrencyInfo(
 object Currency {
     val EUR = CurrencyInfo("EUR", "€", before = false,
         bills = listOf(500, 1000, 2000, 5000, 10000, 20000, 50000), coins = listOf(200, 100, 50, 20, 10, 5, 2, 1), minor = "ct")
-    val ALL = listOf(
+    /**
+     * Every currency is written the German way (1.234,50 $, 1.234,50 CHF, 1.235 ¥), as the owner asked (audit 4
+     * pick 28A). [NATIVE] lists each currency's own marks.
+     */
+    val ALL: List<CurrencyInfo> get() = GERMAN
+    private val NATIVE = listOf(
         EUR,
         CurrencyInfo("USD", "$", before = true, group = ',', decimal = '.',
             bills = listOf(100, 200, 500, 1000, 2000, 5000, 10000), coins = listOf(50, 25, 10, 5, 1), minor = "¢"),
@@ -78,6 +83,7 @@ object Currency {
         CurrencyInfo("ZAR", "R", before = true, group = ' ', decimal = ',',
             bills = listOf(1000, 2000, 5000, 10000, 20000), coins = listOf(500, 200, 100, 50, 20, 10), minor = "c")
     )
+    private val GERMAN by lazy { NATIVE.map { it.copy(before = false, group = '.', decimal = ',') } }
     fun of(code: String): CurrencyInfo = ALL.firstOrNull { it.code == code } ?: EUR
     fun known(code: String): Boolean = ALL.any { it.code == code }
 
@@ -112,7 +118,7 @@ object Money {
      * German format: 12.277,50 €, with no-break spaces so a line never splits the number from "€" or "≈".
      * Whole amounts drop the cents (12 €).
      * Rounding TEN/HUNDRED marks a changed value with "≈" and leaves amounts below
-     * ten steps (e.g. under 1.000 € for HUNDRED) at whole euros, so small balances never show 0.
+     * ten steps (e.g. under 1.000 € for HUNDRED) at whole euros; amounts under 1 € stay exact, so they never show 0.
      */
     fun format(cents: Cents, rounding: Rounding = Rounding.EXACT, c: CurrencyInfo = currency): String {
         var v = abs(cents)
@@ -120,17 +126,15 @@ object Money {
         var showCents = v % 100 != 0L
         when (rounding) {
             Rounding.EXACT -> Unit
-            Rounding.EURO -> { v = roundTo(v, 100); showCents = false }
+            // Under one euro stays exact, so a small balance never reads 0 € (audit 4 pick 28A, LOGIC-122).
+            Rounding.EURO -> if (v >= 100) { v = roundTo(v, 100); showCents = false }
             Rounding.TEN, Rounding.HUNDRED -> {
                 val step = if (rounding == Rounding.TEN) 1_000L else 10_000L
-                if (v < step * 10) {
-                    v = roundTo(v, 100)
-                } else {
-                    val r = roundTo(v, step)
-                    approx = r != v
-                    v = r
+                if (v >= 100) {
+                    if (v < step * 10) v = roundTo(v, 100)
+                    else { val r = roundTo(v, step); approx = r != v; v = r }
+                    showCents = false
                 }
-                showCents = false
             }
         }
         if (!c.cents) { v = roundTo(v, 100); showCents = false }

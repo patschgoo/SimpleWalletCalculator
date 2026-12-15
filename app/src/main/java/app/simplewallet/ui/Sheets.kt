@@ -677,7 +677,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 fun PageHeader(title: String, trailing: (@Composable () -> Unit)? = null, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         IconButtonBox("back", tr("Back"), onClick = onBack)
-        Text(title, color = P.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        EvenText(title, Modifier.weight(1f), color = P.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         trailing?.invoke()
     }
 }

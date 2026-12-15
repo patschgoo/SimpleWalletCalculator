@@ -155,21 +155,26 @@ object MoreWidgets {
             put(ctx, QuickLogWidget::class.java, listOf(SizeF(40f, 40f) to { message(ctx, tr("Quick log"), tr("Open the app to start")) }))
             return
         }
-        val cats = WidgetData.quickCats(l, today, 4)
+        // Audit 4 pick 27A: starred favourites first, then the categories you use most.
+        val items = WidgetData.quickItems(l, today, 4)
+        val hide = l.data.settings.hideAmounts
         val cx = Ctx(ctx, l, today, false)
         val pictures = l.data.settings.catIconStyle == CatIconStyle.PICTURE
         fun views(n: Int) = RemoteViews(ctx.packageName, R.layout.widget_quicklog).apply {
             listOf(Triple(R.id.ql_tile1, R.id.ql_icon1, R.id.ql_name1), Triple(R.id.ql_tile2, R.id.ql_icon2, R.id.ql_name2),
                 Triple(R.id.ql_tile3, R.id.ql_icon3, R.id.ql_name3), Triple(R.id.ql_tile4, R.id.ql_icon4, R.id.ql_name4)).forEachIndexed { i, (tile, icon, name) ->
-                val cat = cats.getOrNull(i)
-                if (cat == null || i >= n) { setViewVisibility(tile, View.GONE); return@forEachIndexed }
+                val item = items.getOrNull(i)
+                if (item == null || i >= n) { setViewVisibility(tile, View.GONE); return@forEachIndexed }
+                val cat = item.category
+                val fav = item.fav
                 setViewVisibility(tile, View.VISIBLE)
-                setTextViewText(name, cat.name)
+                val price = fav?.amountCents?.takeIf { !hide }?.let { " " + app.simplewallet.core.Money.format(it) }
+                setTextViewText(name, if (fav != null) fav.name + (price ?: "") else cat.name)
                 val art = CatArt.artFor(cat.id, cat.icon)
                 val pic = if (pictures && art != null) CatArt.picture(art) else 0
                 if (pic != 0) setImageViewResource(icon, pic) else setImageViewBitmap(icon, catIcon(ctx, cat, art, 30f, cx.cat(cat.color)))
-                setContentDescription(tile, tr("Spent") + ": " + cat.name)
-                setOnClickPendingIntent(tile, QuickAdd.pendingIntent(ctx, QuickAdd.cat(cat.id)))
+                setContentDescription(tile, tr("Spent") + ": " + (fav?.name?.plus(price ?: "") ?: cat.name))
+                setOnClickPendingIntent(tile, QuickAdd.pendingIntent(ctx, if (fav != null) QuickAdd.fav(fav.name) else QuickAdd.cat(cat.id)))
             }
         }
         put(ctx, QuickLogWidget::class.java, listOf(SizeF(200f, 40f) to { views(3) }, SizeF(250f, 40f) to { views(4) }))

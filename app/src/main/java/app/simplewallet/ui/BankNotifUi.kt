@@ -1,6 +1,7 @@
 package app.simplewallet.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,6 +57,8 @@ fun BankNotifCard(vm: WalletViewModel, fmt: Fmt) {
         BankNotifs.remove(ctx, it.key); list = list.filter { x -> x.key != it.key }
         vm.update(tr("Added %1\$s", it.name)) { data -> BankNotif.add(data, it, accountId) }
     }
+    // The gap above sits here, so Home has no empty band when nothing waits (audit 4 PROD-207).
+    Box(Modifier.padding(top = 16.dp)) {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Chip("bank", p.accSoft, p.acc, 32.dp, 16.dp, 10.dp)
@@ -77,17 +80,17 @@ fun BankNotifCard(vm: WalletViewModel, fmt: Fmt) {
                 }
                 Text((if (it.out) "−" else "+") + fmt.small(Math.abs(it.cents)), style = num(15.sp, FontWeight.SemiBold, if (it.out) p.moneyOut else p.moneyIn))
             }
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Spacer(Modifier.weight(1f))
-                SoftButton(tr("Skip"), height = 40.dp) {
+            ButtonRow(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton(tr("Skip"), Modifier.weight(1f), height = 40.dp) {
                     BankNotifs.remove(ctx, it.key); list = list.filter { x -> x.key != it.key }
                 }
-                SoftButton(tr("Add"), bg = p.acc, fg = p.accInk, height = 40.dp) {
+                SoftButton(tr("Add"), Modifier.weight(1f), bg = p.acc, fg = p.accInk, height = 40.dp) {
                     if (acct == null) { pickAdds = true; pickFor = it } else addIt(it, acct.id)
                 }
             }
         }
         if (shown.size > 5) EvenText(tr("and %1\$s more", shown.size - 5), color = p.muted, fontSize = 12.sp)
+    }
     }
     pickFor?.let { pn ->
         BottomPanel(tr("Which account is %1\$s?", pn.app), onClose = { pickFor = null }) {

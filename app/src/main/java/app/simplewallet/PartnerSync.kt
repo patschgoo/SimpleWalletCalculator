@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewModelScope
 import app.simplewallet.core.Partner
 import app.simplewallet.ui.tr
+import app.simplewallet.ui.trN
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.AdvertisingOptions
 import com.google.android.gms.nearby.connection.ConnectionInfo
@@ -105,7 +106,7 @@ object PartnerSync {
         if (r.error != null) return null
         val name = r.data.share?.partnerName?.ifBlank { null } ?: tr("partner")
         val msg = when {
-            r.changed > 0 -> tr("%1\$s entries new or changed from %2\$s", r.changed.toString(), name)
+            r.changed > 0 -> trN(r.changed, "%1\$s entries new or changed from %2\$s", r.changed.toString(), name)
             quiet -> null
             else -> tr("Up to date with %1\$s", name)
         }

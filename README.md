@@ -299,10 +299,13 @@ Small things that make daily use quicker.
 - Everything is stored in one wallet file on your phone. There is no account and no server.
 - Backups are files you control.
 - The app goes online for three things only: exchange rates, stock prices, and checking this GitHub page for a new version. Rates and prices can be switched off.
+- Sharing with a partner is optional and needs no server: the two phones pair once side by side (QR code and matching pictures) and then sync over Wi-Fi or Bluetooth when you both tap, or through a folder you both open. Every sync is encrypted.
 - The PIN is never part of a backup.
 - Document photos are encrypted with a key that only your fingerprint, face or phone PIN unlocks, and they are never part of a backup.
 
 ## Install
+
+SimpleWallet is only available here on GitHub, not on Google Play. The app updates itself from this page.
 
 1. Download the newest APK from the [latest release](../../releases/tag/latest).
 2. Open it on your phone and allow the installation when Android asks.
@@ -324,7 +327,7 @@ Coming from version 1.0.337 or older, Android still asks once, because the old v
 
 - `core/`: pure Kotlin money logic with unit tests (`gradle :core:test`).
 - `app/`: Jetpack Compose UI. GitHub Actions builds the APK on every push; only `main` publishes the release.
-- Every text shown in the app goes through `tr()` / `trAs()` and needs a German entry in `app/.../ui/Tr.kt`. `GermanTextTest` fails when one is missing.
+- Every text shown in the app goes through `tr()` / `trAs()` and needs a German entry in `app/.../ui/Tr.kt`. `GermanTextTest` fails when one is missing, and `GermanGlossaryTest` checks the German words (Optionen, Sicherung, …).
 - `docs/store/`: the screenshots, feature graphic and preview video shown above.
 
 </details>

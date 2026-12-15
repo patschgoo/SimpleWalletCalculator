@@ -25,6 +25,18 @@ object Favs {
         return d.copy(favs = listOf(v) + d.favs.filterNot { it.name.equals(n, true) })
     }
 
+    /**
+     * One tap on a Quick log tile (audit 4 pick 27A): books a favourite with a fixed price as spent today, in its
+     * account (else the default one) and category. Null when it has no price or no open account is left.
+     */
+    fun book(d: WalletData, name: String, today: java.time.LocalDate): Pair<WalletData, Tx>? {
+        val v = all(d).firstOrNull { it.name.equals(clean(name), true) } ?: return null
+        val cents = v.amountCents?.takeIf { it > 0 } ?: return null
+        val open = d.accounts.filter { !it.archived && it.kind != AccountKind.DEPOT }
+        val acct = v.accountId ?: (open.firstOrNull { it.id == d.settings.defaultAccountId } ?: open.firstOrNull())?.id ?: return null
+        return Ops.addTx(d, Tx(0, TxKind.OUT, cents, v.name, acct, today, v.categoryId ?: "other"))
+    }
+
     fun unstar(d: WalletData, name: String): WalletData = d.copy(favs = d.favs.filterNot { it.name.equals(clean(name), true) })
 
     /**

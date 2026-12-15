@@ -1,6 +1,7 @@
 package app.simplewallet
 
 import app.simplewallet.ui.tr
+import app.simplewallet.ui.trN
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -245,7 +246,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         recovery = null
         set(data)
         refreshDay()
-        showToast(tr("%1\$s entries couldn't be read · the original file is kept", r.skipped))
+        showToast(trN(r.skipped, "%1\$s entries couldn't be read · the original file is kept", r.skipped))
     }
 
     /** Recovery: an empty wallet and setup. The file that couldn't be read stays where it was kept. */
