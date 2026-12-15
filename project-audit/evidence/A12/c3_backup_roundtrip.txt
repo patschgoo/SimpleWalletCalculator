@@ -1,0 +1,56 @@
+=== Everything (scope 0 / backupHistory on): skipped=0 txs 99->99 share kept=true (stamps 60)
+  differences other than history: none
+  restored->save->load idempotent: true
+  contains: share=true photo-name=true documents-flag=true abUri=false
+  delete goal 'Urlaub' afterwards: original {10000=1, 2000=2, 1000=2, 500=1, 5000=1}/{} bal=12900 | restored {10000=1, 2000=2, 500=1, 1000=2, 5000=1}/{} bal=12900 | total 2200385 vs 2200385
+=== This month (scope 1 / history off + keep month): skipped=0 txs 99->25 share kept=true (stamps 60)
+  differences other than history: 
+    .months.2026-12.n: before=29 after=24
+    .months.2026-12.spent: before=55566 after=44026
+  restored->save->load idempotent: true
+  contains: share=true photo-name=true documents-flag=true abUri=false
+  delete goal 'Urlaub' afterwards: original {10000=1, 2000=2, 1000=2, 500=1, 5000=1}/{} bal=12900 | restored {10000=1, 2000=2, 500=1, 1000=2, 5000=1}/{} bal=12900 | total 2200385 vs 2200385
+=== Balances (scope 2 / history off, month off): skipped=0 txs 99->3 share kept=true (stamps 60)
+  differences other than history: 
+    .months.2026-12.bills: before=96481 after=0
+    .months.2026-12.income: before=320000 after=0
+    .months.2026-12.n: before=29 after=2
+    .months.2026-12.otherIn: before=345 after=0
+    .months.2026-12.saved: before=40000 after=0
+    .months.2026-12.spent: before=55566 after=0
+  restored->save->load idempotent: true
+  contains: share=true photo-name=false documents-flag=true abUri=false
+  delete goal 'Urlaub' afterwards: original {10000=1, 2000=2, 1000=2, 500=1, 5000=1}/{} bal=12900 | restored {10000=1, 2000=2, 500=1, 1000=2, 5000=1}/{} bal=12900 | total 2200385 vs 2200385
+=== safety scope 1: skipped=0 txs 99->25 share kept=true (stamps 60)
+  differences other than history: 
+    .months.2026-12.n: before=29 after=24
+    .months.2026-12.spent: before=55566 after=44026
+  restored->save->load idempotent: true
+  contains: share=true photo-name=true documents-flag=true abUri=false
+  delete goal 'Urlaub' afterwards: original {10000=1, 2000=2, 1000=2, 500=1, 5000=1}/{} bal=12900 | restored {10000=1, 2000=2, 500=1, 1000=2, 5000=1}/{} bal=12900 | total 2200385 vs 2200385
+=== safety scope 2: skipped=0 txs 99->3 share kept=true (stamps 60)
+  differences other than history: 
+    .months.2026-12.bills: before=96481 after=0
+    .months.2026-12.income: before=320000 after=0
+    .months.2026-12.n: before=29 after=2
+    .months.2026-12.otherIn: before=345 after=0
+    .months.2026-12.saved: before=40000 after=0
+    .months.2026-12.spent: before=55566 after=0
+  restored->save->load idempotent: true
+  contains: share=true photo-name=false documents-flag=true abUri=false
+  delete goal 'Urlaub' afterwards: original {10000=1, 2000=2, 1000=2, 500=1, 5000=1}/{} bal=12900 | restored {10000=1, 2000=2, 500=1, 1000=2, 5000=1}/{} bal=12900 | total 2200385 vs 2200385
+=== restore old 9f591de backup via import path: skipped=0, new entries booked on import=0, total 2183227 -> 2183227
+=== restore old 30732c0 backup via import path: skipped=0, new entries booked on import=0, total 2200385 -> 2200385
+
+=== BackupLock (core) ===
+  isLocked=true looksLikeBackup(locked)=false
+  right password -> same text: true
+  wrong password -> null
+  recovery key -> same text: true
+  tampered data -> null
+  truncated file -> null
+  truncated data field -> null
+  'made' changed (not authenticated) -> opens=true
+  header iter=0 -> THROWS IllegalArgumentException: invalid iterationCount value
+  header iter=-5 -> THROWS IllegalArgumentException: invalid iterationCount value
+  after password change: old file/old pw=true new file/new pw=true new file/old pw=false recovery on new=true

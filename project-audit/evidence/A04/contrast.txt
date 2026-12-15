@@ -1,0 +1,18 @@
+A04 contrast check (WCAG ratio). Pure black theme = Palette.black(); dark = palette(dark)
+ 8.08  muted 9BA1AB on black bg
+ 7.48  muted on pure-black surface 0C0D0F
+ 6.78  muted on pure-black surface2 17191C
+ 4.79  moneyGrey 737983 on black
+ 4.44  moneyGrey on 0C0D0F
+ 1.29  line 1E2024 vs black (divider)
+ 1.08  card surface 0C0D0F vs black bg
+ 1.12  card edge white 7% on black vs black
+ 2.55  Switch off track dash 4A4F59 vs black
+ 7.60  cobalt dark acc 9AA7FF on accSoft over black
+12.58  amber dark acc FBBF24 text on black
+ 6.42  warn FB923C on warnSoft 3A2418
+ 5.40  light: muted 61656D on F6F6F3
+ 3.29  light: moneyGrey 8A8E96 on white
+ 6.26  light amber acc 9A4A06 with white ink
+ 1.29  Pill border line 1E2024 (pure black) vs black — unselected pill outline
+ 1.39  Pill border line 2A2D34 (dark) vs bg 0E0F12

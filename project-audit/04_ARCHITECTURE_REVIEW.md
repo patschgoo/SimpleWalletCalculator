@@ -1,81 +1,62 @@
-# 04 Architecture review
+# 04 Architecture review — round 4
 
-Baseline `9f591de`. Based on A01 (architecture + integration), A02, A06, the A10 sweep and the synthesis's own reading of `Ledger.kt`, `Ops.kt`, `Saving.kt`, `Goals.kt`, `Json.kt`, `WalletViewModel.kt`, `Reminders.kt`, `MainActivity.kt` and `build.yml`.
+Sources: A01 (architecture, code, integration, C6), A07 (performance), A12 (persistence), with SYN's judgement. The app layer was read only (rung 5). Core ran at rung 3.
 
-## 1. As it is
+## Shape
 
-```
-Android entry points: MainActivity · ReminderReceiver · Widget · QuickTile · shortcuts
-        │  loose Intent extras (payPlanned, quickAdd, tag)                    ← RC-07
-        ▼
-WalletViewModel  = state + file IO + migrations-on-load + save queue + goal automation + rates/stocks HTTP + backups + toasts   ← RC-06
-        │ vm.update { Ops.x(d) }  (~124 call sites)
-        ▼
-core (pure Kotlin): Ops · Goals · Saving · Ledger (read model) · Cash · Cards · Json/Backup
-        ▲
-        └─ widget / tile / reminders read wallet.json themselves (7 readers, 3 fallback rules)  ← ARC-05, CODE-08
-Persistence: one JSON file, "version":1 forever, migrations = flags that run on every load   ← RC-01
-Release: every main merge replaces GitHub "latest" → in-app updater                         ← SYN-02
-```
+The shape is the same as in round 3. There is a pure-Kotlin `core` (6.9k lines, 45 files, 335 tests) and an Android `app` (22.3k lines). `WalletViewModel` is the single application layer, and it holds `WalletData`. Changes go through core `Ops`/`Goals`/`Cash`/`Stocks`/`Partner`, and `Ledger` is the read model. Saving is safe: an AtomicReference holds only the newest state, writes run on one io thread under a mutex, and each write is tmp + fsync + rename, with `.bak` and a recovery screen. A01 found **no lost-write race**, because no component other than the ViewModel writes `wallet.json`.
 
-## 2. What is good and should stay
+## What holds up well (keep)
 
-- **Core is pure and testable.** No Android imports, 219 tests, all green. Every money bug in this audit could be reproduced on the JVM.
-- **Single writer.** Only the ViewModel writes `wallet.json`. Saves are coalesced, atomic (tmp, fsync, rename) and keep a `.bak`.
-- **Recovery never overwrites** a file it could not read (A06 §4, A01 §2).
-- **Undo is a whole-data snapshot**, so it is correct by construction.
-- **Migrations are idempotent** (A03 `migrationIsStableOverRepeatedLoads`, A06 round trip).
+- **Core/app split and testability.** Every money finding this round could be reproduced in plain JVM tests.
+- **Migrations by settings flags.** Four old versions load with identical derived values, and load → save → load is idempotent (C2).
+- **Crypto.** Partner packets use AES-GCM with ids inside the sealed text, which is replay-safe and passed 5,000 fuzzed packets. BackupLock uses PBKDF2-SHA256 at 600k rounds with a recovery key. DocVault uses Keystore with user authentication.
+- **Performance of `Ledger`.** It stays at single-digit milliseconds even with 36k entries. The real cost is JSON parsing and partner sync (SEC-011, SEC-012).
 
-## 3. Structural problems, by cost
+## Structural weaknesses (root causes, see `08`)
 
-| Cluster | Problem | Findings | Cost today |
+| Weakness | Evidence | Consequence | Direction |
 |---|---|---|---|
-| RC-02 | Set-aside claims are not one core rule. Caps live partly in composables | RED-01, LOGIC-005, RED-02, ARC-12, UX-003 | Wrong free/set-aside numbers in common cases |
-| RC-07 | Commands arrive as extras on one shared Intent shape | PERF-1, PERF-3, CODE-05 | Wrong or missing Mark paid |
-| RC-01 | Data has no version. Meaning changes are invisible. No pre-update copy | ARC-02, ARC-06, SYN-01, SYN-02 | Silent number changes after PR 59. No way back |
-| RC-06 | No application layer. VM is a god object that swallows errors | ARC-09, CODE-06, LOGIC-006, PERF-2, ARC-05 | Silent failures, cancelled saves, widget ≠ app |
-| RC-05 | "Now" used for history. Five copies of the recurring-date loop | LOGIC-001, CODE-03, ARC-08 | Screens disagree. Past months change |
-| RC-03 | Derived entries have no typed cause link | ARC-04, PROD-103, LOGIC-012/014 | Leftovers after delete, double counts |
-| RC-04 | No registry of money fields | LOGIC-004 | Currency switch breaks goals |
-| RC-09 | App layer never run or tested before release | LOGIC-022, SYN-02 | All PR 59/60 Android code reached the phone unrun |
-| RC-10 | Typed input lives in composable `remember` state with no owner (update pass) | INV1-02, INV2-05, INV3-01 | Half-typed entries, cash counts and category names lost without a question |
-| RC-11 | Shared components lack TalkBack semantics and 48 dp touch size (update pass) | UX-008, INV1-07, INV2-10, INV3-12/13/14 | Every screen inherits the gaps |
-| RC-12 | Backups and safety copies are separate flows (update pass) | PROD-104, INV3-04, INV3-05, ADD-04 | Restore paths hidden; "backed up" can mean a copy inside the phone |
-| RC-13 | Fixed-width labels have no shrink rule (update pass) | ADD-01, ADD-02, ADD-03, INV1-01, UX-014 | Cut German labels on the owner's phone |
+| **Money rules in UI code** (ARC-011) | `EntrySheet.save` is 135 lines and holds the savings part, owed, refund link, split and borrow rules. `Bulk` re-implements editing without them | ARC-002, LOGIC-110, LOGIC-111, LOGIC-119, LOGIC-123 | Move each rule into a core `Ops` function with a test. EntrySheet, Bulk, delete and Partner.apply call it. Do this incrementally, one rule per PR |
+| **Several definitions of a period and of "spent"** (RC-02, RC-06) | `YearMonth.from(today)` in Ops wrap-up, Goals, Review, Export, BudgetAlerts prune and the BudgetScreen prompt. Week view, widget, export and trip end each walk entries their own way | LOGIC-106, ARC-001, LOGIC-121, LOGIC-112/113, RED-101/102 | Two core entry points: `BudgetPeriod.monthOf(date)` and `Stats.of(range)`. Add a source-scan test that fails on new `YearMonth.from(` outside them |
+| **Partner identity** (RC-01) | `findLocal` matches any `<me>:<n>`; unknown account sids become new accounts; `refresh` turns a missing `ro` into a tombstone; re-pairing issues new share ids; restores bring back old `share` state | SEC-001, DATA-001…005, LOGIC-101 | Add a pairing generation id and an owner per entry. Make "stop sharing" explicit. Do a full-compare handshake after restore or re-pair. Last-writer-wins can stay |
+| **Background surfaces bypass the app layer** (RC-08, round 3 ARC-05/ARC-09) | 15 widget providers, receivers and the morning auto backup each call `WalletJson.read()` (which hides `skipped`) with no day processing. Widget threads set the `Money.currency`/`Tr.lang` globals. The bank flag lives in prefs and settings | ARC-003, ARC-004, ARC-006, SEC-012 | A small `WalletRepository`: one read per broadcast with `readReport` + `processRecurring`; it owns the side flags; it validates intent extras (SEC-005) |
+| **God objects** (ARC-010) | VM is 770 lines (rates, stocks, safety copies, auto backup, export, restore, UI state). `Ui` has 42 mutable fields and 15 nullable sheets, so two can be open at once | Every feature adds a method, and the UI reaches into `vm.data` | No rewrite. Extract the repository (above) and a `Backups` service. Leave Compose state alone until it hurts |
 
-## 4. Target architecture (incremental, no rewrite)
+## Integration seams (A01's table, condensed)
+
+| Seam | Status |
+|---|---|
+| Partner sync, CSV import, bulk, restore, Delete all → `vm.update` → save → widgets and alerts | Consistent. Every change reaches every surface |
+| Side state outside `wallet.json` (bank flag, alert marks, partner key, reminder "sent") | Not reset by Delete all or restore (ARC-003, round 3 ARC-11) |
+| QuickAdd intent contract | Unauthenticated, because MainActivity is exported (SEC-005). Deleted targets are ignored silently (acceptable) |
+| Display settings × surfaces (C6) | Hide amounts and App lock are honoured everywhere except one dialog (ARC-007). "Show amounts in", rounding, theme and colours stop at the app (ARC-008, owner question) |
+
+## Persistence (A12)
+
+The version marker `version: 1` is written but never read. Flags carry migrations, which works but has no single place that answers "what version is this file". **Recommendation (P3):** read the version and log it in the recovery report. Do not build a migration framework.
+
+Partial backups ("This month", "Balances") keep every balance and goal exactly as they were (C3). Their only defect is the calendar-month cut (DATA-010). Receipts are in backup files but not in safety copies (DATA-014). Restore is capped at 20 MB (SEC-002).
+
+## Performance (A07, desktop JVM, so a phone will be several times slower)
+
+| Operation | 6.6k entries | 36.5k entries |
+|---|---|---|
+| `WalletJson.read` (once per widget provider) | 38 ms | 236 ms |
+| `Partner.packet` (every onStop with a folder) | 84 ms | 441 ms |
+| `Partner.apply`, first sync | 108 ms | 2,904 ms (quadratic) |
+
+This is fine for the owner's data size (about 3 years). Move partner work off the main thread (SEC-011), and parse once per broadcast for all widgets (SEC-012).
+
+## Target architecture (12-month view)
 
 ```
-IntentRouter (typed commands: Pay(id), QuickAdd(kind), WarnOff; own action + data URI; ignores history/recovery)
-        ▼
-WalletService  (core-side, pure where possible)
-   open(day)      = Day.open: book recurring + cards + goal automation, per-item errors returned
-   apply(op)      = op + Goals.automatic → (data, messages, errors)
-   health()       = Health.check (SYN-03)
-        ▼
-WalletRepository (app scope, not viewModelScope)
-   load()  = read → versioned one-time migrations → _before-update copy if version changed
-   save()  = coalesced atomic write (today's code, ATOMIC start)
-   read-only snapshot for widget / tile / reminders
-        ▼
-core: Ledger with free(account) incl. card debt and claims, asOf(date) reads, Recur.occurrences(from,to),
-      MoneyFields registry, typed cause links
-ViewModel: UI state only
+UI (Compose screens, sheets)  ──►  WalletViewModel (UI state only)
+                                     │
+Widgets / receivers / jobs  ──►  WalletRepository (read+process, side flags, intents)
+                                     │
+                         core: Ops (all edits incl. linked rules) · Stats(range) · BudgetPeriod
+                               Partner (owner + generation) · Cash (unsure marks) · Health (checks)
 ```
 
-## 5. Order of steps
-
-1. **Repository with app scope** (fixes PERF-2 as a side effect), plus the version stamp and the `_before-update` copy (SYN-01). S–M.
-2. **IntentRouter** (PERF-1, PERF-3, CODE-05, RED-06). S.
-3. **`Ledger.free` with card debt and claims.** Move the caps from `SetAside.kt`, `GoalsUi.kt` and `EntrySheet` into core (RC-02, ARC-12). M.
-4. **`Day.open` + `Recur.occurrences`** used by every reader (RC-05, ARC-05). M.
-5. **WalletService** takes over `protectGoals` and the catch-alls (LOGIC-006, CODE-06). M.
-6. **Typed cause links** (RC-03) and the **money-field registry** (RC-04). M + S.
-
-Each step can ship on its own and keeps today's file format readable.
-
-## 6. Things not worth doing now
-
-- **A database (Room) instead of JSON.** Load/save is 5–7 ms for a year of use. A heavy 3-year wallet is under 100 ms on the JVM (A06 bench). Only revisit if PERF-4 shows up on the phone.
-- **Splitting `Tr.kt`** or adopting Android string resources. It works, and GermanTextTest protects it.
-- **A navigation library.** The page stack in `App.kt` is fine now that `configChanges` covers rotation (A01 §4, ARCH-6).
+The changes are evolutionary, one cluster at a time, each behind its probe tests.

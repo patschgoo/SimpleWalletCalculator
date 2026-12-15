@@ -1,0 +1,128 @@
+{
+  "total": 2183227,
+  "spendable": 771993,
+  "months": {
+    "2026-10": {
+      "income": 320000,
+      "saved": 30000,
+      "spent": 88587,
+      "bills": 98280,
+      "otherIn": 0,
+      "n": 26
+    },
+    "2026-11": {
+      "income": 320000,
+      "saved": 30000,
+      "spent": 57020,
+      "bills": 128280,
+      "otherIn": 0,
+      "n": 28
+    },
+    "2026-12": {
+      "income": 320000,
+      "saved": 40000,
+      "spent": 38177,
+      "bills": 96481,
+      "otherIn": 0,
+      "n": 15
+    }
+  },
+  "txCount": 89,
+  "owedLeft": 49800,
+  "accounts": {
+    "cc": {
+      "balance": -43737,
+      "shown": -43737,
+      "native": -43737,
+      "savedPart": 0,
+      "goalIn": 0,
+      "cashSpend": {},
+      "cashSaved": {},
+      "stocks": 0
+    },
+    "k1": {
+      "balance": 832997,
+      "shown": 789260,
+      "native": 832997,
+      "savedPart": 60000,
+      "goalIn": 55000,
+      "cashSpend": {},
+      "cashSaved": {},
+      "stocks": 0
+    },
+    "old": {
+      "balance": 0,
+      "shown": 0,
+      "native": 0,
+      "savedPart": 0,
+      "goalIn": 0,
+      "cashSpend": {},
+      "cashSaved": {},
+      "stocks": 0
+    },
+    "k2": {
+      "balance": 1121234,
+      "shown": 1121234,
+      "native": 1121234,
+      "savedPart": 0,
+      "goalIn": 0,
+      "cashSpend": {},
+      "cashSaved": {},
+      "stocks": 0
+    },
+    "usd": {
+      "balance": 83333,
+      "shown": 83333,
+      "native": 90000,
+      "savedPart": 0,
+      "goalIn": 0,
+      "cashSpend": {},
+      "cashSaved": {},
+      "stocks": 0
+    },
+    "cash": {
+      "balance": 14400,
+      "shown": 14400,
+      "native": 14400,
+      "savedPart": 0,
+      "goalIn": 0,
+      "cashSpend": {
+        "10000": 1,
+        "1000": 1,
+        "2000": 1,
+        "5000": 1
+      },
+      "cashSaved": {},
+      "stocks": 0
+    },
+    "tr": {
+      "balance": 175000,
+      "shown": 175000,
+      "native": 175000,
+      "savedPart": 0,
+      "goalIn": 0,
+      "cashSpend": {},
+      "cashSaved": {},
+      "stocks": 125000
+    }
+  },
+  "totalOnToday": 2183227,
+  "goals": {
+    "g1082": {
+      "held": 0,
+      "progress": 1121234
+    },
+    "g1083": {
+      "held": 0,
+      "progress": 0
+    },
+    "g1078": {
+      "held": 40000,
+      "progress": 40000
+    },
+    "g1080": {
+      "held": 15000,
+      "progress": 15000
+    }
+  }
+}

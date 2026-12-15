@@ -1,0 +1,9 @@
+R1 paid 12,00 with {5000=1}, change {2000=1, 500=1, 100=1, 1000=1, 200=1}: counts {2000=1, 500=1, 100=1, 1000=1, 200=1} = 3800, balance 3800
+   then paid 20,00 with {2000=1}: counts {500=1, 100=1, 1000=1, 200=1} = 1800, balance 1800
+   delete the 12,00 entry ('Deleted · its bills are back in your count'): counts {5000=1} = 5000, balance 3000  -> counted - balance = 2000, Health/Home not told
+   or edit it to 15,00 instead: counts {5000=1} = 5000, balance 1500
+
+R2 CSV import of 3 money-in lines: ['Max Mustermann' cat=family income=false, 'Unbekannt' cat=null income=true, 'PayPal Europe' cat=shop income=false]
+   Goals.automatic (runs after every change): [payday|1|25000], goal now holds 25000; month income counted 1337
+
+R3 Count my cash: found 30,00 more -> [IN 'Cash received' cat=income]; Goals.automatic: []

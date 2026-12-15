@@ -1,0 +1,24 @@
+# A07ParseTest: tests=3 failures=0 errors=0 (run 2026-12-14, /tmp/audit-run/A07, baseline 16f780a, JVM 21)
+  backupLockEdges 2.042s ok
+  bankNotifSamples 0.022s ok
+  csvNamesNotNeutralised 0.012s ok
+--- stdout ---
+open ok: {"x":1}
+open with recovery: {"x":1}
+iter=0 -> java.lang.IllegalArgumentException
+plain 15 MB -> locked 20 MB (picker refuses > 20 MB); isLocked=true
+recovery key bits = 79.26714096619001
+create() 600k x2 derive: 475 ms
+[com.google.android.apps.walletnfcrel] 'Aral Tankstelle' / '23,40 € mit Visa ••1234' -> null
+[com.google.android.apps.walletnfcrel] 'Lidl' / '23,40 € mit Visa ••1234' -> Pending(key=com.google.android.apps.walletnfcrel|2026-12-14|-2340|lidl, app=Google Wallet, cents=-2340, name=Lidl, date=2026-12-14)
+[de.number26.android] 'Zahlung' / 'Du hast 45,00 € bei Shell Tankstelle bezahlt' -> Pending(key=de.number26.android|2026-12-14|-4500|shell tankstelle, app=N26, cents=-4500, name=Shell Tankstelle, date=2026-12-14)
+[de.number26.android] 'Bezahlt' / 'Du hast 45,00 € bei Shell Tankstelle bezahlt' -> null
+[com.paypal.android.p2pmobile] 'Tanja hat dir 20,00 € gesendet' / '' -> null
+[com.paypal.android.p2pmobile] 'Geld erhalten' / 'Tanja hat dir 20,00 € gesendet' -> null
+[de.dkb.portalapp] 'Kartenzahlung' / '-12,99 EUR Netflix' -> Pending(key=de.dkb.portalapp|2026-12-14|-1299|kartenzahlung, app=DKB, cents=-1299, name=Kartenzahlung, date=2026-12-14)
+[com.google.android.gms] 'Quick Share' / 'Gerät "Zahlung 999,00 € bei Amazon" möchte teilen' -> Pending(key=com.google.android.gms|2026-12-14|-99900|quick share, app=Google Pay, cents=-99900, name=Quick Share, date=2026-12-14)
+[de.ingdiba.bankingapp] 'Neue Umsätze' / 'Ihr Code: 123456 für 1.250,00 €' -> null
+﻿Date;What for;Category;Account;Amount;Currency;Type;Note;Tags
+14.12.2026;'=1+1;Groceries;"=HYPERLINK(""http://x"",""Konto"")";-1,00;EUR;Spending;;
+
+

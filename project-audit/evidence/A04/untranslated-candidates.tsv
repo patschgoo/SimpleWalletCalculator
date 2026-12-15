@@ -1,0 +1,107 @@
+DocVault.kt:47	 else 	private fun photo(ctx: Context, id: String, back: Boolean) = File(dir(ctx), "$id-${if (back) "back" else "front"}.bin")
+MoreWidgets.kt:134	SimpleWallet	classes.forEach { c -> put(ctx, c, listOf(SizeF(40f, 40f) to { message(ctx, names[c] ?: "SimpleWallet", if (locked) tr("Unlock to see") else tr("Open the app to
+PartnerSync.kt:150	no folder	val tree = uri(ctx) ?: throw java.io.IOException("no folder")
+PartnerSync.kt:154	not created	?: throw java.io.IOException("not created")
+StockPrices.kt:30	User-Agent	c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) SimpleWallet")
+StockPrices.kt:30	Mozilla/5.0 (Android) SimpleWallet	c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) SimpleWallet")
+Updater.kt:150	User-Agent	c.setRequestProperty("User-Agent", "SimpleWallet")
+Updater.kt:150	SimpleWallet	c.setRequestProperty("User-Agent", "SimpleWallet")
+Updater.kt:175	User-Agent	c.setRequestProperty("User-Agent", "SimpleWallet")
+Updater.kt:175	SimpleWallet	c.setRequestProperty("User-Agent", "SimpleWallet")
+Updater.kt:178	Location	val next = URL(url, c.getHeaderField("Location") ?: return null.also { c.disconnect() })
+Widget.kt:101	SimpleWallet	if (d == null || !d.settings.setupDone) return Shown("SimpleWallet", "SimpleWallet", "–", false, "", null, false, 0f, 0f, "SimpleWallet")
+Widget.kt:101	SimpleWallet	if (d == null || !d.settings.setupDone) return Shown("SimpleWallet", "SimpleWallet", "–", false, "", null, false, 0f, 0f, "SimpleWallet")
+Widget.kt:101	SimpleWallet	if (d == null || !d.settings.setupDone) return Shown("SimpleWallet", "SimpleWallet", "–", false, "", null, false, 0f, 0f, "SimpleWallet")
+ui/BackupLockUi.kt:81	SimpleWallet	val clip = ClipData.newPlainText("SimpleWallet", text)
+ui/Currencies.kt:39	Euro	"EUR" to ("Euro" to "Euro"), "USD" to ("US dollar" to "US-Dollar"), "GBP" to ("British pound" to "Britisches Pfund"),
+ui/Currencies.kt:39	Euro	"EUR" to ("Euro" to "Euro"), "USD" to ("US dollar" to "US-Dollar"), "GBP" to ("British pound" to "Britisches Pfund"),
+ui/Currencies.kt:39	US dollar	"EUR" to ("Euro" to "Euro"), "USD" to ("US dollar" to "US-Dollar"), "GBP" to ("British pound" to "Britisches Pfund"),
+ui/Currencies.kt:39	British pound	"EUR" to ("Euro" to "Euro"), "USD" to ("US dollar" to "US-Dollar"), "GBP" to ("British pound" to "Britisches Pfund"),
+ui/Currencies.kt:39	Britisches Pfund	"EUR" to ("Euro" to "Euro"), "USD" to ("US dollar" to "US-Dollar"), "GBP" to ("British pound" to "Britisches Pfund"),
+ui/Currencies.kt:40	Swiss franc	"CHF" to ("Swiss franc" to "Schweizer Franken"), "JPY" to ("Japanese yen" to "Japanischer Yen"), "CNY" to ("Chinese yuan" to "Chinesischer Yuan"),
+ui/Currencies.kt:40	Schweizer Franken	"CHF" to ("Swiss franc" to "Schweizer Franken"), "JPY" to ("Japanese yen" to "Japanischer Yen"), "CNY" to ("Chinese yuan" to "Chinesischer Yuan"),
+ui/Currencies.kt:40	Japanese yen	"CHF" to ("Swiss franc" to "Schweizer Franken"), "JPY" to ("Japanese yen" to "Japanischer Yen"), "CNY" to ("Chinese yuan" to "Chinesischer Yuan"),
+ui/Currencies.kt:40	Japanischer Yen	"CHF" to ("Swiss franc" to "Schweizer Franken"), "JPY" to ("Japanese yen" to "Japanischer Yen"), "CNY" to ("Chinese yuan" to "Chinesischer Yuan"),
+ui/Currencies.kt:40	Chinese yuan	"CHF" to ("Swiss franc" to "Schweizer Franken"), "JPY" to ("Japanese yen" to "Japanischer Yen"), "CNY" to ("Chinese yuan" to "Chinesischer Yuan"),
+ui/Currencies.kt:40	Chinesischer Yuan	"CHF" to ("Swiss franc" to "Schweizer Franken"), "JPY" to ("Japanese yen" to "Japanischer Yen"), "CNY" to ("Chinese yuan" to "Chinesischer Yuan"),
+ui/Currencies.kt:41	Polish złoty	"PLN" to ("Polish złoty" to "Polnischer Złoty"), "SEK" to ("Swedish krona" to "Schwedische Krone"), "TRY" to ("Turkish lira" to "Türkische Lira"),
+ui/Currencies.kt:41	Polnischer Złoty	"PLN" to ("Polish złoty" to "Polnischer Złoty"), "SEK" to ("Swedish krona" to "Schwedische Krone"), "TRY" to ("Turkish lira" to "Türkische Lira"),
+ui/Currencies.kt:41	Swedish krona	"PLN" to ("Polish złoty" to "Polnischer Złoty"), "SEK" to ("Swedish krona" to "Schwedische Krone"), "TRY" to ("Turkish lira" to "Türkische Lira"),
+ui/Currencies.kt:41	Schwedische Krone	"PLN" to ("Polish złoty" to "Polnischer Złoty"), "SEK" to ("Swedish krona" to "Schwedische Krone"), "TRY" to ("Turkish lira" to "Türkische Lira"),
+ui/Currencies.kt:41	Turkish lira	"PLN" to ("Polish złoty" to "Polnischer Złoty"), "SEK" to ("Swedish krona" to "Schwedische Krone"), "TRY" to ("Turkish lira" to "Türkische Lira"),
+ui/Currencies.kt:41	Türkische Lira	"PLN" to ("Polish złoty" to "Polnischer Złoty"), "SEK" to ("Swedish krona" to "Schwedische Krone"), "TRY" to ("Turkish lira" to "Türkische Lira"),
+ui/Currencies.kt:42	Indian rupee	"INR" to ("Indian rupee" to "Indische Rupie"), "AUD" to ("Australian dollar" to "Australischer Dollar"), "BRL" to ("Brazilian real" to "Brasilianischer Real"),
+ui/Currencies.kt:42	Indische Rupie	"INR" to ("Indian rupee" to "Indische Rupie"), "AUD" to ("Australian dollar" to "Australischer Dollar"), "BRL" to ("Brazilian real" to "Brasilianischer Real"),
+ui/Currencies.kt:42	Australian dollar	"INR" to ("Indian rupee" to "Indische Rupie"), "AUD" to ("Australian dollar" to "Australischer Dollar"), "BRL" to ("Brazilian real" to "Brasilianischer Real"),
+ui/Currencies.kt:42	Australischer Dollar	"INR" to ("Indian rupee" to "Indische Rupie"), "AUD" to ("Australian dollar" to "Australischer Dollar"), "BRL" to ("Brazilian real" to "Brasilianischer Real"),
+ui/Currencies.kt:42	Brazilian real	"INR" to ("Indian rupee" to "Indische Rupie"), "AUD" to ("Australian dollar" to "Australischer Dollar"), "BRL" to ("Brazilian real" to "Brasilianischer Real"),
+ui/Currencies.kt:42	Brasilianischer Real	"INR" to ("Indian rupee" to "Indische Rupie"), "AUD" to ("Australian dollar" to "Australischer Dollar"), "BRL" to ("Brazilian real" to "Brasilianischer Real"),
+ui/Currencies.kt:43	Canadian dollar	"CAD" to ("Canadian dollar" to "Kanadischer Dollar"), "CZK" to ("Czech koruna" to "Tschechische Krone"), "DKK" to ("Danish krone" to "Dänische Krone"),
+ui/Currencies.kt:43	Kanadischer Dollar	"CAD" to ("Canadian dollar" to "Kanadischer Dollar"), "CZK" to ("Czech koruna" to "Tschechische Krone"), "DKK" to ("Danish krone" to "Dänische Krone"),
+ui/Currencies.kt:43	Czech koruna	"CAD" to ("Canadian dollar" to "Kanadischer Dollar"), "CZK" to ("Czech koruna" to "Tschechische Krone"), "DKK" to ("Danish krone" to "Dänische Krone"),
+ui/Currencies.kt:43	Tschechische Krone	"CAD" to ("Canadian dollar" to "Kanadischer Dollar"), "CZK" to ("Czech koruna" to "Tschechische Krone"), "DKK" to ("Danish krone" to "Dänische Krone"),
+ui/Currencies.kt:43	Danish krone	"CAD" to ("Canadian dollar" to "Kanadischer Dollar"), "CZK" to ("Czech koruna" to "Tschechische Krone"), "DKK" to ("Danish krone" to "Dänische Krone"),
+ui/Currencies.kt:43	Dänische Krone	"CAD" to ("Canadian dollar" to "Kanadischer Dollar"), "CZK" to ("Czech koruna" to "Tschechische Krone"), "DKK" to ("Danish krone" to "Dänische Krone"),
+ui/Currencies.kt:44	Hong Kong dollar	"HKD" to ("Hong Kong dollar" to "Hongkong-Dollar"), "HUF" to ("Hungarian forint" to "Ungarischer Forint"), "IDR" to ("Indonesian rupiah" to "Indonesische Rupiah
+ui/Currencies.kt:44	Hongkong-Dollar	"HKD" to ("Hong Kong dollar" to "Hongkong-Dollar"), "HUF" to ("Hungarian forint" to "Ungarischer Forint"), "IDR" to ("Indonesian rupiah" to "Indonesische Rupiah
+ui/Currencies.kt:44	Hungarian forint	"HKD" to ("Hong Kong dollar" to "Hongkong-Dollar"), "HUF" to ("Hungarian forint" to "Ungarischer Forint"), "IDR" to ("Indonesian rupiah" to "Indonesische Rupiah
+ui/Currencies.kt:44	Ungarischer Forint	"HKD" to ("Hong Kong dollar" to "Hongkong-Dollar"), "HUF" to ("Hungarian forint" to "Ungarischer Forint"), "IDR" to ("Indonesian rupiah" to "Indonesische Rupiah
+ui/Currencies.kt:44	Indonesian rupiah	"HKD" to ("Hong Kong dollar" to "Hongkong-Dollar"), "HUF" to ("Hungarian forint" to "Ungarischer Forint"), "IDR" to ("Indonesian rupiah" to "Indonesische Rupiah
+ui/Currencies.kt:44	Indonesische Rupiah	"HKD" to ("Hong Kong dollar" to "Hongkong-Dollar"), "HUF" to ("Hungarian forint" to "Ungarischer Forint"), "IDR" to ("Indonesian rupiah" to "Indonesische Rupiah
+ui/Currencies.kt:45	Israeli shekel	"ILS" to ("Israeli shekel" to "Israelischer Schekel"), "ISK" to ("Icelandic króna" to "Isländische Krone"), "KRW" to ("South Korean won" to "Südkoreanischer Won
+ui/Currencies.kt:45	Israelischer Schekel	"ILS" to ("Israeli shekel" to "Israelischer Schekel"), "ISK" to ("Icelandic króna" to "Isländische Krone"), "KRW" to ("South Korean won" to "Südkoreanischer Won
+ui/Currencies.kt:45	Icelandic króna	"ILS" to ("Israeli shekel" to "Israelischer Schekel"), "ISK" to ("Icelandic króna" to "Isländische Krone"), "KRW" to ("South Korean won" to "Südkoreanischer Won
+ui/Currencies.kt:45	Isländische Krone	"ILS" to ("Israeli shekel" to "Israelischer Schekel"), "ISK" to ("Icelandic króna" to "Isländische Krone"), "KRW" to ("South Korean won" to "Südkoreanischer Won
+ui/Currencies.kt:45	South Korean won	"ILS" to ("Israeli shekel" to "Israelischer Schekel"), "ISK" to ("Icelandic króna" to "Isländische Krone"), "KRW" to ("South Korean won" to "Südkoreanischer Won
+ui/Currencies.kt:45	Südkoreanischer Won	"ILS" to ("Israeli shekel" to "Israelischer Schekel"), "ISK" to ("Icelandic króna" to "Isländische Krone"), "KRW" to ("South Korean won" to "Südkoreanischer Won
+ui/Currencies.kt:46	Mexican peso	"MXN" to ("Mexican peso" to "Mexikanischer Peso"), "MYR" to ("Malaysian ringgit" to "Malaysischer Ringgit"), "NOK" to ("Norwegian krone" to "Norwegische Krone")
+ui/Currencies.kt:46	Mexikanischer Peso	"MXN" to ("Mexican peso" to "Mexikanischer Peso"), "MYR" to ("Malaysian ringgit" to "Malaysischer Ringgit"), "NOK" to ("Norwegian krone" to "Norwegische Krone")
+ui/Currencies.kt:46	Malaysian ringgit	"MXN" to ("Mexican peso" to "Mexikanischer Peso"), "MYR" to ("Malaysian ringgit" to "Malaysischer Ringgit"), "NOK" to ("Norwegian krone" to "Norwegische Krone")
+ui/Currencies.kt:46	Malaysischer Ringgit	"MXN" to ("Mexican peso" to "Mexikanischer Peso"), "MYR" to ("Malaysian ringgit" to "Malaysischer Ringgit"), "NOK" to ("Norwegian krone" to "Norwegische Krone")
+ui/Currencies.kt:46	Norwegian krone	"MXN" to ("Mexican peso" to "Mexikanischer Peso"), "MYR" to ("Malaysian ringgit" to "Malaysischer Ringgit"), "NOK" to ("Norwegian krone" to "Norwegische Krone")
+ui/Currencies.kt:46	Norwegische Krone	"MXN" to ("Mexican peso" to "Mexikanischer Peso"), "MYR" to ("Malaysian ringgit" to "Malaysischer Ringgit"), "NOK" to ("Norwegian krone" to "Norwegische Krone")
+ui/Currencies.kt:47	New Zealand dollar	"NZD" to ("New Zealand dollar" to "Neuseeland-Dollar"), "PHP" to ("Philippine peso" to "Philippinischer Peso"), "RON" to ("Romanian leu" to "Rumänischer Leu"),
+ui/Currencies.kt:47	Neuseeland-Dollar	"NZD" to ("New Zealand dollar" to "Neuseeland-Dollar"), "PHP" to ("Philippine peso" to "Philippinischer Peso"), "RON" to ("Romanian leu" to "Rumänischer Leu"),
+ui/Currencies.kt:47	Philippine peso	"NZD" to ("New Zealand dollar" to "Neuseeland-Dollar"), "PHP" to ("Philippine peso" to "Philippinischer Peso"), "RON" to ("Romanian leu" to "Rumänischer Leu"),
+ui/Currencies.kt:47	Philippinischer Peso	"NZD" to ("New Zealand dollar" to "Neuseeland-Dollar"), "PHP" to ("Philippine peso" to "Philippinischer Peso"), "RON" to ("Romanian leu" to "Rumänischer Leu"),
+ui/Currencies.kt:47	Romanian leu	"NZD" to ("New Zealand dollar" to "Neuseeland-Dollar"), "PHP" to ("Philippine peso" to "Philippinischer Peso"), "RON" to ("Romanian leu" to "Rumänischer Leu"),
+ui/Currencies.kt:47	Rumänischer Leu	"NZD" to ("New Zealand dollar" to "Neuseeland-Dollar"), "PHP" to ("Philippine peso" to "Philippinischer Peso"), "RON" to ("Romanian leu" to "Rumänischer Leu"),
+ui/Currencies.kt:48	Singapore dollar	"SGD" to ("Singapore dollar" to "Singapur-Dollar"), "THB" to ("Thai baht" to "Thailändischer Baht"), "ZAR" to ("South African rand" to "Südafrikanischer Rand")
+ui/Currencies.kt:48	Singapur-Dollar	"SGD" to ("Singapore dollar" to "Singapur-Dollar"), "THB" to ("Thai baht" to "Thailändischer Baht"), "ZAR" to ("South African rand" to "Südafrikanischer Rand")
+ui/Currencies.kt:48	Thai baht	"SGD" to ("Singapore dollar" to "Singapur-Dollar"), "THB" to ("Thai baht" to "Thailändischer Baht"), "ZAR" to ("South African rand" to "Südafrikanischer Rand")
+ui/Currencies.kt:48	Thailändischer Baht	"SGD" to ("Singapore dollar" to "Singapur-Dollar"), "THB" to ("Thai baht" to "Thailändischer Baht"), "ZAR" to ("South African rand" to "Südafrikanischer Rand")
+ui/Currencies.kt:48	South African rand	"SGD" to ("Singapore dollar" to "Singapur-Dollar"), "THB" to ("Thai baht" to "Thailändischer Baht"), "ZAR" to ("South African rand" to "Südafrikanischer Rand")
+ui/Currencies.kt:48	Südafrikanischer Rand	"SGD" to ("Singapore dollar" to "Singapur-Dollar"), "THB" to ("Thai baht" to "Thailändischer Baht"), "ZAR" to ("South African rand" to "Südafrikanischer Rand")
+ui/EntrySheet.kt:1242	Lent to ${lentName(title)}	f.kind == TxKind.LEND -> "Lent to ${lentName(title)}"
+ui/ExportImport.kt:171	Excel	Segmented(listOf(0 to "Excel", 1 to "CSV", 2 to tr("PDF report")), format, { format = it }, onSheet = true)
+ui/LookPreview.kt:197	Taxi	Tiny(if (i == 0) "Taxi" else "7-Eleven", p.text, FontWeight.Medium, 9)
+ui/PayApps.kt:69	Google Wallet	GOOGLE_WALLET to "Google Wallet",
+ui/PayApps.kt:70	PayPal	"com.paypal.android.p2pmobile" to "PayPal",
+ui/PayApps.kt:71	Samsung Wallet	"com.samsung.android.spay" to "Samsung Wallet",
+ui/PayApps.kt:72	Curve	"com.imaginecurve.curve.prd" to "Curve"
+ui/PayApps.kt:126	Google Wallet	return if (sorted.any { it.pkg == GOOGLE_WALLET }) sorted else listOf(PayApp(GOOGLE_WALLET, "Google Wallet", false)) + sorted
+ui/Rows.kt:107	) else tr(	TxLook(if (sold) "bank" else "trend", p.cat(0xFF4338CA), "${date} · ${if (sold) tr("Stock sale") else tr("Stock bought")} · ${acct}",
+ui/Rows.kt:116	) else tr(	"${date} · ${if (rec != null) tr("Recurring") else tr("Planned")}${rc?.let { " · " + it.name } ?: ""} · ${acct}", "−" + fmt.small(t.amountCents), p.moneyOut)
+ui/Rows.kt:116	 + it.name } ?: 	"${date} · ${if (rec != null) tr("Recurring") else tr("Planned")}${rc?.let { " · " + it.name } ?: ""} · ${acct}", "−" + fmt.small(t.amountCents), p.moneyOut)
+ui/Rows.kt:120	, it.name) else it.name } ?: tr(	TxLook(c?.let { catIcon(it) } ?: "arrowIn", p.cat(c?.color ?: 0xFF16A34A), if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.let { if (app.simplew
+ui/Rows.kt:177	Borrowed from 	?: after("Borrowed from ")?.let { tr("Borrowed from %1\$s", it) }
+ui/Rows.kt:178	Saved from 	?: after("Saved from ")?.let { tr("Saved from %1\$s", if (it == "income") tr("income") else it) }
+ui/Rows.kt:179	 paid back part	?: before(" paid back part")?.let { tr("%1\$s paid back part", it) }
+ui/Rows.kt:180	 paid back	?: before(" paid back")?.let { tr("%1\$s paid back", it) }
+ui/Rows.kt:181	 paid off	?: before(" paid off")?.let { tr("%1\$s paid off", it) }
+ui/Rows.kt:182	 (part)	?: before(" (part)")?.let { tr("%1\$s (part)", it) }
+ui/SettingsScreen.kt:115	Deutsch	val langSum = if (s.language == Lang.DE) "Deutsch" else "English"
+ui/SettingsScreen.kt:115	English	val langSum = if (s.language == Lang.DE) "Deutsch" else "English"
+ui/SettingsScreen.kt:602	English	Segmented(listOf(Lang.EN to "English", Lang.DE to "Deutsch"), s.language, { l ->
+ui/SettingsScreen.kt:602	Deutsch	Segmented(listOf(Lang.EN to "English", Lang.DE to "Deutsch"), s.language, { l ->
+ui/SettingsScreen.kt:1065	SimpleWallet	Text("SimpleWallet", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+ui/SetupScreen.kt:51	Konto	EVERYDAY("Everyday", "card", AccountKind.BANK, SavingsMode.PART, "For paying and daily spending. Counts for spending.", "Konto"),
+ui/SetupScreen.kt:52	Konto	SAVINGS("Savings", "piggy", AccountKind.BANK, SavingsMode.WHOLE, "The whole account is savings. Locked: not for spending.", "Konto"),
+ui/SetupScreen.kt:60	Konto	val base get() = if (baseEn == "Konto") trAs("setup.bankBase", "Account") else tr(baseEn)
+ui/SetupScreen.kt:157	English	Segmented(listOf(Lang.EN to "English", Lang.DE to "Deutsch"), st.language, { l ->
+ui/SetupScreen.kt:157	Deutsch	Segmented(listOf(Lang.EN to "English", Lang.DE to "Deutsch"), st.language, { l ->
+ui/SetupScreen.kt:265	Netflix	bills.forEachIndexed { i, r -> MonthlyLine(r, when (i) { 0 -> tr("Rent"); 1 -> "Netflix"; 2 -> "Spotify"; else -> tr("Name") }) }
+ui/SetupScreen.kt:265	Spotify	bills.forEachIndexed { i, r -> MonthlyLine(r, when (i) { 0 -> tr("Rent"); 1 -> "Netflix"; 2 -> "Spotify"; else -> tr("Name") }) }
+ui/Sheets.kt:242	Lent to ${f.name.trim()}	nd = Ops.updateTx(nd, t.copy(amountCents = cents, accountId = f.accountId, title = "Lent to ${f.name.trim()}", fx = null, toFx = null))
+ui/Sheets.kt:651	Konto	val kindName = when (newKind) { AccountKind.BANK -> if (Tr.lang == app.simplewallet.core.Lang.DE) "Konto" else tr("Bank account"); AccountKind.CASH -> tr("Cash"
+ui/Theme.kt:122	Wallpaper	Accent("wallpaper", "Wallpaper", androidx.compose.material3.dynamicLightColorScheme(ctx).primary, androidx.compose.material3.dynamicDarkColorScheme(ctx).primary

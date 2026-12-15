@@ -1,231 +1,115 @@
-# A05 — Product Strategist (PROD), audit round 3
+# A05 Product Strategist: round 4 report
 
-Baseline `9f591de`. Everything about the UI is **from source**: the app cannot be built or run here. Core behaviour that the findings rely on was **verified with JVM tests** in a copy (`/tmp/A05-run`). The test source is in `agents/A05_PRODUCT_scratch_test.kt.txt`.
+Agent A05 (PROD). Baseline `16f780a` (PR #96). Findings JSON: `agents/A05_PRODUCT.json` (PROD-201 to PROD-214; round 3 used PROD-101 to PROD-111).
 
-The owner is replacing a German Notes-app money list: Konto 1/2/3 plus a total, monthly expense lines, a savings goal, upcoming dated expenses, expected money (tax refund), debts others owe, subscriptions (about 40 €/month), salary (about 1,800 €), cash by bills and coins, and Trade Republic stocks. Their stated wish is "simple, smart, beautiful, few settings, moderate customisation".
+## 0. Verdict in five lines
 
-## 1. Verdict in five lines
+1. **The product still holds together.** Most of the 14 Dec features slot into places that already existed: contracts live inside the recurring form, refunds link to a purchase, favourites and recent names fill the same + sheet, and export sits next to backup. Duplicate checks between bank notifications, CSV import and hand entry work (test 4).
+2. **The cracks are where a new feature meets an old single-owner or single-month assumption:** partner sharing × cash counts / set-aside / recurring (PROD-202, PROD-203), month start × wrap-up and review (PROD-204), borrowed × the + sheet (PROD-205).
+3. **First run is broken for any new user:** setup says recurring payments are not counted, but they are by default since PR #90. A user who types a limit of 800 € and rent of 900 € opens on "Over budget" (PROD-201, proven by test). This matters now because partner sharing means a second, fresh install.
+4. **Daily jobs got faster, not slower.** Refunds dropped from about 5 taps plus typing to 3 taps, and favourites and recent names save typing. Cash costs one more tap (the bills question, the owner's choice D-14). The + sheet is visibly taller (PROD-212), and Home can stack up to 6 notice cards above the "what's left" card.
+5. **The app is not ready for the Play Store as built:** the GitHub self-updater, the missing privacy policy and the sensitive permissions are blockers, and the screenshots are dated mock renders (PROD-209). The most valuable next step is a feature freeze and a phone test pass, not another feature (PROD-214).
 
-1. **The app now covers every line of the Notes list**, and the daily loops are short: logging spending takes 2 taps plus the digits, and payday, bills and month end take 0–1 taps. PR 59/60 fixed most of the round 2 product findings (see §6).
-2. **The new saving model is clean inside an account, but it does not reach the headline number in the default budget mode.** With "Spend up to" (the mode setup selects first), setting money aside or filling a goal leaves "Left to spend" exactly the same. The app also gives three different answers to "what's left" (PROD-101).
-3. **The one capability the Notes list effectively had and the app lacks is a forecast:** "what will I have at month end or on payday?" The parts are already computed (Coming up shows "Next 30 days −X · +Y"); only the result line is missing (PROD-102).
-4. **"Few settings" is true on the first screen (6 rows), but not behind it.** About 62 choices remain, a third of them cosmetic list styles and per-screen defaults (PROD-105).
-5. **Data safety from the user's view is weaker than the Notes app it replaces.** Nothing leaves the phone automatically except Android Auto Backup, which the app never mentions (Help even says the data is "only in this app on your phone"). The backup reminder is a toast with no button that names a Settings path that no longer exists (PROD-104).
+## 1. What I did, and the rungs
 
-## 2. What I inspected and ran
-
-- **Read in full or in the relevant parts:**
-  - `ui/App.kt` (tabs, pages, sheets, + button)
-  - `HomeScreen.kt` (hero, wrap-up, Coming up, Recent)
-  - `EntrySheet.kt` (load, fields, save path 974–1092)
-  - `SetAside.kt`, `Sheets.kt` › `AccountSheet`, `CashPockets.kt`
-  - `MoneyScreen.kt` (segments, net worth, Coming up, travel)
-  - `GoalsUi.kt` (texts and actions)
-  - `SettingsScreen.kt` (all pages, controls counted by script)
-  - `ViewsUi.kt`, `SetupScreen.kt`, `Help.kt` (FAQ and tour), `ComingUpScreen.kt`, `AskFirstUi.kt`, `BudgetScreen.kt` (stat row)
-  - `QuickAdd.kt`, `WalletViewModel.kt` (backup reminder, safety copies, delete all)
-  - the manifest and backup XML
-  - core `Saving.kt`, `Goals.kt`, `Ledger.kt` (free/spendable/keepRoom/limitFor/afterAll/stillDue), `Ops.kt` (learn, lend, settleOwed, putAside, asideRoom, wrap-up), `AskFirst.kt`, `MoneyIn.guessReceived`, `Model.kt` defaults
-- **Ran:** 4 scratch JVM tests (`A05ProductTest`), all passing. The output is quoted in the findings. I did not re-run the full suite; that belongs to A03.
-- **Not possible:** any on-device check (tap counts are counted from code paths, not observed), and widget/tile behaviour.
-
-## 3. Product inventory (from source)
-
-| Surface | Count | Notes |
+| Area | How | Rung |
 |---|---|---|
-| Tabs | 4 + round "+" | Home, Budget, Money, Settings. A side rail at ≥840 dp |
-| Segments inside tabs | Money: 3 (Accounts / Goals / Coming up); Budget: 3 views (List / Chart / Calendar) | |
-| Full pages | 16 | 9 content pages (Recurring, Categories, Accounts, Rates, Calculator, Entries, Help, Learned words, Coming up) + 7 Settings pages |
-| Bottom sheets | 9 | Account, Recurring detail, Recurring form, Item form, Stock form, Entry, Card form, Pay app, Card show |
-| Entry sheet modes | 8 | New/Edit, Correct balance, Set aside/Release, Limit, Category limit, Goal (**unreachable**: nothing sets `Entry.Goal`), Pay card |
-| Settings choices (toggles + segmented + quick switches) | 48 by script count over `SettingsScreen.kt`, plus 5 colour groups, accent, style preset and 7 view defaults ≈ **62** | `Settings` data class has **91** fields (`Model.kt`) |
-| Per-account choices | up to 7 | Everyday/Savings, Show on Home, currency, fee %, card pay day, cash use, Keep my last count |
+| Overlaps and contradictions between features | Source walk (EntrySheet, EntryExtras, HomeScreen, SettingsScreen, PartnerUi, BankNotifUi, Help, SetupScreen; core Partner, BudgetPeriod, Review, Ops, Goals, BankCsv, BankNotif, Favs, Contracts, Trip, Ledger) | 5 |
+| Partner × cash/set-aside/recurring, month start × wrap-up/review, borrowed payback, notification × CSV × hand entry, setup limit × recurring default | `tools/A05/A05ProductTest.kt`, run in `/tmp/audit-run/A05` against the real core; output `evidence/A05/A05ProductTest-output.txt` (5 tests, all ran, 0 failures; the tests print findings, they don't assert them) | 3 |
+| Tap counts | Counted from code paths, not watched on a device | 5 |
+| Settings tree size | grep counts over `SettingsScreen.kt` now and at `9f591de` | 5 |
+| README / store assets | Read README and `docs/store`, looked at `/mnt/project-files/store-assets/screens/01-home.png` and `02-add.png` | 5 |
 
-## 4. Main workflows, step by step (taps counted from source)
+Not possible here: anything on a device; text fit (estimates are flagged for A04); Play policy text (from my own knowledge, not fetched again; confidence MEDIUM).
 
-| # | Job | Path (from source) | Taps | Comment |
-|---|---|---|---|---|
-| 1 | Log spending | `+` (App.kt `plus`) → digits on the keypad → (optional) tap "What for?", type; the category is guessed (`Recognition.guess`) → "Add −X" | **2 + digits** (+1 + letters with a name) | Excellent. Changing the account costs 3 more taps ("Change" → pill → "Done", EntrySheet 757–851). Learned words still don't remember the account (PROD-109). The widget/shortcut "Cash" (QuickAdd.CASH) avoids that for cash |
-| 2 | Check what's left | Open the app → Home hero "Left to spend in December" | **0** | In "Spend up to" mode this number ignores Set aside and Free (PROD-101) |
-| 3 | Month end | Home wrap-up card → "Set aside X" or "Not now" | **1** | Every-month goals are kept by themselves (`Goals.monthEnd`). The wrap-up offers only the default account's plain part, and nothing in Keep mode (PROD-108) |
-| 4 | Payday | Booked on its day by itself (0), or with "Ask me first": Home card "Did Lohn arrive?" → "Yes, 1.800 €" | **0–1** (3 with a different amount) | Payday goal amounts are set aside by themselves. Good |
-| 5 | Pay a bill | Recurring: 0, or 1 with ask-first. Planned: Coming up tile → sheet → "Mark as paid" | **2** | Also "Mark paid" on the reminder notification |
-| 6 | Someone pays back | Coming up tile "Lena owes you" → "Mark as received" | **2** | The *natural* path (+ → Received → "Lena") does **not** close Lena's item (PROD-103) |
-| 7 | Count cash | Cash card → "Count my cash"/"Adjust" → −/+ per bill or coin → "Save count" → if different: category + "Spent it"/"Counted wrong" | **3–5 + one tap per piece** | No way to type a count; 23 coins = 23 taps (PROD-110) |
-| 8 | Match a bank balance (Konto 1/2/3) | Account card → "Correct balance" → type → "Spent it"/"Just correct it" → "Set to X" | **3–4 + digits** | Good: it asks what the difference was |
-| 9 | Set money aside | Account card → "Set aside" → amount → confirm (3). For a goal: Money → Goals → "+ Set aside" → amount/account → confirm (4) | **3–4** | |
-| 10 | Back up | Settings → "Backup & about" → "Back up" | **3** | Nothing automatic leaves the phone (PROD-104) |
+## 2. Daily friction: taps for the 5 most frequent jobs (counted from source)
 
-## 5. Findings
+| Job | Round 3 (9f591de) | Now (16f780a) | Change |
+|---|---|---|---|
+| Log a card purchase (card not the default account) | + → digits → name → "Change" → card → "Done" → Add = **5 taps** + digits + letters | Same **5**. With a recent-name chip (it carries account and category): + → chip → digits → Add = **3 + digits, no letters**. With a favourite that has a fixed price: **3 taps** | Faster when the name repeats |
+| Log cash with bills | + → digits → name → Change → Cash → Done → Add = **5** (bills not tracked) | **6**: the bills sheet opens pre-filled (same as last time, or a guess) → one tap to confirm; one more tap per bill when the guess is wrong. With a recent chip on Cash: **4 + digits** | +1 tap by owner decision D-14 |
+| Check what's left today | **0** (Home hero) | **0**. Up to 6 notice cards can now sit above the hero (Ask first, bank notifications, wrap-up, sorted-in, missing rate, Check my data), and the cash-bills card sits under it | Same, but the hero can be pushed down |
+| Pay a recurring bill | **0** automatic / **1** with Ask first; planned: **2** | Same; paid from cash adds the "I guessed the bills" check (default mode Ask) = **+1** | +1 only for cash |
+| Refund | + → Received → digits → name → refund chip → category → Add ≈ **5** + digits + letters | From Recent: row → "Got money back · add refund" → Add = **3**, no typing (amount and link filled). Or + → Received → "Refund for a purchase? Pick it" → purchase → Add = **5**, no typing | Clearly better |
 
-Severity for OPPORTUNITY and SUBJECTIVE findings means the size of the expected value. JSON: `agents/A05_PRODUCT.json`.
+**Did the + sheet get heavier? Yes.** On a new Spent entry: a "Favourites and recent" label and chip row (about 60 dp) above the amount, and a chip row (Note, Tag, Receipt, Favourite, Split, plus "Same price each time" once starred) under the account line. In German ("Notiz, Tag, Beleg, Favorit, Aufteilen") I estimate the 5 chips at about 400 dp against 328 dp of room, so they wrap to two lines on the owner's 360 dp phone. A04 should measure that. A new Received entry shows "Refund for a purchase? Pick it" whenever *any* purchase exists (`Ledger.refundable()` lists every OUT entry), which is always after day one, so even a salary entry carries it. See PROD-212.
 
-### PROD-101 (HIGH, DESIGN_ISSUE, confidence HIGH): in "Spend up to" mode, the new saving model never reaches "Left to spend", and the app answers "what's left" three ways
+## 3. Overlaps and contradictions (the owner's list)
 
-- **Evidence:**
-  - `Ledger.limitFor` (Ledger.kt 465–473) returns `s.monthlyLimitCents` for SPEND mode, so `leftCents` = limit − spent. Free, set-aside and goal money are not part of it.
-  - Only KEEP mode uses `keepRoomSigned()` = spendable − keep − still due (Ledger.kt 307–312), and spendable excludes set-aside and goal money (Ledger.kt 216–225).
-  - Setup starts on SPEND (`SetupScreen.kt:96`; default in `Model.kt:278`).
-  - Scratch test `spendModeIgnoresSetAsideAndGoals`: `A05 SPEND: left before=100000 after=100000 free(giro)=50000`. That is after setting aside 1.500 € and putting 1.000 € into a goal: the headline does not move, only the account's Free figure does. In KEEP mode the same set-aside lowers the headline 3.000 → 1.500 (`keepModeFeelsSetAside`).
-  - Three "what's left" numbers sit on different screens:
-    - Home hero "Left to spend" (limit − spent)
-    - account sheet "Free to spend" (`SetAside.kt`, balance − set aside)
-    - Money "After planned & owed" (`Ledger.afterAll` = total − planned + owed, Ledger.kt 268)
-- **Why it matters:** the owner chose (10 Dec) the model where every account has Free and Set aside. In the default mode, pressing "Set aside" has no visible effect on the one number the app leads with, so the model looks like labelling only. This is the most likely cause of "I set money aside but nothing changed".
-- **Recommendation:** pick one headline that is balance-based for this owner. Simplest: recommend "Keep at least" in setup (put it first, with "0 = spend what's free") because it mirrors a Notes money list (money − set aside − bills still due). Cheaper option if SPEND stays the default: in SPEND mode, add one muted line on the hero, "Free in your accounts after bills still due: X", and show "Doesn't change Left to spend" in the Set aside sheet.
-- **Related:** round-2 PROD-3.
-
-### PROD-102 (HIGH, OPPORTUNITY, confidence MEDIUM): no forecast of "what I'll have at month end or on payday"
-
-- **Evidence:**
-  - `Ledger.afterAll` = total − open planned + owed (Ledger.kt 268). It ignores recurring bills and recurring income.
-  - The Coming up page already computes `Coming.totals(items, today)` and shows "Next 30 days −X · +Y" (ComingUpScreen.kt 102–109), but never the resulting balance.
-  - `Ledger.stillDueThisMonth` (Ledger.kt 282–298) already sums the bills still to come.
-- **Why it matters:** the Notes list combined accounts, monthly costs, upcoming expenses, expected money and salary. Its whole point was "after all that, what's left". The app holds every input but shows no end result.
-- **Recommendation:** one line on the Coming up page and in the Money net-worth card: "End of December ≈ X" (or "Before next payday ≈ X"), computed as spendable (or total) − bills still due + income still due ± planned/expected. Reuse `Coming.totals` / `stillDueThisMonth`. Effort S–M.
-- **Confidence:** MEDIUM only because the owner's exact Notes formula is inferred from its lines.
-
-### PROD-103 (MEDIUM, DESIGN_ISSUE, confidence HIGH): money paid back through "+ › Received" doesn't close the person's "owes you" item
-
-- **Evidence:**
-  - EntrySheet `save()` books Received through `Ops.receive` (EntrySheet.kt 1056–1085). It never looks at `d.owed`.
-  - Only `Ops.settleOwed` (Ops.kt 110–124), reached from the Coming up row, closes the item.
-  - Scratch test `receivedFromPersonWhoOwesDoesNotSettle`: `openOwed=[(Lena, 4000)] cat=family balance=300000`. Lena's 40 € is in the balance *and* still expected.
-- **Why it matters:** "someone pays back" is one of the owner's list lines. The natural path (+ → Received → "Lena") leaves a stale "Lena owes you" tile on Home, a stale reminder, and an "After planned & owed" total too high by the same amount.
-- **Recommendation:** when Received's name matches an open owed person (`Recognition.peopleOf` already knows those names), show one chip in the sheet: "Lena owes you 40 € · count as paid back" (on by default), and save through `settleOwed`. Effort S–M.
-
-### PROD-104 (MEDIUM, RISK, confidence MEDIUM): nothing leaves the phone by itself, the user isn't told about Auto Backup, and the reminder can't be acted on
-
-- **Evidence:**
-  - Safety copies live in app storage (`WalletViewModel.makeSafetyCopy`, 405–424), so they are lost with the phone or an uninstall.
-  - There is no automatic export to a folder (no `OpenDocumentTree` or `takePersistableUriPermission` anywhere).
-  - `allowBackup=true` with Auto Backup of `wallet.json` (manifest:29–31, `res/xml/backup_rules.xml`), but Help says "Only in this app on your phone" (Help.kt:101).
-  - The reminder (WalletViewModel.kt 434–443) is a plain toast without an action, naming "Settings › Backup › Back up". The row is now called "Backup & about".
-- **Why it matters:** the Notes app it replaces is usually synced to the cloud. Losing or resetting the phone with Google backup off loses all history. The user cannot judge this risk because the app never says where the data is copied.
-- **Recommendation:**
-  - (a) Give the reminder toast a "Back up now" action (S).
-  - (b) Offer "Back up by itself to a folder you pick" (weekly; a SAF tree URI, which can be a Drive- or Nextcloud-synced folder) as the one backup setting (M).
-  - (c) Make Help and the Backup page say whether Android backup is on.
-
-### PROD-105 (MEDIUM, DESIGN_ISSUE, confidence HIGH): about 62 choices behind the 6 Settings rows; a third of them style the same lists different ways
-
-- **Evidence:**
-  - Script count over `SettingsScreen.kt`: Main 1 · Budget 3 · Accounts & currency 9 · Categories 2 · Reminders & lock 13 · Look 3 · Customise 11 (+5 colour groups, +7 view defaults from `ViewDefaults`, ViewsUi.kt 69–82) · Backup 6.
-  - `Settings` has 91 fields.
-  - Customise holds the Coming up style, recurring total style, money summary style, money list style, paid style and date style (SettingsScreen.kt 654–690).
-  - Backup has 5 segmented controls for copies (how often, keep, what, scope, reminder).
-- **Why it matters:** the owner asked for "few settings, moderate customisation". The 6-row top level achieves that at a glance, but every page opened shows dense switch lists. Each list style also doubles the UI that must be designed and tested (none of the app layer is tested).
-- **Recommendation (remove, keeping the best default):**
-  - Remove the 5 list-style switches (Coming up, recurring total, money summary, money list, paid style). Look presets already give "moderate customisation".
-  - Replace the 7 per-screen view defaults with the single "Remember where I was" switch.
-  - Fix the safety-copy frequency, count and scope (weekly, 7, everything), and drop "Backups include".
-  - Hide the FX display style and the rate-age question until a second currency is in use.
-  - Target: ≤ 30 choices.
-- **Related:** round-2 PROD-4 (partly fixed: the top level is now 6 rows).
-
-### PROD-106 (MEDIUM, DESIGN_ISSUE, confidence HIGH): the saving words are still split across screens
-
-- **Evidence:**
-  - Bank: "Everyday | Savings", "Free to spend / Set aside" (SetAside.kt).
-  - Cash: "This cash is for Spending | Savings | Both", pockets "To spend / Set aside" (CashPockets.kt).
-  - Money: "Savings" tile (MoneyScreen.kt:85).
-  - Budget: "Saved this month" (BudgetScreen.kt:158).
-  - Received: "How much goes to savings? … To savings" (EntrySheet.kt:806–819).
-  - Travel: "savings and locked accounts count as spendable" (MoneyScreen.kt:408). "Locked" no longer exists as a user concept after `Saving.migrate`.
-- **Why it matters:** one concept, six spellings, in German as well. The model is understandable only once the user realises these are the same thing.
-- **Recommendation:** use one pair everywhere, **Free / Set aside**, with account type **Everyday / Savings**:
-  - cash: "Everyday / Savings" plus an optional set-aside pocket, instead of "Spending / Savings / Both"
-  - "Savings" tile → "Set aside"
-  - "To savings" → "Set aside"
-  - travel: "Set-aside money counts as free"
-- **Related:** PROD-101, round-2 PROD-3.
-
-### PROD-107 (MEDIUM, OPPORTUNITY, confidence HIGH): onboarding stops before the regular money that makes the numbers right
-
-- **Evidence:**
-  - Setup has 2 steps, accounts with balances and the budget mode (SetupScreen.kt 75–170), then a 3-card tour.
-  - Salary, rent and subscriptions are added later from Home › Recurring or via "Make it recurring →" on Received.
-  - Keep mode subtracts "payments still due" (`stillDueThisMonth`), which is 0 until those exist, so the first days overstate what's left.
-- **Why it matters:** the Notes list already contains these lines. Typing them in one go during setup is quicker and gives correct numbers from day one.
-- **Recommendation:** an optional step 3, "Money that comes and goes every month": a salary row (amount + day + account) and quick rows for fixed costs/subscriptions (name, amount, day). Skippable. Reuse the RecurringForm defaults. Effort M.
-
-### PROD-108 (LOW, DESIGN_ISSUE, confidence HIGH): the month wrap-up offers Set aside only into the default account, and nothing in Keep mode
-
-- **Evidence:**
-  - `Ops.pendingWrapUp` (Ops.kt 656–668) sets `room` only for SPEND mode and a default account in PART mode. `applyWrapUp` puts the money into that account's plain part.
-  - Scratch test `wrapUpOffersNothingInKeepModeAndOnlyDefaultAccount`: `canPutAside=0` in Keep mode.
-- **Why it matters:** month end is when goals are naturally fed. The card cannot send leftover money to a goal or to the savings account.
-- **Recommendation:** add a target picker to the "Set aside" button (default account / a goal / the savings account). In Keep mode, offer the month's leftover above "keep at least".
-- **Related:** round-2 PROD-17 (still open).
-
-### PROD-109 (LOW, OPPORTUNITY, confidence HIGH): learned words remember the category, not the account
-
-- **Evidence:** `Ops.learn` (Ops.kt 81–92) stores `key → categoryId` only.
-- **Why it matters:** "Bäcker" is always paid in cash. Each time it costs 3 extra taps (Change → Cash → Done), unless the owner uses the Cash shortcut.
-- **Recommendation:** remember the account with the word when it differs from the default.
-- **Related:** round-2 PROD-15 (still open; partly mitigated by the Cash shortcut/widget).
-
-### PROD-110 (LOW, OPPORTUNITY, confidence HIGH): cash counting is +/− only
-
-- **Evidence:** `PieceRow` has only − and + buttons (CashPockets.kt 268–285). There is no typed count.
-- **Why it matters:** counting a full wallet (for example 23 × 1 € coins, 8 × 20 €) takes dozens of taps.
-- **Recommendation:** make the count number tappable and typeable. The "Keep my last count" switch could then go: always start from the last count, with a "Start at 0" text button.
-
-### PROD-111 (LOW, DESIGN_ISSUE, confidence HIGH): Help and hints point to Settings places that no longer exist
-
-- **Evidence:**
-  - Help.kt:101 "Settings › “Privacy”" (now "Reminders & lock")
-  - Help.kt:104 "Settings › “Currency” › …" and MoneyScreen.kt:472/479/519 "Settings › Currency › Exchange rates" (now inside "Accounts & currency")
-  - Help.kt:105 and WalletViewModel.kt:441–442 "Settings › Backup" (now "Backup & about")
-  - Help.kt:110 "Settings › “Adding entries”" (now inside Categories)
-  - Sheets.kt:347 "Settings › Live data" (a section, not a row)
-  - MainActivity.kt:30 "Settings › Privacy"
-  - Help.kt:96 tells the user to "switch to Refund", but refunds are now recognised and shown as a chip (EntrySheet.kt 711–735)
-- **Why it matters:** these are the texts that should help the owner find things, especially the stock-price switch (`liveRates` is off by default, `Model.kt:340`) that Trade Republic holdings need.
-- **Recommendation:** fix these strings. Better, build the paths from the same `tr()` names the Settings rows use. A04 owns the full text-drift sweep.
-
-## 6. Round 1/2 product findings re-checked against `9f591de`
-
-| Old ID | Status now | Evidence |
+| Pair | Verdict | Evidence |
 |---|---|---|
-| PROD-1 goal money vs. correct balance | **Fixed** | Goal money stays in accounts (`Saving.kt` doc, `Ledger.free`). Correct balance shows "Includes X set aside for goals" (EntrySheet.kt:435) |
-| PROD-2 "I'll get money" from a person booked as Salary | **Fixed** | `settleOwed` guesses the category from the name (Ops.kt 118–121) |
-| PROD-3 seven ways to save | **Partly fixed** | Unified model with Set aside/Release, but see PROD-101 and PROD-106 |
-| PROD-4 ~70 settings | **Partly fixed** | 6 top rows. About 62 choices remain (PROD-105) |
-| PROD-5 no widget/shortcut/tile | **Fixed** | `QuickAdd.kt`, `Widget.kt`, `QuickTile.kt`, `res/xml/shortcuts.xml` |
-| PROD-6 six entry concepts | **Mostly fixed** | + with a later date goes to Coming up. The Coming up page "+ Add" offers I'll pay / I'll get / I lent / recurring. The gap left is PROD-103 |
-| PROD-7 Help monthly saving | **Fixed** (minor wording: Help.kt:109 says "Keep set aside", the button is "Keep") | |
-| PROD-8 correct balance never spending | **Fixed** | Asks "What was the difference?" (EntrySheet.kt 443–475) |
-| PROD-9 blind recurring booking | **Fixed** | `AskFirst.kt`, `AskFirstUi.kt` |
-| PROD-10 no budget alerts | **Fixed** | Budget warnings 80/100 % (SettingsScreen.kt 470–482) |
-| PROD-11 no CSV export | **Still open, not re-filed.** Low value for this owner; JSON backup covers safety | No "csv" anywhere in app/core |
-| PROD-12 Money tab catch-all | **Fixed** | Segments Accounts / Goals / Coming up (MoneyScreen.kt:62) |
-| PROD-13 dead settings/paths | **Partly open** | `Entry.Goal` / `savingsGoalCents` "Monthly savings goal" mode is unreachable (only EntrySheet.kt references it; `Goals.migrateMonthly` zeroes the field). Flagged to A02 |
-| PROD-14 Pay & cards, calculator, stocks, updater | **Resolved by defaults** | `payCards`, `calcHome`, `calcTravel`, `liveRates`, `multiCurrency` all default off (Model.kt). The updater is the only update channel for a sideloaded app, so keep it |
-| PROD-15 learned words without account | **Still open** → PROD-109 | |
-| PROD-16 hidden items concept | Owner decision ("hidden items still count"). Note: the "Show hidden items" switch sits on the Reminders & lock page (SettingsScreen.kt:510), an odd home for it. Flag to A04 | |
-| PROD-17 wrap-up only default account | **Still open** → PROD-108 | |
-| PROD-18 five flags per category | Owner decision (per-category switches) | |
+| Favourites vs recent names vs Quick log widget vs category guess | Four ways to prefill +. They don't contradict each other, but they overlap: recent chips use the same star icon (greyed) as real favourites; the Quick log widget offers categories, while favourites (name + account + price) are what could make home-screen logging truly one tap | EntryExtras.kt 216-250, CalcWidget.kt 39 → PROD-211 |
+| Borrowed vs owes-you vs owed | Lent → `Owed` (part payments, a "count as paid back" toggle on Received, PROD-103 fixed). Borrowed → a plain undated `Planned` "Pay back X" (all or nothing, no toggle on Spent). Paying back on + counts as spending and leaves the debt open (test 3) | Ops.kt 212-216, EntrySheet.kt 900-910 → PROD-205 |
+| Contracts vs recurring | **Good:** contracts are fields on a recurring payment (Contracts.kt), with a badge plus a reminder. No second model | — |
+| Month review vs Budget charts vs week view | The week view is separate and fine. The month review uses budget-month totals but calendar-month "biggest buy" and goal moves (Review.kt 94) | → PROD-204 |
+| Export vs backup | **Clear:** export = Excel/CSV/PDF for reading, backup = restorable file. Both sit under Backup & about, which fits | — |
+| Bank notifications vs CSV import vs manual entry | **Duplicates are handled:** a notification is hidden once a typed entry matches (±1 day, any account); CSV skips a match in the same account within ±3 days (test 4: `LIDL:DUPLICATE`). The gap: "Add" on a notification always books into the default account | BankNotifUi.kt 48, 75 → PROD-206 |
+| Partner sharing vs single-owner goals/cash/limit | Only entries travel. Set-aside and goal money, recurring and planned payments, and cash bills don't, so the same joint account shows different "Free" figures on the two phones, and the cash count drifts silently (test 2) | → PROD-202, PROD-203 |
+| Tags vs travel mode | Two ways to group a trip, not linked. The trip total disappears when travel mode ends; a tag would keep it | → PROD-213 |
 
-## 7. The few changes that would matter most to this owner (ranked)
+## 4. Unreachable, half-built or inconsistent
 
-1. **Make the saving model visible in the headline** (PROD-101): Keep-at-least first in setup, or a "Free after bills" line in Spend-up-to mode.
-2. **Add the month-end / payday forecast line** (PROD-102). It is the Notes list's bottom line, and the inputs already exist.
-3. **Automatic off-phone backup plus a one-tap reminder** (PROD-104).
-4. **Close "owes you" when the money comes in through +** (PROD-103).
-5. **Remove the list-style and per-screen-default settings, and fix the backup sub-settings** (PROD-105), to keep "few settings" true below the top level.
+- **Month start gap (known to the owner, now made concrete):** wrap-up = calendar month (`Ops.pendingWrapUp` uses `MonthKey.of(today)` and `YearMonth.from(today).minusMonths(1)`); Goals `monthEnd` = calendar; Coming up "Later this month" = calendar; **Review.month mixes the two** (not in the known-gap list). Test 1: with month start 25, the wrap-up for "November" (25 Oct to 24 Nov) only appears on 1 Dec. The November review's "biggest buy" is a TV bought on 26 Nov, which belongs to the December budget month, and the December review shows 900 € out but no biggest buy. → PROD-204.
+- **Partner sharing for cash bills or goals:** cash accounts can be shared (`PartnerUi.kt` 174 lists every account that isn't archived), but bills don't travel. → PROD-202.
+- **Features only in Settings that are hard to find:** bank notifications and bank CSV import live under "Backup & about"; Documents and Pay & cards under "Accounts & currency"; the cash-bills guess mode under "Categories". Edit-many-at-once is reachable only by a long press on a Recent row, with no hint and no Help entry. → PROD-210, PROD-208.
+- **Setup copy contradicts the default:** PROD-201.
+- **Phantom gap on Home:** PROD-207.
 
-To simplify or remove: the 5 list-style switches; the 7 view defaults; safety-copy frequency, count and scope; backup scope; the unreachable "Monthly savings goal" entry mode; the "Keep my last count" switch (after PROD-110); and the cash "Spending / Savings / Both" wording (PROD-106).
+## 5. Onboarding, Help, Settings
 
-## 8. Flags for other specialists
+- **Setup** (3 steps) introduces none of the new features. That is fine; meeting them at the right moment matters more. But its one statement about the budget is now wrong (PROD-201).
+- **Help** has 38 answers, last extended in PR #78/#88. **None** covers PR #89-#96: partner sharing, favourites, note/tag/receipt/split, borrowed, month start, contracts, export, CSV import, edit many, bank notifications, pure black. "What is the big number on Home?" still describes "Spend up to" as limit minus spending, without the recurring payments that are now counted by default. → PROD-208.
+- **Settings tree:** 7 rows on the Settings tab + Hide amounts; 8 settings pages (Budget, Accounts & currency, Share with a partner, Categories, Reminders & lock, Look, Customise, Backup & about) plus 7 sub-pages (Accounts, Categories list, Rates, Calculator, Learned words, Help, Recurring). Controls in `SettingsScreen.kt`: **30 switches (23 at round 3), 24 segmented choices (21), 18 navigation rows (16), 5 quick switches, 11 colour choosers**, plus 2 switches on the partner page; the `Settings` data class has **109 fields (91)**. Navigation is still two levels deep, which is good. The problem is filing, not depth (PROD-210, D-03).
 
-- **A02:** `Entry.Goal` mode and the `savingsGoalCents` UI are dead (EntrySheet.kt 252/327/378/910/926/1006; nothing assigns `Entry.Goal`).
-- **A04:** stale "Settings › …" paths (PROD-111). "Show hidden items" is placed under Reminders & lock. The hero shows no hint in Spend-up-to mode (PROD-101 copy).
-- **A06:** RecoveryScreen.kt:108 says the broken file is "kept under Settings › Backup". Check that the Backup page actually lists or offers it (I found no such row). Also check whether Android Auto Backup restore works for a sideloaded install (that decides PROD-104's real exposure).
-- **A03:** the `afterAll` double count after an unlinked payback (PROD-103) also affects any total that uses `openOwedCents`.
+## 6. What is missing or most valuable next (respecting D-12 and the D-20 left-outs)
 
-## 9. Limitations
+1. **A phone test pass and a feature freeze** (PROD-214): 33 PRs and about 17k lines since the last phone test. The interaction bugs in this report (cash drift, setup over budget, borrowed double count) are exactly what a 30-minute walk through the app would surface.
+2. **Fix the seams before adding surface:** PROD-201, PROD-202, PROD-204, PROD-205 are each S-M effort.
+3. **Small integrations with clear value:** remember the account per bank app (PROD-206), favourites on the Quick log widget (PROD-211), a trip tag (PROD-213).
+4. **Not recommended:** bank login sync, AI chat, cashback, web app (declined, D-20); per-shop account memory (declined, D-12; recent chips now carry the account anyway, which covers most of the need).
 
-- No runtime: tap counts are from code paths. Scroll distance, keyboard behaviour and what is visible without scrolling are not verified.
-- The owner's current budget mode and Google-backup state are unknown. PROD-101 and PROD-104 matter more or less depending on them.
-- The Notes list's exact arithmetic is inferred from its lines (PROD-102: confidence MEDIUM).
+## 7. Release readiness for the Play Store (PROD-209)
+
+| Must be true | Today |
+|---|---|
+| No self-update outside Play | `Updater.kt` + `REQUEST_INSTALL_PACKAGES` + `UPDATE_PACKAGES_WITHOUT_USER_ACTION` install APKs from GitHub. Play's Device and Network Abuse policy forbids apps from Play updating themselves by other means. A Play build variant without the updater is needed (D-24 stays valid for the GitHub build) |
+| Privacy policy URL | None in the repo (`docs/` has only `store/`) |
+| Sensitive permissions declared | Notification listener (bank notifications) needs a prominent disclosure; `ACCESS_FINE_LOCATION` (Nearby) needs a justification or `maxSdkVersion`; camera for receipts; Data safety form (partner data leaves the phone through Nearby or a shared folder) |
+| Store screenshots match the app | `/mnt/project-files/store-assets/screens/*.png` dated 13 Dec 16:53: HTML re-creations in US dollars, before PR #86-#96 (no favourites row, no chip row on +, old two-line hero tiles). Store policy expects screenshots to show the real app |
+| README matches the features | README last changed at PR #88. It never mentions partner sharing, export, CSV import, bank notifications, borrowed, contracts, receipts or edit many. "15 home screen widgets" against 18 widget receivers in the manifest (the README may count kinds, not providers; check). "Your data stays yours: one wallet file… no server; goes online for three things only" needs a line on partner sharing (Nearby, shared folder) and on reading notifications |
+| Tested on a phone | Not since PR #63 |
+
+## 8. Owner questions
+
+1. Should cash accounts be shareable with a partner at all? (PROD-202)
+2. In partner sharing, should the partner see "held back" money (set-aside, goals) on a shared account, or is "only entries" intended? (PROD-203)
+3. Is the Play Store a real goal? If yes, the updater has to go in that build (PROD-209).
+4. Quick log widget: categories (your pick, D-18) or favourites first? (PROD-211)
+
+## 9. Flags for other agents
+
+- **A12/A03:** `Partner.apply` adds partner entries with `Ops.addTx` and no bills guess, so counted cash drifts (PROD-202), and set-aside amounts don't travel. Also check bulk delete × split/refund links.
+- **A04:** + sheet chip row width in German at 360 dp; Home with several notices above the hero; the phantom 16 dp gap (PROD-207); recent chips use the same star icon as favourites.
+- **A03:** Review.month mixes budget month and calendar month; wrap-up uses calendar months (PROD-204).
+- **A07:** Play policy on self-update and the permission declarations (PROD-209).
+
+## 10. Findings index (full fields in the JSON)
+
+| ID | Sev | Type | Conf | Title | Decision |
+|---|---|---|---|---|---|
+| PROD-201 | HIGH | DEFECT | HIGH | Setup says recurring payments are not counted; a new user with rent starts "Over budget" | D-07 |
+| PROD-209 | HIGH | RISK | MEDIUM | Play Store blockers: self-updater, no privacy policy, permission declarations, mock screenshots | D-24 |
+| PROD-214 | HIGH | RISK | HIGH | No phone test since PR #63: freeze features, run a phone pass | — |
+| PROD-202 | MEDIUM | DEFECT | HIGH | Partner sync silently breaks a shared cash account's bill count | D-22, D-14 |
+| PROD-203 | MEDIUM | DESIGN_ISSUE | HIGH | Joint account: set-aside, goals and recurring don't travel, so the phones disagree on Free | D-22, D-01 |
+| PROD-204 | MEDIUM | DESIGN_ISSUE | HIGH | Month start: wrap-up late; review mixes budget and calendar month | D-20 |
+| PROD-205 | MEDIUM | DESIGN_ISSUE | HIGH | Borrowed: paying back on + counts as spending and leaves the debt open; no part payments | D-20 |
+| PROD-206 | MEDIUM | DESIGN_ISSUE | HIGH | Bank notification "Add" always uses the default account | D-20 |
+| PROD-208 | MEDIUM | DESIGN_ISSUE | HIGH | Help/README don't cover PR #89-#96; two answers are stale | — |
+| PROD-210 | MEDIUM | DESIGN_ISSUE | HIGH | Settings grew (30 switches, 109 fields); features filed by build order | D-03 |
+| PROD-211 | MEDIUM | OPPORTUNITY | HIGH | Quick log widget should offer favourites; recent chips use the star icon | D-18, D-21 |
+| PROD-212 | MEDIUM | DESIGN_ISSUE | MEDIUM | + sheet heavier: favourites row, 5 chips, always-on refund row, sticky tag | D-21, D-20 |
+| PROD-207 | LOW | DEFECT | MEDIUM | 16 dp phantom gap on Home with bank notifications on | D-26 |
+| PROD-213 | LOW | OPPORTUNITY | HIGH | Trip tag: keep a trip's total after travel mode ends | — |
+
+Round 3 items re-checked in passing: PROD-103 (Received closes owes-you) is fixed for lending, but the same gap is back for borrowing (PROD-205). PROD-104 (off-phone backup) is fixed by automatic backups. PROD-107 (setup asks salary and rent) is built, but now collides with the recurring default (PROD-201). PROD-110 (typed cash count) is built (`PieceRow onSet`). PROD-102 (forecast) is partly covered by "Free after bills still due" (D-23).

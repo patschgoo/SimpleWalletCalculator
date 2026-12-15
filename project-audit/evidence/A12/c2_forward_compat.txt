@@ -1,0 +1,2 @@
+newer wallet file: no crash, skipped=1 (unknown TxKind -> skipped -> recovery screen), unknown AccountKind LOAN read as BANK/PART, inColor PURPLE -> GREEN, share kept=true
+newer packet v=2: error='newer app'; v=1 with unknown kind: error=null changed=0, unknown item silently skipped=true (no message to the user)

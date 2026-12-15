@@ -1,0 +1,19 @@
+<testsuite name="app.simplewallet.core.A05ProductTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T22:48:49.068Z" hostname="vm" time="0.296">
+<system-out><![CDATA[A05 Konto 1 shared: Paul balance=200000 free=150000 setAside=50000 | Anna balance=200000 free=200000 setAside=0
+A05 Rent recurring on shared Konto 1: Paul stillDue=90000 | Anna stillDue=0 recurring on Anna=0
+A05 Cash shared: Paul balance=5000 counted=5000 | Anna balance=5000 counted=0 cashCounted=false
+A05 After Anna's 20 EUR from shared cash: Paul cash balance=3000 counted pockets=5000 entry.bills=null inUnsure=false
+A05 notif parsed: Pending(key=de.dkb.portalapp|2026-12-14|-2340|lidl, app=DKB, cents=-2340, name=Lidl, date=2026-12-14) alreadyIn(empty)=false
+A05 csv plan after notif entry: REWE:NONE, LIDL:DUPLICATE
+A05 notif after hand entry in CASH (not the bank account): alreadyIn=true
+A05 csv into Konto 1 after hand entry in cash: REWE:NONE, LIDL:NONE
+A05 setup typed 'Spend up to 800' (screen says recurring NOT counted) + rent 900 + Netflix 13,99: limitCountsRecurring=true limit=80000 counted=91399 left=-11399 over=true limitRecAsk=false
+A05 before: spent=0 freeAfterBills=200000 afterAll=200000
+A05 borrowed 300 from Hans: spent=0 freeAfterBills=200000 afterAll=200000 openPlanned=[Pay back Hans]
+A05 paid back via + Spent 'Hans' (guess=family person=true): spent=30000 freeAfterBills=170000 afterAll=170000 openPlanned=[Pay back Hans]
+A05 paid back via Coming up Mark paid: spent=0 freeAfterBills=200000 afterAll=200000 openPlanned=[]
+A05 monthStart=25 today=2026-11-28 curMonth=2026-12 period=2026-11-25..2026-12-24 left=10000
+A05 wrapUp on 2026-11-28 (budget month already turned on 25 Nov) = null
+A05 wrapUp on 2026-12-01: month=2026-11 spent=50000 leftover=50000  (budget Nov = 2026-10-25..2026-11-24)
+A05 Review Nov: out=50000 (budget-month stats) biggest=Nov26 TV 90000 on 2026-11-26  <- calendar month 1-30 Nov
+A05 Review Dec (budget month 25 Nov-24 Dec): out=90000 biggest=null

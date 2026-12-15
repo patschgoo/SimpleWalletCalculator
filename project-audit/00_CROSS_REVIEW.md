@@ -1,38 +1,36 @@
-# Stage 3: cross-review (orchestrator)
+# Cross-review (Stage 3, orchestrator)
 
-All six specialist JSON files validate (`python3 -m json.tool`) and carry every schema field, audit_version 5, baseline 9f591de. 90 findings: 4 HIGH (ARC-02, PROD-101, PROD-102, PERF-1), 43 MEDIUM, 43 LOW, 0 CRITICAL. Core test runs reported by agents: A01 228/0 fail, A02 224/0, A03 243 with 21 intended failures (each a reproduced defect), A05 4 scratch pass, A06 228/0. Nobody ran the app (BLOCKED for all).
+All six reports and JSON files arrived and validate. 108 findings in total (A01 13, A03 23, A04 20, A05 14, A07 12, A12 14 — see table below for counts per file). Every agent ran its tests in its own copy; the 335 product tests stayed green in every copy.
 
-## Overlaps (same problem, several ids) — for the synthesis to MERGE
+## Overlaps (same root problem, found independently — strong evidence)
 
-| Topic | Ids | Note |
+| Topic | Findings | Note for synthesis |
 |---|---|---|
-| Main-currency switch leaves amounts unconverted, goals lose sources | ARC-01, LOGIC-004, CODE-02 | three independent reproductions |
-| Keep-at-least: set aside today rewrites past months' limits | ARC-03, LOGIC-001 | both reproduced |
-| Migration unlocks locked cash accounts | ARC-06, LOGIC-002 | both reproduced |
-| Old goal entries change meaning; old corrections double count | ARC-02, LOGIC-021 | severity differs, see D1 |
-| Linked entries not cleaned up on delete (shared bill → owed; income → payday fill) | ARC-04, LOGIC-013, LOGIC-007 | |
-| Every-month goal kept into cash creates phantom cash | ARC-07, LOGIC-008 | |
-| Recurring date walkers disagree (paused payments) | CODE-03, LOGIC-016, A04 flag | |
-| Stale "Settings › …" texts and old button names | CODE-04, UX-012, PROD-111 | |
-| Exported MainActivity trusts extras; replay after process death | PERF-3, CODE-05 | different mechanisms, same entry point |
-| wallet.json read in many places, globals set from background threads | CODE-08, ARC-05, PERF-6, ARC-09 | |
-| Saving words split across screens | UX-005, PROD-106 | |
-| Free/Set aside maths duplicated in UI | CODE-09, ARC-12 | |
-| Dead Entry.Goal mode / dead settings | CODE-07 (+ flags from A04, A05) | |
-| Goal money vs. set-aside presentation | UX-001, UX-002, LOGIC-005, LOGIC-009 | related, not identical |
+| Budget alert repeats after every save with month start ≠ 1 | ARC-001, LOGIC-105 | Both reproduced in core. Merge. |
+| Month start on payday not used by wrap-up, goals, review, export, backups "This month", raise-limit prompt, Coming up, widget | LOGIC-106, ARC-009, PROD-204, DATA-010, ARC-007 (partly) | One root cause: two month definitions. Owner was told about wrap-up/Goals/Coming up only; review, export, This-month backup, alerts are new. |
+| Bulk "change account" leaves the savings part / loan on the old account | ARC-002, LOGIC-110, ARC-011 | Root cause: linked-entry rules live in EntrySheet, not core. |
+| Money in with no category counts as income and fills payday goals (QA-1 regressed) | LOGIC-102, DATA-007, LOGIC-103, DATA-006 | Partner and CSV/notification paths. Same cluster. |
+| Partner identity breaks on re-pair / unpair / restore / private switch | SEC-001, SEC-004, DATA-001, DATA-002, DATA-003, DATA-004, DATA-005, LOGIC-101 | Biggest cluster this round (D-22: syncing the wrong data is a defect). |
+| Cash bill counts drift silently | LOGIC-107, LOGIC-108, DATA-008, DATA-009, PROD-202 | D-14 says silent drift is a defect. |
+| Locked backup header with 0 / huge rounds | SEC-010, DATA-013 | Merge. |
+| CSV formula escaping misses account/category names | SEC-009, LOGIC-116 | Merge. |
+| Week numbers disagree (widget vs week view vs Budget) | ARC-005, LOGIC-121 | Merge; needs an owner rule (count recurring as "spent this week"?). |
+| Help/tour miss the 14 Dec features | UX-002, PROD-208 | Merge. |
+| Settings growth, bank features under Backup & about | PROD-210, UX-016 | Merge (D-03 cost, owner question). |
+| Exported MainActivity accepts data-changing extras | ARC-012, SEC-005 | Round 3 PERF-3 still open. Merge. |
 
-## Disagreements and open points (resolve by evidence, not vote)
+## Disagreements
 
-- **D1 — ARC-02 (HIGH, DEFECT) vs LOGIC-021 (MEDIUM, RISK).** Both reproduce double counting for data written by the pre-PR-59 Correct balance. Exact point: how likely such data exists. Neither could read real data. Assigned to red team: inspect git history for when "Correct balance" could write a correction that included goal money, and whether the backup/restore path amplifies it.
-- **D2 — PROD-101 (HIGH, DESIGN_ISSUE).** "Spend up to" mode: setting money aside does not lower "Left to spend". Point: defect, or intended (a fixed monthly cap is about spending, and set-aside money is not spending)? The owner chose both budget modes. Red team to judge; synthesis may reclassify as SUBJECTIVE/OPPORTUNITY.
-- **D3 — PERF-1 (HIGH).** Round 2 SEC-1/INT-10 was listed as HIGH but PR 59 did not include a fix. Red team to confirm the request-code collision independently.
-- **D4 — Owner-decision questions flagged by A03:** LOGIC-010 (late-confirmed salary month), LOGIC-011 (goal set-asides as "Saved"), LOGIC-020 (goal purchase in limit). Synthesis lists them in 10_UNRESOLVED_QUESTIONS.
-- **D5 — PERF-2 (save lost on cancel)** reproduced on a JVM copy with coroutines 1.6.4; app uses a newer coroutines version through lifecycle. Red team to check the version and whether NonCancellable/ATOMIC semantics differ.
+- Count of widget providers: map said 18, A04 counted 15 manifest providers drawing 33 layouts. A04 is right (counted the manifest); map corrected below.
+- Lost-write race between widgets/notifications and the app save: A01 found no other writer of wallet.json (Quick log and calculator only open the app). No finding. Accepted.
+- Severity of SEC-002 (backups over 20 MB with receipt photos unrestorable): HIGH from A07, receipt size estimated. Keep HIGH as RISK-level urgency pending owner's receipt count; synthesis decides.
 
-## Coverage gaps after the specialists
+## Conclusions lacking evidence
 
-Not or barely covered: Categories screen, PayCards/PayApps, Currencies/rates page UI, Calculator, Learned words, cash counting screen UI, Charts, Recognition/Names quality, StockQuotes UI, large font scales, Help/tour content beyond stale paths. Assigned to the red team for a sweep.
+- LOGIC-117 bank CSV header formats from memory (marked SUSPECTED, confidence MEDIUM) — fine as filed.
+- PROD-209 Play Store policy points from model knowledge, not fetched — synthesis should keep as RISK/owner question.
+- UX-017 widget long names (launcher font unknown) — LOW confidence, as filed.
 
-## Suspected root-cause clusters (for synthesis)
+## Follow-ups assigned
 
-RC candidates from A01 §5: data contract without versioning (ARC-02, ARC-06, ARC-11, LOGIC-021); no list of money fields (ARC-01 group); no explicit cause links between entries (ARC-04 group); "now" values used for history + several schedule walkers (ARC-03, ARC-05, ARC-08, CODE-03); no service/application layer (ARC-09, ARC-12, CODE-08, CODE-09, LOGIC-006, PERF-2); a stale-text problem from the Settings rewrite with no link check (CODE-04 group); two vocabularies for saving (UX-005 group).
+- Red team (A10): challenge the HIGH items, search areas thinly covered: Documents/receipts UI flows, review stories, calculator widget logic (CalcPad), contracts warnings, favourites × currency, Trades UI, setup flow, travel mode × new features, Undo across new features, tablet layout, D-entries.

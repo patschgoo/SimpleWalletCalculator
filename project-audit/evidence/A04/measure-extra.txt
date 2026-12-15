@@ -1,0 +1,17 @@
+217.7	Gekauft für 1.234,56 € · Ø 12,35 € · 
+124.7	+123,45 € (+10,0 %)
+225.5	Bought for 1,234.56 € · avg 12.35 € · 
+121.0	+123.45 € (+10.0%)
+233.5	Gekauft für 12.345,67 € · Ø 123,46 € · 
+442.4	Wiederkehrende 1.240,50 € zählen nicht · in den Einstellungen änderbar
+201.7	Refund for a purchase? Pick it
+289.6	Rückerstattung für einen Kauf? Auswählen
+232.6	Erstattung zu einem Kauf? Wählen
+256.3	Erstattung für einen Kauf? Auswählen
+332.9	Erstattung für einen Kauf? Auswählen
+327.6	Erstattung · senkt Ausgaben für Lebensmittel
+259.5	Geld zurück bekommen · Erstattung
+209.4	Got money back · add refund
+214.5	Kein Einkommen · zum Ändern tippen
+275.2	Refund · lowers spending in Groceries
+326.9	Erstattung · senkt Ausgaben für Essen gehen

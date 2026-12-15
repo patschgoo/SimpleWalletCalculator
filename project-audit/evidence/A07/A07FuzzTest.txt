@@ -1,0 +1,9 @@
+# A07FuzzTest: tests=3 failures=0 errors=0 (run 2026-12-14, /tmp/audit-run/A07, baseline 16f780a, JVM 21)
+  pairTextFuzz 0.201s ok
+  packetShapeFuzz 0.5s ok
+  bankCsvFuzz 1.63s ok
+--- stdout ---
+parsePair crashes: {}
+Partner.apply crashes on malformed (but authentic) packets: {}
+BankCsv.parse crashes: {}
+

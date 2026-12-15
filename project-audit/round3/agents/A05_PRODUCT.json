@@ -1,0 +1,457 @@
+{
+ "audit_version": 5,
+ "baseline_commit": "9f591de",
+ "findings": [
+  {
+   "id": "PROD-101",
+   "agent": "A05",
+   "title": "In 'Spend up to' mode (the setup default) Set aside and goals never change 'Left to spend'; the app gives three different answers to 'what's left'",
+   "type": "DESIGN_ISSUE",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "limitFor / keepRoomSigned / spendablePart / afterAll",
+     "lines": "216-225, 268, 307-312, 465-473"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SetupScreen.kt",
+     "symbol": "SetupScreen mode",
+     "lines": "96"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Model.kt",
+     "symbol": "Settings.limitMode",
+     "lines": "278"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/HomeScreen.kt",
+     "symbol": "HeroCard",
+     "lines": "313-410"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SetAside.kt",
+     "symbol": "SetAsidePart",
+     "lines": "70-90"
+    }
+   ],
+   "evidence": "Ledger.limitFor returns s.monthlyLimitCents for SPEND mode (leftCents = limit - spent); only KEEP uses keepRoomSigned (spendable - keep - still due), and spendable excludes set-aside and goal money. Setup starts on SPEND (SetupScreen.kt:96, Model.kt:278). Scratch JVM test A05ProductTest.spendModeIgnoresSetAsideAndGoals: 'A05 SPEND: left before=100000 after=100000 free(giro)=50000' after setting aside 1.500 EUR and putting 1.000 EUR in a goal; keepModeFeelsSetAside: 'left before=300000 after=150000'. Three 'what's left' numbers: Home 'Left to spend' (limit - spent), account sheet 'Free to spend' (balance - set aside), Money 'After planned & owed' (total - planned + owed, Ledger.kt:268).",
+   "problem": "The owner picked (10 Dec) the Free / Set aside model, but in the default budget mode the headline number ignores it entirely, so Set aside looks like labelling only. Three different 'what's left' figures on three screens make the core question ambiguous.",
+   "root_cause": "Two budgeting philosophies (fixed limit vs. balance-based) coexist; the saving model was built into the balance-based one only.",
+   "recommendation": "Make the headline balance-based for this owner: offer 'Keep at least' first in setup (with '0 = spend what's free'), since it mirrors a Notes money list. Simplest alternative keeping SPEND: in SPEND mode add one muted hero line 'Free in your accounts after bills still due: X', and in the Set aside sheet 'Doesn't change Left to spend'.",
+   "expected_benefit": "Set aside, goals and Keep become visible in the number the owner checks daily; one clear answer to 'what's left'.",
+   "effort": "S",
+   "regression_risk": "Changing the setup default affects only new installs; a hero line changes Home layout (German text fit).",
+   "verification": "Run A05ProductTest (agents/A05_PRODUCT_scratch_test.kt.txt). After the fix: in the chosen default mode, Set aside lowers the headline or the new line.",
+   "related": [
+    "PROD-106",
+    "PROD-3 (round 2)"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "PROD-102",
+   "agent": "A05",
+   "title": "No forecast of what will be left at month end or on payday, although all inputs exist",
+   "type": "OPPORTUNITY",
+   "severity": "HIGH",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "afterAll / stillDueThisMonth",
+     "lines": "268, 282-298"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/ComingUpScreen.kt",
+     "symbol": "Coming.totals row",
+     "lines": "102-109"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Upcoming.kt",
+     "symbol": "Coming.totals",
+     "lines": "99-103"
+    }
+   ],
+   "evidence": "Ledger.afterAll = total - openPlanned + openOwed (Ledger.kt:268): recurring bills and income are ignored. The Coming up page computes Coming.totals and shows 'Next 30 days -X · +Y' (ComingUpScreen.kt:102-109) but no resulting balance. stillDueThisMonth already sums remaining bills.",
+   "problem": "The Notes list combined accounts, monthly costs, upcoming expenses, expected money and salary; its purpose was the bottom line 'what's left after all that'. The app has every input but never shows the result.",
+   "root_cause": "unknown",
+   "recommendation": "Add one line on the Coming up page and the Money net-worth card: 'End of <month> ≈ X' (or 'Before next payday ≈ X') = spendable (or total) - bills still due + income still due - planned + expected, reusing Coming.totals / stillDueThisMonth. Core function + JVM test.",
+   "expected_benefit": "Answers the owner's main Notes-list question in one glance; makes recurring/planned data pay off.",
+   "effort": "M",
+   "regression_risk": "New number must agree with Keep-mode maths; currency conversion of foreign recurring items.",
+   "verification": "Core test: with salary 1.800 on the 27th and rent 700 on the 1st, forecast at 10 Dec = balance + 1.800 - bills still due this month.",
+   "related": [
+    "PROD-101"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "PROD-103",
+   "agent": "A05",
+   "title": "Money paid back through + › Received does not close the person's 'owes you' item, so it is still expected and counted twice",
+   "type": "DESIGN_ISSUE",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "save (Received branch)",
+     "lines": "1056-1085"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "settleOwed / lend",
+     "lines": "94-124"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "openOwed / afterAll",
+     "lines": "257-268"
+    }
+   ],
+   "evidence": "EntrySheet.save books Received via Ops.receive and never consults d.owed; only Ops.settleOwed (reached from the Coming up row) closes an item. Scratch test receivedFromPersonWhoOwesDoesNotSettle: 'openOwed=[(Lena, 4000)] cat=family balance=300000' after lending 40 EUR and receiving 40 EUR from 'Lena' on +.",
+   "problem": "The natural path for 'someone pays back' leaves a stale 'Lena owes you' tile and reminder, and 'After planned & owed' is too high by the amount.",
+   "root_cause": "+ Received and owed items are separate flows; the name match (Recognition.peopleOf) is used only for category guessing.",
+   "recommendation": "When the Received name matches an open owed person, show a chip in the + sheet 'Lena owes you 40 € · count as paid back' (on by default) and save through Ops.settleOwed (partial if less).",
+   "expected_benefit": "Correct owed list and forecast without the owner having to know the 'right' path.",
+   "effort": "S",
+   "regression_risk": "Wrong match on common names; keep the chip visible and switchable.",
+   "verification": "Core test as in A05ProductTest; after the fix openOwed is empty and one REPAY entry exists.",
+   "related": [
+    "PROD-6 (round 2)"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "PROD-104",
+   "agent": "A05",
+   "title": "Nothing leaves the phone by itself, the app never mentions Android backup (Help says the data is only on the phone), and the backup reminder has no button",
+   "type": "RISK",
+   "severity": "MEDIUM",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "makeSafetyCopy / remindBackup",
+     "lines": "405-443"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Help.kt",
+     "symbol": "FAQ 'Where is my data?'",
+     "lines": "101, 105"
+    },
+    {
+     "path": "app/src/main/AndroidManifest.xml",
+     "symbol": "application allowBackup",
+     "lines": "29-31"
+    },
+    {
+     "path": "app/src/main/res/xml/backup_rules.xml",
+     "symbol": "",
+     "lines": "all"
+    }
+   ],
+   "evidence": "Safety copies are written to app storage (WalletViewModel.kt:405-424), so they are lost with the phone or an uninstall. There is no automatic export (no OpenDocumentTree/takePersistableUriPermission in the app). allowBackup=true plus backup rules include wallet.json, yet Help.kt:101 says 'Only in this app on your phone'. remindBackup (434-443) shows a toast without an action naming 'Settings › Backup › Back up'; the row is now 'Backup & about'.",
+   "problem": "The replaced Notes app is usually cloud-synced; here a lost or reset phone with Google backup off loses all history, and the user cannot judge the risk.",
+   "root_cause": "Backup was designed as a manual export plus local copies.",
+   "recommendation": "(a) Give the reminder toast a 'Back up now' action (S). (b) Offer 'Back up by itself to a folder you pick' weekly via a persisted SAF tree URI (can be a Drive/Nextcloud-synced folder), as the one backup setting (M). (c) Say in Help and on the Backup page whether Android backup covers the wallet.",
+   "expected_benefit": "Realistic phone-loss scenarios stop costing the whole history.",
+   "effort": "M",
+   "regression_risk": "SAF permissions can be revoked; failure must be visible, not silent.",
+   "verification": "Static: grep for persisted URI use. After the fix: a backup file appears in the chosen folder after 7 days without opening Settings.",
+   "related": [
+    "PROD-111"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "PROD-105",
+   "agent": "A05",
+   "title": "About 62 choices remain behind the 6 Settings rows; a third of them style the same lists different ways",
+   "type": "DESIGN_ISSUE",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "all Settings pages",
+     "lines": "189-906"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/ViewsUi.kt",
+     "symbol": "ViewDefaults",
+     "lines": "69-82"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Model.kt",
+     "symbol": "Settings",
+     "lines": "~260-400"
+    }
+   ],
+   "evidence": "Script count of ToggleRow+Segmented+QuickSwitch per page: Main 1, Budget 3, Accounts & currency 9, Categories 2, Reminders & lock 13, Look 3, Customise 11, Backup 6 = 48; plus 5 colour groups, accent, style preset and 7 per-screen view defaults ≈ 62. Settings has 91 fields. Customise has 5 list-style switches (Coming up, recurring total, money summary, money list, paid style; SettingsScreen.kt:654-690). Backup has 5 segmented controls.",
+   "problem": "The owner asked for few settings with moderate customisation. The top level does that, but every page opened is dense, and each list style doubles UI to design and test (no app tests).",
+   "root_cause": "Each mockup round added the choice instead of picking one.",
+   "recommendation": "Remove the 5 list-style switches (presets cover customisation); replace the 7 view defaults with the single 'Remember where I was' switch; fix safety copies (weekly, 7, everything) and drop 'Backups include'; show FX display style and rate-age only once a second currency is used. Target ≤ 30 choices.",
+   "expected_benefit": "Fewer screens to understand and test; settings match the stated wish.",
+   "effort": "M",
+   "regression_risk": "Existing users lose a chosen style: migrate to the closest default.",
+   "verification": "Re-run the control count script (see report §3) after the change.",
+   "related": [
+    "PROD-4 (round 2)"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "PROD-106",
+   "agent": "A05",
+   "title": "The saving words are still split: Free/Set aside, Everyday/Savings, Spending/Savings/Both, To spend, Savings, Saved, 'locked'",
+   "type": "DESIGN_ISSUE",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SetAside.kt",
+     "symbol": "SetAsidePart",
+     "lines": "50-90"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/CashPockets.kt",
+     "symbol": "CashPockets",
+     "lines": "90-93, 101, 176-180"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/MoneyScreen.kt",
+     "symbol": "StatTile Savings / TravelCard",
+     "lines": "85, 408"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/BudgetScreen.kt",
+     "symbol": "Saved this month",
+     "lines": "158"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "split UI",
+     "lines": "806-819"
+    }
+   ],
+   "evidence": "Bank: 'Everyday | Savings', 'Free to spend / Set aside'. Cash: 'This cash is for Spending | Savings | Both', pockets 'To spend / Set aside'. Money: 'Savings' tile (MoneyScreen.kt:85). Budget: 'Saved this month' (BudgetScreen.kt:158). Received: 'How much goes to savings? … To savings' (EntrySheet.kt:806-819). Travel: 'savings and locked accounts count as spendable' (MoneyScreen.kt:408), though 'locked' is no longer a user concept after Saving.migrate.",
+   "problem": "One concept, six spellings in two languages; the model is understandable only once the user realises they are the same.",
+   "root_cause": "The terms predate the PR 59 model and were not swept.",
+   "recommendation": "Use Free / Set aside everywhere, with account type Everyday / Savings. Cash gets the same switch plus an optional set-aside pocket; rename the 'Savings' tile and 'To savings' to 'Set aside'; travel: 'Set-aside money counts as free'.",
+   "expected_benefit": "The saving model reads as one idea.",
+   "effort": "S",
+   "regression_risk": "German texts and GermanTextTest must follow.",
+   "verification": "grep the listed strings; GermanTextTest passes.",
+   "related": [
+    "PROD-101",
+    "PROD-3 (round 2)"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "PROD-107",
+   "agent": "A05",
+   "title": "Setup stops before salary, rent and subscriptions, which the numbers depend on",
+   "type": "OPPORTUNITY",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SetupScreen.kt",
+     "symbol": "SetupScreen",
+     "lines": "75-170"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ledger.kt",
+     "symbol": "stillDueThisMonth",
+     "lines": "282-298"
+    }
+   ],
+   "evidence": "Setup has 2 steps (accounts with balances; budget mode) and a 3-card tour. Recurring money is added later via Home › Recurring or 'Make it recurring →' on Received. Keep mode subtracts stillDueThisMonth, which is 0 until recurring items exist.",
+   "problem": "The Notes list already contains these lines; entering them in one go gives correct 'left' and Coming up from day one.",
+   "root_cause": "unknown",
+   "recommendation": "Optional step 3 'Money that comes and goes every month': salary row (amount, day, account) and quick rows for fixed costs/subscriptions; skippable; reuse RecurringForm defaults.",
+   "expected_benefit": "Correct numbers from the first day; faster migration from Notes.",
+   "effort": "M",
+   "regression_risk": "Longer setup; must stay skippable.",
+   "verification": "Fresh install path: after step 3, Coming up lists the salary and bills.",
+   "related": [],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "PROD-108",
+   "agent": "A05",
+   "title": "The month wrap-up offers Set aside only into the default account's plain part, and nothing in Keep mode",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "pendingWrapUp / applyWrapUp",
+     "lines": "656-679"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/HomeScreen.kt",
+     "symbol": "WrapUpCard",
+     "lines": "283-310"
+    }
+   ],
+   "evidence": "pendingWrapUp sets room only when limitMode == SPEND and the default account is PART; applyWrapUp puts aside into that account. Scratch test wrapUpOffersNothingInKeepModeAndOnlyDefaultAccount: 'canPutAside=0' in Keep mode.",
+   "problem": "Month end is when goals are naturally fed; the card can't send leftover money to a goal or the savings account.",
+   "root_cause": "The wrap-up predates goals-inside-accounts.",
+   "recommendation": "Add a target picker to the Set aside button (default account / a goal / savings account); in Keep mode, offer the month's leftover above 'keep at least'.",
+   "expected_benefit": "Month end feeds goals in one tap.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "Core test on pendingWrapUp for Keep mode and goal targets.",
+   "related": [
+    "PROD-17 (round 2)"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "PROD-109",
+   "agent": "A05",
+   "title": "Learned words remember the category, not the account",
+   "type": "OPPORTUNITY",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+     "symbol": "learn",
+     "lines": "81-92"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+     "symbol": "account and date panel",
+     "lines": "757-851"
+    }
+   ],
+   "evidence": "Ops.learn stores key -> categoryId only. Changing the account on + costs 3 taps (Change → pill → Done).",
+   "problem": "Cash-only habits (bakery, market) cost 3 extra taps each time unless the Cash shortcut is used.",
+   "root_cause": "unknown",
+   "recommendation": "Remember the account with the word when it differs from the default; preselect it.",
+   "expected_benefit": "Faster daily logging.",
+   "effort": "S",
+   "regression_risk": "Wrong account if habits change; it stays visible in the summary line.",
+   "verification": "Type a learned word: the account follows.",
+   "related": [
+    "PROD-15 (round 2)"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "PROD-110",
+   "agent": "A05",
+   "title": "Cash counting is + / − only; no typed count",
+   "type": "OPPORTUNITY",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/CashPockets.kt",
+     "symbol": "PieceRow / counting UI",
+     "lines": "101-103, 268-285"
+    }
+   ],
+   "evidence": "PieceRow offers only − and + buttons per bill or coin; there is no number entry. 'Keep my last count' is a separate switch.",
+   "problem": "Counting a full wallet (e.g. 23 × 1 € coins) takes dozens of taps.",
+   "root_cause": "unknown",
+   "recommendation": "Make the count tappable to type a number; then drop the 'Keep my last count' switch (always start from the last count, with a 'Start at 0' text button).",
+   "expected_benefit": "Counting cash takes seconds; one setting fewer.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "Count 23 coins in two taps.",
+   "related": [
+    "PROD-105"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  },
+  {
+   "id": "PROD-111",
+   "agent": "A05",
+   "title": "Help and hints send the user to Settings places that no longer exist",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Help.kt",
+     "symbol": "FAQ",
+     "lines": "96, 101, 104, 105, 110"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/MoneyScreen.kt",
+     "symbol": "rate toasts",
+     "lines": "472, 479, 519"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/Sheets.kt",
+     "symbol": "stock form hint",
+     "lines": "347"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+     "symbol": "lock toast",
+     "lines": "30"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "remindBackup",
+     "lines": "441-442"
+    }
+   ],
+   "evidence": "'Settings › Privacy' (now Reminders & lock), 'Settings › Currency › Exchange rates' (now in Accounts & currency), 'Settings › Backup' (now Backup & about), 'Settings › Adding entries' (now in Categories), 'Settings › Live data' (a section). Help.kt:96 says to 'switch to Refund', but refunds are now recognised and shown as a chip (EntrySheet.kt 711-735).",
+   "problem": "These texts are how the owner finds things, e.g. the stock-price switch (liveRates off by default) that Trade Republic holdings need.",
+   "root_cause": "PR 59 Settings rewrite; texts not swept.",
+   "recommendation": "Fix the strings; better, build paths from the same tr() names the Settings rows use. A04 owns the full sweep.",
+   "expected_benefit": "Help works again.",
+   "effort": "S",
+   "regression_risk": "German map must follow (GermanTextTest).",
+   "verification": "grep \"Settings ›\" in app sources; each path matches a real row.",
+   "related": [
+    "PROD-104"
+   ],
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null
+  }
+ ],
+ "clusters": []
+}

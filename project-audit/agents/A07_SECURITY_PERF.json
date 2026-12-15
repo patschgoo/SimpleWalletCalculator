@@ -1,0 +1,463 @@
+{
+ "audit_version": 6,
+ "baseline_commit": "16f780a",
+ "findings": [
+  {
+   "agent": "A07",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "SEC-004"
+   ],
+   "decision_ref": "D-22",
+   "id": "SEC-001",
+   "title": "Switching a shared account back to 'Only on this phone' makes the next sync move all its entries into a new duplicate account (and lets the partner delete them)",
+   "type": "DEFECT",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+     "symbol": "apply / findLocal",
+     "lines": "224-247, 267, 273-288, 291-298"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+     "symbol": "setAccount, refresh",
+     "lines": "103-105, 169-174"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/PartnerUi.kt",
+     "symbol": "What %1$s sees toggle",
+     "lines": "174-179"
+    }
+   ],
+   "evidence": "tools/A07/A07PartnerSecTest.kt unshareThenSync_movesPrivateEntriesIntoANewDuplicateAccount (evidence/A07/A07PartnerSecTest.txt): before: k1 'Konto 1' shared, balance -4920. After Partner.setAccount(k1,false) + one sync: accounts gain 'a3/Konto 1/<old shareId>', txs=[1:Rewe@a3, 2:Apotheke@a3], k1 balance 0. unshareThenPartnerDelete_deletesEntryInPrivateAccount: partner deletes its copy -> Paul's private entry gone. ownSidReachesAnyLocalEntry: a packet 'gone' key '<me>:<id>' deletes an entry in k2 that was never shared. Cause in code: refresh() only forgets stamps of entries whose account stopped sharing (line 172-173, no tombstone, no record that the account left); the partner's packet still lists the account sid and all '<me>:<id>' items; apply() creates a new Account for an unknown account sid (231-236) and findLocal() for '<me>:<id>' matches ANY local tx with that id (246) without checking it is in a shared account, then Ops.updateTx moves it to the new account.",
+   "problem": "Turning sharing off for an account is a normal action (the UI says 'Only on this phone'). On the next sync (automatically on every app resume when a shared folder is set) all the entries of that account leave it and land in a new copy of the account that is still shared. The private account's balance changes silently, the total shows a second 'Konto 1', and the partner keeps full write access (edit/delete) to entries the owner thinks are private. D-22 says 'any way to ... alter a packet' is a defect; here the partner's honest app alters private data.",
+   "root_cause": "Sharing state is one-way: unsharing leaves no trace the partner can see, and apply() trusts own-id sids and account sids from the packet without checking the local account is (still) shared.",
+   "recommendation": "(1) In apply(), for own sids accept only entries whose account (or toAccount) currently has a shareId, and never create an account for a sid this phone itself issued (sid not known = skip). (2) Keep a 'left' set of account shareIds (or send 'accounts gone' in the packet) so the partner drops the account and its items instead of re-sending them. Simplest: (1) alone stops the data movement; the partner's copy then just stops updating.",
+   "expected_benefit": "Private accounts stay private and their balances stop changing behind the owner's back.",
+   "effort": "S",
+   "regression_risk": "Partner merge tests (PartnerTest) must still pass; check moves between a shared and an unshared account (ADJ ro path).",
+   "verification": "Run A07PartnerSecTest: the three tests above assert the bad behaviour today; after the fix invert the asserts (accounts unchanged, k1 balance unchanged, private entry survives)."
+  },
+  {
+   "agent": "A07",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [],
+   "decision_ref": "D-20",
+   "id": "SEC-002",
+   "title": "Backups with receipt photos grow without limit, but restore refuses any file over 20 MB: after roughly 40-60 receipts the backup can no longer be restored",
+   "type": "DEFECT",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/Receipts.kt",
+     "symbol": "addToBackup",
+     "lines": "46-55"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/BackupLockStore.kt",
+     "symbol": "backupText",
+     "lines": "84-88"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/SettingsScreen.kt",
+     "symbol": "rememberBackupPicker",
+     "lines": "1152-1172"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/AutoBackupFolder.kt",
+     "symbol": "write",
+     "lines": "80-112"
+    }
+   ],
+   "evidence": "Every backup writer (Back up, Downloads, Send, weekly auto backup) goes through BackupLockStore.backupText -> Receipts.addToBackup, which base64-embeds every referenced receipt JPEG (up to 1600 px, q80) with no cap. The only restore path (rememberBackupPicker, used by Settings, Setup and Recovery screens) stops reading at 20,000,000 bytes and shows 'Couldn't read that file'. Measured with the real core: BackupLock.lock of a 15 MB plain text -> 20 MB file (evidence/A07/A07ParseTest.txt), i.e. the lock adds x1.33 on top of base64's x1.33. Threshold: unlocked ~15 MB of JPEG, locked ~11 MB; at 200-350 KB per receipt photo that is ~40-75 receipts unlocked, ~30-55 locked (photo size is an estimate; not measured on a phone). Memory: backupText holds the text as JSONObject + String several times (plain, JSON, base64 of sealed bytes, final JSON); AutoBackupFolder.write catches Exception only, so an OutOfMemoryError in the morning worker is uncaught.",
+   "problem": "The owner keeps making backups that look fine but cannot be restored from the very screens meant for a lost or reset phone. Nothing warns. This is silent loss of the safety net once the receipt feature (D-20) is used for a few months.",
+   "root_cause": "Size limit added to the reader (to avoid freezing on huge files) without a matching limit or format change on the writer when receipts were added to backups.",
+   "recommendation": "Simplest: raise/remove the picker cap for files that look like backups (stream-parse or read up to e.g. 200 MB off the main thread) and show the backup size in Settings. Better: keep receipts out of the JSON (write a .zip with wallet.json + photos, or let 'Back up' offer 'with photos / without photos'), and catch OutOfMemoryError in the auto-backup path so it is reported as a failed backup.",
+   "expected_benefit": "Every backup the app writes can be restored.",
+   "effort": "M",
+   "regression_risk": "Restore flows (plain, locked, setup, recovery) and Receipts.restoreFrom need re-testing.",
+   "verification": "Make a backup containing >= 15 MB of receipt photos and try to restore it (today: 'Couldn't read that file'). JVM: lock a 15 MB plain text with BackupLock.lock and compare with the 20,000,000 cap."
+  },
+  {
+   "agent": "A07",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [],
+   "decision_ref": null,
+   "id": "SEC-003",
+   "title": "Shared partner folder and automatic-backup folder share one Android folder permission: removing one silently cuts off the other",
+   "type": "RISK",
+   "severity": "MEDIUM",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/PartnerSync.kt",
+     "symbol": "PartnerKeys.forget",
+     "lines": "80-83"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/PartnerUi.kt",
+     "symbol": "Shared folder toggle",
+     "lines": "164-168"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+     "symbol": "useBackupFolder",
+     "lines": "565-575"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/AutoBackupFolder.kt",
+     "symbol": "release / canWrite",
+     "lines": "51-60"
+    }
+   ],
+   "evidence": "Both features take a persistable grant on the tree URI returned by OpenDocumentTree (AutoBackupFolder.keep). Persisted grants are per URI, not per feature. PartnerKeys.forget (Remove partner, Cancel pairing) and the 'Shared folder' switch call AutoBackupFolder.release(partnerUri); useBackupFolder releases the previous backup URI. If the owner picks the same Nextcloud/Drive folder for both (natural: a 'SimpleWallet' folder), the release also removes the other feature's right. Afterwards AutoBackupFolder.write fails (noted as failure, the reminder eventually says so) and PartnerFolder.uri() returns null so folder sync just stops (sync() returns early even when not quiet).",
+   "problem": "Removing a partner can switch off weekly backups without telling the owner at that moment; changing the backup folder can quietly stop partner folder sync.",
+   "root_cause": "Grant ownership is not tracked per feature.",
+   "recommendation": "Before releasing a URI, check the other feature does not use it (compare with settings.autoBackupUri / PartnerKeys.folder). Optionally refuse picking the same folder for both or explain it.",
+   "expected_benefit": "Backups keep running after partner changes.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "Pick the same folder for auto backup and shared folder, then Remove partner: Settings › Backup shows the folder as not writable. After fix it stays writable."
+  },
+  {
+   "agent": "A07",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "SEC-001"
+   ],
+   "decision_ref": "D-22",
+   "id": "SEC-004",
+   "title": "Pairing again after 'Remove' (or after the partner key is lost) duplicates the shared account on the joining phone and doubles it in the total",
+   "type": "RISK",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+     "symbol": "remove, apply (account creation)",
+     "lines": "97-101, 225-237"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/PartnerUi.kt",
+     "symbol": "SettingsSharePage (st == null || key == null)",
+     "lines": "62, 106-116, 205-209"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/PartnerSync.kt",
+     "symbol": "PartnerKeys.get",
+     "lines": "72-77"
+    }
+   ],
+   "evidence": "tools/A07/A07PartnerSecTest.kt repairAfterRemove_partnerSideDuplicates: after one sync, both remove, pair again, share Konto 1 again, sync: Anna's accounts = [..., a1/Konto 1/null, a3/Konto 1/<new sid>], txs=[Rewe@a1, Rewe@a3]; Anna's total -3420 -> -6840. remove() keeps the partner's entries and the copied account as ordinary local data (pick 4A); setAccount() then issues a new shareId, so the partner phone cannot match it. Same path is reached without the owner choosing it: PartnerKeys.get() returns null on any Keystore/prefs failure, the page then shows the 'not paired' screen, and 'Show my QR code'/'They match' call Partner.remove() first.",
+   "problem": "Re-pairing (new phone of the partner excluded) is a likely support action, e.g. after a failed first try or a key problem. The joining phone then shows every shared entry twice and the total counts the shared account twice.",
+   "root_cause": "Remove keeps data by design (D-22, pick 4A) but pairing has no notion of 'this account was shared with this person before'.",
+   "recommendation": "Keep the old account shareId on remove (only drop the key/partner id), so a new pairing re-uses it and matches the existing copy; or on 'They match', offer to merge an existing account of the same name that came from the same partner. When the key is missing but share state exists, show 'Key lost on this phone - pair again' instead of the fresh-pairing screen.",
+   "expected_benefit": "No duplicated balances after re-pairing.",
+   "effort": "M",
+   "regression_risk": "Partner pairing tests; keep the 'removed partner can't send anything' guarantee (new key).",
+   "verification": "A07PartnerSecTest.repairAfterRemove_partnerSideDuplicates prints the duplicate; after the fix Anna has one 'Konto 1' and the same total."
+  },
+  {
+   "agent": "A07",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [],
+   "decision_ref": null,
+   "id": "SEC-005",
+   "title": "Exported MainActivity still acts on 'Mark paid', bills and quick-action extras from any app (round 3 PERF-3 still open; new actions added since)",
+   "type": "RISK",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+     "symbol": "handle / payNow",
+     "lines": "101-127"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/QuickAdd.kt",
+     "symbol": "take / open",
+     "lines": "67-102"
+    },
+    {
+     "path": "app/src/main/AndroidManifest.xml",
+     "symbol": "MainActivity exported=true",
+     "lines": "48-59"
+    }
+   ],
+   "evidence": "handle() reads EXTRA_PAY_PLANNED ('payPlanned') regardless of action or caller and calls Ops.payPlanned when the app lock is off or 'pay without unlocking' is on; planned ids are sequential 'p<n>' (Ops.kt 214, 220) so another app can loop p1..pN. BillsNote.EXTRA_TX with action BILLS_OK marks guessed bills as checked. QuickAdd.take accepts any 'quickAdd' extra: WARN_OFF turns budget warnings off silently; new since round 3: edit:<id>, account:<id>, log:<cents>:<code>, cat:<id> (open sheets only). No check of FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY, referrer or a per-notification token.",
+   "problem": "Any installed app that can start activities can mark all planned payments paid (balances change) and switch off budget warnings. Needs a malicious app on the phone, so preventive, but the fix is cheap.",
+   "root_cause": "Notification/widget actions are delivered as extras on the exported launcher activity instead of a non-exported trampoline or a secret token.",
+   "recommendation": "Route notification and widget PendingIntents to a non-exported activity (or check an HMAC/random token stored in prefs and put into each PendingIntent); in MainActivity ignore these extras unless the token matches. Ignore intents launched from history.",
+   "expected_benefit": "Only the app's own notifications and widgets can book or change settings.",
+   "effort": "S",
+   "regression_risk": "Widget, shortcut and notification taps must still open the right sheet.",
+   "verification": "adb shell am start -n app.simplewallet/.MainActivity --es payPlanned p3 marks p3 paid today; after the fix it does nothing."
+  },
+  {
+   "agent": "A07",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [],
+   "decision_ref": "D-22",
+   "id": "SEC-006",
+   "title": "One packet from a phone whose clock was ahead freezes the shared budget; packet times and versions are not sanity-checked",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+     "symbol": "apply (budgetAt, ver, seen)",
+     "lines": "220, 262-264, 300-317"
+    }
+   ],
+   "evidence": "A07PartnerSecTest.futureClockFreezesSharedBudget: packet with time 4,000,000,000,000 (year 2096) then a normal packet with Aldi 50 EUR: budget stays [1000], budgetAt=4000000000000. apply() replaces the shared budget only when time > budgetAt (302). Item versions from the packet are taken as is (ver=Long.MAX_VALUE-5 accepted, futureVersionDoesNotFreezeLocalEdits); local edits still win because refresh() uses ver+1, but a ver of Long.MAX_VALUE would overflow that +1. 'seen' is stored but never used.",
+   "problem": "A wrong date on either phone once (manual clock change, travel, dead RTC) stops partner spending from reaching the shared budget, with no message, until that future date.",
+   "root_cause": "Wall-clock time used as an order without bounds.",
+   "recommendation": "Ignore or clamp packet time/ver more than e.g. 1 day ahead of local now; or order the budget by a per-phone counter instead of wall-clock time.",
+   "expected_benefit": "Shared budget recovers on its own.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "Run the test; after the fix the second packet's budget is taken."
+  },
+  {
+   "agent": "A07",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [],
+   "decision_ref": "D-22",
+   "id": "SEC-007",
+   "title": "Pairing and Nearby trust: QR with the raw key is not screen-protected, the 4 pictures carry only 20 bits, and Nearby accepts by self-declared name",
+   "type": "RISK",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+     "symbol": "pictures, pairText",
+     "lines": "67, 75-76"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/PartnerUi.kt",
+     "symbol": "waiting card (QrCode)",
+     "lines": "131-139"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/PartnerSync.kt",
+     "symbol": "onConnectionInitiated, onEndpointFound",
+     "lines": "250-253, 268-273"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+     "symbol": "applySecure",
+     "lines": "68-72"
+    }
+   ],
+   "evidence": "(a) The QR holds the 32-byte shared key in clear (pairText) and stays on screen until the partner's first sync; FLAG_SECURE is only set for documents or when App lock + 'Hide content in recent apps' are on, so a screenshot, screen recording or the recents thumbnail captures the long-lived key (it never rotates while paired). (b) pictures() = first 4 bytes of SHA-256(key) mod 32 = 20 bits; A07PartnerSecTest.picturesCollisionCost found a different key with the same 4 pictures after 308,141 and 1,370,145 tries (0.6 s / 1.0 s on the audit host). (c) Nearby: onConnectionInitiated accepts when info.endpointName equals the partner id (an id the partner broadcasts in clear while syncing) and never checks the authentication digits; while waiting (partner == null) it accepts anyone. Packets stay safe (AES-GCM, tamper and wrong-key tests pass), so the impact is: a third phone can take the single P2P_POINT_TO_POINT slot and make the sync fail ('That phone isn't paired'), and someone who captured the QR can read/forge packets if they also reach the shared folder.",
+   "problem": "The pairing secret is easier to leak than the rest of the design assumes, and the picture check gives no protection against a deliberate swapped code (only against scanning the wrong phone by accident).",
+   "root_cause": "unknown",
+   "recommendation": "Use SecureWhileShown (FLAG_SECURE) on the QR card; show 6-8 pictures or derive them from key + both ids; on Nearby, also verify the packet opens before marking the endpoint as the partner (already effectively done) and stop discovery as soon as a wrong endpoint fails.",
+   "expected_benefit": "Key cannot leak through screenshots/recents; pairing check resists a deliberate swap.",
+   "effort": "S",
+   "regression_risk": "Low.",
+   "verification": "Recents thumbnail while the QR is shown is blank after the fix; collision test needs >2^32 tries with 8 pictures."
+  },
+  {
+   "agent": "A07",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [],
+   "decision_ref": "D-20",
+   "id": "SEC-008",
+   "title": "Bank notifications: payments mentioning a word that starts with 'tan', 'code' or 'login' are dropped (Tankstelle, Tanja), and any Google Play Services note with a euro amount becomes a suggestion",
+   "type": "DEFECT",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/BankNotif.kt",
+     "symbol": "parse",
+     "lines": "35-36, 44-48"
+    }
+   ],
+   "evidence": "evidence/A07/A07ParseTest.txt: Google Wallet 'Aral Tankstelle' / '23,40 € mit Visa ••1234' -> null (the same note for 'Lidl' -> Pending -23,40). N26 'Bezahlt' / 'Du hast 45,00 € bei Shell Tankstelle bezahlt' -> null. PayPal 'Geld erhalten' / 'Tanja hat dir 20,00 € gesendet' -> null. Cause: Regex(\"\\\\btan\") etc. match at word start, so 'Tankstelle', 'Tanja', 'Tanzschule', 'Codecademy' are treated as TAN/login notes unless 'zahlung'/'payment' also appears. Also com.google.android.gms posts many unrelated notes (Quick Share, Find My Device): 'Quick Share' / 'Gerät \"Zahlung 999,00 € bei Amazon\" möchte teilen' -> Pending -999,00 named 'Quick Share' (nothing is booked without Add, D-20).",
+   "problem": "With the feature on (D-20, off by default), fuel and many person-to-person payments silently never show up, so the owner trusts a list that is incomplete.",
+   "root_cause": "Keyword filter uses word-start, not whole-word matching.",
+   "recommendation": "Match whole words (\\btan\\b, \\bcode\\b, \\blogin\\b, 'tan:'), or require a TAN-like 6-digit number next to the keyword. Consider dropping com.google.android.gms or requiring its notification channel/category to be a payment.",
+   "expected_benefit": "Fuel and P2P payments are suggested like the rest.",
+   "effort": "S",
+   "regression_risk": "Re-run BankNotifTest; TAN notes must still be skipped.",
+   "verification": "A07ParseTest.bankNotifSamples: the Tankstelle and Tanja lines return a Pending after the fix."
+  },
+  {
+   "agent": "A07",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [],
+   "decision_ref": "D-20",
+   "id": "SEC-009",
+   "title": "CSV export neutralises formulas only in name, note and tags; account and category names (including ones that came from the partner) are written raw",
+   "type": "DEFECT",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Export.kt",
+     "symbol": "csv / safe",
+     "lines": "70-80"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+     "symbol": "apply (account name from packet)",
+     "lines": "235"
+    }
+   ],
+   "evidence": "A07ParseTest.csvNamesNotNeutralised output: 14.12.2026;'=1+1;Groceries;\"=HYPERLINK(\"\"http://x\"\",\"\"Konto\"\")\";-1,00;... - the title got the leading ', the account name did not. Partner.apply creates accounts named by the partner's packet (a.optString(\"name\")).",
+   "problem": "A spreadsheet opened from the export can run a formula from an account/category name. Low: names are the owner's or the partner's own text.",
+   "root_cause": "safe() applied to some columns only.",
+   "recommendation": "Apply safe() to every text column (category, account, type).",
+   "expected_benefit": "Export is formula-safe.",
+   "effort": "S",
+   "regression_risk": "None.",
+   "verification": "Export a CSV with an account named '=1+1': cell shows '=1+1 as text."
+  },
+  {
+   "agent": "A07",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [],
+   "decision_ref": "D-17",
+   "id": "SEC-010",
+   "title": "Locked backups: a damaged header (iter <= 0) crashes the app on Unlock, no upper bound on rounds, and passwords of 6 characters are allowed",
+   "type": "RISK",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/BackupLock.kt",
+     "symbol": "open, derive, goodPassword",
+     "lines": "60, 91-113"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/ui/BackupLockUi.kt",
+     "symbol": "UnlockBackupDialog",
+     "lines": "230-238"
+    }
+   ],
+   "evidence": "A07ParseTest.backupLockEdges: header iter=0 -> BackupLock.open throws java.lang.IllegalArgumentException (derive is outside any try); UnlockBackupDialog calls it in scope.launch without try -> uncaught exception crashes the app. A huge iter (e.g. 2,000,000,000) would run for hours with Cancel disabled while busy. Crypto otherwise sound: PBKDF2-HMAC-SHA256 600,000 rounds, 16-byte random salts, random 256-bit file key, AES-256-GCM with fresh 12-byte IVs, recovery key 16 chars of 31 = 79.3 bits, create() 0.53 s on the audit host. goodPassword() accepts 6 characters: 6 lowercase letters = 3.1e8 guesses, feasible offline in hours on one GPU at 600k rounds (estimate, not measured).",
+   "problem": "A corrupted locked file crashes the app instead of saying it can't be opened; short passwords make a leaked cloud copy guessable.",
+   "root_cause": "unknown",
+   "recommendation": "Validate iter in Header.from (e.g. 100,000..10,000,000) and wrap open() in try; require 8+ characters or show a strength hint.",
+   "expected_benefit": "No crash; stronger default protection.",
+   "effort": "S",
+   "regression_risk": "BackupLockTest.",
+   "verification": "Re-run backupLockEdges: iter=0 returns null."
+  },
+  {
+   "agent": "A07",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "SEC-012"
+   ],
+   "decision_ref": "D-22",
+   "id": "SEC-011",
+   "title": "Partner sync runs on the main thread and scales badly: full packet build + Keystore + seal on every app leave, quadratic first merge (2.9 s on a desktop JVM for 18k shared entries)",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/MainActivity.kt",
+     "symbol": "onStop -> PartnerFolder.writeOnly",
+     "lines": "55-60"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/PartnerSync.kt",
+     "symbol": "outgoing / incoming / sync / onPayloadReceived main.post",
+     "lines": "92-114, 159-181, 235-239"
+    },
+    {
+     "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+     "symbol": "refresh, packet, apply",
+     "lines": "158-206, 258-290"
+    }
+   ],
+   "evidence": "evidence/A07/A07PerfTest.txt (JVM 21, audit host; phones are typically several times slower): 3 y x 6/day (6,582 entries, half shared): Partner.packet 84 ms, refresh with no change 33 ms, first apply on the partner 108 ms, packet 541 KiB. 10 y x 10/day (36,530): packet 441 ms, refresh 166 ms, first apply 2,904 ms (quadratic: Ops.addTx copies the list and findLocal scans it per item), packet 3.0 MB. outgoing() is called on the main thread in onStop (writeOnly) and in startNearby; incoming() runs on the main thread (viewModelScope / main.post). With a folder set, every app leave re-uploads the whole packet (all shared entries ever) to the cloud folder.",
+   "problem": "Jank on leaving the app with a few years of shared history, a possible ANR on the first sync of a long history, and repeated multi-MB uploads on mobile data.",
+   "root_cause": "Whole-state snapshot packets computed synchronously.",
+   "recommendation": "Do packet/apply on Dispatchers.Default and hand only the result to the main thread; index txs by id/sid in apply; skip writeOnly when nothing changed since the last write (compare stamp max).",
+   "expected_benefit": "No UI stalls; less data and battery.",
+   "effort": "M",
+   "regression_risk": "Concurrency with vm.update; keep the single-writer save path.",
+   "verification": "Re-run A07PerfTest after the change; on a phone, Android vitals/StrictMode shows no main-thread work >16 ms on onStop."
+  },
+  {
+   "agent": "A07",
+   "mockups": [],
+   "priority": null,
+   "final_status": null,
+   "status_reason": null,
+   "related": [
+    "SEC-011"
+   ],
+   "decision_ref": "D-18",
+   "id": "SEC-012",
+   "title": "Each widget provider re-reads and parses wallet.json and then redraws every placed widget, so k placed widgets cost k full parses (and k x all redraws) at each update/boot",
+   "type": "DESIGN_ISSUE",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "locations": [
+    {
+     "path": "app/src/main/java/app/simplewallet/MoreWidgets.kt",
+     "symbol": "SwWidget.onUpdate",
+     "lines": "41-51"
+    },
+    {
+     "path": "app/src/main/java/app/simplewallet/Widget.kt",
+     "symbol": "WalletWidget.onUpdate, updateFromFile, draw",
+     "lines": "33-52, 85-90, 128-160"
+    }
+   ],
+   "evidence": "14 widget infos have updatePeriodMillis=21600000; every provider's onUpdate/onAppWidgetOptionsChanged calls Widget.updateFromFile(), which reads wallet.json, WalletJson.read() and draws ALL placed providers. Measured WalletJson.read: 38 ms (687 KiB, 3 y) and 236 ms (3.8 MB, 10 y) on the audit JVM; Ledger + HomeWidget.info only 2-3 ms. After boot/update all providers fire at once on separate threads. Round 3 PERF-6 reported the same pattern for receivers; it grew from 4 to 18 providers.",
+   "problem": "Wasted CPU/battery scaling with the number of widgets placed and with data size; not user-visible today.",
+   "root_cause": "No shared cache/debounce of the parsed wallet in the widget path.",
+   "recommendation": "In SwWidget.onUpdate draw only the calling class (or debounce: one updateFromFile per few seconds via a static timestamp / WorkManager unique work).",
+   "expected_benefit": "1 parse instead of k per tick.",
+   "effort": "S",
+   "regression_risk": "Widgets must still all refresh after app saves (Widget.update path is separate).",
+   "verification": "Log parse count during boot with 5 widgets placed: 5 before, 1 after."
+  }
+ ],
+ "clusters": []
+}

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimpleWallet audit round 4: your picks</title>
+<meta name="claude:search" content="A decision page for a budgeting app audit: 30 items, each showing the current phone screen beside one to three fixed or new versions, with a compare view, a pick row, a notes box and a copy-decisions bar. Dark mode app screens in English and German.">
+<link rel="stylesheet" href="app.css">
+<style>
+:root{color-scheme:dark}
+html,body{overflow:auto;background:#0B0C0F}
+body{font:15px/1.5 Inter,sans-serif;color:#E8EAED;padding-bottom:140px}
+header{max-width:1240px;margin:0 auto;padding:28px 16px 8px}
+header h1{font-size:34px;line-height:1.1;font-weight:700;letter-spacing:-.5px}
+header p{color:#9BA1AB;max-width:760px;margin-top:10px}
+.lang{display:flex;gap:6px;margin-top:14px;align-items:center;flex-wrap:wrap}
+.lang button,.ch button,.pv button,.bar button{font:inherit;cursor:pointer}
+.lang button{height:40px;padding:0 16px;border-radius:99px;border:1px solid #2A2D34;background:none;color:#9BA1AB;font-weight:600}
+.lang button.on{background:rgba(154,167,255,.16);color:#9AA7FF;border-color:transparent}
+#cutnote{font-size:13px;color:#9BA1AB;margin-left:8px}
+section.it{max-width:1240px;margin:0 auto;padding:36px 16px 8px;border-top:1px solid #1E2026}
+.it h2{font-size:22px;font-weight:700;line-height:1.2}
+.it .ctx{color:#9BA1AB;margin:4px 0 16px}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:240px;grid-template-rows:auto auto auto;gap:6px 16px;overflow-x:auto;padding-bottom:8px}
+.fr{display:grid;grid-row:span 3;grid-template-rows:subgrid;cursor:pointer}
+.fl{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.rec{background:#16A34A;color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px}
+.sv{font-size:12px;font-weight:600;color:#4ADE80}
+.ph{width:240px;height:533px;border-radius:22px;overflow:hidden;background:#000;border:1.5px solid #2A2D34;position:relative}
+.ph:hover{border-color:#4A4F59}
+.ph .zz,.pv .zz{transform-origin:0 0;position:absolute;top:0;left:0}
+.one{white-space:nowrap;overflow:hidden;min-width:0}
+.cap{font-size:13px;color:#B8BDC6;line-height:1.4}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+@media(max-width:720px){.cmp{grid-template-columns:minmax(0,1fr)}}
+.pane{background:#121317;border:1px solid #1E2026;border-radius:18px;padding:12px;min-width:0}
+.ch{display:flex;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.ch button{height:36px;min-width:44px;padding:0 12px;border-radius:10px;border:1px solid #2A2D34;background:none;color:#9BA1AB;font-weight:600}
+.ch button.on{background:#22252B;color:#F1F2F4}
+.ch .ar{margin-left:auto}
+.car{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;scrollbar-width:none}
+.car::-webkit-scrollbar{display:none}
+.slide{flex:none;width:100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.pv{position:relative;border-radius:26px;overflow:hidden;border:1.5px solid #2A2D34;background:#000}
+.pick{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pick span{font-weight:700;margin-right:6px}
+.pick button{height:44px;padding:0 18px;border-radius:12px;border:1.5px solid #2A2D34;background:#17191D;color:#E8EAED;font:inherit;font-weight:600;cursor:pointer}
+.pick button.on{background:#9AA7FF;color:#0E0F12;border-color:#9AA7FF}
+textarea{width:100%;height:150px;margin-top:12px;border-radius:14px;border:1.5px solid #2A2D34;background:#121317;color:#E8EAED;font:16px/1.5 Inter,sans-serif;padding:12px;resize:vertical}
+textarea:focus,button:focus-visible{outline:2px solid #9AA7FF;outline-offset:2px}
+.nw{font-size:13px;color:#FBBF24;margin-top:6px;min-height:20px}
+.mk{position:absolute;border:3px solid #ff3b30;border-radius:12px;pointer-events:none;transform:rotate(-.6deg)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(14,15,18,.97);border-top:1px solid #2A2D34;padding:8px 12px 10px;z-index:9}
+.r1{display:flex;align-items:center;gap:8px;max-width:1240px;margin:0 auto}
+.r1 .cnt{font-size:13px;color:#B8BDC6}
+.bar button{height:36px;padding:0 12px;border-radius:10px;border:1px solid #2A2D34;background:#17191D;color:#E8EAED;font-size:13px;font-weight:600}
+#left{border-radius:99px}
+#clr.arm{background:#ff3b30;color:#fff;border-color:#ff3b30}
+#copy{margin-left:auto;background:#ff3b30;border-color:#ff3b30;color:#fff}
+.r2{display:flex;gap:6px;overflow-x:auto;max-width:1240px;margin:8px auto 0;scrollbar-width:none;font-size:13px;color:#9BA1AB;min-height:28px;align-items:center}
+.r2 a{flex:none;background:#22252B;color:#E8EAED;border-radius:99px;padding:3px 10px;text-decoration:none;font-weight:600}
+#pop{position:fixed;bottom:96px;left:12px;background:#17191D;border:1px solid #2A2D34;border-radius:12px;padding:10px;display:none;gap:6px;flex-wrap:wrap;max-width:300px;z-index:10}
+#pop a{background:#22252B;color:#E8EAED;border-radius:8px;padding:4px 10px;text-decoration:none;font-weight:600}
+#top{position:fixed;right:14px;bottom:100px;width:44px;height:44px;border-radius:50%;background:#22252B;border:1px solid #2A2D34;color:#E8EAED;font-size:18px;cursor:pointer;z-index:9}
+#fallback{position:fixed;left:12px;right:12px;bottom:100px;display:none;background:#17191D;border:1px solid #2A2D34;border-radius:12px;padding:10px;z-index:11}
+#fallback textarea{height:90px;margin:6px 0 0}
+.rf>*{flex:none}</style></head><body>
+<header>
+  <h1>Audit round 4: your picks</h1>
+  <p>I checked the whole app again (everything added since 11 Dec, PRs 64–96) with 7 independent reviewers plus a final reviewer. <b style="color:#E8EAED">Most urgent:</b> partner sharing can copy or delete entries in a few situations (items 1–4), money without a category fills goals again (9), and the payday month start isn’t used everywhere (12).</p>
+  <p>Each item is its own decision. <b style="color:#FB923C">Really broken today</b> = you can run into it now. <b style="color:#E8EAED">Preventive</b> = not broken yet. <b style="color:#9AA7FF">Your choice</b> = only you can decide. Today (Current app) is first; red marks show what changes. Nothing is preselected, nothing is built until you send your picks. Example names: you are Paul, your partner is Anna.</p>
+  <div class="lang"><span style="font-weight:600;margin-right:4px">App text:</span><button id="en" class="on">English</button><button id="de">Deutsch</button><span id="cutnote"></span></div>
+</header>
+<main id="items"></main>
+<div id="pop"></div>
+<div id="fallback"><div style="font-size:13px;color:#B8BDC6">Copying was blocked. Select this text and copy it:</div><textarea id="fbt" readonly></textarea><button id="fbx" style="height:36px;padding:0 12px;border-radius:10px;border:1px solid #2A2D34;background:#22252B;color:#E8EAED;font-weight:600">Close</button></div>
+<button id="top" aria-label="Back to top">↑</button>
+<div class="bar"><div class="r1"><span class="cnt" id="cnt"></span><button id="left"></button><button id="clr">Clear</button><button id="copy">Copy my decisions</button></div><div class="r2" id="chips"></div></div>
+<script src="icons.js"></script><script src="solid.js"></script><script src="lib.js"></script><script src="screens.js"></script><script src="ui.js"></script><script src="items.js"></script><script src="page.js"></script>
+</body></html>

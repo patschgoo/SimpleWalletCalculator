@@ -1,0 +1,529 @@
+{
+  "audit_version": 6,
+  "baseline_commit": "16f780a",
+  "findings": [
+    {
+      "id": "DATA-001",
+      "agent": "A12",
+      "title": "Restoring a 'This month' or 'Balances' backup or safety copy while paired makes the partner's phone delete the shared history, including the partner's own entries",
+      "type": "DEFECT",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Backup.kt",
+          "symbol": "withoutHistory",
+          "lines": "14-51"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+          "symbol": "refresh",
+          "lines": "158-178"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+          "symbol": "importText / restoreSafety",
+          "lines": "487-490, 750-770"
+        }
+      ],
+      "evidence": "A12PartnerTest P1 (project-audit/evidence/A12/partner_checks.txt): joint account with 4 shared entries (2 from each phone). A restores Backup.text(scope=2): share state kept with 4 stamps, 0 entries. Next sync: B applies 4 tombstones, B loses all 4 entries incl. its own; B's joint balance 186000 -> 200000 while A shows 186000 (diff -14000). scope=1: B loses 2 entries, diff -6500.",
+      "problem": "withoutHistory() drops past entries but keeps ShareState.stamps. Partner.refresh() treats every stamped sid that is no longer an item and not 'here' as deleted here and writes a tombstone; the partner then deletes those entries (also ones it created). The two copies of the shared account then disagree for good. Same with Settings > Backup without history, safety copies with scope This month/Balances, and Recovery's 'use the copy from'.",
+      "root_cause": "Partial backups keep sync bookkeeping that describes entries they no longer contain; refresh cannot tell 'deleted here' from 'not in this copy'.",
+      "recommendation": "Simplest: when a wallet is restored (importText, restoreSafety, recovery), clear share.stamps (keep gone) so refresh only adds; the partner's newer entries come back at the next sync. Better: withoutHistory() drops stamps of removed sids, and refresh only tombstones sids it saw deleted via Ops (keep a 'baked' set).",
+      "expected_benefit": "No silent data loss on the partner's phone; shared balances stay equal.",
+      "effort": "S",
+      "regression_risk": "Low: after restore the next sync re-sends all shared items (one-time traffic).",
+      "verification": "Re-run A12PartnerTest P1: after the fix B keeps 4 entries and both balances match.",
+      "related": [
+        "DATA-002",
+        "DATA-009"
+      ],
+      "mockups": [],
+      "decision_ref": "D-22",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-002",
+      "agent": "A12",
+      "title": "After restoring an older full backup while paired, a new private entry reuses an id the partner knows and the next sync overwrites it with the old shared entry",
+      "type": "DEFECT",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+          "symbol": "apply.findLocal",
+          "lines": "245-247, 273-285"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Json.kt",
+          "symbol": "readReport nextId",
+          "lines": "294-303"
+        }
+      ],
+      "evidence": "A12PartnerTest P2: A backs up (nextId 100), books shared entry id 100 'Baumarkt' 77,00 on joint, syncs. A restores the backup, books PRIVATE 'Apotheke' 12,99 on k1 -> gets id 100. Next sync: entry 100 becomes 'Baumarkt (shared)' 77,00 on joint; A.k1 = 100000 instead of 98701 (the private spending vanished).",
+      "problem": "Partner sids for own entries are '<me>:<local id>'. A restore rewinds nextId, so ids are handed out again; findLocal() matches any local entry with that id and sid==null, without checking that it is shared, and Ops.updateTx rewrites it (account, amount, title, category). A private entry silently moves into the shared account.",
+      "root_cause": "Local tx ids are not unique over time once a restore rewinds the counter, but the sync protocol uses them as global ids.",
+      "recommendation": "Keep a high-water mark of nextId outside wallet.json (prefs) and on restore set nextId = max(file, mark+1); also make findLocal() accept only a tx that is in a shared account and whose stamp exists. Simplest alternative: on restore while paired, set nextId above every '<me>:N' seen in share.stamps/gone plus a safety margin (e.g. +100000).",
+      "expected_benefit": "Private entries can't be overwritten by a sync.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "Re-run A12PartnerTest P2: private entry stays on k1.",
+      "related": [
+        "DATA-001"
+      ],
+      "mockups": [],
+      "decision_ref": "D-22",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-003",
+      "agent": "A12",
+      "title": "Unpair and pair again (or a new phone restored from a backup) duplicates the shared account and all its entries; totals count it twice",
+      "type": "DEFECT",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+          "symbol": "remove / setAccount / apply accounts",
+          "lines": "97-105, 225-237"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/PartnerUi.kt",
+          "symbol": "pairing calls Partner.remove first",
+          "lines": "108-116, 208"
+        }
+      ],
+      "evidence": "A12PartnerTest P6: after remove + re-pair + share 'Gemeinsam' again, B has two 'Gemeinsam' accounts (186000 each); B total 591000 -> 777000. If B shares its old copy too, A gets a duplicate as well (A total 591000 -> 777000). The partner key is never in a backup, so a phone restored from a backup must re-pair; PartnerUi pairing always runs Partner.remove(), which clears every shareId and sid.",
+      "problem": "remove() turns the shared account copy and all partner entries into plain local data (pick 4A), and setAccount() then gives a new shareId; the partner has no way to match the old copy, so apply() creates a new account with the opening and every entry again. Money is counted twice in the total, Home and Budget until the user deletes one copy by hand.",
+      "root_cause": "Pairing identity (shareId) is thrown away on unpair, and there is no 'link to an existing account' step.",
+      "recommendation": "Keep account shareIds (and entry sids) through remove() unless the user asks to forget them, and on first packet match incoming accounts by shareId as today. Alternatively on pairing, offer 'This is my existing Gemeinsam' to link the incoming account instead of creating one, and dedupe entries by (date, amount, title).",
+      "expected_benefit": "Changing phone or re-pairing no longer doubles money.",
+      "effort": "M",
+      "regression_risk": "Pairing flows need retesting on two phones.",
+      "verification": "A12PartnerTest P6: one joint account per phone after re-pair; totals unchanged.",
+      "related": [
+        "DATA-001"
+      ],
+      "mockups": [],
+      "decision_ref": "D-22",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-004",
+      "agent": "A12",
+      "title": "Moving an entry out of a shared account is silently undone at the next sync",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+          "symbol": "refresh / apply",
+          "lines": "170-174, 258-289"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Bulk.kt",
+          "symbol": "setAccount",
+          "lines": "21-31"
+        }
+      ],
+      "evidence": "A12PartnerTest P3: B edits its 'Edeka' entry from the shared account to its private k1 (B.k1 97500). After the next sync B's entry is back on the shared account and B.k1 = 100000 again.",
+      "problem": "refresh() drops the stamp of an entry that left sharing but still exists ('just forgotten', no tombstone). The partner's packet still carries that sid with its old version; on this phone localVer is now -1, so the old version wins and findLocal() moves the entry back. Same via Bulk.setAccount and for a card/category change that changes the kind.",
+      "root_cause": "'No longer shared' and 'never seen' look the same in stamps.",
+      "recommendation": "When an entry leaves sharing but stays here, write a tombstone (gone[sid]) so the partner deletes its copy, or keep the stamp with a bumped version and a 'left' flag that apply() honours.",
+      "expected_benefit": "S",
+      "effort": "Low.",
+      "regression_risk": "A12PartnerTest P3: entry stays on k1, A's copy disappears, balances equal.",
+      "verification": [],
+      "related": "D-22",
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-005",
+      "agent": "A12",
+      "title": "Equal version stamps never converge: after a clock correction both phones keep their own edit for good",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+          "symbol": "refresh / apply",
+          "lines": "166, 263-264"
+        }
+      ],
+      "evidence": "A12PartnerTest P4: A's clock 2 h ahead when the entry is made (ver V). Clock corrected; both phones edit it -> both get V+1 (maxOf(now, s.ver+1)). Sync: A=5500, B=6000; another sync: still 5500 vs 6000.",
+      "problem": "apply() skips any item with ver <= local version; there is no tie-breaker, so equal versions with different content stay different forever. Phones whose time was wrong and then corrected (manual time, travel, NTP fix) produce exactly that. A phone whose clock runs ahead also wins every concurrent edit (plain LWW).",
+      "root_cause": "LWW on wall-clock time without a deterministic tie-break.",
+      "recommendation": "On equal ver and different hash, let the phone with the smaller id win on both sides (compare (ver, phoneId)); optionally use a Lamport counter max(now, partnerSeen+1).",
+      "expected_benefit": "S",
+      "effort": "Low.",
+      "regression_risk": "A12PartnerTest P4 converges after one sync.",
+      "verification": [],
+      "related": "D-22",
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-006",
+      "agent": "A12",
+      "title": "Partner money-in with a category this phone doesn't have arrives without a category, counts as income and fills payday goals from the shared account",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+          "symbol": "apply.catFor",
+          "lines": "249-256"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+          "symbol": "isIncome / isPayday / automatic",
+          "lines": "433-441, 448-472"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/PartnerSync.kt",
+          "symbol": "incoming -> vm.update -> protectGoals",
+          "lines": "104-111"
+        }
+      ],
+      "evidence": "A12PartnerTest P5: B books salary and a refund in its own category 'Rückerstattung Arzt' on the joint account. On A the refund has categoryId=null, Goals.isIncome=true; Goals.automatic (run by vm.update after every packet) -> 'payday|1|40000': A's payday goal took 2x200 from the joint account.",
+      "problem": "catFor() returns null for IN when the id and name are unknown; isIncome() treats null as income (meant only for very old entries). Each partner income or unknown money-in on a shared account fills this phone's 'any income' payday goals from that account. Same class as the round-2 QA-1 regression (refunds triggering payday filling).",
+      "root_cause": "Null category means 'income' in Goals.isIncome; partner entries pass through the normal protectGoals path.",
+      "recommendation": "catFor(): fall back to 'Other money in' (non-income) for IN, never null; Goals.isPayday(): ignore entries with sid != null (partner entries) or entries in shared accounts. Ask the owner whether partner salary on a joint account should ever fill this phone's goals.",
+      "expected_benefit": "Goal money is not moved by the partner's money; income stats stay right.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "A12PartnerTest P5: Goals.automatic returns no payday message.",
+      "related": [
+        "DATA-007"
+      ],
+      "mockups": [],
+      "decision_ref": "D-22",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-007",
+      "agent": "A12",
+      "title": "Bank CSV import: a money-in line the app can't sort gets no category, counts as income and fills payday goals",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/BankCsv.kt",
+          "symbol": "apply",
+          "lines": "100-110"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Goals.kt",
+          "symbol": "isIncome",
+          "lines": "440-441"
+        }
+      ],
+      "evidence": "A12ReproTest R2 (project-audit/evidence/A12/repro_cash_csv.txt): importing 'Unbekannt GmbH; Gutschrift 4711; 13,37' -> IN cat=null, isIncome=true; Goals.automatic -> payday|1|25000, month income 1337. Sim seed 2 (c4_simulation.txt): the import filled the goal by 1000 (capped).",
+      "problem": "BankCsv.apply writes categoryId=null for money in when MoneyIn.guessReceived finds nothing. Null counts as income, so an unknown transfer (friend paying back, refund from an unknown shop) raises income and triggers payday filling (D-07/QA-1 class). Older-dated imported lines get new ids above paySince, so they fill goals too.",
+      "root_cause": "Same as DATA-006: null category = income.",
+      "recommendation": "Give unsorted money-in a non-income fallback category ('Other money in') in BankCsv.apply and catFor; or make Goals.isIncome require a category for entries newer than the money-in migration.",
+      "expected_benefit": "Imports can't move goal money or inflate income.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "Re-run A12ReproTest R2.",
+      "related": [
+        "DATA-006"
+      ],
+      "mockups": [],
+      "decision_ref": "D-20",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-008",
+      "agent": "A12",
+      "title": "Deleting a cash entry whose change was spent since puts back bills that aren't there: count and balance drift apart silently",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Cash.kt",
+          "symbol": "applyBills",
+          "lines": "223-235"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Ops.kt",
+          "symbol": "deleteTx / updateTx",
+          "lines": "32-37, 91-114"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/EntrySheet.kt",
+          "symbol": "delete",
+          "lines": "1035"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Health.kt",
+          "symbol": "cashIssue",
+          "lines": "92-110"
+        }
+      ],
+      "evidence": "A12ReproTest R1: 50,00 note; pay 12,00 (change 20+10+5+2+1); pay 20,00 with the 20 from the change; delete the 12,00 entry -> counts {50:1}=50,00, balance 30,00 (+20,00 phantom). C4 simulation: first failure of 'cash count = cash balance' in all 5 seeds is this step (e.g. seed 3, 2024-05-24, 'delete': counted 5408 vs 3408).",
+      "problem": "Reversing an entry adds back 'paid' and removes 'change'; pieces that are no longer there are clamped at 0 (max(0, …)) without telling anyone. The toast says 'its bills are back in your count'. Health.cashIssue stays silent once any entry exists after the count. D-14 says silent drift of counted bills is a defect.",
+      "root_cause": "Bill reversal assumes the change is still in the wallet.",
+      "recommendation": "When the reversal would go below 0, don't clamp: take the missing value from other pieces via Cash.guess (dir -1) or ask with the existing bills dialog ('Which bills came back?'); at least mark the count unsure so the Home cash card shows a check.",
+      "expected_benefit": "Counted cash keeps matching the balance.",
+      "effort": "S",
+      "regression_risk": "Cash dialogs need retesting.",
+      "verification": "A12ReproTest R1 and the C4 sim 'cashMatchesStep' invariant hold.",
+      "related": [
+        "DATA-009"
+      ],
+      "mockups": [],
+      "decision_ref": "D-14",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-009",
+      "agent": "A12",
+      "title": "Shared cash account: partner edits drop the bills of an entry and partner cash entries arrive without bills, so counts drift",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+          "symbol": "apply (bills only kept when amount and account unchanged)",
+          "lines": "276-285"
+        }
+      ],
+      "evidence": "A12PartnerTest P7: shared counted cash 40,00 = 2x20. A pays 10,00 with a 10 note; B changes the amount to 12,00 -> on A bills=null, the 10 note is put back, balance 38,00 but counted 50,00 (gap -12,00). B's own 20,00 cash entry arrives without bills: gap -32,00.",
+      "problem": "Bills never travel in packets; an incoming change of amount reverses the old bills and books none.",
+      "root_cause": "Bills are phone-local and Partner.apply calls Ops.updateTx with bills=null.",
+      "recommendation": "Either don't allow sharing CASH accounts (physical cash is on one person), or mark incoming cash entries as BillsMark.NONE/GUESS so the Home card asks to check, instead of silently reversing.",
+      "expected_benefit": "No hidden cash gaps after a sync.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "A12PartnerTest P7: gap 0 or a 'check bills' marker.",
+      "related": [
+        "DATA-008"
+      ],
+      "mockups": [],
+      "decision_ref": "D-14",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-010",
+      "agent": "A12",
+      "title": "'This month' backups and safety copies cut at the calendar month, so with month start on payday the current budget month loses its first days of spending",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Backup.kt",
+          "symbol": "withoutHistory keepMonth cut",
+          "lines": "16"
+        },
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/BudgetPeriod.kt"
+        }
+      ],
+      "evidence": "project-audit/evidence/A12/c3_this_month_vs_month_start.txt: monthStart=25, today 14 Dec, 10,00/day: budget month spent 200,00 before, 140,00 after restoring a 'This month' backup (25-30 Nov gone). monthStart=1: identical. Rich fixture: 555,66 -> 440,26 (c3_backup_roundtrip.txt).",
+      "problem": "cut = today.withDayOfMonth(1).minusDays(1) ignores BudgetPeriod. After a restore Budget shows less spent and more left for the month, and the category bars are wrong, until the period ends. Not in the owner's known-gap list (wrap-up, Goals, Coming up).",
+      "root_cause": "BudgetPeriod not used by Backup.",
+      "recommendation": "Use BudgetPeriod(d).start(curMonth) - 1 day as the cut when keepMonth is on.",
+      "expected_benefit": "S",
+      "effort": "Low.",
+      "regression_risk": "Re-run A12MonthStartBackupTest.",
+      "verification": [],
+      "related": "D-20",
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-011",
+      "agent": "A12",
+      "title": "Goal money set aside in a shared account is invisible to the partner, who can spend it",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+          "symbol": "itemOf skips SAVE/GOAL",
+          "lines": "120"
+        }
+      ],
+      "evidence": "C4 simulation seeds 3, 4: 'goal money within account' broke after a sync, e.g. seed 4 2024-04-15: joint goal 130,00 > balance 51,36.",
+      "problem": "SAVE/GOAL entries are not shared (by design), so the partner sees the full balance as free and spends it; this phone's goal then holds more than the account. 'Check my data' can repair, but nothing warns at sync time.",
+      "root_cause": "Goal money is a per-phone overlay on a shared balance.",
+      "recommendation": "Owner question: block goal sources on shared accounts, or show 'set aside by Pat' on the partner's phone. Simplest: a note when a sync takes the account below its goal money.",
+      "expected_benefit": "Fewer surprise 'goal holds more than account' repairs.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "Sim invariant goalWithinAccount on joint.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": "D-22",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-012",
+      "agent": "A12",
+      "title": "Shared account kept in another currency: entries travel as main-currency amounts and are re-converted at the receiver's rate, so the two copies differ",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/Partner.kt",
+          "symbol": "itemOf / apply",
+          "lines": "127, 270-282"
+        }
+      ],
+      "evidence": "A12PartnerTest P9: USD account, $50,00 diner; rates 1.08 vs 1.20: A native 950,00 USD, B copy 944,44 USD.",
+      "problem": "Items carry amountCents (main currency) and no fx; the receiver's withFx re-derives the native amount at its own rate. Partners with different main currencies would also read euros as their own currency.",
+      "root_cause": "Packet format lacks the native amount.",
+      "recommendation": "Send the account-native amount (fx.cents) for accounts kept in another currency and book it with Ops.nativeTx on arrival.",
+      "expected_benefit": "S",
+      "effort": "Low.",
+      "regression_risk": "A12PartnerTest P9 equal native balances.",
+      "verification": [],
+      "related": "D-10",
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-013",
+      "agent": "A12",
+      "title": "A locked backup with a damaged header (iterations 0 or negative) throws instead of 'doesn't open'; a huge value freezes the unlock dialog",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/app/simplewallet/core/BackupLock.kt",
+          "symbol": "open / derive",
+          "lines": "91-113"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/ui/BackupLockUi.kt",
+          "symbol": "UnlockBackupDialog",
+          "lines": "229-237"
+        }
+      ],
+      "evidence": "project-audit/evidence/A12/c3_backup_roundtrip.txt: header iter=0 and -5 -> IllegalArgumentException from BackupLock.open. Wrong password, tampered data, truncated file and truncated data all return null correctly; recovery key and password change behave.",
+      "problem": "derive() is called outside the try blocks; the dialog launches it in rememberCoroutineScope without a catch, so the app likely crashes (rung 5 for the crash). 'iter' is unbounded, so a file with 2^31 iterations keeps the dialog busy with no cancel.",
+      "root_cause": "Header values not validated.",
+      "recommendation": "Wrap open() in try/catch returning null; accept iter only in [100_000, 10_000_000].",
+      "expected_benefit": "S",
+      "effort": "None.",
+      "regression_risk": "Unit test: open() with iter 0 returns null.",
+      "verification": [],
+      "related": "D-17",
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "DATA-014",
+      "agent": "A12",
+      "title": "Receipt photos are not in safety copies; restoring one after the photo was pruned brings entries back without their receipt",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/app/simplewallet/Receipts.kt",
+          "symbol": "prune / addToBackup",
+          "lines": "38-58"
+        },
+        {
+          "path": "app/src/main/java/app/simplewallet/WalletViewModel.kt",
+          "symbol": "makeSafetyCopy",
+          "lines": "464-484"
+        }
+      ],
+      "evidence": "Static: backup files go through Receipts.addToBackup (BackupLockStore.backupText) but safety copies use Backup.text only; Receipts.prune deletes photos no entry points to after 1 day. Delete entries -> next day photos are gone -> 'Restore an earlier copy' restores the entries with dangling photo names.",
+      "problem": "Silent loss of receipt photos on a safety-copy restore.",
+      "root_cause": "Safety copies are plain wallet text by design (size).",
+      "recommendation": "Keep pruned receipts for as long as the oldest safety copy (e.g. 30-60 days), or prune only names absent from all safety copies.",
+      "expected_benefit": "S",
+      "effort": "Storage use grows a little.",
+      "regression_risk": "Static check of prune vs safety copy lifetimes.",
+      "verification": [],
+      "related": "D-20",
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    }
+  ],
+  "clusters": [
+    {
+      "id": "RC-A12-1",
+      "title": "Partner sync identity is not stable across restore/unpair (local ids and stamps used as global truth)",
+      "finding_ids": [
+        "DATA-001",
+        "DATA-002",
+        "DATA-003",
+        "DATA-004"
+      ],
+      "fundamental_fix": "Treat sids/shareIds as durable: never rewind ids, reset stamps on restore, keep shareIds through unpair, and tombstone entries that leave sharing.",
+      "fixes_made_unnecessary": []
+    },
+    {
+      "id": "RC-A12-2",
+      "title": "A null category counts as income",
+      "finding_ids": [
+        "DATA-006",
+        "DATA-007"
+      ],
+      "fundamental_fix": "New money-in entries always get a category; Goals.isIncome treats null as not income for entries after the money-in migration.",
+      "fixes_made_unnecessary": []
+    },
+    {
+      "id": "RC-A12-3",
+      "title": "Cash bill reversal is silent and lossy",
+      "finding_ids": [
+        "DATA-008",
+        "DATA-009"
+      ],
+      "fundamental_fix": "Never clamp silently; reversal that can't be exact asks or marks the count unsure.",
+      "fixes_made_unnecessary": []
+    }
+  ]
+}

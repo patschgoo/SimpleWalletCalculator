@@ -1,0 +1,4 @@
+monthStart=1 today=2026-12-14: budget month spent before=14000 after 'This month' restore=14000; balance 225000 -> 225000
+monthStart=1 today=2026-12-27: budget month spent before=27000 after 'This month' restore=27000; balance 212000 -> 212000
+monthStart=25 today=2026-12-14: budget month spent before=20000 after 'This month' restore=14000; balance 225000 -> 225000
+monthStart=25 today=2026-12-27: budget month spent before=30000 after 'This month' restore=24000; balance 212000 -> 212000

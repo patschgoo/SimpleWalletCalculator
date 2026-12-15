@@ -1,0 +1,4 @@
+old reader 30732c0 on a 16f780a backup:
+  skipped=0 (app opens the recovery screen when > 0), txs 99 of 99
+  total old-reader=2200385 vs new=2200385
+  re-saved by old version keeps: share=false sid=false favs=true refundOf=true tags=true trade=true bills=true

@@ -1,0 +1,34 @@
+# A07PerfTest: tests=1 failures=0 errors=0 (run 2026-12-14, /tmp/audit-run/A07, baseline 16f780a, JVM 21)
+  measure 14.967s ok
+--- stdout ---
+=== 3y x 6/day: 6582 entries
+WalletJson.write                               median     32.7 ms   (min 31.5, max 35.0)
+    wallet.json size: 687 KiB
+WalletJson.read (what each widget/receiver does) median     38.3 ms   (min 37.6, max 42.7)
+Ledger + HomeWidget.info (widget strip)        median      3.0 ms   (min 2.9, max 3.6)
+Ledger + monthStats 12 months                  median      7.5 ms   (min 5.2, max 13.1)
+Ledger + balance of every account              median      8.5 ms   (min 3.8, max 9.2)
+Ledger.refundable() (refund picker)            median      3.0 ms   (min 2.9, max 4.3)
+Favs.recent (chips on +)                       median      1.5 ms   (min 1.3, max 2.2)
+WidgetData.quickCats                           median      2.1 ms   (min 1.3, max 3.3)
+Partner.packet (on every onStop with folder)   median     83.6 ms   (min 75.6, max 90.8)
+    packet size: 541 KiB
+Partner.refresh only (no changes)              median     33.0 ms   (min 28.4, max 41.9)
+Partner.apply first sync (partner side)        median    107.9 ms   (min 107.9, max 107.9)
+Backup.text                                    median     33.6 ms   (min 31.6, max 53.4)
+=== 10y x 10/day: 36530 entries
+WalletJson.write                               median    152.0 ms   (min 136.2, max 174.9)
+    wallet.json size: 3804 KiB
+WalletJson.read (what each widget/receiver does) median    236.3 ms   (min 214.2, max 255.6)
+Ledger + HomeWidget.info (widget strip)        median      1.7 ms   (min 1.6, max 8.4)
+Ledger + monthStats 12 months                  median      7.3 ms   (min 7.1, max 8.8)
+Ledger + balance of every account              median      8.9 ms   (min 8.7, max 9.2)
+Ledger.refundable() (refund picker)            median      3.0 ms   (min 2.8, max 3.3)
+Favs.recent (chips on +)                       median      3.2 ms   (min 1.6, max 16.4)
+WidgetData.quickCats                           median      1.6 ms   (min 1.5, max 3.4)
+Partner.packet (on every onStop with folder)   median    440.9 ms   (min 419.4, max 571.0)
+    packet size: 3015 KiB
+Partner.refresh only (no changes)              median    165.7 ms   (min 163.4, max 176.7)
+Partner.apply first sync (partner side)        median   2904.1 ms   (min 2904.1, max 2904.1)
+Backup.text                                    median    141.7 ms   (min 133.6, max 159.5)
+
