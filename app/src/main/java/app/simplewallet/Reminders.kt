@@ -74,7 +74,7 @@ object PaymentReminders {
         val today = LocalDate.now()
         val d = try { WalletJson.read(text, today) } catch (e: Exception) { return }
         if (!d.settings.remindOn) return
-        Money.currency = Currency.of(d.settings.currency)
+        app.simplewallet.ui.applyRegion(ctx, d.settings)
         Tr.lang = d.settings.language
         val due = Reminders.due(Ledger(d, today), today)
         val late = Reminders.overdue(Ledger(d, today), today)

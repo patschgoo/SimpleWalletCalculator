@@ -19,7 +19,7 @@ class StockGapsTest {
             stocks = listOf(Stock("al", "Allianz", 10.0, 33_340, costCents = 284_080)))
         val giro = Account("g", "Girokonto", AccountKind.BANK, SavingsMode.PART, openingCents = 500_000)
         val cash = Account("c", "Cash", AccountKind.CASH, SavingsMode.NONE, openingCents = 8_500)
-        return d.copy(accounts = listOf(giro, tr, cash), settings = d.settings.copy(currency = "EUR"))
+        return d.copy(accounts = listOf(giro, tr, cash), settings = d.settings.copy(currency = "EUR", country = "DE"))
     }
 
     private fun al(d: WalletData) = d.accounts.first { it.id == "tr" }.stocks.first()

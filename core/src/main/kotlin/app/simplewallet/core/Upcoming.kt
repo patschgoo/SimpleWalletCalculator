@@ -101,11 +101,11 @@ object Coming {
     /** Rows with their own button: a planned payment (Paid), money owed or expected (Got it). */
     fun settles(u: Upcoming): Boolean = u.kind == UpcomingKind.PLANNED || u.kind == UpcomingKind.OWED || u.kind == UpcomingKind.EXPECTED
 
-    /** The heading [date] goes under, seen from [today]. The week ends on Sunday. */
+    /** The heading [date] goes under, seen from [today]. The week ends the day before [Region.firstDay]. */
     fun group(date: LocalDate?, today: LocalDate): UpcomingGroup = when {
         date == null -> UpcomingGroup.NoDate
         date.isBefore(today) -> UpcomingGroup.Overdue
-        !date.isAfter(today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))) -> UpcomingGroup.ThisWeek
+        !date.isAfter(Region.weekOf(today).plusDays(6)) -> UpcomingGroup.ThisWeek
         YearMonth.from(date) == YearMonth.from(today) -> UpcomingGroup.LaterThisMonth
         else -> UpcomingGroup.Month(YearMonth.from(date))
     }

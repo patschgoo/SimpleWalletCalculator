@@ -161,9 +161,11 @@ fun SetupScreen(vm: WalletViewModel) {
                     EvenText(tr("Main currency"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Pill(curLabel(st.currency), true) { curPick = true }
                 }
-                if (curPick) CurrencyListDialog(tr("Main currency"), setOf(st.currency), multi = false, first = listOf("EUR", "USD", "GBP", "CHF"),
+                if (curPick) CurrencyListDialog(tr("Main currency"), setOf(st.currency), multi = false, first = (listOf(app.simplewallet.core.Region.phoneCurrency()) + listOf("EUR", "USD", "GBP", "CHF")).distinct(),
                     onPick = { code -> vm.update(undoable = false) { it.copy(settings = it.settings.copy(currency = code, currencies = it.settings.currencies - code)) }; curPick = false },
                     onClose = { curPick = false })
+                // Guessed from the phone; the German tax helpers only show for Germany (15 Dec pick 1A).
+                CountryRow(st) { c -> vm.update(undoable = false) { it.copy(settings = it.settings.copy(country = c)) } }
                 EvenText(tr("Which accounts do you have?"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
                 EvenText(tr("Add each bank account, your cash, your depot and credit cards if you have them. Type what is on them right now. You can change all of this later."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
 

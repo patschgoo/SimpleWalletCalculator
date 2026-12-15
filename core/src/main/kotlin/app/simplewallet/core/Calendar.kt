@@ -86,8 +86,8 @@ class MoneyCalendar(private val l: Ledger) {
     fun days(m: YearMonth): Map<LocalDate, CalSum> =
         items(m.atDay(1), m.atEndOfMonth()).groupBy { it.date }.mapValues { sum(it.value) }
 
-    /** The Monday of [d]'s week. */
-    fun weekStart(d: LocalDate): LocalDate = d.minusDays((d.dayOfWeek.value - 1).toLong())
+    /** The first day of [d]'s week (Monday or Sunday, [Region.firstDay]). */
+    fun weekStart(d: LocalDate): LocalDate = Region.weekOf(d)
 
     /** Totals for the 7 days from [start] (Week view, 14 Dec pick 1B). */
     fun week(start: LocalDate): Map<LocalDate, CalSum> =

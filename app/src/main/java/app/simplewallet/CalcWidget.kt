@@ -48,7 +48,7 @@ object CalcWidgets {
     fun placed(ctx: Context) = ids(ctx).isNotEmpty()
 
     /** What a key tap needs without reading the wallet: main currency, the offered currencies with rates, the language. */
-    private class Cache(val main: String, val codes: List<String>, val rates: Map<String, Double>, val lang: Lang)
+    private class Cache(val main: String, val codes: List<String>, val rates: Map<String, Double>, val lang: Lang, val num: String)
 
     private fun save(ctx: Context, s: Settings) {
         val codes = CalcPad.codes(s)
@@ -57,6 +57,7 @@ object CalcWidgets {
             .putString("codes", codes.joinToString(","))
             .putString("rates", codes.joinToString(",") { "$it=${s.rates[it]}" })
             .putString("lang", s.language.name)
+            .putString("num", app.simplewallet.core.Region.numStyle(s))
             .apply()
     }
 
@@ -69,7 +70,7 @@ object CalcWidgets {
             v.toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }?.let { k to it }
         }.toMap()
         val lang = try { Lang.valueOf(p.getString("lang", "EN") ?: "EN") } catch (e: Exception) { Lang.EN }
-        return Cache(main, codes.filter { it in rates }, rates, lang)
+        return Cache(main, codes.filter { it in rates }, rates, lang, p.getString("num", "de") ?: "de")
     }
 
     private fun state(ctx: Context): CalcPad.State {
@@ -103,6 +104,7 @@ object CalcWidgets {
     private fun render(ctx: Context) {
         val c = cache(ctx) ?: return
         Tr.lang = c.lang
+        Money.numStyle = c.num
         Money.currency = Currency.of(c.main)
         if (c.codes.isEmpty()) {
             MoreWidgets.put(ctx, CalcWidget::class.java, listOf(SizeF(40f, 40f) to { MoreWidgets.message(ctx, tr("Calculator"), tr("No other currency yet"), QuickAdd.CALC) }))

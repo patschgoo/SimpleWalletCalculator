@@ -22,8 +22,8 @@ fun tr(en: String, vararg args: Any?): String {
 /** Like [tr] for a text with an entry count: n == 1 uses the "entry" text ("Delete 1 entry?", „1 Eintrag löschen?“), audit 4 UX-007. */
 fun trN(n: Int, en: String, vararg args: Any?): String = if (n == 1) tr(en.replace("entries", "entry"), *args) else tr(en, *args)
 
-/** "08.12. 11:32" for when rates were fetched; "never" if not yet. */
-fun fetchedText(iso: String?): String = iso?.let { runCatching { java.time.LocalDateTime.parse(it).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm")) }.getOrNull() } ?: tr("never")
+/** "08.12. 11:32" (date in the chosen style, chosen clock) for when rates were fetched; "never" if not yet. */
+fun fetchedText(iso: String?): String = iso?.let { runCatching { java.time.LocalDateTime.parse(it).let { t -> shortDate(t.toLocalDate()) + " " + app.simplewallet.core.Region.time(t.toLocalTime()) } }.getOrNull() } ?: tr("never")
 
 /** Like [tr], for a spot that needs its own (often shorter) German word than other uses of the same English text. */
 fun trAs(id: String, en: String): String = if (Tr.lang == Lang.DE) DE[id] ?: tr(en) else en
@@ -81,6 +81,22 @@ fun withCategoryLanguage(d: app.simplewallet.core.WalletData, to: Lang): app.sim
 }
 
 private val DE: Map<String, String> = hashMapOf(
+    // Work outside Germany (15 Dec picks 1A, 2A, 5C, 7B)
+    "+ Tax-free amount" to "+ Steuerfreier Betrag",
+    "Tax-free amount" to "Steuerfreier Betrag",
+    "Your country's yearly tax-free amount for dividends, interest and gains, if it has one. 0 hides this." to "Der jährliche steuerfreie Betrag deines Landes für Dividenden, Zinsen und Gewinne, falls es einen gibt. 0 blendet das aus.",
+    "Country" to "Land",
+    "From your phone · for tax helpers" to "Vom Handy · für Steuerhilfen",
+    "For tax helpers" to "Für Steuerhilfen",
+    "Where do you live?" to "Wo wohnst du?",
+    "Tax helpers like the German Sparerpauschbetrag only show for their country." to "Steuerhilfen wie der Sparerpauschbetrag erscheinen nur für ihr Land.",
+    "Search, e.g. France" to "Suchen, z. B. Frankreich",
+    "Numbers" to "Zahlen",
+    "Week starts on" to "Woche beginnt am",
+    "Monday" to "Montag",
+    "Sunday" to "Sonntag",
+    "Clock" to "Uhr",
+    "Each starts like your phone." to "Alles startet wie auf deinem Handy.",
     "Spent this week" to "Diese Woche ausgegeben",
     "%1\$s this week" to "%1\$s diese Woche",
     "+ bills %1\$s" to "+ Rechnungen %1\$s",

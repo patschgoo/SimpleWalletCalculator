@@ -55,7 +55,7 @@ fun RecoveryScreen(vm: WalletViewModel, rec: Recovery) {
     val copy = rec.copy
     // "14:02" for a copy from today, else with its date.
     val copyWhen = copy?.let { c ->
-        val time = c.at.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        val time = app.simplewallet.core.Region.time(c.at.toLocalTime())
         if (c.at.toLocalDate() == vm.today) time else dateText(c.at.toLocalDate(), vm.today) + " " + time
     }
 

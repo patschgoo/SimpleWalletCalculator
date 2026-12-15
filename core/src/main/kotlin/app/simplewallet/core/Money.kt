@@ -17,10 +17,10 @@ object Currency {
     val EUR = CurrencyInfo("EUR", "€", before = false,
         bills = listOf(500, 1000, 2000, 5000, 10000, 20000, 50000), coins = listOf(200, 100, 50, 20, 10, 5, 2, 1), minor = "ct")
     /**
-     * Every currency is written the German way (1.234,50 $, 1.234,50 CHF, 1.235 ¥), as the owner asked (audit 4
-     * pick 28A). [NATIVE] lists each currency's own marks.
+     * Every currency is written in the chosen number style ([Money.numStyle], 15 Dec pick 5C): "de" 1.234,50 $,
+     * "en" $1,234.50 (symbol where the currency puts it), "space" 1 234,50 $. [NATIVE] lists each currency's own marks.
      */
-    val ALL: List<CurrencyInfo> get() = GERMAN
+    val ALL: List<CurrencyInfo> get() = when (Money.numStyle) { "en" -> ENGLISH; "space" -> SPACED; else -> GERMAN }
     private val NATIVE = listOf(
         EUR,
         CurrencyInfo("USD", "$", before = true, group = ',', decimal = '.',
@@ -84,6 +84,8 @@ object Currency {
             bills = listOf(1000, 2000, 5000, 10000, 20000), coins = listOf(500, 200, 100, 50, 20, 10), minor = "c")
     )
     private val GERMAN by lazy { NATIVE.map { it.copy(before = false, group = '.', decimal = ',') } }
+    private val ENGLISH by lazy { NATIVE.map { it.copy(group = ',', decimal = '.') } }
+    private val SPACED by lazy { NATIVE.map { it.copy(before = false, group = ' ', decimal = ',') } }
     fun of(code: String): CurrencyInfo = ALL.firstOrNull { it.code == code } ?: EUR
     fun known(code: String): Boolean = ALL.any { it.code == code }
 
@@ -105,6 +107,8 @@ object Currency {
 object Money {
     /** The currency every amount is shown in; set from Settings. Numbers keep the German style (1.234,50). */
     @Volatile var currency: CurrencyInfo = Currency.EUR
+    /** The number style ("de", "en", "space"); set with the currency by [Region.apply]. Change it before [currency]. */
+    @Volatile var numStyle: String = "de"
 
     /** Puts the currency symbol on [number] ("12" -> "12 €" or "$12"), with no-break spaces. */
     fun withSymbol(number: String, c: CurrencyInfo = currency): String {

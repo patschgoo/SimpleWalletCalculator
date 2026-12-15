@@ -140,7 +140,8 @@ class CryptoTest {
         // The gift is worth 84.250 € a coin today.
         val g = Crypto.taxableGains(d, 2026)
         assertEquals(Math.round(0.005 * (8_425_000 - 8_190_000).toDouble()), g)
-        assertTrue(Crypto.germanRules(d.settings))
+        assertTrue(Crypto.germanRules(d.settings.copy(country = "DE")))
+        assertFalse(Crypto.germanRules(d.settings.copy(country = "FR")))
     }
 
     @Test fun alertsGoOffOnceAndChangeIsWeighted() {

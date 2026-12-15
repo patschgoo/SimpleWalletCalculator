@@ -190,7 +190,7 @@ private fun lastBackupDay(s: Settings): java.time.LocalDate? =
 private fun autoBackupLine(st: app.simplewallet.AutoBackupFolder.Status, today: java.time.LocalDate): String {
     fun at(t: java.time.LocalDateTime): String {
         val wd = t.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, appLocale()).removeSuffix(".")
-        return "$wd " + dateText(t.toLocalDate(), today) + ", " + t.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        return "$wd " + dateText(t.toLocalDate(), today) + ", " + app.simplewallet.core.Region.time(t.toLocalTime())
     }
     val fail = st.failedAt
     if (fail != null) return tr("Didn't work on %1\$s. Is the folder still there? Pick it again with Change.", at(fail))
@@ -637,6 +637,11 @@ fun SettingsLookPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Segmented(listOf(Lang.EN to "English", Lang.DE to "Deutsch"), s.language, { l ->
                 if (l != s.language) vm.update { withCategoryLanguage(it.copy(settings = it.settings.copy(language = l)), l) }
             })
+            // Country, numbers, week and clock (15 Dec "work outside Germany" picks 1A, 5C, 7B).
+            Gap(14.dp)
+            CountryRow(s) { c -> set { it.copy(country = c) } }
+            Gap(14.dp)
+            RegionFormats(s) { ch -> set(ch) }
         }
 
         // Three ready-made styles, drawn small; picking one sets all its look settings at once.
