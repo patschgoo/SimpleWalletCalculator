@@ -106,6 +106,9 @@ internal class Form {
     var inCatTouched by mutableStateOf(false)
     fun setInCat(d: app.simplewallet.core.WalletData, id: String) { inCat = id; refund = MoneyIn.isBack(d, id) }
     var amount by mutableStateOf("")
+    /** Move into cash: the ATM's fee (pick 8A), folded until "+ ATM fee" is tapped. */
+    var atmFee by mutableStateOf("")
+    var atmOpen by mutableStateOf(false)
     var note by mutableStateOf("")
     var cat by mutableStateOf("groc")
     var catTouched by mutableStateOf(false)
@@ -286,7 +289,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (e == null) return@LaunchedEffect
         vm.refreshDay()
         val def = d.settings.defaultAccountId
-        f.amount = ""; f.note = ""; f.refund = false; f.catTouched = false; f.guess = null; f.date = vm.today
+        f.amount = ""; f.atmFee = ""; f.atmOpen = false; f.note = ""; f.refund = false; f.catTouched = false; f.guess = null; f.date = vm.today
         // Received starts on Income until the name says otherwise.
         f.setInCat(d, MoneyIn.SALARY); f.inCatTouched = false
         f.cat = d.categories.firstOrNull { it.id == "other" && !it.isIncome }?.id ?: d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
@@ -930,6 +933,17 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         if (f.kind == TxKind.MOVE) {
             AccountPills(tr("To"), d.accounts.filter { it.id != f.acct && (!it.archived || it.id == f.to) }.map { it.id to it.name }, f.to) { f.to = it }
             EvenText(tr("Moving money between your accounts never counts as spending."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 2.dp))
+            // Taking money out at an ATM (pick 8A): its fee comes off the bank too, as spending in Fees & bank.
+            if (atmMove(vm, e, f)) {
+                Text(if (f.atmOpen) tr("Hide fee") else tr("+ ATM fee"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).tap { f.atmOpen = !f.atmOpen }.padding(horizontal = 4.dp, vertical = 8.dp))
+                if (f.atmOpen) {
+                    InputField(f.atmFee, { v -> f.atmFee = v.filter { c -> c.isDigit() || c == ',' || c == '.' } }, tr("ATM fee, e.g. 2,00"), icon = "percent", numeric = true)
+                    val fee = Money.parse(f.atmFee) ?: 0L
+                    if (fee > 0) EvenText(tr("%1\$s −%2\$s · %3\$s to Fees & bank", l.account(f.acct)?.name ?: "", Money.format((amt ?: 0L) + fee), Money.format(fee)),
+                        color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 2.dp))
+                }
+            }
         }
     }
 
@@ -1301,7 +1315,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     val laterNote = if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else ""
                     val msg = when (f.kind) {
                         TxKind.IN -> tr("Added +%1\$s", Money.format(amt))
-                        TxKind.MOVE -> tr("Moved %1\$s", Money.format(amt))
+                        TxKind.MOVE -> tr("Moved %1\$s", Money.format(amt)) + (atmFeeOf(vm, e, f)?.let { " · " + tr("fee %1\$s", Money.format(it)) } ?: "")
                         else -> tr("Added −%1\$s", Money.format(amt)) + (title.takeIf { it.isNotEmpty() }?.let { " · ${it}" } ?: "")
                     } + laterNote
                     val saveTargetOk = f.kind == TxKind.IN && !f.refund && e is Entry.New
@@ -1330,6 +1344,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         var d1 = if (f.kind == TxKind.IN && e is Entry.New) received(d0, 0, null)
                             else if (f.kind == TxKind.OUT && e is Entry.New && parts.isNotEmpty() && fx == null) app.simplewallet.core.Tags.addSplit(d0, tx, parts)
                             else Ops.addTx(d0, tx).first
+                        atmFeeOf(vm, e, f)?.let { fee -> d1 = app.simplewallet.core.Cash.atmFee(d1, f.acct, fee, f.date, tr("ATM fee")) }
                         if (f.kind == TxKind.OUT && f.note.isNotBlank() && f.catTouched) d1 = Ops.learn(d1, f.note.trim(), f.cat)
                         if (f.kind == TxKind.IN && f.note.isNotBlank() && f.inCatTouched) d1 = Ops.learn(d1, f.note.trim(), f.inCat)
                         d1
@@ -1520,3 +1535,14 @@ private fun PurchasePicker(l: Ledger, fmt: Fmt, editing: Long?, onClose: () -> U
     }
 }
 
+/** A new move from a bank account (in the main currency) into cash: an ATM withdrawal, which may have a fee (pick 8A). */
+private fun atmMove(vm: WalletViewModel, e: Entry, f: Form): Boolean {
+    if (e !is Entry.New || f.kind != TxKind.MOVE) return false
+    val from = vm.data.accounts.firstOrNull { it.id == f.acct } ?: return false
+    val to = vm.data.accounts.firstOrNull { it.id == f.to } ?: return false
+    return to.kind == AccountKind.CASH && from.kind != AccountKind.CASH && from.kind != AccountKind.DEPOT && vm.ledger.curOf(from) == null
+}
+
+/** The ATM fee to book with this move, or null. */
+private fun atmFeeOf(vm: WalletViewModel, e: Entry, f: Form): Long? =
+    if (f.atmOpen && atmMove(vm, e, f)) Money.parse(f.atmFee)?.takeIf { it > 0 } else null

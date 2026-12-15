@@ -302,7 +302,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
      */
     fun stocksValueOn(a: Account, date: LocalDate): Cents {
         if (a.stocks.isEmpty()) return 0
-        val later = data.txs.filter { it.kind == TxKind.TRADE && it.accountId == a.id && it.date.isAfter(date) && it.trade != null }
+        // A split doesn't change what the shares are worth, so it is left out (its shares are already at today's price).
+        val later = data.txs.filter { it.kind == TxKind.TRADE && it.accountId == a.id && it.date.isAfter(date) && it.trade != null && it.trade.split <= 0 }
         if (later.isEmpty()) return stocksValue(a)
         val native = a.stocks.sumOf { s ->
             val then = s.shares - later.filter { it.trade!!.stockId == s.id }.sumOf { it.trade!!.shares }

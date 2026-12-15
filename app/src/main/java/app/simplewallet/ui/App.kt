@@ -121,6 +121,8 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     var entriesFilter by mutableStateOf<EntryFilter?>(null)
     fun showEntries(f: EntryFilter) { entriesFilter = f; page = Page.ENTRIES; accountOpen = null }
     var accountOpen by mutableStateOf<String?>(null)
+    /** A cash account whose Count my cash should open as soon as its sheet shows (Home nudge, pick 9A). */
+    var countCash by mutableStateOf<String?>(null)
     /** A goal's sheet opened from outside the Goals list (the goals widget). */
     var goalSheet by mutableStateOf<String?>(null)
     var recurringOpen by mutableStateOf<String?>(null)

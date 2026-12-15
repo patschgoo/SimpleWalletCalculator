@@ -79,14 +79,49 @@ object Stocks {
             priceCents = if (price > 0) price else s.priceCents, priceAt = if (price > 0) now else s.priceAt, priceTyped = price > 0 || s.priceTyped))
     }
 
-    /** A dividend (or, with [stockId] null, interest on the depot's cash) into [intoAccount]: money in, not income. */
-    fun dividend(d: WalletData, depotId: String, stockId: String?, cents: Cents, intoAccount: String, date: LocalDate, title: String): WalletData {
+    /**
+     * A dividend (or, with [stockId] null, interest on the depot's cash) into [intoAccount]: money in, not income.
+     * [cents] is what arrived; [taxCents] what was taken off before (pick 1A: counts as spending, Taxes paid). Both
+     * are in the depot's currency when it goes into the depot, else in the main currency. With [reinvest] (pick 3A)
+     * and the money in the depot, it buys more of the stock right away at its latest price (part shares, no fee).
+     */
+    fun dividend(
+        d: WalletData, depotId: String, stockId: String?, cents: Cents, intoAccount: String, date: LocalDate, title: String,
+        taxCents: Cents = 0, reinvest: Boolean = false
+    ): WalletData {
         if (cents <= 0) return d
         val cat = d.categories.firstOrNull { it.id == DIVIDEND_CAT }?.id
-        val t = Tx(0, TxKind.IN, cents, title, intoAccount, date, categoryId = cat, trade = stockId?.let { Trade(it) })
+        val trade = stockId?.let { Trade(it, taxCents = max(0, taxCents)) }
+        val t = Tx(0, TxKind.IN, cents, title, intoAccount, date, categoryId = cat, trade = trade)
         // A dividend into the depot is in its own currency; elsewhere it's a plain amount in the main currency.
-        val tx = if (intoAccount == depotId) Ops.nativeTx(d, TxKind.IN, cents, title, intoAccount, date).copy(categoryId = cat, trade = t.trade) else t
-        return Ops.addTx(d, tx).first
+        val tx = if (intoAccount == depotId) Ops.nativeTx(d, TxKind.IN, cents, title, intoAccount, date).copy(categoryId = cat, trade = trade) else t
+        val out = Ops.addTx(d, tx).first
+        val s = stock(out, depotId, stockId)
+        if (!reinvest || intoAccount != depotId || s == null || s.priceCents <= 0) return out
+        val shares = reinvestShares(cents, s.priceCents)
+        if (shares <= EPS) return out
+        // Like a Buy, but the stock keeps its price as it is (nothing was typed).
+        val cost = Math.round(shares * s.priceCents)
+        val known = s.costCents > 0 || s.shares <= EPS
+        val out2 = Ops.addTx(out, tradeTx(out, -cost, s.name, depotId, date, Trade(s.id, shares, s.priceCents))).first
+        return setStock(out2, depotId, s.copy(shares = s.shares + shares, costCents = if (known) s.costCents + cost else 0))
+    }
+
+    /** Part shares a reinvested [cents] buys at [priceCents] (6 decimals, never more than the money). */
+    fun reinvestShares(cents: Cents, priceCents: Cents): Double = if (priceCents <= 0) 0.0 else Math.floor(cents.toDouble() / priceCents * 1e6) / 1e6
+
+    /**
+     * A split (pick 4A): each old share becomes [ratio] shares (4.0 for 1:4; 0.25 for a 4:1 reverse split). The price
+     * goes down by as much and what you paid stays; the history gets a "Split" line. Deleting it undoes it.
+     */
+    fun split(d: WalletData, accountId: String, stockId: String, ratio: Double, date: LocalDate): WalletData {
+        val s = stock(d, accountId, stockId) ?: return d
+        if (!ratio.isFinite() || ratio <= 0 || abs(ratio - 1) < EPS || s.shares <= EPS) return d
+        val now = s.shares * ratio
+        val trade = Trade(stockId, now - s.shares, 0, split = ratio)
+        val out = Ops.addTx(d, tradeTx(d, 0, s.name, accountId, date, trade)).first
+        return setStock(out, accountId, s.copy(shares = now, priceCents = Math.round(s.priceCents / ratio),
+            divPerShare = Math.round(s.divPerShare / ratio)))
     }
 
     /**
@@ -95,7 +130,7 @@ object Stocks {
      */
     fun blocksDelete(d: WalletData, t: Tx): Boolean {
         val r = t.trade ?: return false
-        if (t.kind != TxKind.TRADE || r.shares < EPS) return false
+        if (t.kind != TxKind.TRADE || r.shares < EPS || r.split > 0) return false
         val s = depotOf(d, r.stockId)?.stocks?.firstOrNull { it.id == r.stockId } ?: return false
         return s.shares + EPS < r.shares
     }
@@ -106,6 +141,8 @@ object Stocks {
         if (t.kind != TxKind.TRADE || abs(r.shares) < EPS) return d
         val a = depotOf(d, r.stockId) ?: return d
         val s = a.stocks.first { it.id == r.stockId }
+        if (r.split > 0) return setStock(d, a.id, s.copy(shares = max(0.0, s.shares - r.shares), priceCents = Math.round(s.priceCents * r.split),
+            divPerShare = Math.round(s.divPerShare * r.split)))
         val shares = max(0.0, s.shares - r.shares)
         val cost = if (r.shares > 0) {
             // A buy: its cost comes off again (stays unknown if it was).
@@ -121,7 +158,7 @@ object Stocks {
     }
 
     /** Fee and tax of the month's trades as spending entries (Fees & bank, Taxes paid), in the main currency. */
-    fun costsAsSpending(l: Ledger, txs: List<Tx>): List<Tx> = txs.filter { it.kind == TxKind.TRADE && it.trade != null }.flatMap { t ->
+    fun costsAsSpending(l: Ledger, txs: List<Tx>): List<Tx> = txs.filter { (it.kind == TxKind.TRADE || it.kind == TxKind.IN) && it.trade != null }.flatMap { t ->
         val r = t.trade!!
         val code = l.curOf(l.account(t.accountId))
         listOfNotNull(
@@ -141,13 +178,88 @@ object Stocks {
         d.txs.filter { it.kind == TxKind.IN && it.trade?.stockId == stockId && it.date.year == year }.sumOf { it.amountCents }
 
     /** A depot's year: dividends and interest that came in for it, and what sales brought into its cash (main currency). */
-    data class Year(val dividendsCents: Cents, val soldCents: Cents)
+    data class Year(
+        val dividendsCents: Cents, val soldCents: Cents,
+        /** Gain (or loss, below 0) on the shares sold (pick 6B): what came in plus tax, minus what they cost; null = cost unknown. */
+        val gainCents: Cents? = null,
+        /** Tax taken off this year's dividends and sales, and the dividends before tax (main currency). */
+        val taxCents: Cents = 0, val dividendsGrossCents: Cents = dividendsCents
+    )
 
     fun year(d: WalletData, a: Account, year: Int): Year {
+        val l = Ledger(d)
         val ids = a.stocks.map { it.id }.toSet()
-        val div = d.txs.filter { t -> t.kind == TxKind.IN && t.date.year == year && (t.trade?.stockId in ids || (t.accountId == a.id && t.categoryId == DIVIDEND_CAT)) }.sumOf { it.amountCents }
-        val sold = d.txs.filter { it.kind == TxKind.TRADE && it.accountId == a.id && it.date.year == year && it.amountCents > 0 }.sumOf { it.amountCents }
-        return Year(div, sold)
+        val divs = d.txs.filter { t -> t.kind == TxKind.IN && t.date.year == year && (t.trade?.stockId in ids || (t.accountId == a.id && t.categoryId == DIVIDEND_CAT)) }
+        val div = divs.sumOf { it.amountCents }
+        val divTax = divs.sumOf { t -> t.trade?.taxCents?.takeIf { it > 0 }?.let { l.toMain(it, l.curOf(l.account(t.accountId))) } ?: 0L }
+        val sales = d.txs.filter { it.kind == TxKind.TRADE && it.accountId == a.id && it.date.year == year && it.amountCents > 0 }
+        val code = l.curOf(a)
+        val known = sales.filter { (it.trade?.costCents ?: 0) > 0 }
+        val gain = if (known.isEmpty()) null else known.sumOf { t -> t.amountCents + l.toMain(t.trade!!.taxCents, code) - l.toMain(t.trade.costCents, code) }
+        val saleTax = sales.sumOf { l.toMain(it.trade?.taxCents ?: 0, code) }
+        return Year(div, sales.sumOf { it.amountCents }, gain, divTax + saleTax, div + divTax)
+    }
+
+    /** A depot's yearly tax-free allowance in the main currency: its own, else 1.000 € when the app runs in euros (0 = off). */
+    fun allowance(d: WalletData, a: Account): Cents = a.allowanceCents ?: if (d.settings.currency == "EUR") 100_000 else 0
+
+    /** How much of the allowance [year] used (pick 5A): dividends and interest before tax, plus gains from sales (not below 0). */
+    data class Allowance(val limitCents: Cents, val usedCents: Cents, val dividendsCents: Cents, val gainsCents: Cents) {
+        val leftCents: Cents get() = max(0, limitCents - usedCents)
+    }
+
+    fun allowanceUsed(d: WalletData, a: Account, year: Int): Allowance {
+        val y = year(d, a, year)
+        val gains = max(0, y.gainCents ?: 0)
+        return Allowance(allowance(d, a), y.dividendsGrossCents + gains, y.dividendsGrossCents, gains)
+    }
+
+    /** German tax on investment income: 25 % Kapitalertragsteuer + 5,5 % Soli on it (no church tax). */
+    const val DE_TAX = 0.26375
+
+    /** A dividend expected from last year's payments (pick 2A): around [date], [grossCents] before tax and [taxCents] estimated, in the depot's currency. */
+    data class Expected(val date: LocalDate, val grossCents: Cents, val taxCents: Cents) {
+        val netCents: Cents get() = grossCents - taxCents
+    }
+
+    /**
+     * The stock's next dividend, guessed from last year: the last payment again if it isn't in the app yet (and is
+     * less than two months old), else one [Stock.divEvery] later. Tax is only guessed where the allowance is known
+     * (euros): nothing while the allowance covers it, 26,375 % of the rest.
+     */
+    fun expected(d: WalletData, a: Account, s: Stock, today: LocalDate): Expected? {
+        val last = s.divLast ?: return null
+        if (s.divPerShare <= 0 || s.divEvery <= 0 || s.shares <= EPS) return null
+        val added = d.txs.any { it.kind == TxKind.IN && it.trade?.stockId == s.id && !it.date.isBefore(last) }
+        var on = if (!added && !last.isBefore(today.minusMonths(2))) last else last.plusMonths(s.divEvery.toLong())
+        while (on.isBefore(today.minusDays(30))) on = on.plusMonths(s.divEvery.toLong())
+        val gross = Math.round(s.shares * s.divPerShare)
+        if (gross <= 0) return null
+        val al = allowanceUsed(d, a, on.year).let { if (on.year != today.year) it.copy(usedCents = 0) else it }
+        val tax = if (al.limitCents <= 0) 0L else {
+            val l = Ledger(d)
+            val grossMain = l.toMain(gross, l.curOf(a))
+            val taxable = max(0, grossMain - al.leftCents)
+            if (grossMain <= 0) 0L else Math.round(gross * (taxable.toDouble() / grossMain) * DE_TAX)
+        }
+        return Expected(on, gross, tax)
+    }
+
+    /**
+     * Puts last year's dividends from online into the stock: what a share paid last time (in [to], the depot's
+     * currency), on which day, and how often it pays (counted over the last 13 months).
+     */
+    fun withDivs(d: WalletData, s: Stock, q: Quote, to: String): Stock {
+        if (q.divs.isEmpty()) return if (s.divPerShare > 0 || s.divLast != null) s.copy(divPerShare = 0, divLast = null, divEvery = 0) else s
+        val zone = java.time.ZoneOffset.UTC
+        val ref = maxOf(q.time, q.divs.last().time)
+        val recent = q.divs.filter { it.time >= ref - 395L * 86_400 }
+        val lastDiv = q.divs.last()
+        // Nothing in the last 13 months: the stock stopped paying.
+        if (recent.isEmpty()) return s.copy(divPerShare = 0, divLast = null, divEvery = 0)
+        val every = when (recent.size) { 1 -> 12; 2 -> 6; 3, 4, 5 -> 3; else -> 1 }
+        val per = StockQuotes.cents(d, q.copy(price = lastDiv.amount), to) ?: return s
+        return s.copy(divPerShare = per, divLast = java.time.Instant.ofEpochSecond(lastDiv.time).atZone(zone).toLocalDate(), divEvery = every)
     }
 
     /** Sales booked in a month (main currency): shown on Budget › Money in as "not money in". */
@@ -165,11 +277,13 @@ object Stocks {
         var out = Ops.addTx(d, Tx(0, TxKind.MOVE, main, r.name, r.accountId, date, toAccountId = a.id, sourceId = r.id)).first
         if (s == null || s.priceCents <= 0) return out
         val native = Ledger(out).fromMain(main, Ledger(out).curOf(a))
-        val shares = Math.floor(native.toDouble() / s.priceCents * 1e6) / 1e6
+        // The broker's fee per run (pick 7A) comes off first; the rest buys shares.
+        val fee = min(max(0, r.planFeeCents), native)
+        val shares = Math.floor((native - fee).toDouble() / s.priceCents * 1e6) / 1e6
         if (shares <= EPS) return out
-        val cost = Math.round(shares * s.priceCents)
+        val cost = Math.round(shares * s.priceCents) + fee
         val known = s.costCents > 0 || s.shares <= EPS
-        out = Ops.addTx(out, tradeTx(out, -cost, s.name, a.id, date, Trade(s.id, shares, s.priceCents)).copy(sourceId = r.id)).first
+        out = Ops.addTx(out, tradeTx(out, -cost, s.name, a.id, date, Trade(s.id, shares, s.priceCents, fee)).copy(sourceId = r.id)).first
         return setStock(out, a.id, s.copy(shares = s.shares + shares, costCents = if (known) s.costCents + cost else 0))
     }
 
@@ -179,6 +293,6 @@ object Stocks {
         val s = a.stocks.firstOrNull { it.id == r.stockId } ?: return null
         if (s.priceCents <= 0) return null
         val l = Ledger(d)
-        return l.fromMain(l.mainAmount(r), l.curOf(a)).toDouble() / s.priceCents
+        return (l.fromMain(l.mainAmount(r), l.curOf(a)) - max(0, r.planFeeCents)).coerceAtLeast(0).toDouble() / s.priceCents
     }
 }

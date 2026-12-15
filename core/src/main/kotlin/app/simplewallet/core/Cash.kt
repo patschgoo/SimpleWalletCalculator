@@ -394,4 +394,32 @@ object Cash {
         }
         return Ops.updateAccount(d, a)
     }
+
+    /** How long after a count Home asks "Count your cash?" (pick 9A), and how long Later hides it. */
+    const val NUDGE_DAYS = 14L
+    const val SNOOZE_DAYS = 7L
+
+    /**
+     * The cash account Home should ask about: it holds money, wasn't counted for [NUDGE_DAYS] (or never), and Later
+     * wasn't tapped in the last week. Null = nothing to ask.
+     */
+    fun nudge(d: WalletData, l: Ledger, today: LocalDate): Account? = d.accounts.firstOrNull { a ->
+        a.kind == AccountKind.CASH && !a.archived && !a.fromPartner && l.nativeBalance(a.id) > 0 &&
+            (a.cashCountedOn == null || !a.cashCountedOn.plusDays(NUDGE_DAYS).isAfter(today)) &&
+            (a.cashNudgeAfter == null || !today.isBefore(a.cashNudgeAfter))
+    }
+
+    /** Later on the nudge: ask again in a week. */
+    fun snooze(d: WalletData, accountId: String, today: LocalDate): WalletData =
+        d.accounts.firstOrNull { it.id == accountId }?.let { Ops.updateAccount(d, it.copy(cashNudgeAfter = today.plusDays(SNOOZE_DAYS))) } ?: d
+
+    /**
+     * An ATM fee when money moves into cash (pick 8A): [cents] (main currency) come off [fromId] as spending in
+     * Fees & bank, beside the move itself.
+     */
+    fun atmFee(d: WalletData, fromId: String, cents: Cents, date: LocalDate, title: String): WalletData {
+        if (cents <= 0) return d
+        val cat = if (d.categories.any { it.id == "fees" && !it.isIncome }) "fees" else "other"
+        return Ops.addTx(d, Tx(0, TxKind.OUT, cents, title, fromId, date, categoryId = cat)).first
+    }
 }

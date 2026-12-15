@@ -104,6 +104,9 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
         // A buy or sale of shares (pick 5A): neither spending nor money in.
         TxKind.TRADE -> {
             val sold = (t.trade?.shares ?: 0.0) < 0
+            // A split (pick 4A) moves no money: it only says how many shares one became.
+            val sp = t.trade?.split ?: 0.0
+            if (sp > 0) return TxLook("grid", p.cat(0xFF4338CA), "${date} · ${tr("Stock split %1\$s", splitText(sp))} · ${acct}", "", p.muted)
             TxLook(if (sold) "bank" else "trend", p.cat(0xFF4338CA), "${date} · ${if (sold) tr("Stock sale") else tr("Stock bought")} · ${acct}",
                 (if (t.amountCents >= 0) "+" else "−") + fmt.small(kotlin.math.abs(t.amountCents)), if (sold) p.moneyIn else p.muted)
         }

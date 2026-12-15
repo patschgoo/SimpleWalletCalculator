@@ -176,6 +176,7 @@ private fun kindLabel(k: UpcomingKind): String = when (k) {
     UpcomingKind.EXPECTED -> tr("Expected")
     UpcomingKind.OWED -> tr("Owed to you")
     UpcomingKind.ENTRY -> tr("Entry")
+    UpcomingKind.DIVIDEND -> tr("Dividend")
 }
 
 /**
@@ -203,20 +204,23 @@ private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             UpcomingKind.RECURRING -> ui.recurringOpen = u.id
             UpcomingKind.PLANNED -> planned?.let { ui.itemForm = ItemForm.edit(it) }
             UpcomingKind.EXPECTED, UpcomingKind.OWED -> owedItem?.let { ui.itemForm = ItemForm.edit(it) }
+            UpcomingKind.DIVIDEND -> openExpectedDividend(vm, ui, u)
         }
     }
     // Paid / Got it, the same as the planned and owed rows had before.
     val settle: (() -> Unit)? = when {
+        u.kind == UpcomingKind.DIVIDEND -> { { openExpectedDividend(vm, ui, u) } }
         planned != null -> { { vm.update(tr("Paid −%1\$s · %2\$s", fmt.plain(planned.amountCents), l.account(planned.accountId)?.name)) { Ops.payPlanned(it, planned.id, today) } } }
         owedItem != null -> { { vm.update(tr("Got +%1\$s · %2\$s", fmt.plain(l.owedLeft(owedItem)), l.account(owedItem.accountId)?.name ?: "")) { Ops.settleOwed(it, owedItem.id, today) } } }
         else -> null
     }
-    val settleLabel = if (planned != null) tr("Paid") else trAs("btn.gotit", "Got it")
+    val settleLabel = if (planned != null) tr("Paid") else if (u.kind == UpcomingKind.DIVIDEND) tr("Add") else trAs("btn.gotit", "Got it")
     val hideKey = when (u.kind) {
         UpcomingKind.PLANNED -> "p:${u.id}"
         UpcomingKind.OWED, UpcomingKind.EXPECTED -> "o:${u.id}"
         UpcomingKind.ENTRY -> "t:${u.id}"
         UpcomingKind.RECURRING -> null
+        UpcomingKind.DIVIDEND -> "d:${u.id}"
     }
     val hidden = hideKey != null && hideKey in d.hidden
     val tick = settle != null && d.settings.moneyListStyle == MoneyListStyle.TICK
@@ -244,7 +248,7 @@ private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 u.kind == UpcomingKind.ENTRY && cat != null -> p.cat(cat.color).let { col -> Chip(catIcon(cat), col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp) }
                 u.kind == UpcomingKind.ENTRY -> Chip("calendar", p.surface2, p.muted, 36.dp, 18.dp)
                 u.kind == UpcomingKind.PLANNED -> Chip("gift", p.surface2, p.muted, 36.dp, 18.dp)
-                else -> Chip(if (u.kind == UpcomingKind.OWED) "user" else "receipt", p.posSoft, p.pos, 36.dp, 18.dp, 18.dp)
+                else -> Chip(when (u.kind) { UpcomingKind.OWED -> "user"; UpcomingKind.DIVIDEND -> "trend"; else -> "receipt" }, p.posSoft, p.pos, 36.dp, 18.dp, 18.dp)
             }
         }
         Column(Modifier.weight(1f).alpha(if (hidden) 0.55f else 1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -277,11 +281,19 @@ private fun KindTag(k: UpcomingKind) {
     val p = P
     val (bg, fg) = when (k) {
         UpcomingKind.RECURRING -> p.cat(0xFFDB2777).let { it.copy(alpha = if (p.dark) 0.18f else 0.12f) to it }
-        UpcomingKind.EXPECTED -> p.posSoft to p.pos
+        UpcomingKind.EXPECTED, UpcomingKind.DIVIDEND -> p.posSoft to p.pos
         UpcomingKind.OWED -> p.accSoft to p.acc
         UpcomingKind.PLANNED, UpcomingKind.ENTRY -> p.surface2 to p.muted
     }
     Box(Modifier.clip(CircleShape).background(bg).padding(horizontal = 7.dp, vertical = 1.dp)) {
         Text(kindLabel(k), color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
+}
+
+/** An expected dividend (pick 2A): opens the Dividend sheet filled in with the guess, to check against the broker. */
+internal fun openExpectedDividend(vm: WalletViewModel, ui: Ui, u: Upcoming) {
+    val a = app.simplewallet.core.Stocks.depot(vm.data, u.accountId) ?: return
+    val s = a.stocks.firstOrNull { it.id == u.id } ?: return
+    val e = app.simplewallet.core.Stocks.expected(vm.data, a, s, vm.today) ?: return
+    ui.trade = expectedForm(a, s, e)
 }

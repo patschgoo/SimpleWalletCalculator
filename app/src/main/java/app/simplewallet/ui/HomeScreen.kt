@@ -177,6 +177,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // Under the total and account cards, above Recent (user ask 13 Dec).
         val unsure = if (s.cashBillsCard) app.simplewallet.core.Cash.unsure(d) else emptyList()
         if (unsure.isNotEmpty()) block { CashBillsHomeCard(vm, ui, unsure) }
+        // Cash not counted for two weeks (pick 9A): a gentle nudge; Later hides it for a week.
+        app.simplewallet.core.Cash.nudge(d, l, today)?.let { a -> block { CountNudgeCard(vm, ui, a) } }
 
         // ---- Recent ----
         block {
@@ -498,6 +500,8 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             UpcomingKind.PLANNED -> d.planned.firstOrNull { it.id == u.id }?.let { pl ->
                 rows.add(Row3(pl.name, whenText(pl.date, tr("No date yet")) + " · " + acct, "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.moneyOut) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date, acct))
             }
+            UpcomingKind.DIVIDEND -> rows.add(Row3(tr("Dividend · %1\$s", u.name), "≈ " + inDays(l.daysUntil(u.date ?: today, today)).replaceFirstChar { it.uppercase() } + " · " + acct,
+                "trend", null, p.posSoft, p.pos, "+" + fmt.small(u.cents), p.moneyIn) { openExpectedDividend(vm, ui, u) }.on(u.date, acct))
             UpcomingKind.OWED, UpcomingKind.EXPECTED -> d.owed.firstOrNull { it.id == u.id }?.let { o ->
                 rows.add(Row3(if (o.lent) tr("%1\$s owes you", o.name) else o.name, if (o.lent) tr("Lent ") + dateText(o.since, today) else whenText(o.expected, tr("No date yet")) + " · " + acct, if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(u.cents), p.moneyIn) { ui.itemForm = ItemForm.edit(o) }.on(o.expected, if (o.lent) tr("Lent") else acct))
             }
@@ -681,4 +685,27 @@ private fun CashBillsHomeCard(vm: WalletViewModel, ui: Ui, unsure: List<app.simp
         }
     }
     BillsDialogHost(vm, pickTx) { pickTx = null }
+}
+
+/** "Count your cash?" (pick 9A): the cash wasn't counted for two weeks. Count now opens the count; Later waits a week. */
+@Composable
+private fun CountNudgeCard(vm: WalletViewModel, ui: Ui, a: app.simplewallet.core.Account) {
+    val p = P
+    Card(padding = 0.dp) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(p.posSoft), contentAlignment = Alignment.Center) { LineIcon("cash", p.pos, 20.dp) }
+                Column(Modifier.weight(1f)) {
+                    EvenText(tr("Count your cash?"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    val on = a.cashCountedOn
+                    EvenText(if (on == null) tr("%1\$s wasn't counted in the app yet", a.name)
+                        else tr("Last counted %1\$s days ago", java.time.temporal.ChronoUnit.DAYS.between(on, vm.today).toString()), color = p.muted, fontSize = 12.sp)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton(tr("Count now"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) { ui.countCash = a.id; ui.accountOpen = a.id }
+                SoftButton(tr("Later"), Modifier.weight(1f)) { vm.update(tr("I'll ask again in a week")) { app.simplewallet.core.Cash.snooze(it, a.id, vm.today) } }
+            }
+        }
+    }
 }
