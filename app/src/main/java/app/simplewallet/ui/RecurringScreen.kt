@@ -404,10 +404,10 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
         // Savings plan (Sparplan, pick 10B): each time the money moves to the depot and buys the stock.
         val planStocks = d.accounts.filter { it.kind == AccountKind.DEPOT && !it.archived }.flatMap { a -> a.stocks.map { a to it } }
         if (!f.income && !f.oneTime && planStocks.isNotEmpty()) {
-            Text(tr("Savings plan: buys a stock"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
+            Text(if (planStocks.any { it.second.coin }) tr("Savings plan: buys a stock or coin") else tr("Savings plan: buys a stock"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill(tr("No"), f.plan == null) { ui.recurringForm = f.copy(plan = null) }
-                planStocks.forEach { (a, st) -> Pill(st.name, f.plan == (a.id to st.id), "trend") { ui.recurringForm = f.copy(plan = a.id to st.id, category = "") } }
+                planStocks.forEach { (a, st) -> Pill(st.name, f.plan == (a.id to st.id), if (st.coin) "coin" else "trend") { ui.recurringForm = f.copy(plan = a.id to st.id, category = "") } }
             }
             val pl = f.plan?.let { (aid, sid) -> planStocks.firstOrNull { it.first.id == aid && it.second.id == sid } }
             if (pl != null) EvenText(tr("Each time: moves the money to %1\$s and buys %2\$s at its latest price. Not spending.", pl.first.name, pl.second.name), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
@@ -416,7 +416,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                 InputField(f.planFee, { v -> ui.recurringForm = f.copy(planFee = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) }, tr("Fee per run, e.g. 1,50 (empty = free)"), icon = "percent", numeric = true)
                 val fee = Money.parse(f.planFee) ?: 0L
                 val amt = Money.parse(f.amount) ?: 0L
-                if (fee > 0 && amt > 0) EvenText(tr("%1\$s buys shares · %2\$s to Fees & bank", Money.format((amt - fee).coerceAtLeast(0)), Money.format(fee)), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                if (fee > 0 && amt > 0) EvenText(tr(if (pl.second.coin) "%1\$s buys coins · %2\$s to Fees & bank" else "%1\$s buys shares · %2\$s to Fees & bank", Money.format((amt - fee).coerceAtLeast(0)), Money.format(fee)), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
         val saveTargets = if (f.income) app.simplewallet.core.Ops.saveTargets(d, f.acct) else emptyList()
@@ -612,6 +612,8 @@ private fun shareList(f: RecurringForm): List<app.simplewallet.core.Share> =
 internal fun planText(d: app.simplewallet.core.WalletData, r: Recurring): String? {
     val st = app.simplewallet.core.Stocks.stock(d, r.depotId, r.stockId) ?: return null
     val n = app.simplewallet.core.Stocks.planShares(d, r)
+    // Coins (15 Dec pick 11A): "≈ 0,000279 BTC".
+    if (st.coin) return tr("Savings plan · %1\$s", st.name) + (n?.let { " · ≈ " + coinAmt(st, Math.floor(it * 1e8) / 1e8) } ?: "")
     return tr("Savings plan · %1\$s", st.name) + (n?.let { " · " + tr("≈ %1\$s shares", sharesText(Math.floor(it * 10000) / 10000)) } ?: "")
 }
 

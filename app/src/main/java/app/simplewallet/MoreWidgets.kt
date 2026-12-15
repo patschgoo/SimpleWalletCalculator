@@ -627,6 +627,16 @@ object MoreWidgets {
         else -> R.drawable.ic_widget_bank
     }
 
+    /** A tile's name; a crypto account adds its change over the last day in green or red (15 Dec pick 13A). */
+    private fun tileName(a: app.simplewallet.core.Account): CharSequence {
+        val ch = if (app.simplewallet.core.Crypto.hasCoins(a)) app.simplewallet.core.Crypto.change24(a) else null
+        if (ch == null) return a.name
+        val tail = " " + app.simplewallet.ui.signedPct(ch)
+        return android.text.SpannableString(a.name + tail).apply {
+            setSpan(android.text.style.ForegroundColorSpan(if (ch >= 0) 0xFF4ADE80.toInt() else 0xFFF87171.toInt()), a.name.length, a.name.length + tail.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
     private fun accountTiles(c: Ctx): RemoteViews = RemoteViews(c.ctx.packageName, R.layout.widget_accounts_tiles).apply {
         val list = accounts(c)
         val tiles = listOf(
@@ -638,7 +648,7 @@ object MoreWidgets {
             if (a == null) { setViewVisibility(t[0], View.INVISIBLE); return@forEachIndexed }
             setViewVisibility(t[0], View.VISIBLE)
             setImageViewResource(t[1], accountIcon(a))
-            setTextViewText(t[2], a.name)
+            setTextViewText(t[2], tileName(a))
             setTextViewText(t[3], c.money(c.l.shown(a.id), Rounding.EURO))
             setOnClickPendingIntent(t[0], c.pi(QuickAdd.account(a.id)))
         }
@@ -659,7 +669,7 @@ object MoreWidgets {
             if (a == null) { setViewVisibility(r[0], View.GONE); return@forEachIndexed }
             setViewVisibility(r[0], View.VISIBLE)
             setImageViewResource(r[1], accountIcon(a))
-            setTextViewText(r[2], a.name)
+            setTextViewText(r[2], tileName(a))
             setTextViewText(r[3], c.money(c.l.shown(a.id), Rounding.EURO))
             setOnClickPendingIntent(r[0], c.pi(QuickAdd.account(a.id)))
         }

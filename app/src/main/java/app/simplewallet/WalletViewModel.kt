@@ -336,8 +336,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
      * otherwise goes online. [force] always goes online and says how it went.
      */
     fun refreshStocks(force: Boolean = false) {
-        if (!data.settings.liveRates) return
-        val syms = app.simplewallet.core.StockQuotes.linked(data)
+        // Stocks with Live data on, coins when they update by themselves (15 Dec pick 3); ↻ also gets coins on tap.
+        val syms = if (force) (app.simplewallet.core.StockQuotes.autoSymbols(data) + app.simplewallet.core.StockQuotes.coinSymbols(data)).distinct()
+            else app.simplewallet.core.StockQuotes.autoSymbols(data)
         if (syms.isEmpty()) return
         val ctx = getApplication<Application>()
         viewModelScope.launch {
@@ -345,7 +346,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 val c = StockPrices.readCache(ctx)
                 if (!force && StockPrices.fresh(c) && syms.all { it in c!!.quotes }) c
                 else {
-                    val got = StockPrices.quotes(syms)
+                    val got = StockPrices.quotes(syms, data.settings.currency)
                     if (got.isEmpty()) null else StockPrices.Cache(StockPrices.now(), (c?.quotes ?: emptyMap()) + got).also { StockPrices.writeCache(ctx, it) }
                 }
             }
@@ -356,22 +357,65 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 remember { d -> app.simplewallet.core.Ops.applyFetched(d, got.second, got.first, nowText()) }
             }
             remember { d -> app.simplewallet.core.StockQuotes.apply(d, use, cache.at, onlyNewer = !force) }
+            coinAlerts()
             if (force) showToast(tr("Prices updated · %1\$s", app.simplewallet.ui.fetchedText(cache.at)))
         }
+    }
+
+    /**
+     * Coin prices (15 Dec picks 3 + 4A): by themselves on opening the app, at most every 15 minutes; [force] (↻) any
+     * time unless they are typed by you. Not through the morning file, so a price is never older than it says.
+     */
+    fun refreshCoins(force: Boolean = false, done: () -> Unit = {}) {
+        val syms = app.simplewallet.core.StockQuotes.coinSymbols(data)
+        val mode = app.simplewallet.core.Crypto.mode(data)
+        if (syms.isEmpty() || (!force && (mode != app.simplewallet.core.CryptoMode.AUTO || !app.simplewallet.core.Crypto.stale(data, java.time.LocalDateTime.now())))) { done(); return }
+        viewModelScope.launch {
+            val got = withContext(Dispatchers.IO) {
+                val q = StockPrices.quotes(syms, data.settings.currency)
+                val missing = app.simplewallet.core.StockQuotes.missingRates(data, q.values)
+                q to (if (missing.isNotEmpty()) fetchRates(data.settings.currency, missing) else null)
+            }
+            done()
+            if (got.first.isEmpty()) { if (force) showToast(tr("Couldn't get prices. Are you online?")); return@launch }
+            got.second?.let { r -> remember { d -> app.simplewallet.core.Ops.applyFetched(d, r.second, r.first, nowText()) } }
+            val at = nowText()
+            remember { d -> app.simplewallet.core.StockQuotes.apply(d, got.first, at) }
+            coinAlerts()
+            if (force) showToast(tr("Prices updated · %1\$s", app.simplewallet.ui.fetchedText(at)))
+        }
+    }
+
+    /** Coin price alerts that went off (pick 14A): a note each, then they turn off. */
+    private fun coinAlerts() {
+        val fired = CoinAlerts.check(getApplication(), data)
+        if (fired.isNotEmpty()) remember { d -> app.simplewallet.core.Crypto.clearAlerts(d, fired) }
     }
 
     /** A search hit with its price in the depot's currency (null when there is no price or rate). */
     data class StockFound(val hit: app.simplewallet.core.StockHit, val cents: Long?, val quote: app.simplewallet.core.Quote?)
 
     /** Suggestions while typing a stock name: the best matches with today's price. Null when offline. */
-    fun searchStocks(q: String, depotCur: String, done: (List<StockFound>?) -> Unit) {
+    fun searchStocks(q: String, depotCur: String, coinsOnly: Boolean = false, done: (List<StockFound>?) -> Unit) {
         viewModelScope.launch {
             val found = withContext(Dispatchers.IO) {
-                val hits = StockPrices.search(q)?.take(5) ?: return@withContext null
-                val quotes = StockPrices.quotes(hits.map { it.symbol })
+                val yahoo = StockPrices.search(q)
+                // Coins (15 Dec pick 3A + note): Yahoo first, CoinGecko for coins Yahoo doesn't have. A coin is priced in the account's currency where it can be.
+                val gecko = if (coinsOnly || q.trim().length >= 2) (if (coinsOnly || yahoo.isNullOrEmpty() || yahoo.any { it.coin }) StockPrices.searchCoins(q) else null) else null
+                if (yahoo == null && gecko == null) return@withContext null
+                val ys = (yahoo ?: emptyList()).filter { !coinsOnly || it.coin }.map { h -> app.simplewallet.core.StockQuotes.coinIn(h.symbol, depotCur)?.let { h.copy(symbol = it) } ?: h }
+                val tickers = ys.filter { it.coin }.map { it.ticker.uppercase() }.toSet()
+                val gs = (gecko ?: emptyList()).filter { it.ticker.uppercase() !in tickers }
+                val hits = (if (coinsOnly) (ys.take(3) + gs).take(6) else ys.take(5) + gs.filter { yahoo.isNullOrEmpty() }.take(2))
+                val quotes0 = StockPrices.quotes(hits.map { it.symbol }, depotCur)
+                // A coin pair in the account's currency that Yahoo doesn't have: back to the dollar pair.
+                val usd = hits.filter { it.coin && it.symbol !in quotes0 && app.simplewallet.core.StockQuotes.isYahooCoin(it.symbol) }.map { it.symbol.substringBeforeLast('-') + "-USD" }
+                val quotes1 = if (usd.isEmpty()) emptyMap() else StockPrices.quotes(usd, depotCur)
+                val fixed = hits.map { h -> val u = h.symbol.substringBeforeLast('-') + "-USD"; if (h.symbol !in quotes0 && u in quotes1) h.copy(symbol = u) else h }
+                val quotes = quotes0 + quotes1
                 val missing = app.simplewallet.core.StockQuotes.missingRates(data, quotes.values)
                 val rates = if (missing.isNotEmpty()) fetchRates(data.settings.currency, missing) else null
-                Triple(hits, quotes, rates)
+                Triple(fixed, quotes, rates)
             }
             if (found == null) { done(null); return@launch }
             found.third?.let { got -> remember { d -> app.simplewallet.core.Ops.applyFetched(d, got.second, got.first, nowText()) } }
@@ -388,7 +432,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             val r = withContext(Dispatchers.IO) {
                 val hit = symbol?.let { app.simplewallet.core.StockHit(it, name, exchange ?: "", "") }
                     ?: (StockPrices.search(name) ?: return@withContext "offline").firstOrNull() ?: return@withContext "none"
-                val q = StockPrices.quote(hit.symbol) ?: return@withContext "offline"
+                val q = StockPrices.quote(hit.symbol, depotCur) ?: return@withContext "offline"
                 val missing = app.simplewallet.core.StockQuotes.missingRates(data, listOf(q))
                 hit to (q to (if (missing.isNotEmpty()) fetchRates(data.settings.currency, missing) else null))
             }
@@ -416,6 +460,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (saveFailed) retrySave()
         refreshRates()
         refreshStocks()
+        refreshCoins()
         today = LocalDate.now()
         // A broken entry must never stop the app from opening.
         val before = data

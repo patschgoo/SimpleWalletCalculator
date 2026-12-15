@@ -42,13 +42,31 @@ object StockPrices {
     /** Matching shares and funds, German listings first. Null when offline. Call off the main thread. */
     fun search(q: String): List<StockHit>? = get(StockQuotes.searchPath(q))?.let { runCatching { StockQuotes.parseSearch(it) }.getOrNull() }
 
-    /** Today's price for [symbol], or null. Call off the main thread. */
-    fun quote(symbol: String): Quote? = get(StockQuotes.chartPath(symbol))?.let { runCatching { StockQuotes.parseChart(it) }.getOrNull() }?.let { if (it.symbol.isBlank()) it.copy(symbol = symbol) else it }
+    /** CoinGecko (15 Dec pick 3 note): only the typed name or the coin's id is sent, no key, no account. */
+    private fun gecko(path: String): String? = try {
+        val c = java.net.URL(StockQuotes.GECKO + path).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 8000; c.readTimeout = 8000
+        c.setRequestProperty("Accept", "application/json")
+        try { if (c.responseCode == 200) c.inputStream.bufferedReader().use { it.readText() } else null } finally { c.disconnect() }
+    } catch (_: Exception) { null }
 
-    /** Prices for several symbols, side by side. */
-    fun quotes(symbols: List<String>): Map<String, Quote> {
+    /** Coins on CoinGecko, biggest first. Null when offline. */
+    fun searchCoins(q: String): List<StockHit>? = gecko(StockQuotes.geckoSearchPath(q))?.let { runCatching { StockQuotes.parseGeckoSearch(it) }.getOrNull() }
+
+    /** Today's price for [symbol], or null ("cg:…" from CoinGecko in [cur], else Yahoo). Call off the main thread. */
+    fun quote(symbol: String, cur: String = "EUR"): Quote? =
+        if (StockQuotes.isGecko(symbol)) gecko(StockQuotes.geckoPricePath(listOf(symbol), cur))?.let { runCatching { StockQuotes.parseGeckoPrices(it, cur)[symbol] }.getOrNull() }
+        else get(StockQuotes.chartPath(symbol))?.let { runCatching { StockQuotes.parseChart(it) }.getOrNull() }?.let { if (it.symbol.isBlank()) it.copy(symbol = symbol) else it }
+
+    /** Prices for several symbols, side by side; CoinGecko coins in one request, in [cur]. */
+    fun quotes(symbols: List<String>, cur: String = "EUR"): Map<String, Quote> {
         val out = java.util.concurrent.ConcurrentHashMap<String, Quote>()
-        symbols.distinct().map { s -> Thread { quote(s)?.let { out[s] = it } }.also { it.start() } }.forEach { it.join(20_000) }
+        val (cg, yahoo) = symbols.distinct().partition { StockQuotes.isGecko(it) }
+        val threads = yahoo.map { s -> Thread { quote(s)?.let { out[s] = it } }.also { it.start() } } +
+            listOfNotNull(cg.takeIf { it.isNotEmpty() }?.let { ids -> Thread {
+                gecko(StockQuotes.geckoPricePath(ids, cur))?.let { runCatching { StockQuotes.parseGeckoPrices(it, cur) }.getOrNull() }?.let { out.putAll(it) }
+            }.also { it.start() } })
+        threads.forEach { it.join(20_000) }
         return out
     }
 
@@ -88,11 +106,12 @@ object StockPrices {
     fun fetchInBackground(ctx: Context) {
         val text = try { File(ctx.filesDir, "wallet.json").readText() } catch (_: Exception) { return }
         val d = try { app.simplewallet.core.WalletJson.read(text, LocalDate.now()) } catch (_: Exception) { return }
-        if (!d.settings.liveRates) return
-        val syms = StockQuotes.linked(d)
+        val syms = StockQuotes.autoSymbols(d)
         if (syms.isEmpty()) return
-        val got = quotes(syms)
+        val got = quotes(syms, d.settings.currency)
         if (got.isNotEmpty()) writeCache(ctx, Cache(now(), (readCache(ctx)?.quotes ?: emptyMap()) + got))
+        // Price alerts (pick 14A) also go off from the morning job; the app turns them off when it opens.
+        if (got.isNotEmpty()) CoinAlerts.check(ctx, StockQuotes.apply(d, got, now()))
     }
 
     private fun pending(ctx: Context) =
@@ -112,6 +131,42 @@ object StockPrices {
     /** Whether the morning update should run for this wallet file (used after a restart). */
     fun wantedFromFile(ctx: Context): Boolean = try {
         val d = app.simplewallet.core.WalletJson.read(File(ctx.filesDir, "wallet.json").readText(), LocalDate.now())
-        d.settings.liveRates && StockQuotes.linked(d).isNotEmpty()
+        StockQuotes.autoSymbols(d).isNotEmpty()
     } catch (_: Exception) { false }
+}
+
+/** Coin price alerts (15 Dec pick 14A): one note when a coin is at or above / at or below the price you set. */
+object CoinAlerts {
+    /** Posts the alerts that went off and weren't posted yet; returns them (the app then turns them off). */
+    fun check(ctx: Context, d: app.simplewallet.core.WalletData): List<app.simplewallet.core.Crypto.Alert> {
+        val fired = app.simplewallet.core.Crypto.alerts(d)
+        if (fired.isEmpty()) return fired
+        val prefs = ctx.getSharedPreferences("coinAlerts", Context.MODE_PRIVATE)
+        val sent = prefs.getStringSet("sent", emptySet())!!.toSet()
+        val fresh = fired.filter { mark(it) !in sent }
+        if (fresh.isNotEmpty()) {
+            prefs.edit().putStringSet("sent", (sent + fresh.map { mark(it) }).toList().takeLast(50).toSet()).apply()
+            fresh.forEach { post(ctx, d, it) }
+        }
+        return fired
+    }
+
+    private fun mark(a: app.simplewallet.core.Crypto.Alert) = "${a.stock.id}:${a.up}:${a.atCents}"
+
+    private fun post(ctx: Context, d: app.simplewallet.core.WalletData, a: app.simplewallet.core.Crypto.Alert) {
+        if (!PaymentReminders.canNotify(ctx)) return
+        val acct = d.accounts.firstOrNull { it.id == a.accountId }
+        val c = acct?.currency?.let { app.simplewallet.core.Currency.of(it) } ?: app.simplewallet.core.Money.currency
+        val at = app.simplewallet.core.Money.format(a.atCents, c = c)
+        val title = if (a.up) app.simplewallet.ui.tr("%1\$s is above %2\$s", a.stock.name, at) else app.simplewallet.ui.tr("%1\$s is below %2\$s", a.stock.name, at)
+        val body = if (d.settings.hideAmounts) app.simplewallet.ui.tr("The alert is now off.")
+            else app.simplewallet.ui.tr("Now %1\$s · yours are worth %2\$s. The alert is now off.", app.simplewallet.core.Money.format(a.stock.priceCents, c = c), app.simplewallet.core.Money.format(a.stock.valueCents, c = c))
+        val tag = "coin:${a.stock.id}"
+        PaymentReminders.channel(ctx)
+        val b = androidx.core.app.NotificationCompat.Builder(ctx, PaymentReminders.CHANNEL).setOnlyAlertOnce(true)
+            .setSmallIcon(R.drawable.ic_notify).setContentTitle(title).setContentText(body)
+            .setContentIntent(QuickAdd.pendingIntent(ctx, QuickAdd.MONEY, tag)).setAutoCancel(true)
+        if (PaymentReminders.lockOn(ctx)) b.setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PRIVATE)
+        try { androidx.core.app.NotificationManagerCompat.from(ctx).notify(tag, 2, b.build()) } catch (_: SecurityException) { }
+    }
 }
