@@ -100,9 +100,17 @@ class MoneyCalendar(private val l: Ledger) {
     fun vsLastWeek(start: LocalDate): Cents? {
         if (start.isAfter(today)) return null
         val upto = minOf(start.plusDays(6), today)
-        val now = sum(items(start, upto).filter { !it.coming }).spent
-        val before = sum(items(start.minusDays(7), upto.minusDays(7)).filter { !it.coming }).spent
-        return now - before
+        // Everyday spending on both sides (audit 4 pick 14C): a rent week doesn't look like overspending.
+        return l.spendIn(start, upto).everyday - l.spendIn(start.minusDays(7), upto.minusDays(7)).everyday
+    }
+
+    /** The week's totals (pick 14C): spent = everyday spending minus refunds; received without refunds. */
+    fun weekTotal(start: LocalDate): Pair<CalSum, Ledger.SpendIn> {
+        val end = start.plusDays(6)
+        val s = sum(items(start, end))
+        val refunds = l.booked.filter { !it.date.isBefore(start) && !it.date.isAfter(end) && l.isRefund(it) }.sumOf { it.amountCents }
+        val sp = l.spendIn(start, end)
+        return s.copy(spent = sp.everyday, received = kotlin.math.max(0, s.received - refunds)) to sp
     }
 
     /** Totals for every month of [year]. */

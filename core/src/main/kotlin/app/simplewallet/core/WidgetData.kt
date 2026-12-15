@@ -10,16 +10,14 @@ object WidgetData {
     fun topCats(l: Ledger, m: YearMonth, n: Int = 3): List<Ledger.CatSpend> =
         l.monthStats(m).byCategory.filter { it.spentCents > 0 }.sortedByDescending { it.spentCents }.take(n)
 
-    /** Spending per day for the week of [today], Monday first (later days are 0). Refunds count back on their day. */
+    /** Everyday spending per day for the week of [today], Monday first (later days are 0), by [Ledger.spendIn]. */
     fun week(l: Ledger, today: LocalDate): List<Pair<LocalDate, Cents>> {
         val mon = today.with(DayOfWeek.MONDAY)
-        return (0L..6L).map { i ->
-            val day = mon.plusDays(i)
-            val out = l.booked.filter { it.date == day && it.kind == TxKind.OUT }.sumOf { it.amountCents }
-            val back = l.booked.filter { it.date == day && l.isRefund(it) }.sumOf { it.amountCents }
-            day to maxOf(0L, out - back)
-        }
+        return (0L..6L).map { i -> val day = mon.plusDays(i); day to l.spendIn(day, day).everyday }
     }
+
+    /** The week of [today] as one number plus its bills (audit 4 pick 14C), the same as the week view. */
+    fun weekTotal(l: Ledger, today: LocalDate): Ledger.SpendIn = today.with(DayOfWeek.MONDAY).let { l.spendIn(it, it.plusDays(6)) }
 
     /**
      * Quick log (14 Dec pick 6A): the spending categories you used most in the last 90 days, most first, topped up

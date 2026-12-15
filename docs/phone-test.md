@@ -1,0 +1,34 @@
+# Phone test after audit round 4 (about 20 minutes)
+
+One round on the phone before the next new feature (audit 4 pick 30A). Tick each line; write down anything that looks wrong with a screenshot.
+
+## 1. Update and Home (3 min)
+- [ ] Settings › Backup & about › Check for updates: the new version installs and your data is still there.
+- [ ] Home: no empty gap above "Left to spend". The "Hold an entry to select several" hint shows once; "Got it" hides it.
+- [ ] German: Settings tab summaries fit on one line (no "…"), month start pills read "Am 1. · Fester Tag · Zahltag".
+
+## 2. Adding money (4 min)
+- [ ] +: type a spend, star it with a fixed price. It shows as a favourite above the amount.
+- [ ] Quick log widget: the favourite is the first tile with its price. One tap books it; the note at the bottom offers Undo.
+- [ ] Received money without a category lands under "Other money in", not as income for payday goals.
+- [ ] Refund: on a past purchase, "Refund" fills the amount; the category bar shows "refund −X".
+- [ ] Amounts in another currency read like 1.234,50 $; a small cash balance never shows 0 €.
+
+## 3. Week and month (3 min)
+- [ ] Budget › Week: "Spent this week" equals the week ring widget's number; a rent payment shows on its own "+ bills" line and under the widget.
+- [ ] With "My month starts" on payday: wrap-up, goals and the month review use the same dates as the budget.
+
+## 4. Cash (2 min)
+- [ ] A recurring payment from cash: the cash count follows by itself and says "I guessed the bills".
+
+## 5. Partner (two phones, 5 min)
+- [ ] Pair with the QR code; both phones show the same 4 pictures.
+- [ ] Share one account, add an entry on each phone, both tap Sync now: each entry shows once, with the name tag.
+- [ ] A goal marked "With Anna": appears on the other phone; set aside on both; each shows "+X from you, +Y from Anna".
+- [ ] Stop sharing the account: it stays once on each phone, nothing doubles. Pair again: it reconnects, no copies.
+- [ ] Edit many on the partner's entries: they show a lock and are not deleted.
+
+## 6. Backups (3 min)
+- [ ] Settings › Backup & about: "Receipt photos in backups" is on. Back up, then restore that file: receipt photos are back.
+- [ ] Switch it off, back up again: the file is smaller.
+- [ ] While paired: restore a "This month" backup; sharing pauses and the partner's history is not deleted after the next sync.

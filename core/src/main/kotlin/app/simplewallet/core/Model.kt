@@ -443,6 +443,8 @@ data class Settings(
     val backupHistory: Boolean = true,
     /** Without history: still keep this month's entries (so the budget keeps what you spent). */
     val backupMonth: Boolean = true,
+    /** Receipt photos go into backup files (audit 4 pick 19A); off keeps them only on this phone. */
+    val backupReceipts: Boolean = true,
     /** Safety copies kept inside the app: on/off, every N days (1, 7, 30), how many to keep, and what goes in (0 all, 1 this month, 2 balances). */
     val safetyOn: Boolean = true,
     val safetyEvery: Int = 7,
@@ -559,7 +561,11 @@ data class Goal(
     /** Only income entries with an id from here on fill it (set when payday filling is switched on). */
     val paySince: Long = 0,
     /** Every month goal: once full, it goes into keeping by itself. Savings account goal: once reached, it finishes by itself. */
-    val autoKeep: Boolean = false
+    val autoKeep: Boolean = false,
+    /** Shared with the partner ("with Anna", audit 4 pick 6B): the id both phones know it by; null = only this phone. */
+    val sid: String? = null,
+    /** A shared goal: what the partner has put in on their phone (counts towards it, but is their money). */
+    val partnerCents: Cents = 0
 )
 
 /**

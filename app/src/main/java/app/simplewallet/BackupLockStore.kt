@@ -82,7 +82,8 @@ object BackupLockStore {
      * Throws when the lock is on but can't be used, so a file is never quietly written unlocked.
      */
     fun backupText(ctx: Context, d: WalletData, today: LocalDate): String {
-        val plain = Receipts.addToBackup(ctx, Backup.text(d, today))
+        val base = Backup.text(d, today)
+        val plain = if (d.settings.backupReceipts) Receipts.addToBackup(ctx, base) else base
         if (!isOn(ctx)) return plain
         return BackupLock.lock(plain, header(ctx), fileKey(ctx), LocalDateTime.now().withNano(0).toString())
     }
