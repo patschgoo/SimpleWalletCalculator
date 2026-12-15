@@ -48,7 +48,12 @@ private val NAMES = mapOf(
     "SGD" to ("Singapore dollar" to "Singapur-Dollar"), "THB" to ("Thai baht" to "Thailändischer Baht"), "ZAR" to ("South African rand" to "Südafrikanischer Rand")
 )
 
-fun currencyName(code: String): String = NAMES[code]?.let { if (Tr.lang == Lang.DE) it.second else it.first } ?: code
+fun currencyName(code: String): String = when (Tr.lang) {
+    Lang.EN -> NAMES[code]?.first
+    Lang.DE -> NAMES[code]?.second
+    // Other languages: Java's own name ("dólar estadounidense"), first letter up (15 Dec pick 13A).
+    else -> runCatching { java.util.Currency.getInstance(code).getDisplayName(appLocale()) }.getOrNull()?.replaceFirstChar { it.uppercase(appLocale()) }
+} ?: NAMES[code]?.first ?: code
 
 fun curLabel(c: CurrencyInfo): String = Currency.label(c)
 fun curLabel(code: String): String = Currency.label(Currency.of(code))

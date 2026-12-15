@@ -34,7 +34,7 @@ import java.util.Locale
 object Dates {
     var style: String = "dmy"
     /** The style for these settings: the picked one, or the language's own. */
-    fun of(s: app.simplewallet.core.Settings): String = s.dateStyle ?: if (s.language == app.simplewallet.core.Lang.DE) "dmy" else "name"
+    fun of(s: app.simplewallet.core.Settings): String = s.dateStyle ?: if (s.language != app.simplewallet.core.Lang.EN) "dmy" else "name"
 }
 
 /** A day and month (and the year when [withYear]) in the chosen style. */
