@@ -257,15 +257,17 @@ data class StockForm(
     /** The stock as it was when the sheet opened, to tell a typed price from an untouched one. */
     val orig: Stock? = null,
     /** What you paid for the shares in total (for the gain); empty = not known. */
-    val cost: String = ""
+    val cost: String = "",
+    /** A coin (15 Dec crypto picks) and its short name, e.g. "BTC". */
+    val coin: Boolean = false, val ticker: String = ""
 )
 
 internal fun stockForm(accountId: String, s: Stock) = StockForm(accountId, s.id, s.name, sharesText(s.shares), Money.toInput(s.priceCents), s.symbol, s.exchange, orig = s,
-    cost = if (s.costCents > 0) Money.toInput(s.costCents) else "")
+    cost = if (s.costCents > 0) Money.toInput(s.costCents) else "", coin = s.coin, ticker = s.ticker ?: "")
 
-/** Share counts the German way, never as 1.0E-4: 0,0001 · 2,5 · 1.500 */
+/** Share counts the German way, never as 1.0E-4: 0,0001 · 2,5 · 1.500. Coins go to 8 decimals (0,00012345). */
 internal fun sharesText(x: Double): String {
-    val bd = java.math.BigDecimal(x).setScale(6, java.math.RoundingMode.HALF_UP).stripTrailingZeros()
+    val bd = java.math.BigDecimal(x).setScale(8, java.math.RoundingMode.HALF_UP).stripTrailingZeros()
     val whole = bd.toBigInteger().toString().reversed().chunked(3).joinToString(".").reversed()
     val frac = bd.remainder(java.math.BigDecimal.ONE).abs().toPlainString().removePrefix("0").removePrefix(".")
     return if (frac.isEmpty() || frac == "0") whole else "$whole,$frac"
@@ -289,12 +291,22 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
     Sheet(f != null, onClose = { ui.stockForm = null }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (f == null) return@Sheet
         val p = P
-        val live = vm.data.settings.liveRates
-        SheetHeader(if (f.id == null) tr("Add a stock") else f.name,
-            sub = if (live && f.symbol != null) tr("Price updates every morning") else tr("Update the price whenever you like"), onClose = { ui.stockForm = null })
+        val acct = vm.data.accounts.firstOrNull { it.id == f.accountId }
+        // Coins (15 Dec pick 3 + note): search and prices unless you type them yourself; in a crypto account only coins come up.
+        val mode = app.simplewallet.core.Crypto.mode(vm.data)
+        val coinsOnly = acct?.crypto == true
+        val live = if (coinsOnly || f.coin) mode != app.simplewallet.core.CryptoMode.OFF else vm.data.settings.liveRates
+        val unit = f.ticker.ifBlank { tr("coins") }
+        SheetHeader(if (f.id == null) (if (coinsOnly) tr("Add a coin") else tr("Add a stock")) else f.name,
+            sub = when {
+                f.coin && f.symbol != null && mode == app.simplewallet.core.CryptoMode.AUTO -> tr("Price updates when you open the app")
+                f.coin && f.symbol != null && mode == app.simplewallet.core.CryptoMode.TAP -> tr("Price updates when you tap ↻")
+                !f.coin && live && f.symbol != null -> tr("Price updates every morning")
+                else -> tr("Update the price whenever you like")
+            }, onClose = { ui.stockForm = null })
         // Prices are in the depot's own currency (it can differ from the main one, e.g. after switching it).
         val dc = vm.data.accounts.firstOrNull { it.id == f.accountId }?.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency
-        InputField(f.name, { v -> ui.stockForm = ui.stockForm?.copy(name = v, symbol = if (v.isBlank()) null else ui.stockForm?.symbol) }, tr("Name, e.g. Microsoft"), icon = "trend")
+        InputField(f.name, { v -> ui.stockForm = ui.stockForm?.copy(name = v, symbol = if (v.isBlank()) null else ui.stockForm?.symbol) }, if (coinsOnly || f.coin) tr("Name, e.g. Bitcoin") else tr("Name, e.g. Microsoft"), icon = if (coinsOnly || f.coin) "coin" else "trend")
         // Suggestions while typing (Settings › Live data). Tapping one links the stock; ignoring them keeps your own name.
         var found by remember { mutableStateOf<List<WalletViewModel.StockFound>?>(null) }
         val query = f.name.trim()
@@ -303,19 +315,21 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
             found = null
             if (!searching) return@LaunchedEffect
             kotlinx.coroutines.delay(400)
-            vm.searchStocks(query, dc.code) { r -> if (ui.stockForm?.name?.trim() == query) found = r }
+            vm.searchStocks(query, dc.code, coinsOnly) { r -> if (ui.stockForm?.name?.trim() == query) found = r }
         }
         val hits = found
         if (searching && !hits.isNullOrEmpty()) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(vertical = 4.dp)) {
                 hits.forEach { h ->
                     Row(Modifier.fillMaxWidth().tap {
-                        ui.stockForm = ui.stockForm?.copy(name = h.hit.name, symbol = h.hit.symbol, exchange = h.hit.exchange)
+                        ui.stockForm = ui.stockForm?.copy(name = h.hit.name, symbol = h.hit.symbol, exchange = h.hit.exchange, coin = h.hit.coin || coinsOnly,
+                            ticker = h.hit.ticker.ifBlank { ui.stockForm?.ticker ?: "" }, price = h.cents?.let { Money.toInput(it) } ?: ui.stockForm?.price ?: "", pulledAt = if (h.cents != null) vm.nowText() else ui.stockForm?.pulledAt)
                         found = null
                     }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(h.hit.name, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(h.hit.symbol + if (h.hit.exchange.isNotBlank()) " · " + h.hit.exchange else "", color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text((if (h.hit.coin) listOf(h.hit.ticker, tr("Crypto"), if (app.simplewallet.core.StockQuotes.isGecko(h.hit.symbol)) "CoinGecko" else "Yahoo").filter { it.isNotBlank() }.joinToString(" · ")
+                                else h.hit.symbol + if (h.hit.exchange.isNotBlank()) " · " + h.hit.exchange else ""), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             h.cents?.let { Text(Money.format(it, c = dc), style = num(14.sp, color = p.text)) }
@@ -332,8 +346,12 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
             Text(f.symbol + (f.exchange?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (live) Text(tr("Change"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).tap { ui.stockForm = ui.stockForm?.copy(symbol = null, exchange = null) }.padding(horizontal = 8.dp, vertical = 6.dp))
         }
-        InputField(f.shares, { v -> ui.stockForm = ui.stockForm?.copy(shares = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Shares, e.g. 3 or 0,5"), icon = "grid", numeric = true)
-        InputField(f.price, { v -> ui.stockForm = ui.stockForm?.copy(price = v.filter { it.isDigit() || it == ',' || it == '.' }, pulledAt = null) }, tr("Price per share in %1\$s", dc.symbol), icon = "cash", numeric = true)
+        // Coins: their short name for amounts ("BTC"); typed by hand when the coin isn't linked.
+        if ((coinsOnly || f.coin) && f.symbol == null) InputField(f.ticker, { v -> ui.stockForm = ui.stockForm?.copy(ticker = v.filter { it.isLetterOrDigit() }.take(10).uppercase(), coin = true) }, tr("Short name, e.g. BTC"), icon = "grid")
+        if (coinsOnly || f.coin) InputField(f.shares, { v -> ui.stockForm = ui.stockForm?.copy(shares = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Amount of %1\$s, e.g. 0,0123", unit), icon = "grid", numeric = true)
+        else InputField(f.shares, { v -> ui.stockForm = ui.stockForm?.copy(shares = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Shares, e.g. 3 or 0,5"), icon = "grid", numeric = true)
+        InputField(f.price, { v -> ui.stockForm = ui.stockForm?.copy(price = v.filter { it.isDigit() || it == ',' || it == '.' }, pulledAt = null) },
+            if (coinsOnly || f.coin) tr("Price per %1\$s in %2\$s", unit, dc.symbol) else tr("Price per share in %1\$s", dc.symbol), icon = "cash", numeric = true)
         if (live) {
             var pulling by remember { mutableStateOf(false) }
             // Always overwrites the price, also one you typed yourself.
@@ -348,7 +366,7 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
             f.pulledAt?.let { at ->
                 EvenText(listOfNotNull(f.exchange?.takeIf { it.isNotBlank() }, tr("fetched %1\$s", fetchedText(at))).joinToString(" · "), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
-        } else EvenText(tr("Stock search and current prices: Settings › Live data"), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        } else EvenText(if (coinsOnly || f.coin) tr("Coin prices are typed by you. Change it in Settings › Live data.") else tr("Stock search and current prices: Settings › Live data"), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         InputField(f.cost, { v -> ui.stockForm = ui.stockForm?.copy(cost = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("What you paid in total (optional, for your gain)"), icon = "receipt", numeric = true)
         val shares = parseShares(f.shares)
         val price = Money.parse(f.price)
@@ -364,12 +382,16 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
             }
             vm.update(tr("Saved %1\$s", f.name.trim())) { d ->
                 val (id, d1) = if (f.id != null) f.id to d else Ops.newStockId(d)
-                Ops.upsertStock(d1, f.accountId, Stock(id, f.name.trim(), shares!!, price!!, f.symbol, f.exchange?.takeIf { f.symbol != null }, at, typed, costCents = Money.parse(f.cost)?.coerceAtLeast(0) ?: 0))
+                // Keeps what the form doesn't show (dividends, alerts, the last day's change).
+                val base = f.orig ?: Stock(id, "", 0.0, 0)
+                Ops.upsertStock(d1, f.accountId, base.copy(id = id, name = f.name.trim(), shares = shares!!, priceCents = price!!, symbol = f.symbol, exchange = f.exchange?.takeIf { f.symbol != null },
+                    priceAt = at, priceTyped = typed, costCents = Money.parse(f.cost)?.coerceAtLeast(0) ?: 0,
+                    coin = f.coin || coinsOnly, ticker = f.ticker.ifBlank { null }))
             }
-            app.simplewallet.StockPrices.schedule(vm.getApplication<android.app.Application>(), vm.data.settings.liveRates && app.simplewallet.core.StockQuotes.linked(vm.data).isNotEmpty())
+            app.simplewallet.StockPrices.schedule(vm.getApplication<android.app.Application>(), app.simplewallet.core.StockQuotes.autoSymbols(vm.data).isNotEmpty())
             ui.stockForm = null
         }
-        if (f.id != null) SoftButton(tr("Remove stock"), Modifier.fillMaxWidth(), fg = P.warn) {
+        if (f.id != null) SoftButton(if (f.coin) tr("Remove coin") else tr("Remove stock"), Modifier.fillMaxWidth(), fg = P.warn) {
             vm.ask(tr("Remove %1\$s?", f.name), null, tr("Remove")) {
                 vm.update(tr("Removed %1\$s", f.name)) { Ops.deleteStock(it, f.accountId, f.id) }
                 ui.stockForm = null
@@ -438,35 +460,52 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         )
 
         if (a.kind == AccountKind.DEPOT) {
-            // This year's dividends and sales (pick 5A).
+            // This year's dividends and sales (pick 5A); a crypto account's rewards (15 Dec pick 9A).
             val yr = app.simplewallet.core.Stocks.year(vm.data, a, vm.today.year)
             if (yr.dividendsCents > 0 || yr.soldCents > 0) EvenText(
-                tr("This year: dividends %1\$s · sold %2\$s", fmt.small(yr.dividendsCents), fmt.small(yr.soldCents)) +
+                (if (a.crypto) tr("This year: rewards %1\$s · sold %2\$s", fmt.small(yr.dividendsCents), fmt.small(yr.soldCents))
+                else tr("This year: dividends %1\$s · sold %2\$s", fmt.small(yr.dividendsCents), fmt.small(yr.soldCents))) +
                     // The gain (or loss) on what was sold, after it (pick 6B).
                     (yr.gainCents?.let { g -> " " + tr("(gain %1\$s)", (if (g >= 0) "+" else "−") + fmt.small(kotlin.math.abs(g))) } ?: ""),
                 color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp)
             )
-            AllowanceCard(vm, a, fmt)
+            if (!a.crypto) AllowanceCard(vm, a, fmt)
+            // German 1-year rule and the 1.000 € limit (pick 10A).
+            if (app.simplewallet.core.Crypto.hasCoins(a)) CryptoTaxCard(vm, fmt)
+            val dcur = a.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    Row(Modifier.fillMaxWidth().tap { ui.entry = Entry.SetBalance(a.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            EvenText(tr("Cash in depot"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                            EvenText(tr("Not invested · tap to correct"), color = p.muted, fontSize = 13.sp)
+                    // An own wallet holds only coins (pick 2B): no money line.
+                    var first = true
+                    if (!a.coinsOnly) {
+                        first = false
+                        Row(Modifier.fillMaxWidth().tap { ui.entry = Entry.SetBalance(a.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                EvenText(if (a.crypto) tr("Money on %1\$s", a.name) else tr("Cash in depot"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                                EvenText(if (a.crypto) tr("Ready to buy · tap to correct") else tr("Not invested · tap to correct"), color = p.muted, fontSize = 13.sp)
+                            }
+                            Text(fmt.big(l.cashBalance(a.id)), style = num(16.sp, color = p.text))
                         }
-                        Text(fmt.big(l.cashBalance(a.id)), style = num(16.sp, color = p.text))
                     }
-                    val stocksAt = app.simplewallet.core.StockQuotes.lastUpdate(a)
-                    if (vm.data.settings.liveRates && a.stocks.any { it.symbol != null }) {
-                        Divider()
+                    val stocksAt = app.simplewallet.core.StockQuotes.lastUpdate(a.copy(stocks = a.stocks.filter { !it.coin }))
+                    if (vm.data.settings.liveRates && a.stocks.any { it.symbol != null && !it.coin }) {
+                        if (!first) Divider()
+                        first = false
                         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(if (stocksAt?.take(10) == java.time.LocalDate.now().toString()) p.pos else p.muted))
                             androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
                             EvenText(tr("Prices update every morning · last %1\$s", fetchedText(stocksAt)), color = p.muted, fontSize = 13.sp)
                         }
                     }
+                    // Coin prices (15 Dec pick 3 note): by themselves, on tap, or typed.
+                    if (a.stocks.any { it.coin }) {
+                        if (!first) Divider()
+                        first = false
+                        CoinPricesRow(vm, a)
+                    }
                     a.stocks.forEach { s ->
-                        Divider()
+                        if (!first) Divider()
+                        first = false
                         Row(Modifier.fillMaxWidth().tap { ui.stockPage = StockRef(a.id, s.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -474,17 +513,19 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                 val g = app.simplewallet.core.Stocks.gain(s)
                                 val dv = app.simplewallet.core.Stocks.dividendsIn(vm.data, s.id, vm.today.year)
                                 if (!fmt.hidden && (g != null || dv > 0)) Text(listOfNotNull(
-                                    g?.let { (if (it >= 0) "+" else "−") + Money.format(kotlin.math.abs(it), c = a.currency?.let { c -> app.simplewallet.core.Currency.of(c) } ?: Money.currency) + " (" + (if (it >= 0) "+" else "−") + pct(String.format(appLocale(), "%.1f", kotlin.math.abs(app.simplewallet.core.Stocks.gainPercent(s) ?: 0.0))) + ")" },
-                                    dv.takeIf { it > 0 }?.let { tr("dividends %1\$s", fmt.small(it)) }
+                                    g?.let { (if (it >= 0) "+" else "−") + Money.format(kotlin.math.abs(it), c = dcur) + " (" + (if (it >= 0) "+" else "−") + pct(String.format(appLocale(), "%.1f", kotlin.math.abs(app.simplewallet.core.Stocks.gainPercent(s) ?: 0.0))) + ")" },
+                                    dv.takeIf { it > 0 }?.let { if (s.coin) tr("rewards %1\$s", fmt.small(it)) else tr("dividends %1\$s", fmt.small(it)) }
                                 ).joinToString(" · "), color = if ((g ?: 0) >= 0) p.pos else p.warn, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                                Text(tr("%1\$s shares × %2\$s", sharesText(s.shares), if (fmt.hidden) Money.withSymbol("••••", a.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency) else Money.format(s.priceCents, c = a.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency)), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val priceTxt = if (fmt.hidden) Money.withSymbol("••••", dcur) else Money.format(s.priceCents, c = dcur)
+                                Text(if (s.coin) sharesText(s.shares) + " " + app.simplewallet.core.Crypto.unit(s) + " × " + priceTxt + (s.change24?.let { " · " + signedPct(it) } ?: "")
+                                    else tr("%1\$s shares × %2\$s", sharesText(s.shares), priceTxt), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(fmt.big(s.valueCents), style = num(16.sp, color = p.text))
                         }
                     }
-                    Divider()
-                    Box(Modifier.fillMaxWidth().tap { ui.stockForm = StockForm(a.id, null, "", "", "") }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                        EvenText(tr("+ Add a stock"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    if (!first) Divider()
+                    Box(Modifier.fillMaxWidth().tap { ui.stockForm = StockForm(a.id, null, "", "", "", coin = a.crypto) }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        EvenText(if (a.crypto) tr("+ Add a coin") else tr("+ Add a stock"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -565,6 +606,9 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var renaming by remember { mutableStateOf<String?>(null) }
     var newName by remember { mutableStateOf("") }
     var newKind by remember { mutableStateOf(AccountKind.BANK) }
+    // Crypto (15 Dec picks 1C + 2B): a depot with coins; an exchange holds money and coins, your own wallet only coins.
+    var newCrypto by remember { mutableStateOf(false) }
+    var newOwn by remember { mutableStateOf(false) }
     var newBal by remember { mutableStateOf("") }
     var newCur by remember { mutableStateOf<String?>(null) }
     var newCurPick by remember { mutableStateOf(false) }
@@ -608,7 +652,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Chip(a.icon, p.accSoft, p.acc)
                             Column(Modifier.weight(1f)) {
                                 Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                Text(when (a.kind) { AccountKind.BANK -> tr("Bank account"); AccountKind.CASH -> tr("Cash"); AccountKind.DEPOT -> tr("Depot (cash + stocks)"); AccountKind.CARD -> tr("Credit card") } + if (a.id == d.settings.defaultAccountId) tr(" · used for new entries") else "", color = p.muted, fontSize = 13.sp)
+                                Text(when (a.kind) { AccountKind.BANK -> tr("Bank account"); AccountKind.CASH -> tr("Cash"); AccountKind.DEPOT -> if (a.crypto && a.coinsOnly) tr("Own crypto wallet") else if (a.crypto) tr("Crypto (money + coins)") else tr("Depot (cash + stocks)"); AccountKind.CARD -> tr("Credit card") } + if (a.id == d.settings.defaultAccountId) tr(" · used for new entries") else "", color = p.muted, fontSize = 13.sp)
                             }
                             // An empty space stands in for a missing arrow, so the arrows stay in two straight columns.
                             if (i > 0) IconButtonBox("up", tr("Move %1\$s up", a.name), bg = p.surface2, size = 36.dp) { vm.update { Ops.moveAccount(it, a.id, -1) } }
@@ -644,33 +688,45 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card {
             InputField(newName, { newName = it }, tr("Name, e.g. Tagesgeld"), bg = p.surface2)
             Gap(10.dp)
-            Segmented(listOf(AccountKind.BANK to tr("Bank"), AccountKind.CASH to tr("Cash"), AccountKind.DEPOT to tr("Depot"), AccountKind.CARD to tr("Card")), newKind, { newKind = it })
+            Segmented(listOf("B" to tr("Bank"), "C" to tr("Cash"), "D" to tr("Depot"), "K" to tr("Card"), "X" to tr("Crypto")),
+                if (newCrypto) "X" else when (newKind) { AccountKind.CASH -> "C"; AccountKind.DEPOT -> "D"; AccountKind.CARD -> "K"; else -> "B" },
+                { k -> newCrypto = k == "X"; newKind = when (k) { "C" -> AccountKind.CASH; "D", "X" -> AccountKind.DEPOT; "K" -> AccountKind.CARD; else -> AccountKind.BANK } }, fitLabels = true)
+            if (newCrypto) {
+                Gap(10.dp)
+                Segmented(listOf(false to tr("Exchange · %1\$s + coins", Money.currency.symbol), true to tr("Own wallet · coins only")), newOwn, { newOwn = it }, fontSize = 12.sp, fitLabels = true)
+                EvenText(if (newOwn) tr("Add your coins after this. Nothing connects to the wallet; no keys or seed phrase are ever asked for.")
+                    else tr("Money on the exchange plus your coins. Add the coins after this; nothing logs in to the exchange."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp))
+            }
             Gap(10.dp)
             // Balance and currency in one go (afterwards the currency is fixed once the account has entries).
             val curNow = newCur ?: d.settings.currency
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InputField(newBal, { v -> newBal = v.filter { it.isDigit() || it == ',' || it == '.' } }, if (newKind == AccountKind.CARD) tr("Owed now") else tr("Balance now"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface2)
+                if (!(newCrypto && newOwn)) InputField(newBal, { v -> newBal = v.filter { it.isDigit() || it == ',' || it == '.' } }, if (newKind == AccountKind.CARD) tr("Owed now") else if (newCrypto) tr("Money on it now") else tr("Balance now"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface2)
+                else Spacer(Modifier.weight(1f))
                 Pill(curLabel(curNow) + " ›", false) { newCurPick = true }
             }
             if (newCurPick) CurrencyListDialog(tr("Currency"), setOf(curNow), multi = false, onPick = { newCur = it; newCurPick = false }, onClose = { newCurPick = false }, first = (d.settings.currencies + d.settings.currency).sorted())
             Gap(10.dp)
             BigButton(tr("Add account")) {
-                val kindName = when (newKind) { AccountKind.BANK -> if (Tr.lang == app.simplewallet.core.Lang.DE) "Konto" else tr("Bank account"); AccountKind.CASH -> tr("Cash"); AccountKind.DEPOT -> tr("Stocks"); AccountKind.CARD -> tr("Credit card") }
+                val crypto = newCrypto && newKind == AccountKind.DEPOT
+                val own = crypto && newOwn
+                val kindName = if (crypto) (if (own) tr("Wallet") else tr("Crypto")) else when (newKind) { AccountKind.BANK -> if (Tr.lang == app.simplewallet.core.Lang.DE) "Konto" else tr("Bank account"); AccountKind.CASH -> tr("Cash"); AccountKind.DEPOT -> tr("Stocks"); AccountKind.CARD -> tr("Credit card") }
                 // Plain name for the first of a kind; numbers once there are two ("Stocks" becomes "Stocks 1").
-                val sameKind = d.accounts.count { it.kind == newKind }
+                fun same(a: app.simplewallet.core.Account) = a.kind == newKind && a.crypto == crypto && (!crypto || a.coinsOnly == own)
+                val sameKind = d.accounts.count { same(it) }
                 val auto = newName.isBlank()
                 if (auto) newName = if (sameKind == 0) kindName else "${kindName} ${sameKind + 1}"
-                val renameFirst = auto && sameKind == 1 && d.accounts.firstOrNull { it.kind == newKind }?.name == kindName
+                val renameFirst = auto && sameKind == 1 && d.accounts.firstOrNull { same(it) }?.name == kindName
                 val savings = when (newKind) { AccountKind.DEPOT, AccountKind.CARD -> SavingsMode.NONE; else -> SavingsMode.PART }
-                val firstId = d.accounts.firstOrNull { it.kind == newKind }?.id
-                val bal = Money.parse(newBal)?.let { if (newKind == AccountKind.CARD) -kotlin.math.abs(it) else it } ?: 0L
+                val firstId = d.accounts.firstOrNull { same(it) }?.id
+                val bal = if (own) 0L else Money.parse(newBal)?.let { if (newKind == AccountKind.CARD) -kotlin.math.abs(it) else it } ?: 0L
                 val cur = newCur
                 vm.update(tr("Added %1\$s", newName.trim())) { dd ->
                     val renamed = if (renameFirst && firstId != null) dd.copy(accounts = dd.accounts.map { if (it.id == firstId) it.copy(name = "${kindName} 1") else it }) else dd
                     val added = Ops.addAccount(renamed, newName, newKind, savings, cur)
-                    if (bal == 0L) added else added.copy(accounts = added.accounts.mapIndexed { i, a -> if (i == added.accounts.lastIndex) a.copy(openingCents = bal) else a })
+                    added.copy(accounts = added.accounts.mapIndexed { i, a -> if (i == added.accounts.lastIndex) a.copy(openingCents = bal, crypto = crypto, coinsOnly = own) else a })
                 }
-                newName = ""; newBal = ""; newCur = null
+                newName = ""; newBal = ""; newCur = null; newCrypto = false; newOwn = false
             }
         }
     }

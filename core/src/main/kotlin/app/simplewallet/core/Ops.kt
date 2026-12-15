@@ -91,6 +91,14 @@ object Ops {
     fun deleteTx(d: WalletData, id: Long): WalletData {
         val t = d.txs.firstOrNull { it.id == id } ?: return d
         if (Stocks.blocksDelete(d, t)) return d
+        // Coins (15 Dec): a send, swap or reward is two linked entries; both go together.
+        val link = t.trade?.link ?: 0L
+        val other = if (link != 0L) d.txs.firstOrNull { it.id == link } else null
+        if (other != null) {
+            if (Stocks.blocksDelete(d, other)) return d
+            val unlinked = d.copy(txs = d.txs.map { if (it.id == id || it.id == link) it.copy(trade = it.trade?.copy(link = 0)) else it })
+            return deleteTx(deleteTx(unlinked, id), link)
+        }
         // Cash: the bills of everything that goes come back (pick 4A).
         val gone = d.txs.filter { it.id == id || it.sourceId == "in:$id" || (t.kind == TxKind.LEND && t.sourceId != null && it.sourceId == t.sourceId && it.kind == TxKind.REPAY) }
         // A trade's shares go back (a buy's come off, a sale's come back on).

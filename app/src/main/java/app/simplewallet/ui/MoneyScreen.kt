@@ -92,9 +92,11 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (d.settings.moneySummaryStyle == MoneySummaryStyle.TILES) {
                 val stocks = d.accounts.filter { it.kind == AccountKind.DEPOT }.sumOf { l.balance(it.id) }
                 val hasStocks = d.accounts.any { it.kind == AccountKind.DEPOT }
+                val anyCrypto = d.accounts.any { it.kind == AccountKind.DEPOT && app.simplewallet.core.Crypto.hasCoins(it) }
+                val onlyCrypto = hasStocks && d.accounts.filter { it.kind == AccountKind.DEPOT }.all { it.crypto }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatTile(tr("Savings"), fmt.big(l.savingsTotal), p.pos, Modifier.weight(1f))
-                    if (hasStocks) StatTile(tr("Stocks"), fmt.big(stocks), p.text, Modifier.weight(1f))
+                    if (hasStocks) StatTile(if (onlyCrypto) tr("Crypto") else if (anyCrypto) tr("Stocks & crypto") else tr("Stocks"), fmt.big(stocks), p.text, Modifier.weight(1f))
                 }
                 Gap(8.dp)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -245,6 +247,9 @@ fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
     if (debt < 0) return tr("%1\$s on it · %2\$s on the card%3\$s", fmt.big(l.balance(id)), fmt.big(-debt), lock)
     return when {
         a.kind == AccountKind.CARD -> tr("Credit card · paid from %1\$s", l.account(a.payFromId)?.name ?: "–") + if (a.payDay > 0) tr(" on the %1\$s", dayOrd(a.payDay)) else ""
+        // Crypto (15 Dec picks 2B + 13A): own wallets show only coins; the change over the last day follows.
+        a.crypto && a.coinsOnly -> tr("%1\$s in coins%2\$s", fmt.big(l.stocksValue(a)), lock) + change24Text(a)
+        a.crypto -> tr("%1\$s cash · %2\$s in coins%3\$s", fmt.big(l.cashBalance(id)), fmt.big(l.stocksValue(a)), lock) + change24Text(a)
         a.kind == AccountKind.DEPOT -> tr("%1\$s cash · %2\$s in stocks%3\$s", fmt.big(l.cashBalance(id)), fmt.big(l.stocksValue(a)), lock)
         a.kind == AccountKind.CASH -> tr("In your wallet")
         a.savings == SavingsMode.WHOLE -> tr("Savings account")
@@ -491,3 +496,9 @@ internal fun askEndTrip(vm: WalletViewModel, fmt: Fmt) {
         vm.update(tr("Travel mode off · trip spending %1\$s", fmt.plain(spent)) + (if (u > 0) (if (picked) tr(" · %1\$s from %2\$s", fmt.plain(u), names) else tr(" · used %1\$s of savings", fmt.plain(u))) else if (picked) "" else tr(" · savings locked again"))) { next }
     }
 }
+
+/** " · −1,8 % 24 h": a crypto account's change over the last day (15 Dec pick 13A), or nothing. */
+fun change24Text(a: app.simplewallet.core.Account): String = app.simplewallet.core.Crypto.change24(a)?.let { " · " + signedPct(it) + " " + tr("24 h") } ?: ""
+
+/** "+2,4 %" / "−1,8 %". */
+fun signedPct(x: Double): String = (if (x >= 0) "+" else "−") + pct(String.format(appLocale(), "%.1f", kotlin.math.abs(x)))

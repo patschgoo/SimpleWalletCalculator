@@ -375,7 +375,7 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // One switch for everything that goes online for prices: exchange rates and stocks.
         SectionLabel(tr("Live data"))
         Card {
-            val linked = app.simplewallet.core.StockQuotes.linked(d).isNotEmpty()
+            val linked = d.accounts.any { a -> a.stocks.any { it.symbol != null && !it.coin } }
             val stockAt = d.accounts.mapNotNull { app.simplewallet.core.StockQuotes.lastUpdate(it) }.maxOrNull()
             ToggleRow(tr("Go online for rates and prices"),
                 if (s.liveRates) tr("Exchange rates (European Central Bank, via frankfurter.app) and stock search and prices (Yahoo Finance). Only currency codes and stock names or tickers are sent.")
@@ -383,11 +383,16 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 s.liveRates, {
                     set { it.copy(liveRates = !it.liveRates) }
                     vm.refreshRates(force = true); vm.refreshStocks()
-                    app.simplewallet.StockPrices.schedule(ctx, vm.data.settings.liveRates && app.simplewallet.core.StockQuotes.linked(vm.data).isNotEmpty())
+                    app.simplewallet.StockPrices.schedule(ctx, app.simplewallet.core.StockQuotes.autoSymbols(vm.data).isNotEmpty())
                 })
             if (s.liveRates) EvenText(listOfNotNull(
                 tr("Rates fetched %1\$s", fetchedText(s.ratesFetched)),
                 if (linked) tr("stock prices every morning, last %1\$s", fetchedText(stockAt)) else null).joinToString(" · "), color = p.muted, fontSize = 12.sp)
+            // Coins have their own choice (15 Dec pick 3 note): by themselves, on tap, or typed.
+            Gap(12.dp)
+            Divider()
+            Gap(12.dp)
+            CoinPricesSetting(vm)
         }
 
         val missingNow = if (s.multiCurrency || d.accounts.any { it.currency != null } || d.recurring.any { it.currency != null }) Ops.missingRates(d) else emptyList()

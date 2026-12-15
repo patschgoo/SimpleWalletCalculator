@@ -46,7 +46,7 @@ import kotlin.math.abs
 /** A stock's own page (pick 4C): which depot and stock. */
 data class StockRef(val accountId: String, val stockId: String)
 
-enum class TradeKind { BUY, SELL, DIVIDEND, SPLIT }
+enum class TradeKind { BUY, SELL, DIVIDEND, SPLIT, SEND, SWAP, REWARD, ALERT }
 
 /**
  * The Buy, Sell or Dividend sheet. [total] is what arrived on a sale (prefilled from shares × price until typed);
@@ -59,8 +59,17 @@ data class TradeForm(
     val into: String? = null, val pickInto: Boolean = false,
     val priceAt: String? = null, val live: Boolean = false, val topUp: Boolean = false,
     /** Dividend: buy more of the stock with it (pick 3A). Split: how many shares one old share becomes (pick 4A). */
-    val reinvest: Boolean = false, val ratio: String = ""
+    val reinvest: Boolean = false, val ratio: String = "",
+    /** Coins (15 Dec picks 6A 7A 8A 14A): fee in coins; Send to one of your accounts or to someone else (with a name); Swap's coin and amount; alert prices. */
+    val feeCoin: Boolean = false, val toAcct: String? = null, val toOther: Boolean = false, val title: String = "",
+    val getId: String? = null, val getCoins: String = "", val alertUp: String = "", val alertDown: String = ""
 )
+
+/** "0,0123 BTC". */
+internal fun coinAmt(s: Stock, x: Double): String = sharesText(x) + " " + app.simplewallet.core.Crypto.unit(s)
+
+/** Where a depot's money sits: "Cash in depot", or "Money on Bitpanda" for a crypto account. */
+internal fun cashName(a: Account): String = if (a.crypto) tr("Money on %1\$s", a.name) else tr("Cash in depot")
 
 /** The Dividend sheet filled in from the dividend expected from last year (pick 2A): what arrives, and the guessed tax. */
 internal fun expectedForm(a: Account, s: Stock, e: Stocks.Expected) = tradeForm(TradeKind.DIVIDEND, a, s, Money.toInput(e.netCents))
@@ -93,6 +102,19 @@ private fun depotCur(a: Account): CurrencyInfo = Cash.currencyOf(a)
 fun tradeName(t: Tx, l: app.simplewallet.core.Ledger): String? {
     val r = t.trade ?: return null
     val name = l.data.accounts.flatMap { it.stocks }.firstOrNull { it.id == r.stockId }?.name ?: t.title
+    val s = l.data.accounts.flatMap { it.stocks }.firstOrNull { it.id == r.stockId }
+    // Coins (15 Dec crypto picks).
+    if (s != null && s.coin) return when {
+        r.move == "send" -> tr("Sent %1\$s", coinAmt(s, -r.shares - r.feeCoins))
+        r.move == "recv" -> tr("Received %1\$s", coinAmt(s, r.shares))
+        r.move == "gift" -> tr("Sent %1\$s · %2\$s", coinAmt(s, -r.shares - r.feeCoins), t.title)
+        r.move == "swap" -> tr("Swapped %1\$s", coinAmt(s, -r.shares))
+        r.move == "swapin" -> tr("Got %1\$s by swap", coinAmt(s, r.shares))
+        r.move == "reward" -> tr("Reward %1\$s", if (t.kind == TxKind.IN) name else coinAmt(s, r.shares))
+        t.kind == TxKind.TRADE && r.shares < 0 -> tr("Sold %1\$s", coinAmt(s, -r.shares))
+        t.kind == TxKind.TRADE -> tr("Bought %1\$s", coinAmt(s, r.shares))
+        else -> null
+    }
     return when {
         t.kind == TxKind.TRADE && r.split > 0 -> tr("Split %1\$s · %2\$s", splitText(r.split), name)
         t.kind == TxKind.TRADE && r.shares < 0 -> tr("Sold %1\$s × %2\$s", sharesText(-r.shares), name)
@@ -111,6 +133,8 @@ fun StockPageSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val s = a?.stocks?.firstOrNull { it.id == ref.stockId }
     Sheet(ref != null && s != null, onClose = { ui.stockPage = null }, dim = ui.accountOpen == null) {
         if (a == null || s == null) return@Sheet
+        // A coin has its own page (15 Dec pick 5A).
+        if (s.coin) { CoinPage(vm, ui, fmt, a, s); return@Sheet }
         val p = P
         val dc = depotCur(a)
         fun money(c: Long) = if (fmt.hidden) Money.withSymbol("••••", dc) else Money.format(c, c = dc)
@@ -225,12 +249,17 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val s = a?.stocks?.firstOrNull { it.id == f.stockId }
     Sheet(f != null && s != null, onClose = { ui.trade = null }, dim = ui.accountOpen == null && ui.stockPage == null) {
         if (f == null || a == null || s == null) return@Sheet
+        // Send, Swap, Reward and price alerts for coins (15 Dec picks 7A 8A 9A 14A).
+        if (f.kind == TradeKind.SEND || f.kind == TradeKind.SWAP || f.kind == TradeKind.REWARD || f.kind == TradeKind.ALERT) { CoinActionSheet(vm, ui, f, a, s); return@Sheet }
         val p = P
         val dc = depotCur(a)
         fun set(ch: (TradeForm) -> TradeForm) { ui.trade = ui.trade?.let(ch) }
         fun money(c: Long) = Money.format(c, c = dc)
-        val title = when (f.kind) { TradeKind.BUY -> tr("Buy %1\$s", s.name); TradeKind.SELL -> tr("Sell %1\$s", s.name); TradeKind.DIVIDEND -> tr("Dividend · %1\$s", s.name); TradeKind.SPLIT -> tr("Split · %1\$s", s.name) }
-        SheetHeader(title, sub = tr("%1\$s · you hold %2\$s", a.name, sharesText(s.shares)), icon = "trend", onClose = { ui.trade = null })
+        val coin = s.coin
+        val unit = app.simplewallet.core.Crypto.unit(s)
+        val cmode = app.simplewallet.core.Crypto.mode(d)
+        val title = when (f.kind) { TradeKind.BUY -> tr("Buy %1\$s", s.name); TradeKind.SELL -> tr("Sell %1\$s", s.name); TradeKind.DIVIDEND -> tr("Dividend · %1\$s", s.name); TradeKind.SPLIT -> tr("Split · %1\$s", s.name); else -> s.name }
+        SheetHeader(title, sub = if (coin) tr("%1\$s · you have %2\$s", a.name, coinAmt(s, s.shares)) else tr("%1\$s · you hold %2\$s", a.name, sharesText(s.shares)), icon = if (coin) "coin" else "trend", onClose = { ui.trade = null })
         val shares = parseShares(f.shares)
         val price = Money.parse(f.price)
         val worth = if (shares != null && price != null) Math.round(shares * price) else null
@@ -243,22 +272,33 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 set { it.copy(price = Money.toInput(cents), priceAt = vm.nowText(), live = true) }
             }
         }
-        LaunchedEffect(f.stockId, f.kind) { if ((f.kind == TradeKind.BUY || f.kind == TradeKind.SELL) && d.settings.liveRates && s.symbol != null) pull() }
+        // Coins (pick 3 note): by themselves only in the automatic mode; typed coins never go online.
+        val autoPull = if (coin) cmode == app.simplewallet.core.CryptoMode.AUTO else d.settings.liveRates
+        val canPull = !coin || (cmode != app.simplewallet.core.CryptoMode.OFF && s.symbol != null)
+        LaunchedEffect(f.stockId, f.kind) { if ((f.kind == TradeKind.BUY || f.kind == TradeKind.SELL) && autoPull && s.symbol != null) pull() }
         @Composable fun priceLine(prefix: String?) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
                 if (prefix != null) Text(prefix, color = p.muted, fontSize = 12.5.sp)
                 if (f.live) PriceTag(tr("live · %1\$s", shortAt(f.priceAt) ?: ""), p.pos)
                 else PriceTag(shortAt(f.priceAt)?.let { tr("last price · %1\$s", it) } ?: tr("your price"), p.warn)
             }
-            if (!f.live) SoftButton(if (pulling) tr("Getting the price…") else "↻  " + tr("Pull current price"), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc, height = 40.dp) { pull() }
+            if (!f.live && canPull) SoftButton(if (pulling) tr("Getting the price…") else "↻  " + tr("Pull current price"), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc, height = 40.dp) { pull() }
         }
         when (f.kind) {
             TradeKind.BUY -> {
-                InputField(f.shares, { v -> set { it.copy(shares = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) } }, tr("Shares, e.g. 3 or 0,5"), icon = "grid", numeric = true)
-                InputField(f.price, { v -> set { it.copy(price = v.filter { c -> c.isDigit() || c == ',' || c == '.' }, live = false, priceAt = null) } }, tr("Price per share in %1\$s", dc.symbol), icon = "cash", numeric = true)
+                InputField(f.shares, { v -> set { it.copy(shares = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) } }, if (coin) tr("Amount of %1\$s, e.g. 0,01", unit) else tr("Shares, e.g. 3 or 0,5"), icon = "grid", numeric = true)
+                InputField(f.price, { v -> set { it.copy(price = v.filter { c -> c.isDigit() || c == ',' || c == '.' }, live = false, priceAt = null) } }, if (coin) tr("Price per %1\$s in %2\$s", unit, dc.symbol) else tr("Price per share in %1\$s", dc.symbol), icon = "cash", numeric = true)
                 priceLine(null)
-                InputField(f.fee, { v -> set { it.copy(fee = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) } }, tr("Fee, e.g. 1,00"), icon = "percent", numeric = true)
-                val fee = Money.parse(f.fee) ?: 0L
+                // A coin's fee can be taken in coins (pick 6A).
+                if (coin) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InputField(f.fee, { v -> set { it.copy(fee = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) } }, if (f.feeCoin) tr("Fee in %1\$s", unit) else tr("Fee, e.g. 1,00"), icon = "percent", numeric = true, modifier = Modifier.weight(1f))
+                    Segmented(listOf(false to dc.symbol, true to unit), f.feeCoin, { v -> set { it.copy(feeCoin = v, fee = "") } }, modifier = Modifier.width(120.dp), fitLabels = true)
+                }
+                else InputField(f.fee, { v -> set { it.copy(fee = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) } }, tr("Fee, e.g. 1,00"), icon = "percent", numeric = true)
+                val feeCoins = if (coin && f.feeCoin) (parseShares(f.fee) ?: 0.0) else 0.0
+                val fee = if (coin && f.feeCoin) 0L else Money.parse(f.fee) ?: 0L
+                if (feeCoins > 0 && shares != null && price != null) EvenText(tr("%1\$s arrive · fee ≈ %2\$s goes to Fees & bank", coinAmt(s, shares - feeCoins), money(Math.round(feeCoins * price))),
+                    color = if (feeCoins >= shares) p.warn else p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
                 val total = worth?.let { it + fee }
                 if (total != null) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Total"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -267,7 +307,7 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 val cash = vm.ledger.nativeCash(a.id)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("From"), color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text(tr("Cash in depot · %1\$s", money(cash)), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (a.crypto) cashName(a) + " · " + money(cash) else tr("Cash in depot · %1\$s", money(cash)), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
                 val short = if (total != null) total - cash else 0L
                 // Short in the depot: one tap moves the rest from your everyday account first (pick 6A).
@@ -278,12 +318,13 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     if (payer != null) SoftButton(if (f.topUp) "✓  " + tr("Moves %1\$s from %2\$s first", Money.format(topUpMain), payer.name) else tr("Top up %1\$s from %2\$s", Money.format(topUpMain), payer.name),
                         Modifier.fillMaxWidth(), bg = if (f.topUp) p.accSoft else p.surface2, fg = p.acc, height = 40.dp) { set { it.copy(topUp = !it.topUp) } }
                 }
-                val ok = shares != null && shares > 0 && price != null && price > 0 && (short <= 0 || (f.topUp && payer != null))
-                BigButton(tr("Buy %1\$s %2\$s", shares?.let { sharesText(it) } ?: "", s.name), enabled = ok,
-                    sub = total?.let { if (short > 0 && f.topUp) tr("Moves %1\$s first, then buys", Money.format(topUpMain)) else tr("−%1\$s from Cash in depot", money(it)) }) {
+                val ok = shares != null && shares > 0 && price != null && price > 0 && (short <= 0 || (f.topUp && payer != null)) && feeCoins < (shares ?: 0.0)
+                BigButton(if (coin) tr("Buy %1\$s", shares?.let { coinAmt(s, it) } ?: unit) else tr("Buy %1\$s %2\$s", shares?.let { sharesText(it) } ?: "", s.name), enabled = ok,
+                    sub = total?.let { if (short > 0 && f.topUp) tr("Moves %1\$s first, then buys", Money.format(topUpMain)) else if (a.crypto) tr("−%1\$s from %2\$s", money(it), cashName(a)) else tr("−%1\$s from Cash in depot", money(it)) }) {
                     if (!ok) return@BigButton
-                    vm.update(tr("Bought %1\$s × %2\$s", sharesText(shares!!), s.name)) {
-                        Stocks.buy(it, a.id, s.id, shares, price!!, fee, vm.today, f.priceAt ?: vm.nowText(), topUpFrom = if (short > 0 && f.topUp) payer?.id else null, topUpCents = topUpMain)
+                    vm.update(if (coin) tr("Bought %1\$s", coinAmt(s, shares!! - feeCoins)) else tr("Bought %1\$s × %2\$s", sharesText(shares!!), s.name)) {
+                        if (feeCoins > 0) app.simplewallet.core.Crypto.buyFeeInCoins(it, a.id, s.id, shares!!, price!!, feeCoins, vm.today, f.priceAt ?: vm.nowText(), topUpFrom = if (short > 0 && f.topUp) payer?.id else null, topUpCents = topUpMain)
+                        else Stocks.buy(it, a.id, s.id, shares!!, price!!, fee, vm.today, f.priceAt ?: vm.nowText(), topUpFrom = if (short > 0 && f.topUp) payer?.id else null, topUpCents = topUpMain)
                     }
                     ui.trade = null
                 }
@@ -295,7 +336,7 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         val w = parseShares(sh)?.let { x -> Money.parse(cur.price)?.let { Math.round(x * it) } }
                         cur.copy(shares = sh, total = if (cur.totalTyped) cur.total else w?.let { Money.toInput(it) } ?: "")
                     }
-                }, tr("Shares sold, up to %1\$s", sharesText(s.shares)), icon = "grid", numeric = true)
+                }, if (coin) tr("%1\$s sold, up to %2\$s", unit, sharesText(s.shares)) else tr("Shares sold, up to %1\$s", sharesText(s.shares)), icon = "grid", numeric = true)
                 InputField(f.total, { v -> set { it.copy(total = v.filter { c -> c.isDigit() || c == ',' || c == '.' }, totalTyped = true) } }, tr("Got in total, e.g. 932,00"), icon = "cash", numeric = true)
                 priceLine(price?.let { pr -> "= " + (shares?.let { sharesText(it) } ?: "…") + " × " + money(pr) })
                 // Keep the total in step with a pulled price until you type your own.
@@ -310,9 +351,10 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 val net = Money.parse(f.total)
                 val ok = shares != null && shares > 0 && shares <= s.shares + 1e-9 && net != null && net >= 0
-                BigButton(tr("Sell %1\$s %2\$s", shares?.let { sharesText(it) } ?: "", s.name), enabled = ok, sub = net?.let { tr("+%1\$s into Cash in depot", money(it)) }) {
+                BigButton(if (coin) tr("Sell %1\$s", shares?.let { coinAmt(s, it) } ?: unit) else tr("Sell %1\$s %2\$s", shares?.let { sharesText(it) } ?: "", s.name), enabled = ok,
+                    sub = net?.let { if (a.crypto) tr("+%1\$s into %2\$s", money(it), cashName(a)) else tr("+%1\$s into Cash in depot", money(it)) }) {
                     if (!ok) return@BigButton
-                    vm.update(tr("Sold %1\$s × %2\$s", sharesText(shares!!), s.name)) {
+                    vm.update(if (coin) tr("Sold %1\$s", coinAmt(s, shares!!)) else tr("Sold %1\$s × %2\$s", sharesText(shares!!), s.name)) {
                         Stocks.sell(it, a.id, s.id, shares, net!!, Money.parse(f.fee) ?: 0L, Money.parse(f.tax) ?: 0L, vm.today, vm.nowText())
                     }
                     ui.trade = null
@@ -374,6 +416,7 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     ui.trade = null
                 }
             }
+            else -> Unit
         }
     }
 }

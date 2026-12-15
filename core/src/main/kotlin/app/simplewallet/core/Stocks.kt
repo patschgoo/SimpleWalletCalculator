@@ -146,7 +146,7 @@ object Stocks {
         val shares = max(0.0, s.shares - r.shares)
         val cost = if (r.shares > 0) {
             // A buy: its cost comes off again (stays unknown if it was).
-            if (s.costCents > 0) max(0, s.costCents - (abs(nativeAmount(d, t)))) else 0
+            if (s.costCents > 0) max(0, s.costCents - (if (r.costIn > 0) r.costIn else abs(nativeAmount(d, t)))) else 0
         } else s.costCents + r.costCents
         return setStock(d, a.id, s.copy(shares = if (shares < EPS) 0.0 else shares, costCents = if (shares < EPS) 0 else cost))
     }
@@ -163,7 +163,9 @@ object Stocks {
         val code = l.curOf(l.account(t.accountId))
         listOfNotNull(
             r.feeCents.takeIf { it > 0 }?.let { Tx(t.id, TxKind.OUT, l.toMain(it, code), t.title, t.accountId, t.date, categoryId = catOr(l, "fees")) },
-            r.taxCents.takeIf { it > 0 }?.let { Tx(t.id, TxKind.OUT, l.toMain(it, code), t.title, t.accountId, t.date, categoryId = catOr(l, "taxpaid")) }
+            r.taxCents.takeIf { it > 0 }?.let { Tx(t.id, TxKind.OUT, l.toMain(it, code), t.title, t.accountId, t.date, categoryId = catOr(l, "taxpaid")) },
+            // Coins sent to someone else (15 Dec pick 7A): what they were worth is spending.
+            r.valueCents.takeIf { r.move == "gift" && it > 0 }?.let { Tx(t.id, TxKind.OUT, l.toMain(it, code), t.title, t.accountId, t.date, categoryId = t.categoryId?.let { c -> catOr(l, c) } ?: catOr(l, "gifts")) }
         )
     }
 
@@ -279,7 +281,9 @@ object Stocks {
         val native = Ledger(out).fromMain(main, Ledger(out).curOf(a))
         // The broker's fee per run (pick 7A) comes off first; the rest buys shares.
         val fee = min(max(0, r.planFeeCents), native)
-        val shares = Math.floor((native - fee).toDouble() / s.priceCents * 1e6) / 1e6
+        // Coins go to 8 decimals (pick 11A), shares to 6.
+        val dec = if (s.coin) 1e8 else 1e6
+        val shares = Math.floor((native - fee).toDouble() / s.priceCents * dec) / dec
         if (shares <= EPS) return out
         val cost = Math.round(shares * s.priceCents) + fee
         val known = s.costCents > 0 || s.shares <= EPS
