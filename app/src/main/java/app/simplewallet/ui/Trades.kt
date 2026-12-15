@@ -99,7 +99,7 @@ fun StockPageSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     color = if (g >= 0) p.pos else p.warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         } else if (s.shares > 0) EvenText(tr("Type what you paid under Correct shares to see your gain."), color = p.muted, fontSize = 13.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(tr("Buy"), Modifier.weight(1f)) { ui.trade = tradeForm(TradeKind.BUY, a, s) }
             SoftButton(tr("Sell"), Modifier.weight(1f), fg = if (s.shares > 0) p.text else p.muted) {
                 if (s.shares > 0) ui.trade = tradeForm(TradeKind.SELL, a, s) else vm.showToast(tr("You hold no shares of %1\$s", s.name))

@@ -50,6 +50,8 @@ object QuickAdd {
     fun log(cents: Long, code: String) = "log:$cents:$code"
     /** + on Spent with a category picked (Quick log widget). */
     fun cat(id: String) = "cat:$id"
+    /** Quick log favourite (audit 4 pick 27A): with a price it books at once (Undo), else + opens filled in. */
+    fun fav(name: String) = "fav:$name"
     /** An account's sheet (cash widget, Count). */
     fun account(id: String) = "account:$id"
 
@@ -70,7 +72,8 @@ object QuickAdd {
         // Turning budget warnings off changes data: only from this app's own notification (audit SEC-005).
         if (a == WARN_OFF && !IntentToken.ok(ctx, i)) return
         i.getStringExtra("tag")?.let { PaymentReminders.cancel(ctx, it); i.removeExtra("tag") }
-        pending = a
+        // Booking a favourite straight away only from this app's own widget; any other sender just opens + filled in.
+        pending = if (a.startsWith("fav:") && IntentToken.ok(ctx, i)) "favbook:" + a.removePrefix("fav:") else a
     }
 
     /** From App.kt, once unlocked: opens the + sheet in the right mode, or Budget. */
@@ -78,7 +81,7 @@ object QuickAdd {
         // A half-typed entry that came back after Android closed the app is kept, not replaced.
         val draftOpen = (ui.entry as? Entry.New)?.draft == true
         // Say why the tap didn't open a new entry (audit UX-018).
-        val opensEntry = action in setOf(SPEND, CASH, RECEIVED, PLUS, MOVE) || action.startsWith("edit:") || action.startsWith("log:") || action.startsWith("cat:")
+        val opensEntry = action in setOf(SPEND, CASH, RECEIVED, PLUS, MOVE) || action.startsWith("edit:") || action.startsWith("log:") || action.startsWith("cat:") || action.startsWith("fav")
         if (draftOpen && opensEntry) vm.showToast(tr("Finish or close the half-typed entry first"))
         when (action) {
             SPEND -> if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT)
@@ -101,6 +104,15 @@ object QuickAdd {
                 action.startsWith("cat:") -> action.removePrefix("cat:").takeIf { id -> vm.data.categories.any { it.id == id } }?.let { id ->
                     if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT, categoryId = id)
                 }
+                action.startsWith("favbook:") -> action.removePrefix("favbook:").let { n ->
+                    if (draftOpen) return@let
+                    val booked = app.simplewallet.core.Favs.book(vm.data, n, vm.today)
+                    if (booked == null) ui.entry = Entry.New(kind = TxKind.OUT, fav = n)
+                    else vm.update(tr("Logged %1\$s", n + " · " + app.simplewallet.core.Money.format(booked.second.amountCents))) { d ->
+                        app.simplewallet.core.Favs.book(d, n, vm.today)?.first ?: d
+                    }
+                }
+                action.startsWith("fav:") -> if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT, fav = action.removePrefix("fav:"))
                 action.startsWith("account:") -> action.removePrefix("account:").takeIf { id -> vm.data.accounts.any { it.id == id } }?.let { ui.accountOpen = it }
             }
         }

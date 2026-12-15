@@ -234,10 +234,10 @@ internal fun billsText(b: CashBills, a: Account, dir: Int): String {
 @Composable
 private fun GuessButtons(onLater: () -> Unit, onChange: () -> Unit, onOk: () -> Unit) {
     val p = P
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         DialogChoice(tr("Later"), Modifier.weight(1f), androidx.compose.ui.graphics.Color.Transparent, p.muted, onLater)
         DialogChoice(tr("Change"), Modifier.weight(1f), p.surface2, p.text, onChange)
-        DialogChoice(tr("Looks right"), Modifier.weight(1.2f), p.acc, p.accInk, onOk)
+        DialogChoice(tr("Looks right"), Modifier.weight(1f), p.acc, p.accInk, onOk)
     }
 }
 

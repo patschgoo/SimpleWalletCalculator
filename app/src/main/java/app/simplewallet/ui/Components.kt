@@ -572,7 +572,7 @@ fun SheetHeader(title: String, sub: String? = null, icon: String? = null, onClos
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (icon != null) Chip(icon, P.accSoft, P.acc, 48.dp, 24.dp, 14.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = P.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            EvenText(title, color = P.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             if (sub != null) Text(sub, color = P.muted, fontSize = 13.sp)
         }
         extra?.invoke(this)

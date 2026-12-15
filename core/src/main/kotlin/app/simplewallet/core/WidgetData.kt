@@ -34,6 +34,18 @@ object WidgetData {
         return (top + shown.filter { it !in top && it.id != "other" }).take(n)
     }
 
+    /** A Quick log tile: a starred favourite (with its category) or a category alone. */
+    data class QuickItem(val fav: Favourite?, val category: Category)
+
+    /** Audit 4 pick 27A: starred favourites first, then the categories you use most. */
+    fun quickItems(l: Ledger, today: LocalDate, n: Int = 4): List<QuickItem> {
+        val d = l.data
+        val other = d.categories.firstOrNull { it.id == "other" } ?: d.categories.firstOrNull { !it.isIncome }
+        val favs = Favs.all(d).mapNotNull { v -> (d.categories.firstOrNull { it.id == v.categoryId } ?: other)?.let { QuickItem(v, it) } }.take(n)
+        val cats = quickCats(l, today, n).map { QuickItem(null, it) }
+        return (favs + cats).take(n)
+    }
+
     /** Goals the widget can show: not finished, in the order of the Goals list. */
     fun openGoals(l: Ledger): List<Goal> = l.data.goals.filter { !it.done && it.targetCents > 0 && !Goals.doneThisMonth(l, it) }
 

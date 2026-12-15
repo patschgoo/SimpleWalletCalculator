@@ -104,11 +104,11 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
 
         val budgetSum = if (s.limitMode == LimitMode.KEEP) tr("Keep at least %1\$s", fmt.plain(s.keepCents))
-            else tr("%1\$s a month", fmt.plain(s.monthlyLimitCents)) + " · " + (if (s.limitCountsRecurring) tr("recurring counted") else tr("recurring not counted"))
+            else tr("%1\$s a month", fmt.plain(s.monthlyLimitCents))
         val missing = if (s.multiCurrency || d.accounts.any { it.currency != null } || d.recurring.any { it.currency != null }) Ops.missingRates(d) else emptyList()
         val accountsSum = (if (missing.isNotEmpty()) "⚠ " else "") + listOf(
             tr("%1\$s accounts", d.accounts.size), s.currency, if (s.liveRates) tr("live rates on") else tr("live rates off")).joinToString(" · ")
-        val remindSum = (if (s.remindOn) when (s.remindDays) { 0 -> tr("Same day"); 3 -> tr("3 days before"); else -> tr("1 day before") } else tr("Reminders off")) + (if (!s.budgetWarnOn) "" else " · " + when (s.budgetWarnAt) { 80 -> "80\u00A0%"; 100 -> "100\u00A0%"; else -> "80/100\u00A0%" })
+        val remindSum = (if (s.remindOn) when (s.remindDays) { 0 -> trAs("remind.same", "Same day"); 3 -> trAs("remind.3", "3 days before"); else -> trAs("remind.1", "1 day before") } else tr("Reminders off")) + (if (!s.budgetWarnOn) "" else " · " + when (s.budgetWarnAt) { 80 -> "80\u00A0%"; 100 -> "100\u00A0%"; else -> "80/100\u00A0%" })
         // Most important first, short enough for one line: the lock state, then reminders.
         val lockSum = if (vm.lock.on) tr("App lock on") else tr("App lock off")
         val themeSum = when (s.theme) { ThemeMode.SYSTEM -> tr("System theme"); ThemeMode.LIGHT -> tr("Light theme"); ThemeMode.DARK -> tr("Dark theme") }
@@ -232,9 +232,9 @@ fun SettingsBudgetPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         SectionLabel(tr("My month starts"))
         Card {
             val mode = if (s.monthStartPay) 2 else if (s.monthStart > 1) 1 else 0
-            Segmented(listOf(0 to tr("1st of the month"), 1 to tr("On a day"), 2 to tr("When pay arrives")), mode, { m ->
+            Segmented(listOf(0 to tr("1st"), 1 to tr("A day"), 2 to tr("Payday")), mode, { m ->
                 vm.setSettings { it.copy(monthStartPay = m == 2, monthStart = if (m == 1) (if (it.monthStart > 1) it.monthStart else 25) else 1) }
-            })
+            }, fitLabels = true)
             Gap(10.dp)
             val per = vm.ledger.period
             val cur = vm.ledger.curMonth
@@ -284,6 +284,11 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     // Asks first: totals, budget and limits change currency, accounts keep what they hold.
     var confirmSwitch by remember { mutableStateOf<String?>(null) }
     fun doSwitch(code: String) { confirmSwitch = code }
+    var importText by remember { mutableStateOf<String?>(null) }
+    val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { val t = readCsv(ctx, uri); if (t == null) vm.showToast(tr("Couldn't read that file")) else importText = t }
+    }
+    importText?.let { t -> ImportSheet(vm, fmt, t) { importText = null } }
     confirmSwitch?.let { code ->
         val st = vm.data.settings
         val r = st.rates[code]
@@ -339,6 +344,30 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 ToggleRow(tr("Pay & cards"), tr("On the Money tab: buttons that open your pay apps (Google Wallet, PayPal…), and your loyalty cards shown as a barcode at the till."), s.payCards, { set { it.copy(payCards = !it.payCards) } })
                 Divider()
                 ToggleRow(tr("Documents"), tr("On the Money tab: photos of your passport, driving licence or ID card, locked with your fingerprint and kept only on this phone. Never in backups."), s.documents, { set { it.copy(documents = !it.documents) } })
+            }
+        }
+
+
+        // From your bank (audit 4 pick 23A): import a bank's CSV and read bank app notifications, next to the accounts.
+        SectionLabel(tr("From your bank"))
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                NavRow(tr("Import from your bank"), sub = tr("A CSV file from your banking app or website")) {
+                    vm.lock.openingOwnScreen()
+                    csvPicker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"))
+                }
+                Divider()
+                // Pick 11A: payments from banking app notifications wait on Home (off by default).
+                ToggleRow(tr("Payments from bank app notifications"), tr("Reads only banking and wallet apps' notifications (Sparkasse, ING, DKB, N26, PayPal, Google Wallet…). Each payment waits on Home with Add / Skip; nothing is booked by itself."), s.bankNotifs, {
+                    val on = !s.bankNotifs
+                    set { it.copy(bankNotifs = on) }
+                    app.simplewallet.BankNotifs.setOn(ctx, on)
+                    if (on && !app.simplewallet.BankNotifs.allowed(ctx)) { vm.lock.openingOwnScreen(); app.simplewallet.BankNotifs.openAccessSettings(ctx) }
+                })
+                if (s.bankNotifs && !app.simplewallet.BankNotifs.allowed(ctx)) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    EvenText(tr("Notification access is off, so nothing arrives yet."), color = p.warn, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButtonSmall(tr("Allow")) { vm.lock.openingOwnScreen(); app.simplewallet.BankNotifs.openAccessSettings(ctx) }
+                }
             }
         }
 
@@ -487,7 +516,7 @@ fun SettingsCategoriesPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Gap(10.dp)
                 EvenText(tr("When the app guesses bills"), color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Gap(6.dp)
-                Segmented(listOf(app.simplewallet.core.GuessMode.ASK to tr("Ask me"), app.simplewallet.core.GuessMode.HOME to tr("Only Home"), app.simplewallet.core.GuessMode.TRUST to tr("Trust it")), s.guessMode, { v -> set { it.copy(guessMode = v) } })
+                Segmented(listOf(app.simplewallet.core.GuessMode.ASK to tr("Ask me"), app.simplewallet.core.GuessMode.HOME to tr("Only Home"), app.simplewallet.core.GuessMode.TRUST to tr("Trust it")), s.guessMode, { v -> set { it.copy(guessMode = v) } }, fitLabels = true)
                 Gap(4.dp)
                 EvenText(when (s.guessMode) {
                     app.simplewallet.core.GuessMode.ASK -> tr("A short pop-up right away, and a note on your phone for payments booked while you were away.")
@@ -528,7 +557,7 @@ fun SettingsPrivacyPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Gap(6.dp)
                 EvenText(tr("How early"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
-                Segmented(listOf(0 to trAs("remind.same", "Same day"), 1 to trAs("remind.1", "1 day before"), 3 to trAs("remind.3", "3 days before")), s.remindDays, { v -> set { it.copy(remindDays = v) } })
+                Segmented(listOf(0 to trAs("remind.same", "Same day"), 1 to trAs("remind.1", "1 day before"), 3 to trAs("remind.3", "3 days before")), s.remindDays, { v -> set { it.copy(remindDays = v) } }, fitLabels = true)
                 Gap(4.dp)
                 ToggleRow(tr("Also money you expect"), tr("E.g. your paycheck or a tax refund."), s.remindIncome, { set { it.copy(remindIncome = !it.remindIncome) } })
             }
@@ -858,12 +887,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     }
     fun pickFolder() { vm.lock.openingOwnScreen(); folderPicker.launch(null) }
     var exportOpen by remember { mutableStateOf(false) }
-    var importText by remember { mutableStateOf<String?>(null) }
-    val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) { val t = readCsv(ctx, uri); if (t == null) vm.showToast(tr("Couldn't read that file")) else importText = t }
-    }
     if (exportOpen) ExportSheet(vm, fmt) { exportOpen = false }
-    importText?.let { t -> ImportSheet(vm, fmt, t) { importText = null } }
     SettingsPage(tr("Backup & about"), ui) {
         // "Check my data": what looks off in the money, each with a one-tap repair (the same list as Home's card).
         HealthSettingsCard(vm, ui, fmt)
@@ -908,7 +932,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card {
             EvenText(tr("Backups include"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
-            Segmented(listOf(0 to tr("Everything"), 1 to tr("This month"), 2 to tr("Balances")), scope, { v -> set { it.copy(backupHistory = v == 0, backupMonth = v != 2) } })
+            Segmented(listOf(0 to tr("Everything"), 1 to tr("This month"), 2 to tr("Balances")), scope, { v -> set { it.copy(backupHistory = v == 0, backupMonth = v != 2) } }, fitLabels = true)
             Gap(6.dp)
             Text(when (scope) {
                 0 -> tr("On: every entry in Recent is in the backup file.")
@@ -948,31 +972,14 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(16.dp)
             EvenText(tr("Remind me to back up"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Gap(8.dp)
-            Segmented(listOf(0 to tr("Off"), 7 to tr("Weekly"), 30 to tr("Monthly")), s.backupRemind, { v -> set { it.copy(backupRemind = v) } })
+            Segmented(listOf(0 to tr("Off"), 7 to tr("Weekly"), 30 to tr("Monthly")), s.backupRemind, { v -> set { it.copy(backupRemind = v) } }, fitLabels = true)
         }
 
-        // Export to Excel / CSV / PDF and import a bank's CSV (14 Dec picks 3A, 4A).
-        SectionLabel(tr("Export & import"))
+        // Export to Excel / CSV / PDF (14 Dec pick 3A). Bank import and notifications moved to Accounts & currency (audit 4 pick 23A).
+        SectionLabel(tr("Export"))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 NavRow(tr("Export entries"), sub = tr("Excel, CSV or a PDF report")) { exportOpen = true }
-                Divider()
-                NavRow(tr("Import from your bank"), sub = tr("A CSV file from your banking app or website")) {
-                    vm.lock.openingOwnScreen()
-                    csvPicker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"))
-                }
-                Divider()
-                // Pick 11A: payments from banking app notifications wait on Home (off by default).
-                ToggleRow(tr("Payments from bank app notifications"), tr("Reads only banking and wallet apps' notifications (Sparkasse, ING, DKB, N26, PayPal, Google Wallet…). Each payment waits on Home with Add / Skip; nothing is booked by itself."), s.bankNotifs, {
-                    val on = !s.bankNotifs
-                    set { it.copy(bankNotifs = on) }
-                    app.simplewallet.BankNotifs.setOn(ctx, on)
-                    if (on && !app.simplewallet.BankNotifs.allowed(ctx)) { vm.lock.openingOwnScreen(); app.simplewallet.BankNotifs.openAccessSettings(ctx) }
-                })
-                if (s.bankNotifs && !app.simplewallet.BankNotifs.allowed(ctx)) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    EvenText(tr("Notification access is off, so nothing arrives yet."), color = p.warn, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    TextButtonSmall(tr("Allow")) { vm.lock.openingOwnScreen(); app.simplewallet.BankNotifs.openAccessSettings(ctx) }
-                }
             }
         }
         // Safety copies: made by themselves inside the app.
@@ -981,7 +988,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (s.safetyOn) {
                 EvenText(tr("How often"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
-                Segmented(listOf(1 to tr("Daily"), 7 to tr("Weekly"), 30 to tr("Monthly")), s.safetyEvery, { v -> set { it.copy(safetyEvery = v) } })
+                Segmented(listOf(1 to tr("Daily"), 7 to tr("Weekly"), 30 to tr("Monthly")), s.safetyEvery, { v -> set { it.copy(safetyEvery = v) } }, fitLabels = true)
                 Gap(12.dp)
                 EvenText(tr("Keep"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
@@ -989,7 +996,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Gap(12.dp)
                 EvenText(tr("What"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
-                Segmented(listOf(0 to tr("Everything"), 1 to tr("This month"), 2 to tr("Balances")), s.safetyScope, { v -> set { it.copy(safetyScope = v) } })
+                Segmented(listOf(0 to tr("Everything"), 1 to tr("This month"), 2 to tr("Balances")), s.safetyScope, { v -> set { it.copy(safetyScope = v) } }, fitLabels = true)
                 Gap(4.dp)
             }
             val copies = remember(safetyList, d) { vm.safetyCopies() }

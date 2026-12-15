@@ -309,6 +309,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 e.amountCents?.let { f.amount = Money.toInput(it) }
                 e.categoryId?.takeIf { id -> d.categories.any { it.id == id } }?.let { f.cat = it; f.catTouched = true }
+                e.fav?.let { n -> app.simplewallet.core.Favs.all(d).firstOrNull { it.name.equals(n, true) }?.let { f.fillFav(d, it) } }
                 if (e.draft) EntryDraft.apply(ctx, f, d)
                 e.refundOf?.let { id -> d.txs.firstOrNull { it.id == id }?.let { t -> f.fillRefund(vm.ledger, t) } }
             }
@@ -821,7 +822,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         var purchasePick by remember { mutableStateOf(false) }
         val linked = f.refundOf?.takeIf { f.refund }?.let { id -> d.txs.firstOrNull { it.id == id && it.kind == TxKind.OUT } }
         if (linked != null) RefundLink(vm.ledger, linked, f, (e as? Entry.Edit)?.txId, fmt, onPick = { purchasePick = true }, onUnlink = { f.refundOf = null })
-        else if (e is Entry.New && vm.ledger.refundable().isNotEmpty()) {
+        // Only when the money isn't income (audit 4 pick 24A): a salary is never a refund.
+        else if (e is Entry.New && vm.ledger.refundable().isNotEmpty() && (f.refund || !app.simplewallet.core.MoneyIn.countsAsIncome(d, f.inCat))) {
             // Pick 3A: a refund can start from the purchase it came back for.
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.accSoft).tap { purchasePick = true }
@@ -829,7 +831,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 LineIcon("undo", p.acc, 18.dp)
-                Text(tr("Refund for a purchase? Pick it"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(tr("Refund for a purchase? Pick it"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 LineIcon("chevron", p.acc, 16.dp)
             }
         }
@@ -1374,7 +1376,7 @@ internal fun BottomPanel(title: String, onClose: () -> Unit, content: @Composabl
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
-                Text(title, color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
+                EvenText(title, Modifier.padding(horizontal = 4.dp, vertical = 6.dp), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 content()
             }
         }

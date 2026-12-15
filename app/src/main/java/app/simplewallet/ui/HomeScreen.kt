@@ -137,7 +137,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // "Did Lohn arrive?": recurring payments with Ask me first that are due wait here until you say yes.
         if (app.simplewallet.core.AskFirst.toAsk(d, today).isNotEmpty()) block { AskFirstCards(vm, fmt) }
         // Payments read from your bank app's notifications (pick 11A), waiting for Add / Skip.
-        if (s.bankNotifs) block { BankNotifCard(vm, fmt) }
+        if (s.bankNotifs) item { BankNotifCard(vm, fmt) }
         if (wrap != null) block { WrapUpCard(vm, wrap, fmt) }
         // Once, after the update that brought money-in categories: older received money was sorted by name.
         if (d.inSorted.isNotEmpty()) block { InSortedCard(vm, ui) }
@@ -214,6 +214,17 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     },
                     color = p.muted, fontSize = 14.sp
                 )
+            }
+        }
+        // Once (audit 4 pick 22A): holding an entry selects several; until "Got it" or the first long press.
+        if (shown.size >= 2 && ui.selTx.isEmpty()) item(key = "holdHint") {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val prefs = remember { ctx.getSharedPreferences("hints", android.content.Context.MODE_PRIVATE) }
+            var seen by remember { mutableStateOf(prefs.getBoolean("hold", false)) }
+            if (!seen) Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp).clip(RoundedCornerShape(14.dp)).background(p.accSoft).padding(start = 14.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                EvenText(tr("Hold an entry to select several"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                TextButtonSmall(tr("Got it")) { prefs.edit().putBoolean("hold", true).apply(); seen = true }
             }
         }
         // Each row is its own item so a long "Show all" list stays fast; together they look like one card.

@@ -109,7 +109,7 @@ fun palette(dark: Boolean, accentId: String, hue: Float = 140f, bright: Float = 
 
 /** Pure black dark mode (pick 17A): black background, near-black cards. */
 fun Palette.black(): Palette = if (!dark) this else copy(
-    bg = Color.Black, surface = Color(0xFF0C0D0F), surface2 = Color(0xFF17191C), line = Color(0xFF1E2024),
+    bg = Color.Black, surface = Color(0xFF0C0D0F), surface2 = Color(0xFF17191C), line = Color(0xFF3A3D44), // audit 4 pick 26A: outlines visible on black
     hero = Color(0xFF0C0D0F), accInk = Color.Black, heroTrack = Color(0xFF26292F), track = Color(0xFF26292F)
 )
 

@@ -103,17 +103,19 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
         if (f.kind == TxKind.OUT || f.kind == TxKind.IN) Pill(if (f.photo == null) tr("Receipt") else tr("Receipt ✓"), f.photo != null, "camera") {
             if (f.photo == null) photoOpen = true else viewPhoto = true
         }
-        // Favourite (pick 14C): star this name for the chips above the amount; a second chip keeps the price too.
-        if (spend) {
-            val on = f.favOn(d)
-            Pill(tr("Favourite"), on, "star") { f.favTouched = true; f.fav = !on }
-            if (on && (amt ?: 0L) > 0 && f.foreign == null) Pill(tr("Same price each time"), f.favPriceOn(d), null) { f.favPrice = !f.favPriceOn(d) }
-        }
+    }
+    // Second row (audit 4 pick 24A): Favourite and Split, so the chips take two short rows, also in German.
+    val favOn = spend && f.favOn(d)
+    if (spend || (canSplit && f.split.isEmpty())) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Favourite (pick 14C): star this name for the chips above the amount.
+        if (spend) Pill(tr("Favourite"), favOn, "star") { f.favTouched = true; f.fav = !favOn }
         if (canSplit && f.split.isEmpty()) Pill(tr("Split"), false, "split") {
             val other = d.categories.firstOrNull { !it.isIncome && it.id != f.cat && it.onSpent }?.id ?: return@Pill
             f.split = listOf(other to "")
         }
     }
+    // Once starred: keep the price too, as a small switch instead of another chip (pick 24A).
+    if (favOn && (amt ?: 0L) > 0 && f.foreign == null) ToggleRow(tr("Same price each time"), null, f.favPriceOn(d), { f.favPrice = !f.favPriceOn(d) })
     if (f.memoOpen) InputField(f.memo, { f.memo = it.take(300) }, tr("Note (optional)"), icon = "note")
 
     // ---- split: the other parts; the first category keeps the rest ----

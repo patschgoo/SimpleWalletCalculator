@@ -42,7 +42,7 @@ class CalcPadTest {
     }
 
     @Test fun shownInputUsesCurrencyMarks() {
-        assertEquals("\$12.5", CalcPad.shownInput(CalcPad.State(input = "12,5"), Currency.of("USD")))
+        assertEquals("12,5\u00A0$", CalcPad.shownInput(CalcPad.State(input = "12,5"), Currency.of("USD")))
         assertEquals("12,5 €", CalcPad.shownInput(CalcPad.State(input = "12,5"), Currency.of("EUR")))
         assertEquals("0 €", CalcPad.shownInput(CalcPad.State(), Currency.of("EUR")))
     }

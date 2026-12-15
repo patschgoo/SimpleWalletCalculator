@@ -222,7 +222,7 @@ fun SettingsSharePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if ((d.pastShare ?: d.share)?.let { it.partnerId == pr.partnerId || it.prev == pr.partnerId } == true && again.isNotEmpty())
                 EvenText(tr("You shared %1\$s with %2\$s before. It is reconnected, not copied.", again.joinToString(", ") { it.name }, pr.name.ifBlank { tr("the other") }),
                     color = p.text, fontSize = 13.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton(tr("They don't match"), Modifier.weight(1f), fg = p.warn) { scanned = null; vm.showToast(tr("Not paired")) }
                 SoftButton(tr("They match"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) {
                     PartnerKeys.save(ctx, pr.key)
