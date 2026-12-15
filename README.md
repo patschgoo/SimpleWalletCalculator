@@ -141,9 +141,13 @@ Every account you have adds up to one net worth, and SimpleWallet keeps apart wh
 - Set money aside inside an account; lock accounts so they don't count as spendable
 - Cash counted by notes and coins, in two pockets (to spend and set aside); every cash entry keeps the bills right, and a Home card lists entries still missing their bills (can be switched off)
 - Cash in other currencies
+- Taking money from an ATM: "+ ATM fee" books the fee as spending, and Home asks you to count your cash when it wasn't counted for two weeks
 - Stocks with depot cash and each position on its own page: value, gain since you bought, Buy · Sell · Dividend and its history
 - Buying takes the money from the depot cash, selling puts it back with fee and tax, dividends land in the depot cash; the trade price becomes the stock price
-- Savings plans: a recurring move that buys shares on its day
+- Savings plans: a recurring move that buys shares on its day, with an optional fee per run
+- Dividends with tax withheld (it counts as Taxes paid), "Buy more with it" to reinvest at once, and the next dividend guessed from last year's in Coming up
+- Stock splits (also reverse splits) from the stock's ⋮ menu; what you paid stays the same
+- This year's dividends and sales with the gain, and how much of your tax-free allowance they used
 - Prices refreshed online; with live data off, selling shows the last price and a "Pull current price" button
 - Credit cards: debt comes off the paying account at once, Pay off, and an optional monthly pay day
 - Correct a balance to the real figure and say what the difference was
