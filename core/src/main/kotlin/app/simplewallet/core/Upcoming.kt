@@ -6,7 +6,9 @@ import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 
 /** What kind of thing is coming: the small label on a Coming up row. */
-enum class UpcomingKind { PLANNED, RECURRING, EXPECTED, OWED, ENTRY }
+enum class UpcomingKind { PLANNED, RECURRING, EXPECTED, OWED, ENTRY,
+    /** A dividend guessed from last year's payments (pick 2A); its id is the stock's id. */
+    DIVIDEND }
 
 /** One thing still ahead: a planned payment, a recurring payment's next day, money you expect, or a later-dated entry. */
 data class Upcoming(
@@ -73,6 +75,13 @@ fun Ledger.upcoming(until: LocalDate, owed: Boolean = data.settings.showOwed, sh
         val left = owedLeft(o)
         if (left <= 0) continue
         out += Upcoming(if (o.lent) UpcomingKind.OWED else UpcomingKind.EXPECTED, o.id, o.name, o.expected, left, true, o.accountId, o.refundCat)
+    }
+    // Dividends expected from last year's payments (pick 2A), after tax as far as it can be guessed.
+    for (a in data.accounts) if (a.kind == AccountKind.DEPOT && !a.archived) for (s in a.stocks) {
+        if (!shown("d:${s.id}")) continue
+        val e = Stocks.expected(data, a, s, today) ?: continue
+        if (e.date.isAfter(until)) continue
+        out += Upcoming(UpcomingKind.DIVIDEND, s.id, s.name, e.date, toMain(e.netCents, curOf(a)), true, a.id, Stocks.DIVIDEND_CAT)
     }
     val never = LocalDate.MAX
     return out.sortedWith(compareBy<Upcoming>({ it.date ?: never }, { it.income }, { it.name.lowercase() }))

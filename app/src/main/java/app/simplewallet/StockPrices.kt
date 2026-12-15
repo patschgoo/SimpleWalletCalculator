@@ -20,7 +20,8 @@ import java.time.ZoneId
  */
 object StockPrices {
     const val ACTION_FETCH = "app.simplewallet.STOCKS_FETCH"
-    private const val CACHE = "stock-quotes.json"
+    // "2": the file now also holds past dividends (pick 2A), so older files are fetched again once.
+    private const val CACHE = "stock-quotes2.json"
 
     private fun get(path: String): String? {
         for (h in StockQuotes.hosts) {
@@ -59,14 +60,18 @@ object StockPrices {
         val o = JSONObject(File(ctx.filesDir, CACHE).readText())
         val q = o.getJSONObject("quotes")
         Cache(o.getString("at"), q.keys().asSequence().mapNotNull { k ->
-            q.optJSONObject(k)?.let { v -> k to Quote(k, v.getDouble("p"), v.getString("c"), v.optLong("t")) }
+            q.optJSONObject(k)?.let { v ->
+                val dv = v.optJSONArray("d")
+                val divs = if (dv == null) emptyList() else (0 until dv.length()).mapNotNull { i -> dv.optJSONArray(i)?.let { e -> app.simplewallet.core.QuoteDiv(e.optLong(0), e.optDouble(1)) } }
+                k to Quote(k, v.getDouble("p"), v.getString("c"), v.optLong("t"), divs)
+            }
         }.toMap())
     } catch (_: Exception) { null }
 
     fun writeCache(ctx: Context, c: Cache) {
         try {
             val q = JSONObject()
-            c.quotes.forEach { (k, v) -> q.put(k, JSONObject().put("p", v.price).put("c", v.currency).put("t", v.time)) }
+            c.quotes.forEach { (k, v) -> q.put(k, JSONObject().put("p", v.price).put("c", v.currency).put("t", v.time).put("d", org.json.JSONArray(v.divs.map { org.json.JSONArray().put(it.time).put(it.amount) }))) }
             val f = File(ctx.filesDir, CACHE)
             val tmp = File(ctx.filesDir, "$CACHE.tmp")
             tmp.writeText(JSONObject().put("at", c.at).put("quotes", q).toString())

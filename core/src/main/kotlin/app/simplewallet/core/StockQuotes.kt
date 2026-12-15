@@ -7,7 +7,10 @@ import java.net.URLEncoder
 data class StockHit(val symbol: String, val name: String, val exchange: String, val type: String)
 
 /** A price from online: [price] per share in [currency] (pence already turned into pounds), [time] in epoch seconds. */
-data class Quote(val symbol: String, val price: Double, val currency: String, val time: Long)
+data class Quote(val symbol: String, val price: Double, val currency: String, val time: Long, val divs: List<QuoteDiv> = emptyList())
+
+/** One past dividend from online: its ex-day (epoch seconds) and what one share paid, in the quote's currency, before tax. */
+data class QuoteDiv(val time: Long, val amount: Double)
 
 /**
  * Stock search and prices from Yahoo Finance's public quote service (no account, no key).
@@ -17,7 +20,7 @@ object StockQuotes {
     val hosts = listOf("https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com")
 
     fun searchPath(q: String) = "/v1/finance/search?q=" + URLEncoder.encode(q.trim(), "UTF-8") + "&quotesCount=12&newsCount=0&listsCount=0"
-    fun chartPath(symbol: String) = "/v8/finance/chart/" + URLEncoder.encode(symbol, "UTF-8") + "?range=1d&interval=1d"
+    fun chartPath(symbol: String) = "/v8/finance/chart/" + URLEncoder.encode(symbol, "UTF-8") + "?range=2y&interval=1mo&events=div"
 
     private val types = setOf("EQUITY", "ETF", "MUTUALFUND", "INDEX")
 
@@ -58,7 +61,17 @@ object StockQuotes {
         if (!price.isFinite() || price <= 0) return null
         var cur = m.optString("currency").ifBlank { return null }
         when (cur) { "GBp", "GBX" -> { cur = "GBP"; price /= 100 }; "ZAc" -> { cur = "ZAR"; price /= 100 }; "ILA" -> { cur = "ILS"; price /= 100 } }
-        return Quote(m.optString("symbol").ifBlank { "" }, price, cur.uppercase(), m.optLong("regularMarketTime", 0))
+        // Past dividends of the last two years (pick 2A), oldest first.
+        val dv = r.optJSONObject("events")?.optJSONObject("dividends")
+        val divs = dv?.keys()?.asSequence()?.mapNotNull { k ->
+            val e = dv.optJSONObject(k) ?: return@mapNotNull null
+            var a = e.optDouble("amount", Double.NaN)
+            val t = e.optLong("date", k.toLongOrNull() ?: 0)
+            if (!a.isFinite() || a <= 0 || t <= 0) return@mapNotNull null
+            if (m.optString("currency") in setOf("GBp", "GBX", "ZAc", "ILA")) a /= 100
+            QuoteDiv(t, a)
+        }?.sortedBy { it.time }?.toList() ?: emptyList()
+        return Quote(m.optString("symbol").ifBlank { "" }, price, cur.uppercase(), m.optLong("regularMarketTime", 0), divs)
     }
 
     /** A quote as cents of [to] (the depot's currency), converted with the saved rates when needed. Null without a rate. */
@@ -91,7 +104,7 @@ object StockQuotes {
                     if (onlyNewer && s.priceAt != null && s.priceAt >= now) return@map s
                     val c = cents(d, q, to) ?: return@map s
                     changed = true
-                    s.copy(priceCents = c, priceAt = now, priceTyped = false)
+                    Stocks.withDivs(d, s.copy(priceCents = c, priceAt = now, priceTyped = false), q, to)
                 })
             }
         }

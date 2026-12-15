@@ -441,9 +441,12 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             // This year's dividends and sales (pick 5A).
             val yr = app.simplewallet.core.Stocks.year(vm.data, a, vm.today.year)
             if (yr.dividendsCents > 0 || yr.soldCents > 0) EvenText(
-                tr("This year: dividends %1\$s · sold %2\$s", fmt.small(yr.dividendsCents), fmt.small(yr.soldCents)),
+                tr("This year: dividends %1\$s · sold %2\$s", fmt.small(yr.dividendsCents), fmt.small(yr.soldCents)) +
+                    // The gain (or loss) on what was sold, after it (pick 6B).
+                    (yr.gainCents?.let { g -> " " + tr("(gain %1\$s)", (if (g >= 0) "+" else "−") + fmt.small(kotlin.math.abs(g))) } ?: ""),
                 color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp)
             )
+            AllowanceCard(vm, a, fmt)
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Row(Modifier.fillMaxWidth().tap { ui.entry = Entry.SetBalance(a.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -488,7 +491,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         // Free vs. set aside, and the goals inside this account (mockup 03 A).
         if (a.kind == AccountKind.BANK || a.kind == AccountKind.DEPOT) SetAsidePart(vm, ui, fmt, a)
-        if (a.kind == AccountKind.CASH) CashPockets(vm, a, l, fmt)
+        if (a.kind == AccountKind.CASH) CashPockets(vm, a, l, fmt, ui)
 
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(tr("Correct balance"), Modifier.weight(1f)) { ui.entry = Entry.SetBalance(a.id) }
@@ -692,3 +695,38 @@ fun acctColors(d: app.simplewallet.core.WalletData): (String) -> Color? {
 /** A category's icon colour on chips when "Coloured category icons" is on; otherwise none (grey). */
 @Composable
 fun catColor(d: app.simplewallet.core.WalletData, c: app.simplewallet.core.Category): Color? = if (d.settings.colorCatIcons) P.cat(c.color) else null
+
+/**
+ * The tax-free allowance (Sparerpauschbetrag, pick 5A): how much of it this year's dividends, interest and gains
+ * from sales used. Tap to change the amount (2.000 € for a couple, 0 hides it).
+ */
+@Composable
+private fun AllowanceCard(vm: WalletViewModel, a: app.simplewallet.core.Account, fmt: Fmt) {
+    val p = P
+    val al = app.simplewallet.core.Stocks.allowanceUsed(vm.data, a, vm.today.year)
+    var edit by remember(a.id) { mutableStateOf(false) }
+    var text by remember(a.id) { mutableStateOf("") }
+    if (al.limitCents <= 0 && !edit) return
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap { if (!edit) { text = Money.toInput(al.limitCents); edit = true } }
+        .padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            EvenText(tr("Tax-free allowance"), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(fmt.small(al.usedCents) + " / " + fmt.small(al.limitCents), style = num(14.sp, FontWeight.SemiBold, if (al.usedCents > al.limitCents) p.warn else p.text), maxLines = 1, softWrap = false)
+        }
+        if (al.limitCents > 0) ProgressBar((al.usedCents.toFloat() / al.limitCents).coerceIn(0f, 1f), if (al.usedCents > al.limitCents) p.warn else p.acc, p.track)
+        EvenText(tr("Dividends and interest %1\$s · gains %2\$s", fmt.small(al.dividendsCents), fmt.small(al.gainsCents)) +
+            if (al.usedCents > al.limitCents) " · " + tr("%1\$s above it is taxed", fmt.small(al.usedCents - al.limitCents)) else "", color = p.muted, fontSize = 12.sp)
+        if (edit) {
+            InputField(text, { v -> text = v.filter { c -> c.isDigit() || c == ',' || c == '.' } }, tr("Allowance per year, e.g. 1000"), icon = "cash", numeric = true)
+            EvenText(tr("1.000 € alone, 2.000 € for a married couple. 0 hides this."), color = p.muted, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton(tr("Cancel"), Modifier.weight(1f)) { edit = false }
+                SoftButton(tr("Save"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
+                    val c = Money.parse(text) ?: 0L
+                    vm.update(tr("Saved")) { d -> app.simplewallet.core.Ops.updateAccount(d, a.copy(allowanceCents = c.coerceAtLeast(0))) }
+                    edit = false
+                }
+            }
+        }
+    }
+}

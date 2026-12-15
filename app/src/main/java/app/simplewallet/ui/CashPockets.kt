@@ -75,7 +75,7 @@ private fun piecesText(m: Map<Int, Int>, c: app.simplewallet.core.CurrencyInfo):
  * The account balance and its saved part follow the counts.
  */
 @Composable
-fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
+fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt, ui: Ui? = null) {
     // A cash account kept in another currency is counted in its bills and coins.
     val cc = Cash.currencyOf(a)
     fun cf(x: Long) = Money.format(x, c = cc)
@@ -108,6 +108,8 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
 
     // Cash works like any account: spending on + just lowers it. Counting is a tool you open when you want.
     var counting by remember(a.id) { mutableStateOf(false) }
+    // "Count now" on Home's nudge (pick 9A) opens the count right away.
+    androidx.compose.runtime.LaunchedEffect(ui?.countCash) { if (ui != null && ui.countCash == a.id) { counting = true; spend = baseSpend; saved = baseSaved; ui.countCash = null } }
     if (!counting) {
         // Goal money kept in this cash is in the Set aside pocket too (pick 1B).
         val savedNow = when (a.savings) { SavingsMode.WHOLE -> bal; SavingsMode.PART -> l.nativeSavedPart(a.id) + l.nativeGoalIn(a.id); SavingsMode.NONE -> 0L }

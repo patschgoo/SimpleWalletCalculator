@@ -340,7 +340,9 @@ data class RecurringForm(
     /** Contract (pick 9B): minimum term end (null = none), notice period, runs on for this many months. */
     val contractEnd: LocalDate? = null,
     val notice: Pair<Int, RepeatUnit> = 1 to RepeatUnit.MONTH,
-    val renew: Int = 12
+    val renew: Int = 12,
+    /** Savings plan: the broker's fee per run as typed (pick 7A); empty = free. */
+    val planFee: String = ""
 ) {
     companion object {
         fun new(acct: String, today: LocalDate) = RecurringForm(null, "", "", 1, RepeatUnit.MONTH, today, REC_COLORS[2], acct, "", false)
@@ -348,7 +350,8 @@ data class RecurringForm(
             r.income, if (r.saveCents > 0) Money.toInput(r.saveCents) else "", r.saveTo, r.currency, category = r.categoryId,
             shares = r.shares.map { it.name to Money.toInput(it.amountCents) }, ask = r.ask,
             plan = r.depotId?.let { dp -> r.stockId?.let { dp to it } },
-            contractEnd = r.contractEnd, notice = if (r.contractEnd != null) r.notice to r.noticeUnit else 1 to RepeatUnit.MONTH, renew = r.renewMonths)
+            contractEnd = r.contractEnd, notice = if (r.contractEnd != null) r.notice to r.noticeUnit else 1 to RepeatUnit.MONTH, renew = r.renewMonths,
+            planFee = if (r.planFeeCents > 0) Money.toInput(r.planFeeCents) else "")
     }
 }
 
@@ -408,6 +411,13 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
             }
             val pl = f.plan?.let { (aid, sid) -> planStocks.firstOrNull { it.first.id == aid && it.second.id == sid } }
             if (pl != null) EvenText(tr("Each time: moves the money to %1\$s and buys %2\$s at its latest price. Not spending.", pl.first.name, pl.second.name), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+            // The broker's fee per run (pick 7A): it comes off first and goes to Fees & bank.
+            if (pl != null) {
+                InputField(f.planFee, { v -> ui.recurringForm = f.copy(planFee = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) }, tr("Fee per run, e.g. 1,50 (empty = free)"), icon = "percent", numeric = true)
+                val fee = Money.parse(f.planFee) ?: 0L
+                val amt = Money.parse(f.amount) ?: 0L
+                if (fee > 0 && amt > 0) EvenText(tr("%1\$s buys shares · %2\$s to Fees & bank", Money.format((amt - fee).coerceAtLeast(0)), Money.format(fee)), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+            }
         }
         val saveTargets = if (f.income) app.simplewallet.core.Ops.saveTargets(d, f.acct) else emptyList()
         if (f.income && saveTargets.isEmpty()) {
@@ -519,6 +529,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                     val r0 = Recurring("", nm, cents, f.every, f.unit, f.first, f.acct, f.color, f.note.trim(), f.first, f.income, saveCents, saveTo,
                         currency = f.currency?.takeIf { !f.income && it != Money.currency.code }, categoryId = recCat, shares = shareList(f), ask = f.ask ?: f.income,
                         depotId = f.plan?.first?.takeIf { !f.income }, stockId = f.plan?.second?.takeIf { !f.income },
+                        planFeeCents = if (f.plan != null && !f.income) Money.parse(f.planFee)?.coerceAtLeast(0) ?: 0L else 0L,
                         contractEnd = f.contractEnd.takeIf { !f.income }, notice = f.notice.first, noticeUnit = f.notice.second, renewMonths = f.renew)
                     val next = if (f.first.isBefore(vm.today)) Recur.after(r0, vm.today.minusDays(1)) else f.first
                     Ops.processRecurring(Ops.addRecurring(data, r0.copy(nextDate = next)), vm.today)
@@ -534,6 +545,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui) {
                         income = f.income, saveCents = saveCents, saveTo = saveTo, currency = if (f.income) old.currency else f.currency?.takeIf { it != Money.currency.code },
                         categoryId = recCat, shares = shareList(f), ask = f.ask ?: old.ask, askAgain = if ((f.ask ?: old.ask) && !scheduleChanged) old.askAgain else null,
                         depotId = f.plan?.first?.takeIf { !f.income }, stockId = f.plan?.second?.takeIf { !f.income },
+                        planFeeCents = if (f.plan != null && !f.income) Money.parse(f.planFee)?.coerceAtLeast(0) ?: 0L else 0L,
                         contractEnd = f.contractEnd.takeIf { !f.income }, notice = f.notice.first, noticeUnit = f.notice.second, renewMonths = f.renew
                     )
                     // One waiting for your yes (Ask me first) keeps its date, so it isn't dropped by saving

@@ -65,7 +65,15 @@ data class Stock(
     /** The price at [priceAt] was typed by you; the next online price (a newer one) replaces it. */
     val priceTyped: Boolean = false,
     /** What you paid for the shares you hold now, fees included (average cost); 0 = not known, so no gain is shown. */
-    val costCents: Cents = 0
+    val costCents: Cents = 0,
+    /**
+     * Last year's dividends from online (15 Dec pick 2A): what one share paid last time in the depot's currency,
+     * before tax ([divPerShare], 0 = pays none or unknown), on which day ([divLast], the ex-day) and how many months
+     * apart the payments are ([divEvery], 0 = unknown).
+     */
+    val divPerShare: Cents = 0,
+    val divLast: java.time.LocalDate? = null,
+    val divEvery: Int = 0
 ) {
     val valueCents: Cents get() = Math.round(shares * priceCents)
 }
@@ -110,7 +118,11 @@ data class Account(
     /** Made on this phone by a partner sync (a copy of the partner's account), not by this phone. */
     val fromPartner: Boolean = false,
     /** For cash: the app fixed the count by guessing after a change it couldn't follow (audit 4 pick 18B); a count clears it. */
-    val cashGuessed: Boolean = false
+    val cashGuessed: Boolean = false,
+    /** For a depot: the yearly tax-free allowance (Sparerpauschbetrag, pick 5A) in the main currency; null = 1.000 € in euros, 0 = off. */
+    val allowanceCents: Cents? = null,
+    /** For cash: Later on Home's "Count your cash?" card (pick 9A) hides it until this day. */
+    val cashNudgeAfter: LocalDate? = null
 ) {
     /** True once the cash has been counted bill by bill. */
     val cashCounted: Boolean get() = cashSpend.isNotEmpty() || cashSaved.isNotEmpty()
@@ -199,7 +211,9 @@ data class Trade(
     val priceCents: Cents = 0,
     val feeCents: Cents = 0,
     val taxCents: Cents = 0,
-    val costCents: Cents = 0
+    val costCents: Cents = 0,
+    /** A split (15 Dec pick 4A): each old share became this many (e.g. 4.0); [shares] are the shares it added. 0 = no split. */
+    val split: Double = 0.0
 )
 
 /** How sure the app is about an entry's bills: you picked them, it guessed them (check on Home), or none yet. */
@@ -252,6 +266,8 @@ data class Recurring(
     /** A savings plan (Sparplan): each time, the money moves to [depotId] and buys this stock at its latest price. */
     val stockId: String? = null,
     val depotId: String? = null,
+    /** For a savings plan: the broker's fee per run in the depot's currency (pick 7A); it goes to Fees & bank. */
+    val planFeeCents: Cents = 0,
     /** Contract (14 Dec pick 9B): when the minimum term ends (null = no contract), the notice period, and how long it runs on if not cancelled. */
     val contractEnd: LocalDate? = null,
     val notice: Int = 0,
