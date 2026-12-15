@@ -202,8 +202,11 @@ object Stocks {
         return Year(div, sales.sumOf { it.amountCents }, gain, divTax + saleTax, div + divTax)
     }
 
-    /** A depot's yearly tax-free allowance in the main currency: its own, else 1.000 € when the app runs in euros (0 = off). */
-    fun allowance(d: WalletData, a: Account): Cents = a.allowanceCents ?: if (d.settings.currency == "EUR") 100_000 else 0
+    /**
+     * A depot's yearly tax-free allowance in the main currency: its own, else the German 1.000 € for a user in
+     * Germany who runs the app in euros (15 Dec pick 2A); 0 = off. Elsewhere it's off until the user sets one.
+     */
+    fun allowance(d: WalletData, a: Account): Cents = a.allowanceCents ?: if (Region.germanRules(d.settings) && d.settings.currency == "EUR") 100_000 else 0
 
     /** How much of the allowance [year] used (pick 5A): dividends and interest before tax, plus gains from sales (not below 0). */
     data class Allowance(val limitCents: Cents, val usedCents: Cents, val dividendsCents: Cents, val gainsCents: Cents) {
@@ -226,8 +229,8 @@ object Stocks {
 
     /**
      * The stock's next dividend, guessed from last year: the last payment again if it isn't in the app yet (and is
-     * less than two months old), else one [Stock.divEvery] later. Tax is only guessed where the allowance is known
-     * (euros): nothing while the allowance covers it, 26,375 % of the rest.
+     * less than two months old), else one [Stock.divEvery] later. Tax is only guessed for a user in Germany with an
+     * allowance: nothing while the allowance covers it, 26,375 % of the rest.
      */
     fun expected(d: WalletData, a: Account, s: Stock, today: LocalDate): Expected? {
         val last = s.divLast ?: return null
@@ -238,7 +241,8 @@ object Stocks {
         val gross = Math.round(s.shares * s.divPerShare)
         if (gross <= 0) return null
         val al = allowanceUsed(d, a, on.year).let { if (on.year != today.year) it.copy(usedCents = 0) else it }
-        val tax = if (al.limitCents <= 0) 0L else {
+        // The German rate is only guessed for a user in Germany (pick 3A); elsewhere the guess is before tax.
+        val tax = if (al.limitCents <= 0 || !Region.germanRules(d.settings)) 0L else {
             val l = Ledger(d)
             val grossMain = l.toMain(gross, l.curOf(a))
             val taxable = max(0, grossMain - al.leftCents)

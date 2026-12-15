@@ -540,6 +540,17 @@ data class Settings(
     val tourSeen: Boolean = false,
     /** How dates show: "dmy" 08.12., "mdy" 12.08., "name" 8 Dec; null follows the language (German dmy, English name). */
     val dateStyle: String? = null,
+    /**
+     * Where the user lives, as an ISO code ("DE", "FR", "US"); null = not known yet (filled from the phone on the
+     * next start). Country rules such as the German tax helpers only show for their country (15 Dec pick 1A).
+     */
+    val country: String? = null,
+    /** How numbers are written: "de" 1.240,50 · "en" 1,240.50 · "space" 1 240,50 (pick 5C); null = like the phone. */
+    val numStyle: String? = null,
+    /** First day of the week: "mon" or "sun" (pick 7B); null = like the phone. */
+    val weekStart: String? = null,
+    /** 24-hour clock (15:40) or 12-hour (3:40 PM) (pick 7B); null = like the phone. */
+    val clock24: Boolean? = null,
     val calcTravel: Boolean = false,
     val calcHome: Boolean = false,
     val calcList: Boolean = false,

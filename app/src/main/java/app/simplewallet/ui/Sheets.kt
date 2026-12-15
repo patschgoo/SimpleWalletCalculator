@@ -754,7 +754,8 @@ fun catColor(d: app.simplewallet.core.WalletData, c: app.simplewallet.core.Categ
 
 /**
  * The tax-free allowance (Sparerpauschbetrag, pick 5A): how much of it this year's dividends, interest and gains
- * from sales used. Tap to change the amount (2.000 € for a couple, 0 hides it).
+ * from sales used. Tap to change the amount (2.000 € for a couple, 0 hides it). Outside Germany only a
+ * "+ Tax-free amount" link until the user types their own (15 Dec pick 2A).
  */
 @Composable
 private fun AllowanceCard(vm: WalletViewModel, a: app.simplewallet.core.Account, fmt: Fmt) {
@@ -762,11 +763,17 @@ private fun AllowanceCard(vm: WalletViewModel, a: app.simplewallet.core.Account,
     val al = app.simplewallet.core.Stocks.allowanceUsed(vm.data, a, vm.today.year)
     var edit by remember(a.id) { mutableStateOf(false) }
     var text by remember(a.id) { mutableStateOf("") }
-    if (al.limitCents <= 0 && !edit) return
+    val german = app.simplewallet.core.Region.germanRules(vm.data.settings)
+    if (al.limitCents <= 0 && !edit) {
+        // Outside Germany there is no bar until the user adds their own amount (15 Dec pick 2A).
+        if (!german && a.allowanceCents == null) EvenText(tr("+ Tax-free amount"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).tap { text = ""; edit = true }.padding(horizontal = 4.dp, vertical = 6.dp))
+        if (!edit) return
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap { if (!edit) { text = Money.toInput(al.limitCents); edit = true } }
         .padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            EvenText(tr("Tax-free allowance"), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            EvenText(if (german) tr("Tax-free allowance") else tr("Tax-free amount"), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(fmt.small(al.usedCents) + " / " + fmt.small(al.limitCents), style = num(14.sp, FontWeight.SemiBold, if (al.usedCents > al.limitCents) p.warn else p.text), maxLines = 1, softWrap = false)
         }
         if (al.limitCents > 0) ProgressBar((al.usedCents.toFloat() / al.limitCents).coerceIn(0f, 1f), if (al.usedCents > al.limitCents) p.warn else p.acc, p.track)
@@ -774,7 +781,7 @@ private fun AllowanceCard(vm: WalletViewModel, a: app.simplewallet.core.Account,
             if (al.usedCents > al.limitCents) " · " + tr("%1\$s above it is taxed", fmt.small(al.usedCents - al.limitCents)) else "", color = p.muted, fontSize = 12.sp)
         if (edit) {
             InputField(text, { v -> text = v.filter { c -> c.isDigit() || c == ',' || c == '.' } }, tr("Allowance per year, e.g. 1000"), icon = "cash", numeric = true)
-            EvenText(tr("1.000 € alone, 2.000 € for a married couple. 0 hides this."), color = p.muted, fontSize = 12.sp)
+            EvenText(if (german) tr("1.000 € alone, 2.000 € for a married couple. 0 hides this.") else tr("Your country's yearly tax-free amount for dividends, interest and gains, if it has one. 0 hides this."), color = p.muted, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton(tr("Cancel"), Modifier.weight(1f)) { edit = false }
                 SoftButton(tr("Save"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {

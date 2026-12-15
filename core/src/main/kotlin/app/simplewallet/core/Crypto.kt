@@ -216,8 +216,8 @@ object Crypto {
     /** Staking rewards of a year (main currency): their own tax-free limit of 256 €. */
     fun rewardsIn(d: WalletData, year: Int): Cents = d.txs.filter { it.kind == TxKind.IN && it.trade?.move == "reward" && it.date.year == year }.sumOf { it.amountCents }
 
-    /** The German 1-year rule and limits apply (pick 10A). One place, so a country setting can take over later; today: euros. */
-    fun germanRules(s: Settings): Boolean = s.currency == "EUR"
+    /** The German 1-year rule and limits apply (pick 10A): only for a user in Germany (15 Dec pick 4A). */
+    fun germanRules(s: Settings): Boolean = Region.germanRules(s)
 
     /** German limits: gains from coins sold within a year are tax-free below 1.000 € (all of it is taxed at 1.000 € or more); rewards below 256 €. */
     const val GAINS_LIMIT: Cents = 100_000

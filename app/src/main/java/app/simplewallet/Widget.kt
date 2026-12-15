@@ -73,7 +73,7 @@ object Widget {
             try { f.takeIf { it.exists() && it.length() > 0 }?.readText()?.takeIf { it.isNotBlank() } } catch (e: Exception) { null }
         } ?: return null
         val d = try { WalletJson.read(text, today) } catch (e: Exception) { return null }
-        Money.currency = Currency.of(d.settings.currency)
+        app.simplewallet.ui.applyRegion(ctx, d.settings)
         Tr.lang = d.settings.language
         // Dates on widgets follow the chosen date style too (audit ARC-006).
         app.simplewallet.ui.Dates.style = app.simplewallet.ui.Dates.of(d.settings)
@@ -227,9 +227,8 @@ object Widget {
         return look(ctx, v)
     }
 
-    /** The time now, as the clock shows it in the app's language (9:41 / 09:41). */
-    private fun updatedTime(): String =
-        java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern(if (Tr.lang == app.simplewallet.core.Lang.DE) "HH:mm" else "H:mm"))
+    /** The time now, as the chosen clock shows it (15:40 / 3:40 PM, 15 Dec pick 7B). */
+    private fun updatedTime(): String = app.simplewallet.core.Region.time(java.time.LocalTime.now())
 
     /** See-through widgets (Settings › Look, polish pick 3A), saved here so key taps on the calculator know it too. */
     fun clear(ctx: Context): Boolean = ctx.getSharedPreferences("widgetlook", Context.MODE_PRIVATE).getBoolean("clear", false)

@@ -120,12 +120,12 @@ private fun MonthView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, toda
         { ui.calMonth = m.minusMonths(1); ui.calPicked = null }, { ui.calMonth = m.plusMonths(1); ui.calPicked = null })
     Card(padding = 8.dp) {
         Row(Modifier.fillMaxWidth()) {
-            DayOfWeek.entries.forEach { w ->
+            (0L..6L).map { app.simplewallet.core.Region.firstDay.plus(it) }.forEach { w ->
                 Text(w.getDisplayName(TextStyle.SHORT, appLocale()).take(2), color = p.muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             }
         }
         Gap(4.dp)
-        val lead = m.atDay(1).dayOfWeek.value - 1
+        val lead = (m.atDay(1).dayOfWeek.value - app.simplewallet.core.Region.firstDay.value + 7) % 7
         val cells = lead + m.lengthOfMonth()
         val rows = (cells + 6) / 7
         for (r in 0 until rows) {

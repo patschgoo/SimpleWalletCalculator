@@ -236,7 +236,7 @@ private fun PriceTag(text: String, c: Color) {
 }
 
 private fun shortAt(iso: String?): String? = iso?.let { runCatching { java.time.LocalDateTime.parse(it) }.getOrNull() }?.let { t ->
-    if (t.toLocalDate() == java.time.LocalDate.now()) t.toLocalTime().toString().take(5) else t.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))
+    if (t.toLocalDate() == java.time.LocalDate.now()) app.simplewallet.core.Region.time(t.toLocalTime()) else shortDate(t.toLocalDate())
 }
 
 /** Buy, Sell or Dividend for one stock (picks 6A, 7B, 9A). */

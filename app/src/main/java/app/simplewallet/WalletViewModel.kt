@@ -166,9 +166,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** A new, empty wallet; a phone set to German starts in German. */
+    /** A new, empty wallet; a phone set to German starts in German, and the main currency is the phone region's (15 Dec pick 6A). */
     private fun freshWallet(now: LocalDate): WalletData {
-        val fresh = WalletData.fresh(now)
+        val fresh0 = WalletData.fresh(now)
+        val fresh = fresh0.copy(settings = fresh0.settings.copy(currency = app.simplewallet.core.Region.phoneCurrency(java.util.Locale.getDefault())))
         return if (java.util.Locale.getDefault().language != "de") fresh
         else app.simplewallet.ui.withCategoryLanguage(fresh.copy(settings = fresh.settings.copy(language = app.simplewallet.core.Lang.DE)), app.simplewallet.core.Lang.DE)
     }
@@ -637,7 +638,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         app.simplewallet.ui.EntryDraft.clear(getApplication())
         toast = null
         val fresh = WalletData.fresh(LocalDate.now())
-        set(fresh.copy(settings = fresh.settings.copy(language = lang)))
+        set(fresh.copy(settings = fresh.settings.copy(language = lang, currency = app.simplewallet.core.Region.phoneCurrency(java.util.Locale.getDefault()))))
     }
 
     private fun set(d: WalletData) {
