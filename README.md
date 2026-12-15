@@ -21,7 +21,7 @@
 
 <p align="center">
   <a href="docs/store/simplewallet-preview.mp4"><img src="docs/store/preview.gif" alt="A short tour of SimpleWallet" width="820"></a><br>
-  <sub>A short tour. <a href="docs/store/simplewallet-preview.mp4">Watch the full two-minute video.</a></sub>
+  <sub>A short tour. <a href="docs/store/simplewallet-preview.mp4">Watch the full video.</a></sub>
 </p>
 
 ## Why SimpleWallet
@@ -49,6 +49,10 @@ It replaces the notes app, the spreadsheet and the mental arithmetic. You log wh
     <td width="50%" valign="top"><a href="#user-content-widgets"><b>🧩 Widgets</b></a><br><sub>15 home screen widgets, from one line to a currency calculator.</sub></td>
     <td width="50%" valign="top"><a href="#user-content-look"><b>🌍 Two languages</b></a><br><sub>English and Deutsch, switchable any time.</sub></td>
   </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="#user-content-sharing"><b>🤝 Share with a partner</b></a><br><sub>Shared accounts, budget and goals, phone to phone.</sub></td>
+    <td width="50%" valign="top"><a href="#user-content-bank"><b>📥 From your bank</b></a><br><sub>Import a bank CSV, export to Excel, CSV or PDF.</sub></td>
+  </tr>
 </table>
 
 ## Screens
@@ -64,6 +68,7 @@ It replaces the notes app, the spreadsheet and the mental arithmetic. You log wh
   <img src="docs/store/06-goals.png" width="160" alt="">
   <img src="docs/store/07-recurring.png" width="160" alt="">
   <img src="docs/store/08-trip.png" width="160" alt="">
+  <img src="docs/store/11-partner.png" width="160" alt="">
 </p>
 
 <p align="center"><sub>The pictures and the video are rendered from the app's code with example data.</sub></p>
@@ -82,15 +87,20 @@ Tap a topic to open it. The tiles above jump to their topic.
 Tap **+**, type the amount and what it was for. The category is guessed from the name (Lidl is groceries, Shell is fuel) and the app learns from your corrections.
 
 - Spent, Received, Move between accounts, and Lent, all from one **+** sheet with a big number pad
+- Favourites and recent names as chips above the amount: one tap fills name, category and account (and the price, if you keep it)
+- Small chips for a Note, Tags, a Receipt photo, Favourite and Split (one purchase across several categories)
 - Category guessed from the name in English and German; learns from your corrections; a Learned words page to move or forget words
 - Entries for a later day or with no date yet wait under Coming up
 - Received money can be split between spending and savings, and the app remembers your last split
-- Refunds lower the spending of the category they belong to instead of counting as income
+- Refunds lower the spending of the category they belong to instead of counting as income; pick the purchase it belongs to and Recent shows "↩ $X back" on it
+- Lent or borrowed: money you borrowed gets a Pay back entry under Coming up, and you can pay it back in parts
+- Money in that the app can't place is "Other money in", never income
 - Money-in categories such as income, side job, tax back, gifts and things you sold
 - Settings › Categories looks like **+**: a "When I spend" and a "When money comes in" tab, with a pill per category to hide it there
 - Paying cash asks which bills and coins you used and works out the change, so your counted cash never drifts (skip it any time)
 - When the app has to guess the bills (a recurring payment booked from cash, a goal), it says so in a short pop-up: Later · Change · Looks right
 - Search and category filters in Recent; edit or hide any entry
+- Edit many at once: hold an entry, tick more, then change the category or account, or delete them together
 - **+** can open on the type you used last
 
 </details>
@@ -107,8 +117,10 @@ Home opens on what is left of your month, with a bar that drains as you spend an
 - "Spend up to" a monthly amount, or "Keep at least" an amount of all your money
 - Daily pace, days left, and what stays free after bills still due
 - A limit for any category, with a warning dot near the limit and a clear over-budget state
-- Choose whether recurring payments count toward your limit
+- Recurring payments count toward your limit (you can switch it off); the bar shows them apart: paid, still due (striped) and everyday spending
+- The month can start on the 1st, on a fixed day or on payday
 - List, Chart and Calendar views; past months stay readable
+- A week view in the calendar: "Paid this week" against last week, with bills such as rent on their own line
 - Month-to-month comparison for money out and money in
 - When a month ends, a wrap-up card offers to set the leftover aside
 - Month review and Year review (Budget › Chart): tap-through cards with what came in and went out, your top categories, the biggest buy, goals and how your money grew
@@ -135,6 +147,7 @@ Every account you have adds up to one net worth, and SimpleWallet keeps apart wh
 - Prices refreshed online; with live data off, selling shows the last price and a "Pull current price" button
 - Credit cards: debt comes off the paying account at once, Pay off, and an optional monthly pay day
 - Correct a balance to the real figure and say what the difference was
+- Share single accounts with a partner's phone (see [Share with a partner](#user-content-sharing))
 - Choose which accounts show on Home, and sort or archive them
 
 </details>
@@ -150,6 +163,8 @@ Save for something you want to buy, for a fixed amount every month, or grow a sa
 
 - Something to buy, a fixed amount every month, or a savings account target
 - Set aside by hand or fill automatically on payday
+- A small "Money ▾" button on each goal: Set aside, Spent, Keep, Finish or Release, only what fits
+- Save together: a goal can be marked "with" your partner, and each phone shows what both put in
 - Buying from a goal is tagged "from goal" and stays out of the monthly budget
 - Done goals are kept in their own list
 - Deleting a goal also removes the money it had marked, so nothing is left behind in Recent
@@ -169,6 +184,8 @@ Subscriptions, rent and your salary are booked on their day by themselves. Every
 - "Ask me first": the app asks whether your pay arrived before booking it, and takes a different amount if needed
 - Totals per month and per year, days until the next payment, sort by date or price
 - Share a payment with others so only your part counts
+- Contracts: an end date and notice period, with a reminder 2 weeks before the last day to cancel
+- "Price up" when a subscription gets more expensive
 - A recurring move into a stock depot can be a savings plan that buys shares each time
 - Planned one-off payments, money you expect, and money people owe you
 - Coming up list with All / To pay / To get filters and the next 30 days at a glance
@@ -194,6 +211,40 @@ Start a trip and get a budget in the local currency, with every amount shown in 
 </details>
 
 <details>
+<summary><b>🤝&nbsp; Share with a partner</b></summary>
+<a name="sharing"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-sharing.png" alt="" width="760"></p>
+
+Share some accounts and a budget with one other phone, for example your partner's. There is no server and no account.
+
+- Pair once side by side: one phone shows a QR code, the other scans it, and both show the same 4 pictures
+- Sync Nearby (Wi-Fi or Bluetooth, no internet) when you both tap Sync now, or through a folder you both open, such as Nextcloud
+- Pick which accounts the other phone sees; everything else stays only on yours
+- A shared budget for chosen categories: their spending there counts in your budget too, and yours in theirs
+- Their entries show with their name; change or delete one like your own and the change goes back
+- Goals can be shared too; each phone's money stays its own
+- Every sync is locked (AES-GCM) with a key only the two phones have; "Remove" forgets the key
+
+</details>
+
+<details>
+<summary><b>📥&nbsp; From your bank, and export</b></summary>
+<a name="bank"></a>
+<br>
+
+<p align="center"><img src="docs/store/topic-bank.png" alt="" width="760"></p>
+
+Bring in what your bank already knows, and take your entries out as a file.
+
+- Import from your bank: pick the CSV from your banking app or website; categories are guessed from the names, and ones you already have or that are recurring are ticked off
+- Payments from bank app notifications (optional): each one waits on Home with Add / Skip, nothing is booked by itself
+- Export entries as Excel, CSV or a PDF report, for the months you pick
+
+</details>
+
+<details>
 <summary><b>🎨&nbsp; Look and language</b></summary>
 <a name="look"></a>
 <br>
@@ -202,7 +253,8 @@ Start a trip and get a budget in the local currency, with every amount shown in 
 
 Light or dark, your accent colour, and a choice of display styles for the main lists and totals.
 
-- Light, dark, or follow the phone
+- Light, dark, or follow the phone; pure black for OLED screens
+- Wallpaper colours: take the accent colour from your wallpaper, like Android's own apps
 - Four accent colours or your own
 - Ready-made looks (Calm, Compact, Colourful) or customise each part
 - Display styles for Coming up, the money summary and the recurring total
@@ -247,6 +299,7 @@ Your wallet is one file. Back it up by hand or let the app do it every week.
 - Lock backups with a password: every file, the weekly ones too, is encrypted (AES-256); a recovery key is shown once in case you forget the password
 - Restoring shows what is in the file before anything is replaced
 - "Back up by itself" once a week into a folder you pick
+- Receipt photos go into backups too, so a restore brings them back (switch it off for smaller files)
 - Safety copies on the phone, and "Restore an earlier copy"
 - A recovery screen if the wallet file can't be opened
 - "Check my data" with one-tap repairs
@@ -290,6 +343,7 @@ Small things that make daily use quicker.
 - Optional Pay & cards: buttons that open your pay apps, and loyalty cards shown as barcodes
 - Optional Documents: photos of your passport, driving licence or ID, locked with your fingerprint and kept only on this phone (never in backups, the cloud or your Gallery; no screenshots; the viewer closes by itself after a minute)
 - Update from inside the app: one tap and it installs by itself
+- A 20-minute [phone test checklist](docs/phone-test.md) for trying a new version
 - A short tour after setup and a Help page with questions and answers
 
 </details>
