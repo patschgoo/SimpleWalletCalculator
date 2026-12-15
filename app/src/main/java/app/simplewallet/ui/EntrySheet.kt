@@ -1042,6 +1042,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 ui.entry = null
             }
             SoftButton(tr("Delete"), Modifier.weight(1f), bg = p.surface, fg = p.warn) {
+                if (app.simplewallet.core.Stocks.blocksDelete(d, editTx)) { vm.showToast(tr("These shares were sold since. Delete the sale first.")); return@SoftButton }
                 vm.ask(tr("Delete this entry?"), sysTitle(editTx.title).ifBlank { null }, tr("Delete")) {
                     vm.update(if (editTx.bills?.paid?.isNotEmpty() == true) tr("Deleted · its bills are back in your count") else tr("Deleted")) { Ops.deleteTx(it, editTx.id) }
                     ui.entry = null
@@ -1090,7 +1091,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         is Entry.CategoryLimit -> amt != null && amt >= 0
         else -> if (editTx != null && (editTx.kind == TxKind.ADJ || editTx.kind == TxKind.SAVE)) amt != null && amt != 0L else amt != null && amt > 0 &&
             !(f.kind == TxKind.MOVE && f.acct == f.to) &&
-            !(f.kind == TxKind.LEND && f.note.isBlank())
+            !(f.kind == TxKind.LEND && f.note.isBlank()) &&
+            // Split parts that use up the whole payment would be dropped (audit LOGIC-119): Save waits.
+            !(f.kind == TxKind.OUT && e is Entry.New && f.split.mapNotNull { (_, a) -> Money.parse(a)?.takeIf { it > 0 } }.let { ps -> ps.isNotEmpty() && ps.sum() >= amt })
     }
     // Typed in the shown currency: the button says that amount (the main one goes underneath).
     val typedAbs = Money.parse(f.amount)?.let { kotlin.math.abs(it) }

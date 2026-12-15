@@ -156,7 +156,7 @@ object PaymentReminders {
         if (publicTitle != null) b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_notify).setContentTitle(publicTitle).setContentText(tr("Unlock to see the amount")).build())
         if (plannedId != null) {
-            val pay = PendingIntent.getActivity(ctx, code + 1, Intent(ctx, MainActivity::class.java).setAction(ACTION_PAY).setData(noteUri("pay", tag)).putExtra(EXTRA_PAY_PLANNED, plannedId).putExtra("tag", tag)
+            val pay = PendingIntent.getActivity(ctx, code + 1, Intent(ctx, MainActivity::class.java).setAction(ACTION_PAY).setData(noteUri("pay", tag)).putExtra(EXTRA_PAY_PLANNED, plannedId).putExtra("tag", tag).putExtra(IntentToken.EXTRA, IntentToken.get(ctx))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             b.addAction(0, tr("Mark paid"), pay)
         }

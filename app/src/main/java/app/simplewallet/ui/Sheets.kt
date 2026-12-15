@@ -276,7 +276,8 @@ internal fun parseShares(t: String): Double? {
     val v = t.trim()
     val plain = when {
         ',' in v -> v.replace(".", "").replace(',', '.')
-        Regex("^\\d{1,3}(\\.\\d{3})+$").matches(v) -> v.replace(".", "")
+        // A single dot is a decimal point ("0.125", "2.500" from a broker app; audit RED-107); two or more group thousands.
+        Regex("^\\d{1,3}(\\.\\d{3}){2,}$").matches(v) -> v.replace(".", "")
         else -> v
     }
     return plain.toDoubleOrNull()?.takeIf { it.isFinite() }

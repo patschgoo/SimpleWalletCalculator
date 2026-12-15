@@ -108,7 +108,9 @@ data class Account(
     /** Shared with the partner's phone (pick 12b B): the same id on both phones; null = only on this phone. */
     val shareId: String? = null,
     /** Made on this phone by a partner sync (a copy of the partner's account), not by this phone. */
-    val fromPartner: Boolean = false
+    val fromPartner: Boolean = false,
+    /** For cash: the app fixed the count by guessing after a change it couldn't follow (audit 4 pick 18B); a count clears it. */
+    val cashGuessed: Boolean = false
 ) {
     /** True once the cash has been counted bill by bill. */
     val cashCounted: Boolean get() = cashSpend.isNotEmpty() || cashSaved.isNotEmpty()

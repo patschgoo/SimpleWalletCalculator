@@ -25,9 +25,11 @@ object Contracts {
 
     /** The term end that still matters today: past ends roll on by the renewal until cancelling is possible again. */
     fun status(r: Recurring, today: LocalDate): Status? {
-        var end = r.contractEnd ?: return null
-        var guard = 0
-        while (cancelBy(r, end).isBefore(today) && guard++ < 600) end = end.plusMonths(r.renewMonths.coerceAtLeast(1).toLong())
+        val first = r.contractEnd ?: return null
+        var end = first
+        var k = 0L
+        // Always from the original date, so a 31st stays the month's last day (audit RED-105).
+        while (cancelBy(r, end).isBefore(today) && k < 600) { k++; end = first.plusMonths(k * r.renewMonths.coerceAtLeast(1)) }
         val by = cancelBy(r, end)
         return Status(end, by, ChronoUnit.DAYS.between(today, by))
     }
@@ -44,7 +46,8 @@ object Contracts {
      * currency (foreign ones move with the rate), and only while the last booking is recent (90 days).
      */
     fun priceRise(d: WalletData, r: Recurring, today: LocalDate): Cents? {
-        if (r.income || r.currency != null) return null
+        // "Ask me first" payments vary on purpose (electricity): no "Price up" for them (audit RED-105).
+        if (r.income || r.currency != null || r.ask) return null
         val booked = d.txs.filter { it.sourceId == r.id && (it.kind == TxKind.BILL || it.kind == TxKind.OUT) && it.fx == null }.sortedWith(compareBy({ it.date }, { it.id }))
         if (booked.size < 2) return null
         val last = booked.last()

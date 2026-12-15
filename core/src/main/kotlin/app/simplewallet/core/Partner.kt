@@ -202,6 +202,9 @@ object Partner {
         val o = JSONObject()
         if (full) {
             o.put("k", t.kind.name).put("amt", t.amountCents).put("acct", a)
+            // An account kept in another currency: its own amount travels too, so both copies agree (audit DATA-012).
+            val cur = d.accounts.firstOrNull { it.id == t.accountId }?.currency?.takeIf { it != d.settings.currency }
+            if (cur != null && t.fx?.code == cur && t.kind != TxKind.MOVE) o.put("native", t.fx.cents).put("cur", cur)
             if (t.kind == TxKind.MOVE) o.put("to", b)
             val c = t.categoryId
             if (c != null) o.put("cat", c).put("catName", d.categories.firstOrNull { it.id == c }?.name ?: "")
@@ -393,13 +396,16 @@ object Partner {
                 val own = sid.startsWith(st.me + ":")
                 if (own && old != null && !shared(old)) continue
                 val base = old ?: Tx(0, kind, amt, "", acct, date)
-                val tx = base.copy(
+                // Kept in another currency: book the partner's own amount in it (DATA-012).
+                val nat = if (it.has("native") && w.accounts.firstOrNull { a -> a.id == acct }?.currency == it.optString("cur")) Ops.nativeTx(w, kind, it.optLong("native"), "", acct, date) else null
+                val tx0 = base.copy(
                     kind = kind, amountCents = amt, title = it.optString("title"), accountId = acct, toAccountId = toAcct, date = date,
                     categoryId = catFor(it, kind), memo = it.optString("memo"), tags = tags, ro = it.optBoolean("ro", false),
                     sid = if (own) null else sid,
                     fx = old?.fx?.takeIf { old.amountCents == amt && old.accountId == acct }, toFx = null,
                     bills = old?.bills?.takeIf { old.amountCents == amt && old.accountId == acct }
                 )
+                val tx = if (nat?.fx != null) tx0.copy(amountCents = nat.amountCents, fx = nat.fx) else tx0
                 var saved: Tx
                 if (old != null) { w = Ops.updateTx(w, tx); saved = w.txs.first { t -> t.id == tx.id } }
                 else { val (w2, t2) = Ops.addTx(w, tx); w = w2; saved = t2 }

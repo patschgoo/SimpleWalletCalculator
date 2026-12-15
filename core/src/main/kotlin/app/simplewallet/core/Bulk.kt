@@ -27,6 +27,9 @@ object Bulk {
         var n = 0
         for (t in d.txs) if (t.id in ids && canAccount(d, t) && t.accountId != accountId) {
             out = Ops.updateTx(out, t.copy(accountId = accountId, bills = null))
+            // Like a single edit (audit ARC-002, LOGIC-110): a savings part and a lend's "owes you" follow.
+            if (t.kind == TxKind.IN) out = Ops.followReceivedPart(out, t.id, true, t.amountCents, accountId, t.date)
+            if (t.kind == TxKind.LEND && t.sourceId != null) out = out.copy(owed = out.owed.map { if (it.id == t.sourceId) it.copy(accountId = accountId) else it })
             n++
         }
         return out to n
@@ -35,7 +38,9 @@ object Bulk {
     fun delete(d: WalletData, ids: Set<Long>): Pair<WalletData, Int> {
         var out = d
         var n = 0
-        for (id in ids) if (out.txs.any { it.id == id && !it.ro }) { out = Ops.deleteTx(out, id); n++ }
+        // Sales first, so a buy whose shares were sold can go too (audit LOGIC-109).
+        val order = ids.sortedBy { id -> out.txs.firstOrNull { it.id == id }?.trade?.shares ?: 0.0 }
+        for (id in order) if (out.txs.any { it.id == id && !it.ro }) { val before = out; out = Ops.deleteTx(out, id); if (out !== before) n++ }
         return out to n
     }
 

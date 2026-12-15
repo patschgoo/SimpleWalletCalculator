@@ -179,7 +179,7 @@ private fun GoalMoneyMenu(actions: List<GoalAction>) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.clip(RoundedCornerShape(10.dp)).background(p.acc).tap { open = true }.heightIn(min = 30.dp).padding(start = 10.dp, end = 7.dp),
+            Modifier.clip(RoundedCornerShape(10.dp)).background(p.acc).tap { open = true }.semantics { role = Role.Button }.heightIn(min = 30.dp).padding(start = 10.dp, end = 7.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(tr("Money"), color = p.accInk, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)

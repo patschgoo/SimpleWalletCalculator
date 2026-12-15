@@ -36,7 +36,8 @@ object BankNotif {
         "com.google.android.gms" to "Google Pay"
     )
 
-    private val AMOUNT = Regex("""([+\-−]?)\s*(?:€|EUR)?\s*(\d{1,3}(?:[.\s]\d{3})*(?:[.,]\d{2})|\d+(?:[.,]\d{2}))\s*(?:€|EUR)?""")
+    // "1.234,56 €", "€1,234.56" and whole euros ("12 €") next to a currency sign (audit LOGIC-118).
+    private val AMOUNT = Regex("""([+\-−]?)\s*(?:€|EUR)?\s*(\d{1,3}(?:[.,\s]\d{3})+(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)\s*(?:€|EUR)?""")
     private val IN_WORDS = listOf("eingang", "gutschrift", "erhalten", "empfangen", "received", "geld eingegangen", "zahlungseingang", "refund", "erstattung", "you got", "hat dir")
     private val NAME_AFTER = Regex("""(?i)\b(?:bei|an|at|to|von|from|für)\s+([^\d€,.:;!?()]{2,40})""")
 

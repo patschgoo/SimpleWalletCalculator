@@ -21,7 +21,8 @@ object Export {
     fun rows(d: WalletData, from: YearMonth?, to: YearMonth?, includeHidden: Boolean, n: Names): List<Row> {
         val l = Ledger(d)
         return d.txs.asSequence()
-            .filter { it.kind != TxKind.SAVE }
+            // Set-asides and goal money don't move money (audit LOGIC-115: goal put-ins aren't money out).
+            .filter { it.kind != TxKind.SAVE && it.kind != TxKind.GOAL }
             .filter { includeHidden || "t:${it.id}" !in d.hidden }
             .filter { from == null || !it.date.isBefore(from.atDay(1)) }
             .filter { to == null || !it.date.isAfter(to.atEndOfMonth()) }
@@ -36,7 +37,8 @@ object Export {
                     TxKind.GOAL -> if (t.amountCents < 0) 1 else -1
                     else -> -1
                 }
-                val cents = when (t.kind) { TxKind.ADJ -> t.amountCents; TxKind.GOAL -> -t.amountCents; else -> sign * t.amountCents }
+                // A trade's amount is already signed (a buy is money out of the depot, a sale money in).
+                val cents = when (t.kind) { TxKind.ADJ, TxKind.TRADE -> t.amountCents; TxKind.GOAL -> -t.amountCents; else -> sign * t.amountCents }
                 Row(
                     t.date, t.title, cat?.let { n.category(it) } ?: "",
                     if (t.kind == TxKind.MOVE) acct + " → " + (l.account(t.toAccountId)?.name ?: "") else acct,
@@ -55,6 +57,7 @@ object Export {
         TxKind.ADJ -> "Correction"
         TxKind.BILL -> "Recurring or planned"
         TxKind.GOAL -> "Goal"
+        TxKind.TRADE -> "Trade"
         else -> k.name
     }
 
@@ -72,7 +75,7 @@ object Export {
         fun cell(s: String) = if (s.any { it == sep || it == '"' || it == '\n' || it == '\r' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
         val sb = StringBuilder("﻿")
         sb.append(headers(n).joinToString(sep.toString()) { cell(it) }).append("\r\n")
-        for (r in rows) sb.append(listOf(dateText(r.date, n), safe(r.title), r.category, r.account, amountText(r.cents, n), currency, r.type, safe(r.note), safe(r.tags)).joinToString(sep.toString()) { cell(it) }).append("\r\n")
+        for (r in rows) sb.append(listOf(dateText(r.date, n), safe(r.title), safe(r.category), safe(r.account), amountText(r.cents, n), currency, safe(r.type), safe(r.note), safe(r.tags)).joinToString(sep.toString()) { cell(it) }).append("\r\n")
         return sb.toString().toByteArray(Charsets.UTF_8)
     }
 

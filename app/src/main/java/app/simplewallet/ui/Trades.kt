@@ -124,6 +124,7 @@ fun StockPageSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                     Row(Modifier.fillMaxWidth().tap {
                         if (t.kind == TxKind.IN) ui.entry = Entry.Edit(t.id)
+                        else if (app.simplewallet.core.Stocks.blocksDelete(vm.data, t)) vm.showToast(tr("These shares were sold since. Delete the sale first."))
                         else vm.ask(tr("Delete this entry?"), tr("The shares and the depot's cash go back to how they were before it."), tr("Delete")) {
                             vm.update(tr("Deleted")) { Ops.deleteTx(it, t.id) }
                         }

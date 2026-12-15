@@ -25,7 +25,8 @@ class BankNotifListener : NotificationListenerService() {
         val text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         val day = Instant.ofEpochMilli(n.postTime).atZone(ZoneId.systemDefault()).toLocalDate()
         val p = BankNotif.parse(n.packageName, title, text, day) ?: return
-        BankNotifs.add(this, p)
+        // Two equal payments on one day are two notifications: both stay (audit LOGIC-118).
+        BankNotifs.add(this, p.copy(key = p.key + "|" + n.key.hashCode()))
     }
 }
 

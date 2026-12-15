@@ -78,6 +78,13 @@ fun withCategoryLanguage(d: app.simplewallet.core.WalletData, to: Lang): app.sim
 }
 
 private val DE: Map<String, String> = hashMapOf(
+    // Audit 4 (cash, numbers, hidden bugs)
+    "Counted %1\$s · I guessed the bills" to "Gezählt %1\$s · Scheine von mir geschätzt",
+    "Finish or close the half-typed entry first" to "Schließ erst den angefangenen Eintrag ab",
+    "Leave something for the first category, or remove a part." to "Lass etwas für die erste Kategorie übrig oder entferne einen Teil.",
+    "Remove star" to "Stern entfernen",
+    "These shares were sold since. Delete the sale first." to "Diese Anteile wurden inzwischen verkauft. Lösch zuerst den Verkauf.",
+    "Trade" to "Wertpapiere",
     // Audit 4 (money in, imports, month, budget)
     "A fixed amount you may spend each month. Recurring payments like rent count in this amount." to "Ein fester Betrag, den du pro Monat ausgeben kannst. Wiederkehrende Zahlungen wie Miete zählen mit hinein.",
     "Already booked as a move · skipped" to "Schon als Umbuchung eingetragen · übersprungen",
@@ -138,12 +145,12 @@ private val DE: Map<String, String> = hashMapOf(
     "Locking…" to "Wird gesperrt…",
     "Made %1\$s, %2\$s" to "Erstellt %1\$s, %2\$s",
     "New backup files can be read by anyone who has them. Files you already made stay locked." to "Neue Sicherungsdateien kann jeder lesen, der sie hat. Schon erstellte Dateien bleiben gesperrt.",
-    "New password (at least 6 characters)" to "Neues Passwort (mind. 6 Zeichen)",
+    "New password (at least 8 characters)" to "Neues Passwort (mind. 8 Zeichen)",
     "Nobody can open a locked backup without the password or the recovery key, not even us." to "Ohne Passwort oder Notfallschlüssel kann niemand eine gesperrte Sicherung öffnen, auch wir nicht.",
     "Opening…" to "Wird geöffnet…",
     "Opens your backups if you forget the password. Shown only now: copy it or save it somewhere safe, not only on this phone." to "Öffnet deine Sicherungen, wenn du das Passwort vergisst. Nur jetzt sichtbar: kopiere oder speichere ihn an einem sicheren Ort, nicht nur auf diesem Handy.",
     "Password" to "Passwort",
-    "Password (at least 6 characters)" to "Passwort (mind. 6 Zeichen)",
+    "Password (at least 8 characters)" to "Passwort (mind. 8 Zeichen)",
     "Recovery key copied" to "Notfallschlüssel kopiert",
     "Recovery key saved" to "Notfallschlüssel gespeichert",
     "Same password again" to "Passwort wiederholen",
@@ -156,7 +163,7 @@ private val DE: Map<String, String> = hashMapOf(
     "That password or recovery key doesn't open this file." to "Dieses Passwort oder dieser Notfallschlüssel öffnet die Datei nicht.",
     "The two passwords are not the same." to "Die beiden Passwörter sind nicht gleich.",
     "This backup is locked" to "Diese Sicherung ist gesperrt",
-    "Type the same password twice, at least 6 characters" to "Gib zweimal dasselbe Passwort ein, mind. 6 Zeichen",
+    "Type the same password twice, at least 8 characters" to "Gib zweimal dasselbe Passwort ein, mind. 8 Zeichen",
     "Unlock" to "Entsperren",
     "Unlocked with your password" to "Mit deinem Passwort entsperrt",
     "Your recovery key" to "Dein Notfallschlüssel",
