@@ -145,7 +145,7 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
                     d.categories.firstOrNull { !it.isIncome && it.onSpent && it.id !in used }?.id?.let { f.split = f.split + (it to "") }
                 }
             }
-            if (rest <= 0 && (amt ?: 0L) > 0) EvenText(tr("The parts add up to more than the payment."), color = p.warn, fontSize = 12.sp)
+            if (rest <= 0 && (amt ?: 0L) > 0) EvenText(tr("Leave something for the first category, or remove a part."), color = p.warn, fontSize = 12.sp)
         }
         if (pickFor >= 0) CategoryPicker(app.simplewallet.core.Cats.spent(d, f.split.getOrNull(pickFor)?.first ?: f.cat), f.split.getOrNull(pickFor)?.first ?: "",
             onPick = { id -> val i = pickFor; f.split = f.split.mapIndexed { j, x -> if (j == i) id to x.second else x }; pickFor = -1 }, onClose = { pickFor = -1 })
@@ -240,7 +240,7 @@ private fun FavChip(v: Favourite, star: Boolean, onTap: () -> Unit, onHold: (() 
         Modifier.heightIn(min = 36.dp).clip(androidx.compose.foundation.shape.CircleShape)
             .background(if (star) p.accSoft else androidx.compose.ui.graphics.Color.Transparent)
             .then(if (star) Modifier else Modifier.border(1.dp, p.line, androidx.compose.foundation.shape.CircleShape))
-            .combinedClickable(onClick = onTap, onLongClick = onHold)
+            .combinedClickable(onClick = onTap, onLongClick = onHold, onLongClickLabel = if (onHold != null) tr("Remove star") else null)
             .padding(start = 11.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {

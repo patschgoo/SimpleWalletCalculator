@@ -153,6 +153,8 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt) {
                 EvenText(if (!wasCounted) tr("Tap the bills and coins you have; Save sets your cash to it.") else maskAmounts(when {
                     countedNow > bal -> tr("Counted %1\$s · %2\$s spent since", cf(countedNow), cf(countedNow - bal))
                     countedNow < bal -> tr("Counted %1\$s · %2\$s more since", cf(countedNow), cf(bal - countedNow))
+                    // The app fixed the count by guessing after a change (audit 4 pick 18B).
+                    a.cashGuessed -> tr("Counted %1\$s · I guessed the bills", cf(countedNow))
                     else -> tr("Counted %1\$s · bills match your cash", cf(countedNow))
                 }, hide), color = p.muted, fontSize = 13.sp)
             }

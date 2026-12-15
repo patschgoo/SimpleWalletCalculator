@@ -599,6 +599,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         // While the recovery screen is up, the file that couldn't be read is never overwritten.
         if (recovery != null) return
         save(d)
+        // One switch for bank notifications: the listener's flag follows the wallet (Delete all, restore; audit ARC-003).
+        try { val ctx = getApplication<Application>(); if (BankNotifs.on(ctx) != d.settings.bankNotifs) BankNotifs.setOn(ctx, d.settings.bankNotifs) } catch (_: Exception) { }
     }
 
     /**
@@ -642,13 +644,20 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** Applies a change. With [message], shows a toast that can undo it. */
     fun update(message: String? = null, undoable: Boolean = true, watchMoves: Boolean = false, change: (WalletData) -> WalletData) {
         val before = data
-        val changed = change(before)
+        // A counted cash whose balance moved without its bills is fixed by a guess, marked as such (audit 4 pick 18B).
+        val changed = change(before).let { ch -> try { app.simplewallet.core.Cash.reconcile(before, ch) } catch (e: Exception) { ch } }
         val (after, goalMsg) = protectGoals(changed)
         if (after == before) { if (message != null) showToast(message, null); return }
         // An older undo would also throw away this change, so it is no longer offered.
         toast?.let { if (it.undo != null) toast = it.copy(undo = null) }
         set(after)
         askGuesses(before, after)
+        // A guess checked or changed in the app: its "I guessed the bills" note goes from the shade (audit RED-106).
+        try {
+            val stillGuess = after.txs.filter { it.bills?.mark == app.simplewallet.core.BillsMark.GUESS }.map { it.id }.toSet()
+            before.txs.filter { it.bills?.mark == app.simplewallet.core.BillsMark.GUESS && it.id !in stillGuess }
+                .forEach { BillsNote.cancel(getApplication(), it.id) }
+        } catch (_: Exception) { }
         // Goal Keep moves bills without asking which: say which ones moved.
         if (watchMoves) askMoves(before, changed)
         val msg = listOfNotNull(message, goalMsg).joinToString(" · ").ifEmpty { null }

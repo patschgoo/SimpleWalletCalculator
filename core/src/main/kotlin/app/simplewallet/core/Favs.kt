@@ -34,7 +34,7 @@ object Favs {
     fun recent(d: WalletData, today: java.time.LocalDate, max: Int = 6): List<Favourite> {
         val starred = d.favs.map { it.name.lowercase() }.toSet()
         return d.txs.asSequence()
-            .filter { it.kind == TxKind.OUT && it.sourceId == null && !it.date.isAfter(today) && it.title.isNotBlank() }
+            .filter { it.kind == TxKind.OUT && it.sourceId == null && !it.date.isAfter(today) && it.title.isNotBlank() && !Partner.isPartners(d, it) }
             .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
             .map { Favourite(clean(it.title), it.categoryId, it.accountId) }
             .filter { it.name.isNotEmpty() && it.name.lowercase() !in starred }

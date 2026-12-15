@@ -89,6 +89,17 @@ object Stocks {
         return Ops.addTx(d, tx).first
     }
 
+    /**
+     * A buy whose shares were sold since can't go first (audit LOGIC-109): deleting it and then the sale would
+     * leave shares that were never bought. Delete the sale first.
+     */
+    fun blocksDelete(d: WalletData, t: Tx): Boolean {
+        val r = t.trade ?: return false
+        if (t.kind != TxKind.TRADE || r.shares < EPS) return false
+        val s = depotOf(d, r.stockId)?.stocks?.firstOrNull { it.id == r.stockId } ?: return false
+        return s.shares + EPS < r.shares
+    }
+
     /** What deleting a trade undoes: its shares go back (a buy's shares off, a sale's shares and their cost back on). */
     fun undo(d: WalletData, t: Tx): WalletData {
         val r = t.trade ?: return d

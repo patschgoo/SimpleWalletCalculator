@@ -125,7 +125,10 @@ object AutoBackupFolder {
             try { f.takeIf { it.exists() && it.length() > 0 }?.readText()?.takeIf { it.isNotBlank() } } catch (e: Exception) { null }
         } ?: return
         val today = LocalDate.now()
-        val d = try { WalletJson.read(text, today) } catch (e: Exception) { return }
+        // A file that could only partly be read is never backed up (it would push good backups out; audit ARC-004).
+        val r = try { WalletJson.readReport(text, today) } catch (e: Exception) { return }
+        if (r.skipped > 0) return
+        val d = r.data
         if (due(ctx, d, today)) write(ctx, d, today)
     }
 

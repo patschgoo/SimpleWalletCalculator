@@ -136,7 +136,7 @@ private fun LockSetupDialog(vm: WalletViewModel, onDone: (Boolean) -> Unit) {
         title = { EvenText(tr("Lock backups with a password")) },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PasswordField(pw, { pw = it }, tr("Password (at least 6 characters)"))
+                PasswordField(pw, { pw = it }, tr("Password (at least 8 characters)"))
                 PasswordField(pw2, { pw2 = it }, tr("Same password again"))
                 if (pw2.isNotEmpty() && pw != pw2) EvenText(tr("The two passwords are not the same."), color = p.warn, fontSize = 13.sp)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.bg).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -155,7 +155,7 @@ private fun LockSetupDialog(vm: WalletViewModel, onDone: (Boolean) -> Unit) {
         },
         confirmButton = {
             TextButtonSmall(if (busy) tr("Locking…") else tr("I saved it · Turn on"), if (good && saved && !busy) p.acc else p.muted) {
-                if (!good) { vm.showToast(tr("Type the same password twice, at least 6 characters")); return@TextButtonSmall }
+                if (!good) { vm.showToast(tr("Type the same password twice, at least 8 characters")); return@TextButtonSmall }
                 if (!saved) { vm.showToast(tr("Copy or save your recovery key first")); return@TextButtonSmall }
                 if (busy) return@TextButtonSmall
                 busy = true
@@ -186,7 +186,7 @@ private fun ChangePasswordDialog(vm: WalletViewModel, onDone: () -> Unit) {
         title = { EvenText(tr("Change backup password")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PasswordField(pw, { pw = it }, tr("New password (at least 6 characters)"))
+                PasswordField(pw, { pw = it }, tr("New password (at least 8 characters)"))
                 PasswordField(pw2, { pw2 = it }, tr("Same password again"))
                 EvenText(tr("Files you already made still open with the old password. Your recovery key opens all of them."), color = p.muted, fontSize = 13.sp, lineHeight = 17.sp)
             }
@@ -231,7 +231,7 @@ fun UnlockBackupDialog(locked: String, onOpened: (String) -> Unit, onCancel: () 
                 if (pw.isEmpty() || busy) return@TextButtonSmall
                 busy = true
                 scope.launch {
-                    val text = withContext(Dispatchers.Default) { BackupLock.open(locked, pw) }
+                    val text = withContext(Dispatchers.Default) { try { BackupLock.open(locked, pw) } catch (e: Exception) { null } }
                     busy = false
                     if (text == null) wrong = true else onOpened(text)
                 }

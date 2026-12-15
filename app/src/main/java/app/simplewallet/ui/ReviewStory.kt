@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,6 +90,13 @@ fun ReviewStory(vm: WalletViewModel, fmt: Fmt, month: YearMonth?, year: Int, onC
                         if (o.x < size.width / 3f) { if (i > 0) i-- }
                         else if (i < cards.size - 1) i++ else onClose()
                     }
+                }
+                // TalkBack: step through the cards with actions (audit UX-014).
+                .semantics {
+                    customActions = listOf(
+                        androidx.compose.ui.semantics.CustomAccessibilityAction(tr("Next")) { if (i < cards.size - 1) { i++; true } else { onClose(); true } },
+                        androidx.compose.ui.semantics.CustomAccessibilityAction(tr("Back")) { if (i > 0) { i--; true } else false }
+                    )
                 }
         ) {
             Column(Modifier.fillMaxSize().dialogBars(WindowInsetsSides.Top + WindowInsetsSides.Bottom).padding(horizontal = 16.dp)) {

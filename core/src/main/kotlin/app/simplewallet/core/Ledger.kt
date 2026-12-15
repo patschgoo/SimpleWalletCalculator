@@ -292,9 +292,24 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** All your money at the end of [date]: entries up to that day, stocks at today's value. */
     fun totalOn(date: LocalDate): Cents =
         if (data.accounts.none { curOf(it) != null })
-            data.accounts.sumOf { it.openingCents + stocksValue(it) } +
+            data.accounts.sumOf { it.openingCents + stocksValueOn(it, date) } +
                 data.txs.filter { !it.date.isAfter(date) }.sumOf { t -> if (t.kind == TxKind.MOVE) 0L else effect(t, t.accountId) }
-        else data.accounts.sumOf { balanceOn(it.id, date) + stocksValue(it) }
+        else data.accounts.sumOf { balanceOn(it.id, date) + stocksValueOn(it, date) }
+
+    /**
+     * A depot's shares as they were on [date] (trades after it taken back), at today's price (audit RED-102): a buy
+     * moves money into shares and is no loss in the year review.
+     */
+    fun stocksValueOn(a: Account, date: LocalDate): Cents {
+        if (a.stocks.isEmpty()) return 0
+        val later = data.txs.filter { it.kind == TxKind.TRADE && it.accountId == a.id && it.date.isAfter(date) && it.trade != null }
+        if (later.isEmpty()) return stocksValue(a)
+        val native = a.stocks.sumOf { s ->
+            val then = s.shares - later.filter { it.trade!!.stockId == s.id }.sumOf { it.trade!!.shares }
+            if (then <= 1e-9) 0L else Math.round(then * s.priceCents)
+        }
+        return heldInMain(native, curOf(a))
+    }
 
     /** Payments still to come this month: recurring ones not booked yet, and open planned ones (undated count too). */
     fun stillDueThisMonth(): Cents {
@@ -337,12 +352,21 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     // ---------- trip ----------
 
+    /**
+     * Entries since the trip started that count for it (audit RED-101): not the partner's, not goal purchases paid
+     * by another goal; a linked refund only when its purchase is in the trip.
+     */
+    private fun tripEntries(start: LocalDate): List<Tx> = booked.filter { t ->
+        !t.date.isBefore(start) && countsHere(t) && !Partner.isPartners(data, t) && !Goals.isGoalSpend(t) &&
+            (t.refundOf == null || data.txs.firstOrNull { it.id == t.refundOf }?.date?.isBefore(start) != true)
+    }
+
     /** Spending since travel mode was turned on (0 when it is off). */
     val tripSpent: Cents get() {
         val s = data.settings
         val start = s.travelStartDate
         if (!s.travelMode || start == null) return 0
-        val since = booked.filter { !it.date.isBefore(start) }
+        val since = tripEntries(start)
         return max(0, since.filter { it.kind == TxKind.OUT }.sumOf { it.amountCents } - since.filter { isRefund(it) }.sumOf { it.amountCents })
     }
 
@@ -354,7 +378,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val s = data.settings
         val start = s.travelStartDate
         if (!s.travelMode || start == null) return 0
-        val since = booked.filter { !it.date.isBefore(start) }
+        val since = tripEntries(start)
         return max(0, since.filter { it.kind == TxKind.OUT }.sumOf { amountIn(it, tripCur) } - since.filter { isRefund(it) }.sumOf { amountIn(it, tripCur) })
     }
 
@@ -480,6 +504,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     /** The partner's spending in shared-budget categories from their own accounts (money back as a refund). */
     private fun partnerBudget(m: YearMonth): List<Tx> = data.share?.budget.orEmpty()
+        // Only categories this phone still shares (audit LOGIC-114).
+        .filter { b -> b.categoryId in (data.share?.cats ?: emptySet()) }
         .filter { !it.date.isAfter(today) && inMonth(Tx(-1, TxKind.OUT, 0, "", "", it.date), m) }
         .map { b -> Tx(-1, if (b.cents >= 0) TxKind.OUT else TxKind.IN, kotlin.math.abs(b.cents), "", "", b.date, b.categoryId) }
 

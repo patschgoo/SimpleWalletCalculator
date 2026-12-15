@@ -37,7 +37,7 @@ object Cash {
         val all = clean((spend.keys + saved.keys).associateWith { (spend[it] ?: 0) + (saved[it] ?: 0) })
         val sp = when (a.savings) { SavingsMode.PART -> clean(spend); SavingsMode.WHOLE -> emptyMap(); SavingsMode.NONE -> all }
         val sv = when (a.savings) { SavingsMode.PART -> clean(saved); SavingsMode.WHOLE -> all; SavingsMode.NONE -> emptyMap() }
-        var out = Ops.updateAccount(d, a.copy(cashSpend = sp, cashSaved = sv, cashCountedOn = date))
+        var out = Ops.updateAccount(d, a.copy(cashSpend = sp, cashSaved = sv, cashCountedOn = date, cashGuessed = false))
         out = Ops.setBalance(out, accountId, total(sp) + total(sv), date)
         if (a.savings != SavingsMode.PART) return out
         // Goal money in this cash sits in the Set aside pocket too: only the rest is the plain saved part (pick 1B),
@@ -330,6 +330,40 @@ object Cash {
     /** True when [b] is exactly the bills of [same] (the label "Same as last time"). */
     fun sameBills(b: CashBills?, same: Tx?): Boolean =
         b != null && same?.bills != null && clean(b.paid) == clean(same.bills.paid) && clean(b.change) == clean(same.bills.change)
+
+    /**
+     * After any change (audit 4 pick 18B): when a counted cash's count drifted away from its balance because of the
+     * change (a deleted entry whose change was spent since, a savings part moved to the bank, a partner's entry,
+     * Edit many), the To spend pocket is fixed quietly with the app's best guess, and the cash is marked
+     * "I guessed the bills" until the next count. Drift that was there before the change is left alone.
+     */
+    fun reconcile(before: WalletData, after: WalletData): WalletData {
+        if (before === after) return after
+        val lb = Ledger(before)
+        val la = Ledger(after)
+        var out = after
+        for (a in after.accounts) {
+            if (a.kind != AccountKind.CASH || !a.cashCounted) continue
+            val b = before.accounts.firstOrNull { it.id == a.id }
+            // Only a change of the balance is followed: picking or checking bills keeps the balance and is left alone.
+            if (b != null && lb.nativeBalance(b.id) == la.nativeBalance(a.id)) continue
+            val driftBefore = if (b != null && b.cashCounted) lb.nativeBalance(b.id) - counted(b) else 0
+            val delta = la.nativeBalance(a.id) - counted(a) - driftBefore
+            if (delta == 0L) continue
+            val cur = out.accounts.first { it.id == a.id }
+            val m = pocketOf(cur, Pocket.SPEND).toMutableMap()
+            if (delta > 0) {
+                val g = guess(cur, delta, 1) ?: continue
+                g.paid.forEach { (v, k) -> m[v] = (m[v] ?: 0) + k }
+            } else {
+                val g = guess(cur, -delta, -1) ?: continue
+                g.paid.forEach { (v, k) -> m[v] = max(0, (m[v] ?: 0) - k) }
+                g.change.forEach { (v, k) -> m[v] = (m[v] ?: 0) + k }
+            }
+            out = Ops.updateAccount(out, withPocket(cur, Pocket.SPEND, clean(m)).copy(cashGuessed = true))
+        }
+        return out
+    }
 
     /** Entries in this cash that still need their bills: none picked yet, or guessed and not checked. */
     fun unsure(d: WalletData, accountId: String? = null): List<Tx> = d.txs.filter { t ->

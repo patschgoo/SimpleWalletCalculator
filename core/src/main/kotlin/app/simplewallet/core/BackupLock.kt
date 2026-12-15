@@ -37,8 +37,9 @@ object BackupLock {
 
         companion object {
             fun fromJson(s: String): Header? = try { from(JSONObject(s)) } catch (e: Exception) { null }
+            // A damaged or made-up header can't crash the app or run for hours (audit SEC-010).
             internal fun from(o: JSONObject): Header = Header(
-                o.getInt("iter"), b64d.decode(o.getString("pwSalt")), b64d.decode(o.getString("pwKey")),
+                o.getInt("iter").also { require(it in 1_000..10_000_000) }, b64d.decode(o.getString("pwSalt")), b64d.decode(o.getString("pwKey")),
                 b64d.decode(o.getString("rkSalt")), b64d.decode(o.getString("rkKey"))
             )
         }
@@ -57,7 +58,7 @@ object BackupLock {
     }
 
     /** Is [password] long enough? */
-    fun goodPassword(password: String): Boolean = password.length >= 6
+    fun goodPassword(password: String): Boolean = password.length >= 8
 
     fun create(password: String, recoveryKey: String = newRecoveryKey(), iterations: Int = ITERATIONS): Setup {
         val fileKey = bytes(32)

@@ -46,7 +46,7 @@ object BillsNote {
         val code = tag.hashCode()
         fun open(action: String, n: Int) = PendingIntent.getActivity(ctx, code + n,
             Intent(ctx, MainActivity::class.java).setAction(action).setData(android.net.Uri.Builder().scheme("simplewallet").authority(action.substringAfterLast('.').lowercase()).appendPath(tag).build())
-                .putExtra(EXTRA_TX, t.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                .putExtra(EXTRA_TX, t.id).putExtra(IntentToken.EXTRA, IntentToken.get(ctx)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val later = PendingIntent.getBroadcast(ctx, code + 3,
             Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_LATER).setData(android.net.Uri.Builder().scheme("simplewallet").authority("billslater").appendPath(tag).build()).putExtra(EXTRA_TX, t.id),

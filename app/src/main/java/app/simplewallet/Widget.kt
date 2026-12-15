@@ -75,6 +75,8 @@ object Widget {
         val d = try { WalletJson.read(text, today) } catch (e: Exception) { return null }
         Money.currency = Currency.of(d.settings.currency)
         Tr.lang = d.settings.language
+        // Dates on widgets follow the chosen date style too (audit ARC-006).
+        app.simplewallet.ui.Dates.style = app.simplewallet.ui.Dates.of(d.settings)
         return d
     }
 

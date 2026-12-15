@@ -90,6 +90,7 @@ object Ops {
     /** Deletes an entry and undoes what it caused (a lend removes its owed entry, a repayment reopens it). */
     fun deleteTx(d: WalletData, id: Long): WalletData {
         val t = d.txs.firstOrNull { it.id == id } ?: return d
+        if (Stocks.blocksDelete(d, t)) return d
         // Cash: the bills of everything that goes come back (pick 4A).
         val gone = d.txs.filter { it.id == id || it.sourceId == "in:$id" || (t.kind == TxKind.LEND && t.sourceId != null && it.sourceId == t.sourceId && it.kind == TxKind.REPAY) }
         // A trade's shares go back (a buy's come off, a sale's come back on).
@@ -611,6 +612,9 @@ object Ops {
             },
             planned = d.planned.map { it.copy(amountCents = conv(it.amountCents)) },
             owed = d.owed.map { it.copy(amountCents = conv(it.amountCents)) },
+            // Favourite prices and the partner's shared-budget amounts follow too (audit LOGIC-120).
+            favs = d.favs.map { f -> f.amountCents?.let { f.copy(amountCents = conv(it)) } ?: f },
+            share = d.share?.let { st -> st.copy(budget = st.budget.map { it.copy(cents = conv(it.cents)) }) },
             goals = d.goals.map { g -> if (g.accountId == null) g.copy(targetCents = conv(g.targetCents), potCents = conv(g.potCents), keptCents = conv(g.keptCents)) else g },
             settings = s.copy(
                 currency = code, rates = rates, ratesDate = if (rates.isEmpty()) null else s.ratesDate,

@@ -57,7 +57,7 @@ object QuickAdd {
     var pending by mutableStateOf<String?>(null)
 
     fun intent(ctx: Context, action: String, tag: String? = null): Intent =
-        Intent(ctx, MainActivity::class.java).setAction("app.simplewallet.QUICK_$action").putExtra(EXTRA, action).putExtra("tag", tag)
+        Intent(ctx, MainActivity::class.java).setAction("app.simplewallet.QUICK_$action").putExtra(EXTRA, action).putExtra("tag", tag).putExtra(IntentToken.EXTRA, IntentToken.get(ctx))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
     fun pendingIntent(ctx: Context, action: String, tag: String? = null): PendingIntent =
@@ -67,6 +67,8 @@ object QuickAdd {
     fun take(ctx: Context, i: Intent?) {
         val a = i?.getStringExtra(EXTRA) ?: return
         i.removeExtra(EXTRA)
+        // Turning budget warnings off changes data: only from this app's own notification (audit SEC-005).
+        if (a == WARN_OFF && !IntentToken.ok(ctx, i)) return
         i.getStringExtra("tag")?.let { PaymentReminders.cancel(ctx, it); i.removeExtra("tag") }
         pending = a
     }
@@ -75,6 +77,9 @@ object QuickAdd {
     fun open(action: String, ui: Ui, vm: WalletViewModel) {
         // A half-typed entry that came back after Android closed the app is kept, not replaced.
         val draftOpen = (ui.entry as? Entry.New)?.draft == true
+        // Say why the tap didn't open a new entry (audit UX-018).
+        val opensEntry = action in setOf(SPEND, CASH, RECEIVED, PLUS, MOVE) || action.startsWith("edit:") || action.startsWith("log:") || action.startsWith("cat:")
+        if (draftOpen && opensEntry) vm.showToast(tr("Finish or close the half-typed entry first"))
         when (action) {
             SPEND -> if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT)
             CASH -> if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT, accountId = HomeWidget.cashAccountId(vm.data))

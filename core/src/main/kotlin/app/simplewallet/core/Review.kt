@@ -73,7 +73,8 @@ object Review {
     private fun pct(now: Cents, was: Cents?): Int? = if (was == null || was <= 0) null else Math.round((now - was) * 100.0 / was).toInt()
 
     private fun biggest(l: Ledger, from: LocalDate, to: LocalDate): Buy? =
-        l.booked.filter { it.kind == TxKind.OUT && !it.date.isBefore(from) && !it.date.isAfter(to) }
+        // Your own buys only (audit RED-103): the partner's entries aren't "your biggest buy".
+        l.booked.filter { it.kind == TxKind.OUT && !it.date.isBefore(from) && !it.date.isAfter(to) && !Partner.isPartners(l.data, it) }
             .maxByOrNull { it.amountCents }?.let { Buy(it.title, it.amountCents, it.date, it.categoryId) }
 
     private fun goalMoves(l: Ledger, from: LocalDate, to: LocalDate): List<GoalMove> =

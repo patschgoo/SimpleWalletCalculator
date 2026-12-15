@@ -104,18 +104,24 @@ class MainActivity : FragmentActivity() {
         QuickAdd.take(this, i)
         // A note about guessed bills: Looks right keeps them, Change opens the bills (pick 2B).
         val billsTx = i?.getLongExtra(BillsNote.EXTRA_TX, -1L) ?: -1L
+        // Data-changing actions only from this app's own notifications (audit SEC-005, ARC-012).
+        val own = IntentToken.ok(this, i)
         if (billsTx >= 0) {
             i?.removeExtra(BillsNote.EXTRA_TX)
+            if (!own) return
             BillsNote.cancel(this, billsTx)
             val t = vm.data.txs.firstOrNull { it.id == billsTx && it.bills?.mark == app.simplewallet.core.BillsMark.GUESS }
             if (t != null) {
-                if (i?.action == BillsNote.ACTION_OK) vm.update(tr("Bills checked")) { app.simplewallet.core.Ops.setBills(it, t.id, t.bills!!.copy(mark = app.simplewallet.core.BillsMark.OK)) }
+                // Locked: "Looks right" follows the same rule as Mark paid; otherwise the bills open after unlocking.
+                val locked = vm.lock.on && vm.lock.locked && !vm.lock.payUnlocked
+                if (i?.action == BillsNote.ACTION_OK && !locked) vm.update(tr("Bills checked")) { app.simplewallet.core.Ops.setBills(it, t.id, t.bills!!.copy(mark = app.simplewallet.core.BillsMark.OK)) }
                 else vm.billsChange = t.id
             }
             return
         }
         val id = i?.getStringExtra(PaymentReminders.EXTRA_PAY_PLANNED) ?: return
         i.removeExtra(PaymentReminders.EXTRA_PAY_PLANNED)
+        if (!own) return
         i.getStringExtra("tag")?.let { PaymentReminders.cancel(this, it) }
         // Locked: it waits until the app is unlocked, unless Settings allow paying without unlocking.
         if (vm.lock.on && vm.lock.locked && !vm.lock.payUnlocked) { pendingPay = id; return }
