@@ -34,7 +34,7 @@ It replaces the notes app, the spreadsheet and the mental arithmetic. You log wh
     <td width="50%" valign="top"><a href="#user-content-logging"><b>✏️ Seconds to log</b></a><br><sub>Type a name and the category is picked for you.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="#user-content-accounts"><b>🏦 All your money</b></a><br><sub>Accounts, savings, cash by the bill and stocks in one net worth.</sub></td>
+    <td width="50%" valign="top"><a href="#user-content-accounts"><b>🏦 All your money</b></a><br><sub>Accounts, savings, cash by the bill, stocks and crypto in one net worth.</sub></td>
     <td width="50%" valign="top"><a href="#user-content-goals"><b>🚩 Goals</b></a><br><sub>Set money aside and fill goals on payday.</sub></td>
   </tr>
   <tr>
@@ -65,6 +65,7 @@ It replaces the notes app, the spreadsheet and the mental arithmetic. You log wh
   <img src="docs/store/04-chart.png" width="160" alt="">
   <img src="docs/store/05-money.png" width="160" alt="">
   <img src="docs/store/09-stocks.png" width="160" alt="">
+  <img src="docs/store/12-crypto.png" width="160" alt="">
   <img src="docs/store/06-goals.png" width="160" alt="">
   <img src="docs/store/07-recurring.png" width="160" alt="">
   <img src="docs/store/08-trip.png" width="160" alt="">
@@ -136,7 +137,7 @@ Home opens on what is left of your month, with a bar that drains as you spend an
 
 Every account you have adds up to one net worth, and SimpleWallet keeps apart what is free to spend and what is set aside.
 
-- Everyday, savings, cash, stock depot and credit card accounts, as many as you need
+- Everyday, savings, cash, stock depot, crypto and credit card accounts, as many as you need
 - Net worth, savings total, stocks total, and the total after planned payments and money owed
 - Set money aside inside an account; lock accounts so they don't count as spendable
 - Cash counted by notes and coins, in two pockets (to spend and set aside); every cash entry keeps the bills right, and a Home card lists entries still missing their bills (can be switched off)
@@ -149,6 +150,11 @@ Every account you have adds up to one net worth, and SimpleWallet keeps apart wh
 - Stock splits (also reverse splits) from the stock's ⋮ menu; what you paid stays the same
 - This year's dividends and sales with the gain, and how much of your tax-free allowance they used
 - Prices refreshed online; with live data off, selling shows the last price and a "Pull current price" button
+- Crypto accounts: money on an exchange plus your coins, or your own wallet with coins only; each coin on its own page with value, gain, the last day's change and 8 decimals
+- Buy, Sell and Send coins (with the network fee), swap one coin for another, and staking or airdrop rewards; savings plans can buy coins too
+- Coin prices from Yahoo Finance or CoinGecko: when you open the app, only when you tap ↻, or typed by you and fully offline
+- Price alerts above or below a price; crypto counts in net worth, and a crypto account starts locked so it isn't counted as money to spend
+- In Germany: the 1-year rule for coins (first bought, first sold) with what is tax-free now, and this year's taxable gains against the 1,000 € limit
 - Credit cards: debt comes off the paying account at once, Pay off, and an optional monthly pay day
 - Correct a balance to the real figure and say what the difference was
 - Share single accounts with a partner's phone (see [Share with a partner](#user-content-sharing))
@@ -243,7 +249,8 @@ Share some accounts and a budget with one other phone, for example your partner'
 Bring in what your bank already knows, and take your entries out as a file.
 
 - Import from your bank: pick the CSV from your banking app or website; categories are guessed from the names, and ones you already have or that are recurring are ticked off
-- Payments from bank app notifications (optional): each one waits on Home with Add / Skip, nothing is booked by itself
+- Payments from bank app notifications (optional), in any currency: each one waits on Home with Add / Skip, nothing is booked by itself; banking apps from many countries are known, and "Add an app" adds any other
+- A bank file the app doesn't know asks once which column is the date, the amount and the name
 - Export entries as Excel, CSV or a PDF report, for the months you pick
 
 </details>
@@ -331,7 +338,7 @@ Your money on the home screen, without opening the app. Most widgets change thei
 - **Currency:** a rate strip, a converter, or your trip budget while you travel
 - **Currency calculator:** its own keypad and currency pills; ✓ starts an entry with that amount
 - **Coming up:** the next payment, the next four, or the week with the next five
-- **Recent**, **Cash** (with a Count button), **Accounts** (as tiles, or with total, spendable and Move and Cash buttons) and **Quick log** (your most used categories, one tap starts an entry)
+- **Recent**, **Cash** (with a Count button), **Accounts** (as tiles, or with total, spendable and Move and Cash buttons; a crypto account shows its change over the last day) and **Quick log** (your most used categories, one tap starts an entry)
 - Optional see-through look that lets your wallpaper show behind every widget
 - The calculator and Quick log keep working while the app is locked, since they show nothing private
 
@@ -359,7 +366,7 @@ Small things that make daily use quicker.
 
 - Everything is stored in one wallet file on your phone. There is no account and no server.
 - Backups are files you control.
-- The app goes online for three things only: exchange rates, stock prices, and checking this GitHub page for a new version. Rates and prices can be switched off.
+- The app goes online for four things only: exchange rates, stock prices, coin prices, and checking this GitHub page for a new version. Rates and prices can be switched off; only currency codes and stock or coin names are sent.
 - Sharing with a partner is optional and needs no server: the two phones pair once side by side (QR code and matching pictures) and then sync over Wi-Fi or Bluetooth when you both tap, or through a folder you both open. Every sync is encrypted.
 - The PIN is never part of a backup.
 - Document photos are encrypted with a key that only your fingerprint, face or phone PIN unlocks, and they are never part of a backup.
