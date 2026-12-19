@@ -936,6 +936,8 @@ internal val FR: Map<String, String> = hashMapOf(
     "Category: %1\$s, tap to change" to "Catégorie : %1\$s, touche pour changer",
     "Remembered from last time" to "Retenu de la dernière fois",
     "Guessed from the name" to "Deviné d'après le nom",
+    "Guessed from “%1\$s”" to "Deviné d'après « %1\$s »",
+    "Remembered: “%1\$s”" to "Mémorisé : « %1\$s »",
     "Looks like a person" to "On dirait une personne",
     "No match · saved as %1\$s" to "Pas reconnu · enregistré comme %1\$s",
     "Change currency" to "Changer de devise",
