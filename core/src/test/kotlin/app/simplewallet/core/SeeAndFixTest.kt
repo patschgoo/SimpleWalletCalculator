@@ -87,7 +87,7 @@ class SeeAndFixTest {
         var d = Ops.addRecurring(base(), r)
         d = Ops.processRecurring(d, day)
         val l = Ledger(d, day)
-        val rr = d.recurring.first { it.id == "nf" }
+        val rr = d.recurring.last()
         val list = l.payments(rr)
         assertTrue(list.size >= 3)
         assertEquals(list.sortedByDescending { it.date }, list)

@@ -427,6 +427,7 @@ internal fun NewGoalDialog(vm: WalletViewModel, inAccount: String?, onCreated: (
  * [from]: the account sheet it was opened from (Set aside takes from there). [entryId]: the entry it was opened
  * from ("This entry … · Undo it").
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun GoalSheet(vm: WalletViewModel, fmt: Fmt, goalId: String, from: String? = null, entryId: Long? = null, onClose: () -> Unit) {
     val p = P
