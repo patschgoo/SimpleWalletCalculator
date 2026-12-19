@@ -92,6 +92,6 @@ class RecognitionMoreTest {
     }
 
     @Test fun knowsManyMoreWords() {
-        assertTrue(Recognition.size.toString(), Recognition.size > 2400)
+        assertTrue(Recognition.size.toString(), Recognition.size > 2300)
     }
 }

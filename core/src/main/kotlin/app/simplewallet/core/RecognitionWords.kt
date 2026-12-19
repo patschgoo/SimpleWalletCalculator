@@ -26,6 +26,14 @@ internal object RecognitionWords {
             "simit poğaça açma kahve çay baklava künefe lokum"
         ).joinToString(" "),
         "eat" to listOf(
+            "currysuppe ramensuppe misosuppe misosoup wantansuppe tomyum tomkhagai greencurry redcurry massaman pekingsuppe sushibox sushiroll californiaroll insideout bentobox katsucurry kaarage karaage chickenkatsu pulledchicken chickenwrap falafelteller falafelwrap halloumiwrap gyrosteller souvlakiteller tzatziki moussaka spanakopita baklavas cevapcici ćevapi pljeskavica burek börekçi pidesalonu lahmacunsalonu shakshuka sabich mansaf kofta kofte dolma sarma imambayildi karniyarik mercimek mercimekçorbası çorba chorba ezogelin hünkarbeğendi tavukdöner etdöner tavukşiş şiş adanakebap urfakebap beyti alinazik "+
+            "carnitas carneasada tamales tostadas chilaquiles elote guacamole ceviche arepa arepas pupusas cachapa asado milanesa choripan locro "+
+            "fishtacos clamchowder lobsterroll cheesesteak philly cornedbeef pastrami reuben clubsandwich blt grilledcheese macandcheese mac&cheese meatloaf porkchop sundae "+
+            "gnocchetti pappardelle orecchiette paccheri amatriciana cacioepepe pesto parmigiana vitellotonnato caprese polenta frittata supplì porchetta "+
+            "bœufbourguignon coqauvin confit magret tartare steaktartare blanquette choucroute andouillette crêperie galettecomplète saladeniçoise nicoise "+
+            "pastaflora bitoque arrozdepato caldoverde cozido polvo sardinhas leitão "+
+            "naleśniki krokiety kopytka knedle flaki gulasz placekpozbójnicku żeberka kaszanka oscypek "+
+            "currywurstpommes bratwurstbrötchen leberkäsbrötchen schnitzelbrötchen hamburgerbrötchen pizzaschnitte pizzastück pizzaslice slice",
             // German dishes
             "schnitzel wienerschnitzel jägerschnitzel bratwurst rostbratwurst weißwurst frikadelle frikadellen bulette buletten schweinebraten sauerbraten roulade rouladen gulasch gulaschsuppe spätzle käsespätzle maultaschen flammkuchen haxe schweinshaxe leberkäse leberkässemmel kaiserschmarrn knödel semmelknödel reibekuchen kartoffelpuffer bratkartoffeln eisbein fischbrötchen backfisch schaschlik dönerteller dönerbox pommesbude",
             // Turkish and Middle East
@@ -46,7 +54,9 @@ internal object RecognitionWords {
             "aperol spritz aperolspritz mojito caipirinha gintonic longdrink shots hefeweizen radler cerveza caña birra piwo bira bière"
         ).joinToString(" "),
         "groc" to listOf(
+            "banane apfel birne trauben orangen zitronen gurke paprika karotten möhren brokkoli spinat pilze champignons knoblauch ingwer avocado müsli haferflocken cornflakes marmelade honig nutella aufstrich ketchup senf mayo gewürze olivenöl essig tee kaffeepulver hafermilch sojamilch tofu lachs thunfisch fischstäbchen tiefkühlgemüse chips nüsse schokolade süßigkeiten gummibärchen kekse waffeln "+
             "butter käse eier joghurt quark sahne wurst aufschnitt schinken salami hackfleisch fleisch kartoffeln zwiebeln tomaten äpfel bananen mehl zucker saft mineralwasser sprudel tiefkühlpizza tiefkühl klopapier toilettenpapier",
+            "pastasauce cereal oats oatmeal jam peanutbutter honey crisps chocolate candy biscuits frozen tuna salmon sausages bacon ham tofu "+
             "milk bread eggs cheese yogurt yoghurt flour sugar rice bananas apples vegetables veggies fruit meat",
             "leche huevos queso mantequilla arroz harina azúcar fruta verdura verduras carne",
             "lait œufs oeufs fromage beurre riz farine sucre fruits légumes viande",

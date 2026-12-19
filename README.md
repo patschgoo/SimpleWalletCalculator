@@ -90,7 +90,7 @@ Tap **+**, type the amount and what it was for. The category is guessed from the
 - Spent, Received, Move between accounts, and Lent, all from one **+** sheet with a big number pad
 - Favourites and recent names as chips above the amount: one tap fills name, category and account (and the price, if you keep it)
 - Small chips for a Note, Tags, a Receipt photo, Favourite and Split (one purchase across several categories)
-- Category guessed from the name, offline, in all 8 app languages (about 2,500 words: shops, dishes, drinks, everyday items); a shop name beats a dish word, joined words and small typos still match, and the hint names the word it went by; learns from your corrections (also inside longer names); one-tap usual categories when nothing matches; a Learned words page to move or forget words
+- Category guessed from the name, offline, in all 8 app languages (about 2,400 words: shops, dishes, drinks, everyday items); a shop name beats a dish word, joined words and small typos still match, and the hint names the word it went by; learns from your corrections (also inside longer names); one-tap usual categories when nothing matches; a Learned words page to move or forget words
 - Entries for a later day or with no date yet wait under Coming up
 - Received money can be split between spending and savings, and the app remembers your last split
 - Refunds lower the spending of the category they belong to instead of counting as income; pick the purchase it belongs to and Recent shows "↩ $X back" on it
