@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import app.simplewallet.core.MoneyListStyle
 import app.simplewallet.core.MoneySummaryStyle
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import app.simplewallet.core.SavingsMode
 import app.simplewallet.core.Trip
 import java.time.YearMonth
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
@@ -139,13 +141,17 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (d.settings.rates[code] == null) vm.updateRatesNow(code) { if (vm.data.settings.rates[code] == null) cashRate = code }
             }, onClose = { cashPick = false })
         cashRate?.let { rc -> RateDialog(vm, rc) { cashRate = null } }
+        var cashPeek by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        cashPeek?.let { id -> CashPeekDialog(vm, ui, id) { cashPeek = null } }
         SectionLabel(tr("Accounts")) { TextButtonSmall(tr("Manage")) { ui.page = Page.ACCOUNTS } }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 d.accounts.filter { !it.archived }.forEachIndexed { i, a ->
                     if (i > 0) Divider()
                     val bal = l.shown(a.id)
-                    Row(Modifier.fillMaxWidth().tap { ui.accountOpen = a.id }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Hold a cash row: its bills and coins in a small pop-up (19 Dec pick 5B).
+                    Row(Modifier.fillMaxWidth().combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = if (a.kind == AccountKind.CASH) ({ cashPeek = a.id }) else null)
+                        .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Chip(a.icon, p.surface2, p.text)
                         // Name and balance share the top line; the grey line under them gets the full width.
                         Column(Modifier.weight(1f)) {

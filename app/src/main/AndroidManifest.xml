@@ -148,6 +148,12 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cash_info" />
         </receiver>
+        <receiver android:name=".CashBillsWidget" android:exported="false" android:label="@string/widget_cash_bills_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cash_bills_info" />
+        </receiver>
         <receiver android:name=".AccountsWidget" android:exported="false" android:label="@string/widget_accounts_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

@@ -28,6 +28,8 @@
     <string name="widget_recent_description">Deine letzten drei Einträge, mit +</string>
     <string name="widget_cash_name">SimpleWallet Bargeld</string>
     <string name="widget_cash_description">Was im Geldbeutel ist, mit Zählen-Taste</string>
+    <string name="widget_cash_bills_name">SimpleWallet Bargeld-Scheine</string>
+    <string name="widget_cash_bills_description">Die Scheine und Münzen im Geldbeutel, mit Zählen-Taste</string>
     <string name="widget_calc_name">SimpleWallet Rechner</string>
     <string name="widget_calc_description">Währungsrechner: Preis tippen und in deiner Währung sehen; ✓ trägt ihn ein</string>
     <string name="widget_quicklog_name">SimpleWallet Schnell eintragen</string>

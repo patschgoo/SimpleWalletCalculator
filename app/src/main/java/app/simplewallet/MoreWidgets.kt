@@ -65,6 +65,8 @@ class ComingWidget : SwWidget()
 class RecentWidget : SwWidget()
 /** Picks 7A+B: what is in your wallet (2×1), with a Count button when wider. */
 class CashWidget : SwWidget()
+/** 19 Dec pick 7: a separate cash widget (4×2) that also lists the bills and coins you hold. */
+class CashBillsWidget : SwWidget()
 /** 14 Dec accounts pick B: up to four accounts as tiles (fixed 4×2). */
 class AccountsWidget : SwWidget()
 /** 14 Dec accounts pick F (look B): total and spendable as two small tiles, two accounts, Move and Cash (fixed 4×2). */
@@ -74,7 +76,7 @@ class AccountsButtonsWidget : SwWidget()
 object MoreWidgets {
     val classes: List<Class<*>> = listOf(
         CatRingWidget::class.java, WeekRingWidget::class.java, GoalsWidget::class.java, CurrencyWidget::class.java,
-        ComingWidget::class.java, RecentWidget::class.java, CashWidget::class.java,
+        ComingWidget::class.java, RecentWidget::class.java, CashWidget::class.java, CashBillsWidget::class.java,
         AccountsWidget::class.java, AccountsButtonsWidget::class.java
     )
 
@@ -129,7 +131,7 @@ object MoreWidgets {
         val names = mapOf<Class<*>, String>(
             CatRingWidget::class.java to tr("Categories"), WeekRingWidget::class.java to tr("This week"), GoalsWidget::class.java to tr("Goals"),
             CurrencyWidget::class.java to tr("Currency"), ComingWidget::class.java to tr("Coming up"), RecentWidget::class.java to tr("Recent"),
-            CashWidget::class.java to tr("Cash"), AccountsWidget::class.java to tr("Accounts"), AccountsButtonsWidget::class.java to tr("Accounts")
+            CashWidget::class.java to tr("Cash"), CashBillsWidget::class.java to tr("Bills and coins"), AccountsWidget::class.java to tr("Accounts"), AccountsButtonsWidget::class.java to tr("Accounts")
         )
         if (l == null || locked) {
             classes.forEach { c -> put(ctx, c, listOf(SizeF(40f, 40f) to { message(ctx, names[c] ?: "SimpleWallet", if (locked) tr("Unlock to see") else tr("Open the app to start")) })) }
@@ -143,6 +145,7 @@ object MoreWidgets {
         coming(c)
         put(ctx, RecentWidget::class.java, listOf(SizeF(220f, 110f) to { recent(c) }))
         cash(c)
+        cashBills(c)
         put(ctx, AccountsWidget::class.java, listOf(SizeF(220f, 110f) to { accountTiles(c) }))
         put(ctx, AccountsButtonsWidget::class.java, listOf(SizeF(220f, 110f) to { accountButtons(c) }))
     }
@@ -612,6 +615,41 @@ object MoreWidgets {
             }
         }
         put(c.ctx, CashWidget::class.java, listOf(SizeF(90f, 40f) to { views(R.layout.widget_cash_small) }, SizeF(150f, 40f) to { views(R.layout.widget_cash_strip, icon = false) }, SizeF(200f, 40f) to { views(R.layout.widget_cash_strip) }))
+    }
+
+    /** The bills and coins of the cash account, biggest first, each in its colour: "50 € ×3   20 € ×1   …". */
+    private fun cashBills(c: Ctx) {
+        val id = HomeWidget.cashAccountId(c.l.data)
+        val a = c.l.data.accounts.firstOrNull { it.id == id }
+        if (a == null) {
+            put(c.ctx, CashBillsWidget::class.java, listOf(SizeF(40f, 40f) to { message(c.ctx, tr("Bills and coins"), tr("No cash account")) }))
+            return
+        }
+        val cc = app.simplewallet.core.Cash.currencyOf(a)
+        val all = (a.cashSpend.keys + a.cashSaved.keys).associateWith { (a.cashSpend[it] ?: 0) + (a.cashSaved[it] ?: 0) }.filterValues { it > 0 }
+        val text: CharSequence = when {
+            a.cashCountedOn == null -> tr("Count my cash")
+            all.isEmpty() -> tr("Nothing in this pocket yet.")
+            c.hide -> "••••"
+            else -> android.text.SpannableStringBuilder().apply {
+                all.keys.sortedDescending().forEachIndexed { i, v ->
+                    if (i > 0) append("   ")
+                    val lab = app.simplewallet.ui.pieceLabel(v, cc).replace(' ', '\u00A0')
+                    val st = length
+                    append(lab)
+                    setSpan(android.text.style.ForegroundColorSpan(c.cat(app.simplewallet.ui.PIECE_COLORS[v] ?: 0xFF64748BL)), st, length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    append("\u00A0×").append(all[v].toString())
+                }
+            }
+        }
+        fun views() = RemoteViews(c.ctx.packageName, R.layout.widget_cash_bills).apply {
+            setTextViewText(R.id.cb_amt, c.money(c.l.balance(a.id)))
+            setTextViewText(R.id.cb_bills, text)
+            setTextViewText(R.id.cb_count, trAs("widget.count", "Count"))
+            setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.account(a.id)))
+            setOnClickPendingIntent(R.id.cb_count_btn, c.pi(QuickAdd.account(a.id)))
+        }
+        put(c.ctx, CashBillsWidget::class.java, listOf(SizeF(180f, 90f) to { views() }))
     }
 
     // ---------------------------------------------------------------- accounts
