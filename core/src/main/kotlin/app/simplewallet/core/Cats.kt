@@ -36,6 +36,19 @@ object Cats {
      * Ids a guess from the name may pick: the switched-on ones, plus any you taught it yourself
      * (picking an off one through "More…" is remembered).
      */
+    /**
+     * Your most used switched-on spending categories, for one-tap chips when nothing matched (19 Dec pick 7A).
+     * Counted over the last 90 days of spending; filled up with Groceries, Eating out and Shopping. Other is left out.
+     */
+    fun usual(d: WalletData, today: java.time.LocalDate, n: Int = 3): List<Category> {
+        val on = spent(d).filter { it.id != "other" }
+        val since = today.minusDays(90)
+        val counts = d.txs.filter { it.kind == TxKind.OUT && !it.date.isBefore(since) }.groupingBy { it.categoryId }.eachCount()
+        val used = on.filter { (counts[it.id] ?: 0) > 0 }.sortedByDescending { counts[it.id] ?: 0 }
+        val fill = listOf("groc", "eat", "shop").mapNotNull { id -> on.firstOrNull { it.id == id } }
+        return (used + fill + on).distinctBy { it.id }.take(n)
+    }
+
     fun guessIds(d: WalletData, received: Boolean): Set<String> {
         val ok = d.categories.filter { if (received) canReceive(it) else canSpend(it) }
         val taught = d.learned.values.toSet()

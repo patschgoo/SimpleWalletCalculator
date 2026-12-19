@@ -997,6 +997,8 @@ private val DE: Map<String, String> = hashMapOf(
     "Category: %1\$s, tap to change" to "Kategorie: %1\$s, zum Ändern antippen",
     "Remembered from last time" to "Vom letzten Mal gemerkt",
     "Guessed from the name" to "Am Namen erkannt",
+    "Guessed from “%1\$s”" to "Erkannt an „%1\$s“",
+    "Remembered: “%1\$s”" to "Gemerkt: „%1\$s“",
     "Looks like a person" to "Sieht aus wie eine Person",
     "No match · saved as %1\$s" to "Nicht erkannt · gespeichert als %1\$s",
     "Change currency" to "Währung ändern",

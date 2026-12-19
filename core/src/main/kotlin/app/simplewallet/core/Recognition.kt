@@ -2,11 +2,12 @@ package app.simplewallet.core
 
 /**
  * Guesses a category from what the user typed ("Lidl", "tanken", "Amazon").
- * German and English shop names and words. Learned corrections win over the built-in list.
+ * Shop names and words in all 8 app languages (see [RecognitionWords]). Learned corrections win over the built-in list.
  */
 object Recognition {
     data class Guess(val categoryId: String, val word: String, val learned: Boolean, /** A person's name decided it ("Hans"). */ val person: Boolean = false,
-        /** Refund words decided it ("Rückerstattung Zalando"): money back into [categoryId], a spending category. */ val refund: Boolean = false)
+        /** Refund words decided it ("Rückerstattung Zalando"): money back into [categoryId], a spending category. */ val refund: Boolean = false,
+        /** A word one letter off decided it ("Mcdonals"); [word] is the known word (pick 5A). */ val typo: Boolean = false)
 
     private val WORDS: Map<String, String> = mapOf(
         // Narrower categories first: they win while switched on; when off, the broader one below catches the word.
@@ -58,10 +59,12 @@ object Recognition {
     )
 
     private val IN_LIST: List<Pair<String, String>> =
-        IN_WORDS.flatMap { (cat, words) -> words.split(' ').filter { it.isNotBlank() }.map { it to cat } }
+        (IN_WORDS.keys + RecognitionWords.IN_MORE.keys).distinct().flatMap { cat ->
+            ((IN_WORDS[cat] ?: "") + " " + (RecognitionWords.IN_MORE[cat] ?: "")).split(' ').map { normalise(it) }.filter { it.isNotBlank() }.distinct().map { it to cat }
+        }
 
     /** Words that make received money a refund of spending. */
-    private val REFUND_WORDS = listOf("erstattung", "rueckerstattung", "refund", "refunded", "retoure", "ruecksendung", "zurueck", "storno", "return", "returned", "erstattet", "gutschrift", "stornierung", "rueckzahlung", "returns")
+    private val REFUND_WORDS = RecognitionWords.REFUND_MORE + listOf("erstattung", "rueckerstattung", "refund", "refunded", "retoure", "ruecksendung", "zurueck", "storno", "return", "returned", "erstattet", "gutschrift", "stornierung", "rueckzahlung", "returns")
 
     /**
      * The money-in category for received money ("Kirchensteuer" -> Tax back, "Lohn" -> Salary). Learned
@@ -74,10 +77,11 @@ object Recognition {
         val joined = parts.joinToString("")
         val words = (if (parts.size > 2) listOf(joined) else emptyList()) + parts.zipWithNext { a, b -> a + b } + parts
         learned[n]?.let { if (it in validIds) return Guess(it, text.trim(), true) }
-        for (w in words) learned[w]?.let { if (it in validIds) return Guess(it, w, true) }
-        for (w in words) for ((k, cat) in IN_LIST) if (cat in validIds && w == k) return Guess(cat, w, false)
-        if ("in_tax" in validIds) parts.firstOrNull { it.length > 6 && (it.endsWith("steuer") || it.startsWith("steuer")) }?.let { return Guess("in_tax", it, false) }
-        for (w in words) for ((k, cat) in IN_LIST) if (cat in validIds && k.length >= 5 && w.startsWith(k)) return Guess(cat, w, false)
+        for (w in words) learned[w]?.let { if (it in validIds) return Guess(it, shown(text, w), true) }
+        learnedInside(parts, learned, validIds)?.let { return it }
+        for (w in words) for ((k, cat) in IN_LIST) if (cat in validIds && w == k) return Guess(cat, shown(text, w), false)
+        if ("in_tax" in validIds) parts.firstOrNull { it.length > 6 && (it.endsWith("steuer") || it.startsWith("steuer")) }?.let { return Guess("in_tax", shown(text, it), false) }
+        for (w in words) for ((k, cat) in IN_LIST) if (cat in validIds && k.length >= 5 && w.startsWith(k)) return Guess(cat, shown(text, w), false)
         return null
     }
 
@@ -125,14 +129,34 @@ object Recognition {
         "health" to "pharmacy chemist pharmacie farmacia apteka eczane dentist dentiste dentista hospital clinic",
     )
 
-    private val LIST: List<Pair<String, String>> =
-        WORDS.flatMap { (cat, words) -> (words + " " + (INTL[cat] ?: "")).split(' ').filter { it.isNotBlank() }.distinct().map { it to cat } }
+    /** A known word, the category it points to, and whether it is only a dish or product word (pick 3A). */
+    private class Key(val key: String, val cat: String, val item: Boolean)
 
-    fun normalise(text: String): String = text.lowercase()
-        .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+    /** Older words that name a dish or food rather than a shop or place: shop names beat them ("Pizza Lidl"). */
+    private val OLD_ITEMS = ("pizza pasta burger doener doner kebab sushi pommes currywurst eis bubble croissant snack snacks espresso cappuccino latte kaffee coffee " +
+        "reis nudeln obst gemuese milch brot getraenke food bier cocktail drinks zahnpasta shampoo hundefutter katzenfutter katzenstreu windeln spielzeug " +
+        "hose jeans shirt tshirt pulli pullover hoodie jacke mantel schuhe sneaker kleid socken unterwaesche clothes shoes jacket").split(' ').toSet()
+
+    private val KEYS: List<Key> = run {
+        val cats = (WORDS.keys + RecognitionWords.MORE.keys + RecognitionWords.ITEMS.keys).distinct()
+        val seen = HashSet<Pair<String, String>>()
+        cats.flatMap { cat ->
+            val strong = (WORDS[cat] ?: "") + " " + (INTL[cat] ?: "") + " " + (RecognitionWords.MORE[cat] ?: "")
+            strong.split(' ').map { normalise(it) }.filter { it.isNotBlank() }.map { Key(it, cat, it in OLD_ITEMS) } +
+                (RecognitionWords.ITEMS[cat] ?: "").split(' ').map { normalise(it) }.filter { it.isNotBlank() }.map { Key(it, cat, true) }
+        }.filter { seen.add(it.key to it.cat) }
+    }
+
+    private val LIST: List<Pair<String, String>> = KEYS.map { it.key to it.cat }
+
+    /** How many built-in words it knows (spending and received). */
+    val size: Int get() = KEYS.map { it.key }.toSet().size + IN_LIST.map { it.first }.toSet().size
+
+    fun normalise(text: String): String = text.lowercase().replace("\u0307", "")
+        .replace("œ", "oe").replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
         .replace("é", "e").replace("è", "e").replace("à", "a")
         // Other languages' letters (15 Dec pick 10A): "Café" and "Cafe", "Ziraat" and "Zıraat" match alike.
-        .let { t -> buildString { for (c in t) append(when (c) { 'á', 'â', 'ã', 'å' -> 'a'; 'ê', 'ë', 'ę' -> 'e'; 'í', 'î', 'ï', 'ı' -> 'i'; 'ó', 'ô', 'õ', 'ø' -> 'o'; 'ú', 'û' -> 'u'
+        .let { t -> buildString { for (c in t) append(when (c) { 'á', 'â', 'ã', 'å' -> 'a'; 'ê', 'ë', 'ę' -> 'e'; 'í', 'î', 'ï', 'ì', 'ı' -> 'i'; 'ó', 'ô', 'õ', 'ø', 'ò' -> 'o'; 'ú', 'û', 'ù' -> 'u'
             'ñ', 'ń' -> 'n'; 'ç', 'ć' -> 'c'; 'ş', 'ś' -> 's'; 'ğ' -> 'g'; 'ł' -> 'l'; 'ż', 'ź' -> 'z'; 'ą' -> 'a'; else -> c }) } }
         .replace(Regex("[’'.\\-]"), "")
         .trim()
@@ -161,22 +185,38 @@ object Recognition {
         val joined = parts.joinToString("")
         val words = (if (parts.size > 2) listOf(joined) else emptyList()) + parts.zipWithNext { a, b -> a + b } + parts
         learned[n]?.let { if (it in validIds) return Guess(it, text.trim(), true) }
-        for (w in words) learned[w]?.let { if (it in validIds) return Guess(it, w, true) }
+        for (w in words) learned[w]?.let { if (it in validIds) return Guess(it, shown(text, w), true) }
+        // Pick 8A: a name you taught ("Bella Napoli") is found inside longer text ("Bella Napoli Sonntag").
+        learnedInside(parts, learned, validIds)?.let { return it }
+        val keys = KEYS.filter { it.cat in validIds }
         // Payment services (PayPal, Klarna) only decide when nothing else in the text does.
         var provider: Guess? = null
-        for (w in words) for ((k, cat) in LIST) {
-            if (cat !in validIds) continue
-            if (w == k) {
-                if (k in PROVIDERS) { if (provider == null) provider = Guess(cat, w, false) }
-                else return Guess(cat, w, false)
-            }
+        // Pick 3A: a shop, restaurant or place word beats a dish or product word, whatever the order ("Pizza Lidl" = Groceries).
+        var item: Guess? = null
+        for (w in words) for (k in keys) {
+            if (w != k.key) continue
+            if (k.key in PROVIDERS) { if (provider == null) provider = Guess(k.cat, shown(text, w), false) }
+            else if (k.item) { if (item == null) item = Guess(k.cat, shown(text, w), false) }
+            else return Guess(k.cat, shown(text, w), false)
         }
+        item?.let { return it }
         // Bank names and transfers say nothing about what the money was for.
         val bank = parts.any { p -> BANKS.any { b -> if (b.length < 5) p == b else p.startsWith(b) } }
-        // Word starts ("getankt", "tankstelle") only for longer words, so short words don't swallow others.
-        if (!bank) for (w in words) for ((k, cat) in LIST) {
-            if (cat !in validIds) continue
-            if (k.length >= 5 && k !in PROVIDERS && w.startsWith(k)) return Guess(cat, w, false)
+        if (!bank) {
+            // Joined words: the end names the thing ("Hähnchendöner", "Kinderpizza"; pick 4A), else the start ("Dönerteller").
+            // Only for known words of 5+ letters, and the rest of the word must be 3+ letters, so short words don't swallow others.
+            var partItem: Guess? = null
+            for (w in words) for (k in keys) {
+                if (k.key.length < 5 || k.key in PROVIDERS || w.length < k.key.length + 3 || !w.endsWith(k.key)) continue
+                if (!k.item) return Guess(k.cat, shown(text, w), false)
+                if (partItem == null) partItem = Guess(k.cat, shown(text, w), false)
+            }
+            for (w in words) for (k in keys) {
+                if (k.key.length < 5 || k.key in PROVIDERS || !w.startsWith(k.key)) continue
+                if (!k.item) return partItem ?: Guess(k.cat, shown(text, w), false)
+                if (partItem == null) partItem = Guess(k.cat, shown(text, w), false)
+            }
+            partItem?.let { return it }
         }
         // A person's name only decides when no shop or word did ("Pizza mit Hans" stays Eating out),
         // but it beats a payment service or a bank ("PayPal an Hans", "Überweisung Mama").
@@ -184,7 +224,57 @@ object Recognition {
             if (p.length >= 3 && (p in Names.ALL || p in people)) return Guess(PEOPLE, p, false, person = true)
         }
         if (bank) return null
+        // Pick 5A: one wrong, missing, extra or swapped letter in a word of 6+ letters ("Mcdonals", "Restaurnat").
+        if (provider == null) for (p in parts) {
+            if (p.length < 6) continue
+            for (k in keys) if (k.key.length >= 6 && k.key !in PROVIDERS && oneOff(p, k.key)) return Guess(k.cat, k.key, false, typo = true)
+        }
         return provider
+    }
+
+    /** A remembered name found as whole words inside the text, longest first (pick 8A). */
+    private fun learnedInside(parts: List<String>, learned: Map<String, String>, validIds: Set<String>): Guess? {
+        if (parts.size < 2) return null
+        val text = " " + parts.joinToString(" ") + " "
+        return learned.entries.asSequence()
+            .filter { (k, v) -> v in validIds && k.contains(' ') }
+            .map { (k, v) -> k.split(Regex("[^a-z0-9&]+")).filter { it.isNotEmpty() }.joinToString(" ") to v }
+            .filter { (k, _) -> k.contains(' ') && text.contains(" $k ") }
+            .maxByOrNull { it.first.length }
+            ?.let { (k, v) -> Guess(v, k, true) }
+    }
+
+    /** True when [a] and [b] differ by one letter changed, added, dropped, or two neighbours swapped. */
+    internal fun oneOff(a: String, b: String): Boolean {
+        if (a == b) return false
+        val la = a.length; val lb = b.length
+        if (kotlin.math.abs(la - lb) > 1) return false
+        if (la == lb) {
+            val diff = a.indices.filter { a[it] != b[it] }
+            return diff.size == 1 || (diff.size == 2 && diff[1] == diff[0] + 1 && a[diff[0]] == b[diff[1]] && a[diff[1]] == b[diff[0]])
+        }
+        val (s, l) = if (la < lb) a to b else b to a
+        var i = 0
+        while (i < s.length && s[i] == l[i]) i++
+        return s.substring(i) == l.substring(i + 1)
+    }
+
+    /**
+     * The words as typed for a matched key ("haehnchendoener" -> "Hähnchendöner", "pizzahut" -> "Pizza Hut"), so the
+     * hint can say which word decided (pick 6A). Falls back to the key.
+     */
+    fun shown(text: String, key: String): String {
+        val toks = text.trim().split(Regex("\\s+|[,;:/()+!?\"]+")).filter { it.isNotBlank() }
+        val norm = toks.map { normalise(it).replace(Regex("[^a-z0-9&]+"), "") }
+        for (i in toks.indices) {
+            var acc = ""
+            for (j in i until toks.size) {
+                acc += norm[j]
+                if (acc == key) return toks.subList(i, j + 1).joinToString(" ").trim('"', '“', '”', '„')
+                if (acc.length >= key.length) break
+            }
+        }
+        return key
     }
 
     /** Built-in guess only, ignoring what was learned. */

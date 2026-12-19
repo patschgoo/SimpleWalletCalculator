@@ -924,6 +924,8 @@ internal val TR: Map<String, String> = hashMapOf(
     "Category: %1\$s, tap to change" to "Kategori: %1\$s, değiştirmek için dokun",
     "Remembered from last time" to "Geçen seferden hatırlandı",
     "Guessed from the name" to "Addan tahmin edildi",
+    "Guessed from “%1\$s”" to "“%1\$s” kelimesinden tahmin edildi",
+    "Remembered: “%1\$s”" to "Hatırlandı: “%1\$s”",
     "Looks like a person" to "Bir kişiye benziyor",
     "No match · saved as %1\$s" to "Eşleşme yok · %1\$s olarak kaydedildi",
     "Change currency" to "Para birimini değiştir",

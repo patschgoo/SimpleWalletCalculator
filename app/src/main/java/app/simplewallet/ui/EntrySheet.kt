@@ -789,7 +789,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             val g = f.guess
             val hint = when {
                 f.catTouched -> null
-                g != null && g.categoryId == f.cat -> if (g.learned) tr("Remembered from last time") else if (g.person) tr("Looks like a person") else tr("Guessed from the name")
+                // Pick 6A: name the word that decided it.
+                g != null && g.categoryId == f.cat -> if (g.learned) tr("Remembered: “%1\$s”", g.word) else if (g.person) tr("Looks like a person") else tr("Guessed from “%1\$s”", g.word)
                 f.note.isNotBlank() -> tr("No match · saved as %1\$s", c.name)
                 else -> null
             }
@@ -810,6 +811,14 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                     }
                 }
                 Text(tr("Change"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        // Pick 7A: nothing matched a typed name: your three usual categories as one-tap chips (the tap is learned on save).
+        if (c != null && !f.catTouched && f.note.isNotBlank() && f.cat == otherId && (f.guess == null || f.guess?.categoryId != f.cat)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                app.simplewallet.core.Cats.usual(d, vm.today).forEach { u ->
+                    Pill(u.name, false, catIcon(u), catColor(d, u) ?: p.cat(u.color)) { f.cat = u.id; f.catTouched = true; f.guess = null }
+                }
             }
         }
         if (pickOpen) CategoryPicker(app.simplewallet.core.Cats.spent(d, f.cat), f.cat, off = app.simplewallet.core.Cats.spentOff(d, f.cat), onPick = { id -> f.cat = id; f.catTouched = true; f.guess = null; pickOpen = false }, onClose = { pickOpen = false })
@@ -866,7 +875,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             c == null -> null
             // The refund chip above already says it.
             f.refund -> null
-            !f.inCatTouched && g != null && g.categoryId == f.inCat -> if (g.learned) tr("Remembered from last time") else tr("Guessed from the name")
+            !f.inCatTouched && g != null && g.categoryId == f.inCat -> if (g.word.isBlank()) tr("Guessed from the name") else if (g.learned) tr("Remembered: “%1\$s”", g.word) else tr("Guessed from “%1\$s”", g.word)
             c.isIncome && c.asIncome -> tr("Counts as income")
             else -> tr("Money in, not income")
         }
