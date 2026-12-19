@@ -200,6 +200,20 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** Cards paid off from this account. */
     fun cardsOf(accountId: String): List<Account> = data.accounts.filter { it.kind == AccountKind.CARD && it.payFromId == accountId }
 
+    /**
+     * A card's last pay-off (null: never paid off) and what was booked on it since, newest first (19 Dec pick 7A).
+     * A pay-off is money moved onto the card; what it paid is everything dated up to that day.
+     */
+    fun sinceLastPayOff(cardId: String): Pair<Tx?, List<Tx>> {
+        val pays = booked.filter { it.kind == TxKind.MOVE && it.toAccountId == cardId && it.accountId != cardId }
+        val last = pays.maxWithOrNull(compareBy<Tx> { it.date }.thenBy { it.id })
+        val since = booked.filter { t ->
+            (t.accountId == cardId || t.toAccountId == cardId) && t !in pays &&
+                (last == null || t.date.isAfter(last.date) || (t.date == last.date && t.id > last.id))
+        }.sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
+        return last to since
+    }
+
     /** What the cards paid from this account owe right now (0 or negative). */
     fun cardDebtOf(accountId: String): Cents = cardsOf(accountId).sumOf { balance(it.id) }
 
@@ -278,6 +292,10 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     /** What was paid back of money owed so far (partial paybacks add up). */
     fun owedPaid(o: Owed): Cents = data.txs.filter { it.sourceId == o.id && (it.kind == TxKind.REPAY || it.kind == TxKind.IN) }.sumOf { it.amountCents }
+
+    /** Each part paid back of money owed, newest first (19 Dec pick 6A). */
+    fun owedPayments(o: Owed): List<Tx> = data.txs.filter { it.sourceId == o.id && (it.kind == TxKind.REPAY || it.kind == TxKind.IN) }
+        .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
 
     /** What is still to come of money owed. */
     fun owedLeft(o: Owed): Cents = if (o.done) 0 else max(0, o.amountCents - owedPaid(o))
@@ -641,6 +659,10 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     val incomePerMonth: Cents get() = data.recurring.filter { it.income }.sumOf { perMonth(it) }
 
     fun paidSoFar(r: Recurring): Cents = booked.filter { it.sourceId == r.id && (it.kind == TxKind.BILL || it.kind == TxKind.IN) }.sumOf { it.amountCents }
+
+    /** Each booked payment (or money in) of [r], newest first (19 Dec pick 5A). */
+    fun payments(r: Recurring): List<Tx> = booked.filter { it.sourceId == r.id && (it.kind == TxKind.BILL || it.kind == TxKind.IN) }
+        .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
 
     fun daysUntil(d: LocalDate, today: LocalDate): Long = ChronoUnit.DAYS.between(today, d)
 }

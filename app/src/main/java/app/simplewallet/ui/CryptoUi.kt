@@ -166,6 +166,7 @@ fun CoinPage(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account, s: Stock) {
                 val label = tradeName(t, vm.ledger) ?: t.title
                 Row(Modifier.fillMaxWidth().tap {
                     if (t.kind == TxKind.IN) ui.entry = Entry.Edit(t.id)
+                    else if (Stocks.canEdit(t)) ui.tradeEdit = t.id  // 19 Dec pick 3A: change it, Delete is in there too
                     else if (Stocks.blocksDelete(vm.data, t)) vm.showToast(tr("These coins left since. Delete that entry first."))
                     else vm.ask(tr("Delete this entry?"), tr("The coins and the money go back to how they were before it."), tr("Delete")) {
                         vm.update(tr("Deleted")) { Ops.deleteTx(it, t.id) }

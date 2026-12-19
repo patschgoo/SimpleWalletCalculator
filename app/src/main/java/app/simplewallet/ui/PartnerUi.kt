@@ -166,6 +166,8 @@ fun SettingsSharePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                 }
             }
+            // 19 Dec pick 8A: what the last sync brought from the partner, so a wrong or doubled entry is easy to spot.
+            if (st.lastSync != 0L) LastSyncCard(vm, ui, fmt, st, name)
             SectionLabel(tr("How the phones talk"))
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -344,5 +346,31 @@ private fun QrCode(text: String, modifier: Modifier) {
                 }
             }
         }
+    }
+}
+
+/** 19 Dec pick 8A: entries the last sync added or changed (newest first), how many it deleted, and all of the partner's entries. */
+@Composable
+private fun LastSyncCard(vm: WalletViewModel, ui: Ui, fmt: Fmt, st: app.simplewallet.core.ShareState, name: String) {
+    val p = P
+    val d = vm.data
+    val l = vm.ledger
+    val news = st.lastNew.mapNotNull { id -> d.txs.firstOrNull { it.id == id } }
+    val changed = st.lastChanged.mapNotNull { id -> d.txs.firstOrNull { it.id == id } }
+    val rows = (news.map { it to true } + changed.map { it to false }).sortedWith(compareByDescending<Pair<app.simplewallet.core.Tx, Boolean>> { it.first.date }.thenByDescending { it.first.id })
+    val head = if (rows.isEmpty() && st.lastGone == 0) tr("Last sync: nothing new from %1\$s", name)
+        else tr("Last sync: %1\$s new from %2\$s · %3\$s changed", news.size, name, changed.size)
+    val fromThem = d.txs.filter { it.sid != null }.map { it.id }.toSet()
+    var all by remember { mutableStateOf(false) }
+    HistoryCard(head) {
+        rows.take(if (all) 60 else 3).forEachIndexed { i, (t, isNew) ->
+            if (i > 0) Divider()
+            val look = txLook(t, l, fmt, vm.today)
+            HistoryRow(dateText(t.date, vm.today), txName(t, l), (l.account(t.accountId)?.name ?: "") + " · " + (if (isNew) tr("new") else tr("changed")),
+                look.amount, look.amountColor, onTap = { ui.entry = Entry.Edit(t.id) })
+        }
+        if (st.lastGone > 0) { if (rows.isNotEmpty()) Divider(); EvenText(tr("%1\$s deleted on %2\$s's phone", st.lastGone, name), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp)) }
+        if (rows.size > 3) HistoryMore(if (all) tr("Show fewer") else tr("See all %1\$s", rows.size)) { all = !all }
+        if (fromThem.isNotEmpty()) HistoryMore(tr("See everything from %1\$s", name)) { ui.showEntries(EntryFilter(tr("From %1\$s", name), txIds = fromThem)) }
     }
 }

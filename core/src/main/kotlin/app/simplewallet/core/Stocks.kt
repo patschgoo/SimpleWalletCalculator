@@ -135,6 +135,50 @@ object Stocks {
         return s.shares + EPS < r.shares
     }
 
+    /** 19 Dec pick 3A: a plain buy or sale can be changed in place (not splits, coin sends/swaps/rewards or coin fees). */
+    fun canEdit(t: Tx): Boolean {
+        val r = t.trade ?: return false
+        return t.kind == TxKind.TRADE && r.split <= 0 && r.move == null && r.feeCoins <= 0 && abs(r.shares) > EPS
+    }
+
+    /**
+     * Changes a buy's shares, price, fee and date in place (pick 3A). The depot's cash follows the entry's new amount,
+     * the stock's shares and what you paid follow the difference. Null when it can't be: not a buy, or fewer shares
+     * than were sold since.
+     */
+    fun editBuy(d: WalletData, txId: Long, shares: Double, priceCents: Cents, feeCents: Cents, date: LocalDate): WalletData? {
+        val t = d.txs.firstOrNull { it.id == txId }?.takeIf { canEdit(it) } ?: return null
+        val r = t.trade!!
+        if (r.shares <= 0 || !(shares > EPS) || priceCents < 0) return null
+        val a = depotOf(d, r.stockId) ?: return null
+        val s = a.stocks.first { it.id == r.stockId }
+        val left = s.shares - r.shares + shares
+        if (left < -EPS) return null
+        val oldCost = abs(nativeAmount(d, t))
+        val cost = Math.round(shares * priceCents) + max(0, feeCents)
+        val tx = tradeTx(d, -cost, t.title, t.accountId, date, r.copy(shares = shares, priceCents = priceCents, feeCents = max(0, feeCents))).copy(id = t.id, memo = t.memo, sourceId = t.sourceId)
+        val out = Ops.updateTx(d, tx)
+        return setStock(out, a.id, s.copy(shares = if (left < EPS) 0.0 else left, costCents = if (s.costCents > 0 && left > EPS) max(0, s.costCents - oldCost + cost) else s.costCents))
+    }
+
+    /**
+     * Changes a sale (pick 3A): it is taken back and sold again with the new shares, total, fee, tax and date. The
+     * stock's current price stays as it was. Null when it can't be (not a sale, or more shares than you hold).
+     */
+    fun editSale(d: WalletData, txId: Long, shares: Double, netCents: Cents, feeCents: Cents, taxCents: Cents, date: LocalDate): WalletData? {
+        val t = d.txs.firstOrNull { it.id == txId }?.takeIf { canEdit(it) } ?: return null
+        val r = t.trade!!
+        if (r.shares >= 0 || !(shares > EPS) || netCents < 0) return null
+        val a = depotOf(d, r.stockId) ?: return null
+        val before = a.stocks.first { it.id == r.stockId }
+        val back = Ops.deleteTx(d, txId)
+        val s = stock(back, a.id, r.stockId) ?: return null
+        if (shares > s.shares + EPS) return null
+        val sold = sell(back, a.id, r.stockId, shares, netCents, feeCents, taxCents, date, before.priceAt ?: "")
+        val now = stock(sold, a.id, r.stockId) ?: return sold
+        return setStock(sold, a.id, now.copy(priceCents = before.priceCents, priceAt = before.priceAt, priceTyped = before.priceTyped))
+    }
+
     /** What deleting a trade undoes: its shares go back (a buy's shares off, a sale's shares and their cost back on). */
     fun undo(d: WalletData, t: Tx): WalletData {
         val r = t.trade ?: return d

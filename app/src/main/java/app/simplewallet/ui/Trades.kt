@@ -204,6 +204,7 @@ fun StockPageSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                     Row(Modifier.fillMaxWidth().tap {
                         if (t.kind == TxKind.IN) ui.entry = Entry.Edit(t.id)
+                        else if (Stocks.canEdit(t)) ui.tradeEdit = t.id  // 19 Dec pick 3A: change it, Delete is in there too
                         else if (app.simplewallet.core.Stocks.blocksDelete(vm.data, t)) vm.showToast(tr("These shares were sold since. Delete the sale first."))
                         else vm.ask(tr("Delete this entry?"), tr("The shares and the depot's cash go back to how they were before it."), tr("Delete")) {
                             vm.update(tr("Deleted")) { Ops.deleteTx(it, t.id) }
@@ -417,6 +418,74 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             else -> Unit
+        }
+    }
+}
+
+/**
+ * Change a buy or a sale from a stock's or coin's History (19 Dec pick 3A): shares, price (a sale: what you got),
+ * fee (and a sale's tax) and the date. The depot's cash, the shares and what you paid follow. Delete stays here.
+ */
+@Composable
+fun TradeEditSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val id = ui.tradeEdit
+    val d = vm.data
+    val t = id?.let { x -> d.txs.firstOrNull { it.id == x } }?.takeIf { Stocks.canEdit(it) }
+    val a = t?.trade?.let { Stocks.depotOf(d, it.stockId) }
+    val s = a?.stocks?.firstOrNull { it.id == t.trade?.stockId }
+    Sheet(t != null && s != null, onClose = { ui.tradeEdit = null }, dim = false) {
+        if (t == null || a == null || s == null) return@Sheet
+        val p = P
+        val r = t.trade!!
+        val buy = r.shares > 0
+        val dc = depotCur(a)
+        fun money(c: Long) = Money.format(c, c = dc)
+        val native = abs(Stocks.nativeAmount(d, t))
+        var shares by remember(t.id) { mutableStateOf(sharesText(abs(r.shares))) }
+        var price by remember(t.id) { mutableStateOf(Money.toInput(r.priceCents)) }
+        var total by remember(t.id) { mutableStateOf(Money.toInput(native)) }
+        var fee by remember(t.id) { mutableStateOf(if (r.feeCents > 0) Money.toInput(r.feeCents) else "") }
+        var tax by remember(t.id) { mutableStateOf(if (r.taxCents > 0) Money.toInput(r.taxCents) else "") }
+        var date by remember(t.id) { mutableStateOf(t.date) }
+        val unit = if (s.coin) app.simplewallet.core.Crypto.unit(s) else null
+        SheetHeader(if (buy) tr("Bought · %1\$s", s.name) else tr("Sold · %1\$s", s.name), sub = tr("Change what was typed wrong"),
+            icon = if (s.coin) "coin" else "trend", onClose = { ui.tradeEdit = null })
+        fun clean(v: String) = v.filter { c -> c.isDigit() || c == ',' || c == '.' }
+        @Composable fun field(label: String, v: String, set: (String) -> Unit, ic: String) {
+            EvenText(label, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
+            InputField(v, { set(clean(it)) }, label, icon = ic, numeric = true)
+        }
+        field(if (unit != null) tr("Amount of %1\$s", unit) else if (buy) tr("Shares") else tr("Shares sold"), shares, { shares = it }, "grid")
+        if (buy) field(if (unit != null) tr("Price per %1\$s in %2\$s", unit, dc.symbol) else tr("Price per share in %1\$s", dc.symbol), price, { price = it }, "cash")
+        else field(tr("Got in total"), total, { total = it }, "cash")
+        field(tr("Fee"), fee, { fee = it }, "percent")
+        if (!buy) field(tr("Tax withheld"), tax, { tax = it }, "receipt")
+        DateRow(date, vm.today) { date = it }
+        val sh = parseShares(shares)
+        val pr = Money.parse(price)
+        val tot = Money.parse(total)
+        val fe = Money.parse(fee) ?: 0L
+        val tx = Money.parse(tax) ?: 0L
+        val maxSell = s.shares - r.shares // a sale's shares come back first
+        val ok = sh != null && sh > 0 && (if (buy) pr != null && pr >= 0 && s.shares - r.shares + sh >= -1e-9 else tot != null && tot >= 0 && sh <= maxSell + 1e-9)
+        val newAmt = if (buy) (if (sh != null && pr != null) Math.round(sh * pr) + fe else null) else tot
+        if (buy && sh != null && s.shares - r.shares + sh < -1e-9) EvenText(tr("%1\$s were sold since. Change the sale first.", sharesText(r.shares - sh)), color = p.warn, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        EvenText(tr("Depot cash, your gain and later sales follow by themselves."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        BigButton(newAmt?.let { tr("Save · %1\$s", (if (buy) "−" else "+") + money(it)) } ?: tr("Save"), enabled = ok) {
+            if (!ok) return@BigButton
+            val out = if (buy) Stocks.editBuy(d, t.id, sh!!, pr!!, fe, date) else Stocks.editSale(d, t.id, sh!!, tot!!, fe, tx, date)
+            if (out == null) { vm.showToast(tr("That doesn't fit the shares you hold.")); return@BigButton }
+            vm.update(tr("Saved")) { cur -> (if (buy) Stocks.editBuy(cur, t.id, sh!!, pr!!, fe, date) else Stocks.editSale(cur, t.id, sh!!, tot!!, fe, tx, date)) ?: cur }
+            ui.tradeEdit = null
+        }
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap {
+            if (Stocks.blocksDelete(vm.data, t)) vm.showToast(if (s.coin) tr("These coins left since. Delete that entry first.") else tr("These shares were sold since. Delete the sale first."))
+            else vm.ask(tr("Delete this entry?"), if (s.coin) tr("The coins and the money go back to how they were before it.") else tr("The shares and the depot's cash go back to how they were before it."), tr("Delete")) {
+                vm.update(tr("Deleted")) { Ops.deleteTx(it, t.id) }
+                ui.tradeEdit = null
+            }
+        }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+            EvenText(if (buy) tr("Delete this buy") else tr("Delete this sale"), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

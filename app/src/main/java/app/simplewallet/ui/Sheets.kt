@@ -162,6 +162,18 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
             val left = maxOf(0L, (amt ?: 0L) - paid)
             val hide = d.settings.hideAmounts
             if (f.owed && paid > 0) EvenText(maskAmounts(tr("%1\$s of %2\$s paid back so far · %3\$s left", Money.format(paid), Money.format(amt ?: 0), Money.format(left)), hide), color = P.muted, fontSize = 13.sp)
+            // 19 Dec pick 6A: a bar and each part paid back (date, account), with Undo.
+            val owedItem = if (f.owed) d.owed.firstOrNull { it.id == f.editId } else null
+            if (owedItem != null && paid > 0) {
+                ProgressBar(if ((amt ?: 0L) > 0) (paid.toFloat() / amt!!).coerceIn(0f, 1f) else 0f, P.pos, P.surface2, height = 8.dp)
+                HistoryCard(tr("Paid back")) {
+                    vm.ledger.owedPayments(owedItem).take(12).forEachIndexed { i, t ->
+                        if (i > 0) Divider()
+                        HistoryRow(dateText(t.date, vm.today), vm.ledger.account(t.accountId)?.name ?: "", null, maskAmounts("+" + Money.format(t.amountCents), hide), P.pos,
+                            tr("Undo"), { vm.update(tr("Payback taken back")) { Ops.deleteTx(it, t.id) } })
+                    }
+                }
+            }
             val acctName = d.accounts.firstOrNull { it.id == f.accountId }?.name ?: ""
             val money = if (f.owed) "+${Money.format(left)}" else "−${Money.format(amt ?: 0)}"
             // Two looks, chosen in Settings: amount in brackets, or a small second line saying what happens.
@@ -442,6 +454,18 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (isCard) {
             val payers = d.accounts.filter { it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT && !it.archived }
             EvenText(if (bal < 0) tr("You owe %1\$s on this card. It's already taken off %2\$s.", fmt.big(-bal), l.account(a.payFromId)?.name ?: tr("the paying account")) else tr("Nothing owed on this card."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            // 19 Dec pick 7A: what makes up what you owe, newest first, to tick off against the card statement.
+            val (lastPay, since) = l.sinceLastPayOff(a.id)
+            if (since.isNotEmpty()) {
+                var allCard by remember(a.id) { mutableStateOf(false) }
+                HistoryCard(lastPay?.let { tr("Since last pay-off (%1\$s)", dateText(it.date, vm.today)) } ?: tr("On the card so far"), if (since.size > 1) tr("%1\$s entries", since.size) else null) {
+                    since.take(if (allCard) 80 else 3).forEachIndexed { i, t ->
+                        if (i > 0) Divider()
+                        TxRowCompact(t, l, fmt, vm.today, hidden = false, showAccount = false) { ui.entry = Entry.Edit(t.id) }
+                    }
+                    if (since.size > 3) HistoryMore(if (allCard) tr("Show fewer") else tr("+ %1\$s more · see all %2\$s", since.size - 3, since.size)) { allCard = !allCard }
+                }
+            }
             AccountPills(tr("Paid from"), payers.map { it.id to it.name }, a.payFromId) { pid -> vm.update { Ops.updateAccount(it, a.copy(payFromId = pid)) } }
             BigButton(if (bal < 0) tr("Pay off card") else tr("Nothing to pay off"), bal < 0 && a.payFromId != null) { ui.entry = Entry.PayCard(a.id) }
             EvenText(tr("Pay off in full by itself each month"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)

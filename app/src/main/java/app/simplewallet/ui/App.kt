@@ -133,6 +133,8 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     /** A stock's own page, and its Buy / Sell / Dividend sheet (13 Dec picks 4C, 6A, 7B, 9A). */
     var stockPage by mutableStateOf<StockRef?>(null)
     var trade by mutableStateOf<TradeForm?>(null)
+    /** A buy or sale opened from a stock's or coin's History to change it (19 Dec pick 3A). */
+    var tradeEdit by mutableStateOf<Long?>(null)
     /** Money › Pay & cards: the card form, and the card shown full screen. */
     var cardForm by mutableStateOf<CardForm?>(null)
     var cardShow by mutableStateOf<String?>(null)
@@ -376,6 +378,7 @@ fun WalletApp(vm: WalletViewModel) {
                 ItemFormSheet(vm, ui)
                 StockPageSheet(vm, ui, fmt)
                 TradeSheet(vm, ui, fmt)
+                TradeEditSheet(vm, ui, fmt)
                 StockFormSheet(vm, ui)
                 EntrySheet(vm, ui, fmt)
                 ui.goalSheet?.let { id -> GoalSheet(vm, fmt, id) { ui.goalSheet = null } }

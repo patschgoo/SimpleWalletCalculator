@@ -243,7 +243,8 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Contracts.status(r, vm.today)?.let { tr("Contract ends") to dateText(it.end, vm.today) },
                     Contracts.status(r, vm.today)?.let { tr("Cancel by") to dateText(it.cancelBy, vm.today) },
                     Contracts.priceRise(d, r, vm.today)?.let { tr("Price up") to "+" + fmt.small(it) },
-                    (if (r.income) tr("Received so far") else tr("Paid so far")) to fmt.small(l.paidSoFar(r)) + tr(" since ") + dateText(r.startDate, vm.today),
+                    // 19 Dec pick 5A: the total moved to the Payments list below; it stays here only before the first one.
+                    if (l.payments(r).isEmpty()) (if (r.income) tr("Received so far") else tr("Paid so far")) to fmt.small(l.paidSoFar(r)) + tr(" since ") + dateText(r.startDate, vm.today) else null,
                     r.note.takeIf { it.isNotBlank() }?.let { tr("Note") to it }
                 ).forEachIndexed { i, (k, v) ->
                     if (i > 0) Divider()
@@ -258,6 +259,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
+        RecurringPayments(vm, ui, fmt, r)
         // Ask me first: books it only after you say it arrived (Home asks).
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
@@ -615,6 +617,27 @@ internal fun planText(d: app.simplewallet.core.WalletData, r: Recurring): String
     // Coins (15 Dec pick 11A): "≈ 0,000279 BTC".
     if (st.coin) return tr("Savings plan · %1\$s", st.name) + (n?.let { " · ≈ " + coinAmt(st, Math.floor(it * 1e8) / 1e8) } ?: "")
     return tr("Savings plan · %1\$s", st.name) + (n?.let { " · " + tr("≈ %1\$s shares", sharesText(Math.floor(it * 10000) / 10000)) } ?: "")
+}
+
+/** 19 Dec pick 5A: each past payment, newest first; tap one to change only that payment (it opens as an entry). */
+@Composable
+private fun RecurringPayments(vm: WalletViewModel, ui: Ui, fmt: Fmt, r: app.simplewallet.core.Recurring) {
+    val p = P
+    val l = vm.ledger
+    val list = l.payments(r)
+    if (list.isEmpty()) return
+    var all by remember(r.id) { mutableStateOf(false) }
+    HistoryCard(if (r.income) tr("Money in so far") else tr("Payments"), tr("%1\$s so far", fmt.small(l.paidSoFar(r)))) {
+        list.take(if (all) 60 else 4).forEachIndexed { i, t ->
+            if (i > 0) Divider()
+            // A one-off: different from the usual amount and from the payments either side (a price rise isn't one).
+            val near = listOfNotNull(list.getOrNull(i - 1)?.amountCents, list.getOrNull(i + 1)?.amountCents, r.amountCents)
+            val odd = r.currency == null && list.size > 1 && near.none { it == t.amountCents }
+            HistoryRow(dateText(t.date, vm.today), l.account(t.accountId)?.name ?: "", if (odd) tr("not the usual amount") else null,
+                (if (r.income) "+" else "−") + fmt.small(t.amountCents), if (r.income) p.pos else p.text, onTap = { ui.entry = Entry.Edit(t.id) })
+        }
+        HistoryMore(if (all || list.size <= 4) tr("Tap one to change just that time") else tr("See all %1\$s · tap one to change just that time", list.size)) { if (list.size > 4) all = !all }
+    }
 }
 
 /** "Cancel by" and "Price up" badges on a recurring card (pick 9B). */

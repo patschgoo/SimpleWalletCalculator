@@ -467,7 +467,22 @@ internal fun GoalSheet(vm: WalletViewModel, fmt: Fmt, goalId: String, from: Stri
         val parts = if (Goals.holdsMoney(g)) Goals.heldBy(d, g).mapNotNull { (id, c) -> l.account(id)?.let { it.name + " " + fmt.main(c) } } +
             (if (Goals.isBuy(g) && g.potCents > 0) listOf(tr("older savings %1\$s", fmt.main(g.potCents))) else emptyList())
         else listOfNotNull(l.account(g.accountId)?.let { a -> Goals.maxTakeOut(l, g).takeIf { it > 0 }?.let { a.name + " " + fmt.inCur(it, cur) } })
-        EvenText(if (parts.isEmpty()) tr("Nothing set aside for it yet") else tr("In %1\$s", parts.joinToString(" · ")), color = p.muted, fontSize = 13.sp, lineHeight = 17.sp)
+        // 19 Dec pick 1A: "Where it is" as one chip per account (tap = Release), instead of one grey line.
+        val heldIn = if (Goals.holdsMoney(g)) Goals.heldBy(d, g).mapNotNull { (id, c) -> l.account(id)?.let { Triple(id, it.name, c) } } else emptyList()
+        val relOk = !g.done && (!Goals.isAccount(g) || l.account(g.accountId) != null) && Goals.maxTakeOut(l, g) > 0
+        if (heldIn.isEmpty()) EvenText(if (parts.isEmpty()) tr("Nothing set aside for it yet") else tr("In %1\$s", parts.joinToString(" · ")), color = p.muted, fontSize = 13.sp, lineHeight = 17.sp)
+        else Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EvenText(tr("Where it is"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (relOk) Text(tr("tap one to release"), color = p.muted, fontSize = 12.sp, maxLines = 1)
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    heldIn.forEach { (id, name, c) -> DotChip(name, fmt.main(c), p.accountColor(d, id), if (relOk) ({ money = false }) else null) }
+                    if (Goals.isBuy(g) && g.potCents > 0) DotChip(tr("older savings"), fmt.main(g.potCents), p.muted)
+                }
+            }
+        }
         Gap(2.dp)
         val kind = when { g.monthly -> tr("Every month"); Goals.isAccount(g) -> tr("Savings account"); else -> tr("Something to buy") }
         val kept = Goals.keptThisMonth(l, g)
@@ -499,6 +514,8 @@ internal fun GoalSheet(vm: WalletViewModel, fmt: Fmt, goalId: String, from: Stri
                 }
             }
         }
+        // 19 Dec pick 1A: what went in or out lately, each with Undo while it can still be taken back.
+        GoalLately(vm, fmt, g)
         // Set aside / Release / Spent (or Keep, Finish): one row, equal buttons, only those that can do something.
         val accountOk = !Goals.isAccount(g) || l.account(g.accountId) != null
         val canPut = !g.done && accountOk && Goals.room(l, g) > 0
@@ -548,6 +565,32 @@ private fun sourceSub(l: Ledger, fmt: Fmt, accountId: String, cur: String?): Str
 }
 
 /** One account to take money from, with what it can give and (picked) a one-tap Max chip. */
+/** 19 Dec pick 1A: a goal's last set-asides, releases and its purchase, newest first; Undo while [Goals.canUndo]. */
+@Composable
+private fun GoalLately(vm: WalletViewModel, fmt: Fmt, g: Goal) {
+    val p = P
+    val d = vm.data
+    val moves = Goals.moves(d, g.id)
+    if (moves.isEmpty()) return
+    var all by remember(g.id) { mutableStateOf(false) }
+    Gap(12.dp)
+    HistoryCard(tr("Lately")) {
+        moves.take(if (all) 40 else 3).forEachIndexed { i, t ->
+            if (i > 0) Divider()
+            val acct = vm.ledger.account(t.accountId)?.name ?: ""
+            val (label, sign, col) = when {
+                Goals.isGoalSpend(t) -> Triple(tr("Spent"), "−", p.text)
+                t.amountCents >= 0 -> Triple(tr("Set aside"), "+", p.pos)
+                else -> Triple(tr("Released"), "−", p.text)
+            }
+            val undo = t.kind == app.simplewallet.core.TxKind.GOAL && Goals.canUndo(d, t, vm.today)
+            HistoryRow(dateText(t.date, vm.today), label, acct, sign + fmt.main(kotlin.math.abs(t.amountCents)), col,
+                if (undo) tr("Undo") else null, { vm.update(tr("Entry undone")) { Goals.undo(it, t.id, vm.today) } })
+        }
+        if (moves.size > 3) HistoryMore(if (all) tr("Show fewer") else tr("See all %1\$s", moves.size)) { all = !all }
+    }
+}
+
 @Composable
 private fun SourceRow(name: String, sub: String, on: Boolean, maxLabel: String?, onMax: () -> Unit, onClick: () -> Unit) {
     val p = P
