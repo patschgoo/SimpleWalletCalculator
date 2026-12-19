@@ -30,6 +30,8 @@
     <string name="widget_recent_description">Your last three entries, with +</string>
     <string name="widget_cash_name">SimpleWallet cash</string>
     <string name="widget_cash_description">What\'s in your wallet, with a Count button</string>
+    <string name="widget_cash_bills_name">SimpleWallet cash bills</string>
+    <string name="widget_cash_bills_description">The bills and coins in your wallet, with a Count button</string>
     <string name="widget_calc_name">SimpleWallet calculator</string>
     <string name="widget_calc_description">Currency calculator: type a price and see it in your currency; ✓ logs it</string>
     <string name="widget_quicklog_name">SimpleWallet quick log</string>

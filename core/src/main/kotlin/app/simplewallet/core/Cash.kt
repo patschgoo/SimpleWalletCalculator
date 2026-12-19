@@ -422,4 +422,55 @@ object Cash {
         val cat = if (d.categories.any { it.id == "fees" && !it.isIncome }) "fees" else "other"
         return Ops.addTx(d, Tx(0, TxKind.OUT, cents, title, fromId, date, categoryId = cat)).first
     }
+
+    // ---------- see and fix bills (19 Dec picks 1A, 2B, 4A, 6A) ----------
+
+    /** The pieces of one pocket ([saved] = Set aside), as stored. */
+    fun pocket(a: Account, saved: Boolean): Map<Int, Int> = pocketOf(a, if (saved) Pocket.SAVED else Pocket.SPEND)
+
+    /** What you probably got for breaking [gave]: the fewest pieces smaller than the biggest one you gave. */
+    fun swapGuess(a: Account, gave: Map<Int, Int>): Map<Int, Int> {
+        val g = clean(gave)
+        val sum = total(g)
+        if (sum <= 0) return emptyMap()
+        val top = g.keys.max()
+        val cc = currencyOf(a)
+        var left = sum
+        val out = HashMap<Int, Int>()
+        for (v in (cc.bills + cc.coins).filter { it < top }.sortedDescending()) { val k = (left / v).toInt(); if (k > 0) { out[v] = k; left -= v.toLong() * k } }
+        return if (left == 0L) out else emptyMap()
+    }
+
+    /**
+     * Breaking a bill: [gave] leaves the pocket and [got] comes in. Only when both add up to the same and the pieces
+     * given are really there; the cash balance doesn't change and no entry is made.
+     */
+    fun swap(d: WalletData, accountId: String, saved: Boolean, gave: Map<Int, Int>, got: Map<Int, Int>): WalletData {
+        val a = d.accounts.firstOrNull { it.id == accountId && it.kind == AccountKind.CASH } ?: return d
+        val g = clean(gave); val n = clean(got)
+        if (g.isEmpty() || total(g) != total(n)) return d
+        val p = if (saved) Pocket.SAVED else Pocket.SPEND
+        val m = pocketOf(a, p).toMutableMap()
+        if (g.any { (v, k) -> (m[v] ?: 0) < k }) return d
+        g.forEach { (v, k) -> m[v] = (m[v] ?: 0) - k }
+        n.forEach { (v, k) -> m[v] = (m[v] ?: 0) + k }
+        return Ops.updateAccount(d, withPocket(a, p, m))
+    }
+
+    /** One entry that moved bills in a cash account: which pieces came in (+) and went out (−). */
+    data class BillMove(val tx: Tx, val dir: Int, val change: Map<Int, Int>)
+
+    /** The latest entries that moved bills in [accountId], newest first (6A "Bills lately"). */
+    fun recentMoves(d: WalletData, accountId: String, n: Int = 4): List<BillMove> = d.txs.asSequence()
+        .filter { t -> t.bills?.let { it.paid.isNotEmpty() || it.change.isNotEmpty() } == true }
+        .mapNotNull { t ->
+            val dir = sides(d, t).firstOrNull { it.first.id == accountId }?.second ?: return@mapNotNull null
+            val b = t.bills!!
+            val m = HashMap<Int, Int>()
+            b.paid.forEach { (v, k) -> m[v] = (m[v] ?: 0) + k * dir }
+            b.change.forEach { (v, k) -> m[v] = (m[v] ?: 0) - k * dir }
+            BillMove(t, dir, m.filterValues { it != 0 })
+        }
+        .sortedWith(compareByDescending<BillMove> { it.tx.date }.thenByDescending { it.tx.id })
+        .take(n).toList()
 }
