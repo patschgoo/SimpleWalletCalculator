@@ -311,9 +311,6 @@ object Partner {
     private fun applyGoals(d: WalletData, o: JSONObject, now: Long): Pair<WalletData, Int> {
         var w = d
         var changed = 0
-        val newIds = ArrayList<Long>()
-        val changedIds = ArrayList<Long>()
-        var goneN = 0
         val st = w.share ?: return w to 0
         val stamps = HashMap(st.goalStamps)
         val gone = HashMap(st.goalsGone)
@@ -453,6 +450,9 @@ object Partner {
         val stamps = HashMap(st.stamps)
         val gone = HashMap(st.gone)
         var changed = 0
+        val newIds = ArrayList<Long>()
+        val changedIds = ArrayList<Long>()
+        var goneN = 0
 
         fun findLocal(sid: String): Tx? =
             if (sid.startsWith(st.me + ":")) sid.substringAfter(':').toLongOrNull()?.let { id -> w.txs.firstOrNull { it.id == id && it.sid == null } }
