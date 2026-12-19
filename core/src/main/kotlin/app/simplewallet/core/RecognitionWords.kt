@@ -97,7 +97,7 @@ internal object RecognitionWords {
         "clothes" to listOf(
             "gürtel mütze schal handschuhe unterhose bluse stiefel sandalen badehose bikini anzug krawatte jogginghose leggings shorts dress trousers skirt boots sneakers socks underwear scarf gloves coat sweater jumper",
             "camisa camiseta pantalón pantalones zapatos zapatillas vestido chaqueta abrigo ropa vêtements chemise chaussures robe veste manteau vestiti camicia maglietta pantaloni scarpe giacca cappotto ubrania koszula koszulka spodnie buty kurtka sukienka roupa roupas calças sapatos casaco kıyafet gömlek pantolon ayakkabı elbise ceket",
-            "mango massimodutti stradivarius lcwaikiki defacto koton mavi cropp sinsay celio promod calzedonia intimissimi tezenis benetton pimkie newyorker veromoda soliver bonprix peekcloppenburg breuninger"
+            "massimodutti stradivarius lcwaikiki defacto koton mavi cropp sinsay celio promod calzedonia intimissimi tezenis benetton pimkie newyorker veromoda soliver bonprix peekcloppenburg breuninger"
         ).joinToString(" "),
         "games" to "playstationplus psplus battlenet blizzard eaplay ubisoft humblebundle genshin pubg leagueoflegends clashofclans candycrush juego juegos jeu jeux videojuego gioco giochi oyun jogo jogos",
         "subs" to "suscripción abbonamento subskrypcja abonament assinatura abonelik üyelik membership mitgliedschaft hbomax skyshowtime rakuten filmin deezer tidal microsoft365 office365 dropbox adobe canva nordvpn expressvpn zeitung newspaper nytimes substack",

@@ -99,6 +99,9 @@ object Recognition {
 
     private val PROVIDERS = setOf("paypal", "klarna")
 
+    /** Words whose ends or near-spellings must not decide: social contributions are not an Insurance bill. */
+    private val NEVER = setOf("rentenversicherung", "sozialversicherung", "arbeitslosenversicherung", "sozialversicherungsbeitrag")
+
     private val BANKS = listOf("sparkasse", "volksbank", "raiffeisen", "postbank", "commerzbank", "deutschebank", "ing", "dkb", "comdirect", "n26", "ueberweisung", "dauerauftrag", "sparplan", "sparen",
         "transfer", "virement", "transferencia", "bonifico", "przelew", "havale", "overboeking")
 
@@ -207,7 +210,7 @@ object Recognition {
             // Only for known words of 5+ letters, and the rest of the word must be 3+ letters, so short words don't swallow others.
             var partItem: Guess? = null
             for (w in words) for (k in keys) {
-                if (k.key.length < 5 || k.key in PROVIDERS || w.length < k.key.length + 3 || !w.endsWith(k.key)) continue
+                if (k.key.length < 5 || k.key in PROVIDERS || w in NEVER || w.length < k.key.length + 3 || !w.endsWith(k.key)) continue
                 if (!k.item) return Guess(k.cat, shown(text, w), false)
                 if (partItem == null) partItem = Guess(k.cat, shown(text, w), false)
             }
@@ -224,10 +227,11 @@ object Recognition {
             if (p.length >= 3 && (p in Names.ALL || p in people)) return Guess(PEOPLE, p, false, person = true)
         }
         if (bank) return null
-        // Pick 5A: one wrong, missing, extra or swapped letter in a word of 6+ letters ("Mcdonals", "Restaurnat").
+        // Pick 5A: one wrong, missing, extra or swapped letter ("Mcdonals", "Restaurnat"). Only words of 7+ letters:
+        // at 6, surnames and plain words land one letter from a shop ("Müller" / Muller, "Roller" / router).
         if (provider == null) for (p in parts) {
-            if (p.length < 6) continue
-            for (k in keys) if (k.key.length >= 6 && k.key !in PROVIDERS && oneOff(p, k.key)) return Guess(k.cat, k.key, false, typo = true)
+            if (p.length < 7 || p in NEVER) continue
+            for (k in keys) if (k.key.length >= 7 && k.key !in PROVIDERS && oneOff(p, k.key)) return Guess(k.cat, k.key, false, typo = true)
         }
         return provider
     }
