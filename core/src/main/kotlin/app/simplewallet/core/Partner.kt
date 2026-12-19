@@ -57,7 +57,11 @@ data class ShareState(
     val quiet: Set<String> = emptySet(),
     /** Shared goals (pick 6B): versions of their name, target, date and colour, and the ones deleted or unshared. */
     val goalStamps: Map<String, Stamp> = emptyMap(),
-    val goalsGone: Map<String, Long> = emptyMap()
+    val goalsGone: Map<String, Long> = emptyMap(),
+    /** What the last sync brought (19 Dec pick 8A): entries new here, entries changed, and how many were deleted. */
+    val lastNew: List<Long> = emptyList(),
+    val lastChanged: List<Long> = emptyList(),
+    val lastGone: Int = 0
 )
 
 object Partner {
@@ -446,6 +450,9 @@ object Partner {
         val stamps = HashMap(st.stamps)
         val gone = HashMap(st.gone)
         var changed = 0
+        val newIds = ArrayList<Long>()
+        val changedIds = ArrayList<Long>()
+        var goneN = 0
 
         fun findLocal(sid: String): Tx? =
             if (sid.startsWith(st.me + ":")) sid.substringAfter(':').toLongOrNull()?.let { id -> w.txs.firstOrNull { it.id == id && it.sid == null } }
@@ -495,8 +502,8 @@ object Partner {
                 )
                 val tx = if (nat?.fx != null) tx0.copy(amountCents = nat.amountCents, fx = nat.fx) else tx0
                 var saved: Tx
-                if (old != null) { w = Ops.updateTx(w, tx); saved = w.txs.first { t -> t.id == tx.id } }
-                else { val (w2, t2) = Ops.addTx(w, tx); w = w2; saved = t2 }
+                if (old != null) { w = Ops.updateTx(w, tx); saved = w.txs.first { t -> t.id == tx.id }; changedIds += saved.id }
+                else { val (w2, t2) = Ops.addTx(w, tx); w = w2; saved = t2; newIds += saved.id }
                 // Counted cash (pick 8A): the partner's entry gets a bills guess to check on Home, so the count never drifts silently.
                 if (saved.bills == null) Cash.guessFor(w, saved)?.let { b -> w = Ops.setBills(w, saved.id, b); saved = w.txs.first { t -> t.id == saved.id } }
                 itemOf(w, saved, shareOf)?.let { o2 -> stamps[sid] = Stamp(hash(o2), ver) }
@@ -515,7 +522,7 @@ object Partner {
                     stamps[sid] = Stamp(stamps[sid]?.hash ?: "", maxOf(now, time2 + 1)); continue
                 }
                 if (t0 != null && sid.startsWith(st.me + ":") && !shared(t0)) continue
-                t0?.let { t -> w = Ops.deleteTx(w, t.id); changed++ }
+                t0?.let { t -> w = Ops.deleteTx(w, t.id); changed++; goneN++ }
                 stamps.remove(sid)
                 gone[sid] = maxOf(gone[sid] ?: 0, time2)
             }
@@ -540,6 +547,7 @@ object Partner {
             partnerId = from, partnerName = cleanName(o.optString("name")).ifBlank { st.partnerName },
             stamps = stamps, gone = gone, budget = budget, budgetAt = budgetAt,
             seen = maxOf(st.seen, time), lastSync = now, lastCount = changed,
+            lastNew = newIds.filter { id -> w.txs.any { it.id == id } }, lastChanged = changedIds.filter { id -> id !in newIds && w.txs.any { it.id == id } }.distinct(), lastGone = goneN,
             held = heldNow.filterKeys { k -> w.accounts.any { it.shareId == k } }, paused = false, quiet = quietNow.filter { it in stamps }.toSet(),
             left = st.left.filterValues { v -> v > now - 400L * 24 * 3600 * 1000 }
         )
@@ -583,6 +591,7 @@ object ShareJson {
         .put("paused", s.paused).putOpt("prev", s.prev).put("quiet", JSONArray(s.quiet.toList()))
         .put("goalStamps", JSONObject().also { o -> s.goalStamps.forEach { (k, v) -> o.put(k, JSONArray().put(v.hash).put(v.ver)) } })
         .put("goalsGone", JSONObject().also { o -> s.goalsGone.forEach { (k, v) -> o.put(k, v) } })
+        .put("lastNew", JSONArray(s.lastNew)).put("lastChanged", JSONArray(s.lastChanged)).put("lastGone", s.lastGone)
 
     fun read(o: JSONObject): ShareState {
         val me = o.getString("me")
@@ -605,9 +614,12 @@ object ShareJson {
             left = longs(o.optJSONObject("left")), held = longs(o.optJSONObject("held")), paused = o.optBoolean("paused", false),
             prev = if (o.has("prev") && !o.isNull("prev")) o.getString("prev") else null,
             quiet = o.optJSONArray("quiet")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
-            goalStamps = goalStamps, goalsGone = longs(o.optJSONObject("goalsGone"))
+            goalStamps = goalStamps, goalsGone = longs(o.optJSONObject("goalsGone")),
+            lastNew = ids(o.optJSONArray("lastNew")), lastChanged = ids(o.optJSONArray("lastChanged")), lastGone = o.optInt("lastGone")
         )
     }
+
+    private fun ids(a: JSONArray?): List<Long> = a?.let { (0 until it.length()).map { i -> it.optLong(i) } } ?: emptyList()
 
     private fun longs(m: JSONObject?): Map<String, Long> {
         val out = HashMap<String, Long>()

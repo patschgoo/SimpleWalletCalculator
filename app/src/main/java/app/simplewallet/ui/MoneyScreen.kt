@@ -142,7 +142,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }, onClose = { cashPick = false })
         cashRate?.let { rc -> RateDialog(vm, rc) { cashRate = null } }
         var cashPeek by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-        cashPeek?.let { id -> CashPeekDialog(vm, ui, id) { cashPeek = null } }
+        cashPeek?.let { id -> if (vm.data.accounts.firstOrNull { it.id == id }?.kind == AccountKind.DEPOT) DepotPeekDialog(vm, ui, fmt, id) { cashPeek = null } else CashPeekDialog(vm, ui, id) { cashPeek = null } }
         SectionLabel(tr("Accounts")) { TextButtonSmall(tr("Manage")) { ui.page = Page.ACCOUNTS } }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -150,7 +150,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     if (i > 0) Divider()
                     val bal = l.shown(a.id)
                     // Hold a cash row: its bills and coins in a small pop-up (19 Dec pick 5B).
-                    Row(Modifier.fillMaxWidth().combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = if (a.kind == AccountKind.CASH) ({ cashPeek = a.id }) else null)
+                    Row(Modifier.fillMaxWidth().combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = if (a.kind == AccountKind.CASH || (a.kind == AccountKind.DEPOT && a.stocks.isNotEmpty())) ({ cashPeek = a.id }) else null)
                         .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Chip(a.icon, p.surface2, p.text)
                         // Name and balance share the top line; the grey line under them gets the full width.

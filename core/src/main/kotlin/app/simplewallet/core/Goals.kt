@@ -315,6 +315,11 @@ object Goals {
     fun ofEntry(d: WalletData, t: Tx): Goal? =
         if (t.kind != TxKind.GOAL || t.title == INTERNAL) null else d.goals.firstOrNull { it.id == t.sourceId }
 
+    /** A goal's own entries, newest first: set-asides and releases (not internal ones) and its purchase (19 Dec pick 1A). */
+    fun moves(d: WalletData, goalId: String): List<Tx> =
+        d.txs.filter { (it.kind == TxKind.GOAL && it.sourceId == goalId && it.title != INTERNAL) || it.sourceId == spendSource(goalId) }
+            .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
+
     /**
      * Whether "Undo it" can take back a goal entry now: a Set aside only while the goal still holds that money in
      * that account; a Release only while the account can give it again and the goal has room for it.

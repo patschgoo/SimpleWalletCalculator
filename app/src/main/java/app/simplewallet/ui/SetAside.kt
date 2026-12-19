@@ -100,6 +100,12 @@ fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
                         }
                     }
                 }
+            } else if (code == null && goals.isNotEmpty() && aside > 0) {
+                // 19 Dec pick 2B: the bar split by the goals the set-aside money belongs to, with a legend; tap one to open it.
+                val inGoals = goals.map { g -> Triple(goalName(g), Goals.heldIn(l, g, a.id).coerceAtLeast(0), p.cat(g.color)) }
+                val loose = aside - inGoals.sumOf { it.second }
+                val bars = inGoals + if (loose > 0) listOf(Triple(tr("Not in a goal"), loose, p.pos)) else emptyList()
+                SplitBar(max(nb, aside), bars, tr("Free") to max(0L, free), { own(it) }) { i -> goals.getOrNull(i)?.let { openGoal = it.id } }
             } else ProgressBar(if (nb > 0) aside.toFloat() / nb else 0f, p.pos, p.surface2, height = 12.dp)
             if (free < 0) { Gap(6.dp); EvenText(tr("%1\$s more was spent than is free here: it came out of what you set aside.", own(-free)), color = p.warn, fontSize = 12.sp, lineHeight = 16.sp) }
         }
