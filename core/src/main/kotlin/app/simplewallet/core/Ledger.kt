@@ -337,13 +337,10 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         // Payments from locked accounts don't come out of spendable money (in travel mode everything is spendable).
         fun counts(accountId: String) = data.settings.travelMode || account(accountId)?.locked != true
         for (r in data.recurring.filter { !it.income && counts(it.accountId) }) {
-            var next = r.nextDate
-            var guard = 0
             // One waiting for "Ask me first" isn't booked yet, so it is still due.
             val waiting = AskFirst.isWaiting(r, today)
-            while (!next.isAfter(end) && guard < 400) {
+            for (next in Life.dates(r).takeWhile { !it.isAfter(end) }.take(400)) {
                 if (next.isAfter(today) || waiting) sum += mainAmount(r)
-                next = Recur.after(r, next); guard++
             }
         }
         sum += openPlanned.filter { (it.date == null || !it.date.isAfter(end)) && counts(it.accountId) }.sumOf { it.amountCents }
@@ -446,19 +443,16 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     private val plannedIds: Set<String> by lazy { data.planned.map { it.id }.toSet() }
 
-    /** Later payments of [r] within [m] (after today, from its next date; none while paused or for past months). */
+    /** Later payments of [r] within [m] (after today, from its next date; none while paused, once ended or for past months). */
     private fun comingIn(r: Recurring, m: YearMonth): List<LocalDate> {
         // Waiting for "Ask me first" (not booked yet): still to come, shown on today.
         val waiting = AskFirst.isWaiting(r, today) && m == curMonth
-        if ((r.pausedNext != null && !waiting) || m < curMonth) return emptyList()
+        if (m < curMonth) return emptyList()
         val start = period.start(m); val end = period.end(m)
         val out = ArrayList<LocalDate>()
-        var next = r.nextDate
-        var guard = 0
-        while (!next.isAfter(end) && guard < 400) {
+        for (next in Life.dates(r).takeWhile { !it.isAfter(end) }.take(400)) {
             if (next.isAfter(today) && !next.isBefore(start)) out.add(next)
             else if (waiting && !next.isAfter(today)) out.add(today)
-            next = Recur.after(r, next); guard++
         }
         return out
     }
@@ -652,11 +646,11 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         }
     }
 
-    /** Recurring payments (not income) per month. */
-    val recurringPerMonth: Cents get() = data.recurring.filter { !it.income }.sumOf { perMonth(it) }
+    /** Recurring payments (not income) per month; paused and ended ones are left out (22 Dec pick 6A). */
+    val recurringPerMonth: Cents get() = data.recurring.filter { !it.income && Life.counts(it, today) }.sumOf { perMonth(it) }
 
     /** Recurring income (paychecks) per month. */
-    val incomePerMonth: Cents get() = data.recurring.filter { it.income }.sumOf { perMonth(it) }
+    val incomePerMonth: Cents get() = data.recurring.filter { it.income && Life.counts(it, today) }.sumOf { perMonth(it) }
 
     fun paidSoFar(r: Recurring): Cents = booked.filter { it.sourceId == r.id && (it.kind == TxKind.BILL || it.kind == TxKind.IN) }.sumOf { it.amountCents }
 

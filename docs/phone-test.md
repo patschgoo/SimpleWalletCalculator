@@ -32,3 +32,10 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Settings › Backup & about: "Receipt photos in backups" is on. Back up, then restore that file: receipt photos are back.
 - [ ] Switch it off, back up again: the file is smaller.
 - [ ] While paired: restore a "This month" backup; sharing pauses and the partner's history is not deleted after the next sync.
+
+## End, pause, restart (22 Dec)
+- [ ] Recurring › Salary › End › After a month: pick a month, the row shows "Last on …"
+- [ ] End › Now: it moves to "Ended"; Restart asks only for the first date
+- [ ] Pause from a later month, and "Until I restart it"; Resume in the Paused group
+- [ ] Totals card: paused ones left out, "From April: …" line
+- [ ] Two weeks before the last one: Home card (Extend / Add new / OK) and one notification

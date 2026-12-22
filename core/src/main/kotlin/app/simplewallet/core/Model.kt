@@ -304,7 +304,18 @@ data class Recurring(
     val contractEnd: LocalDate? = null,
     val notice: Int = 0,
     val noticeUnit: RepeatUnit = RepeatUnit.MONTH,
-    val renewMonths: Int = 12
+    val renewMonths: Int = 12,
+    /** The last day it can be booked on: the end of the month you picked (22 Dec pick 1C/2A). Null = no end. See [Life]. */
+    val endDate: LocalDate? = null,
+    /** The heads-up on Home was put away with OK for this end date. */
+    val endSeen: LocalDate? = null,
+    /** A pause from this day (may be later), up to [pauseUntil]; null there = until you restart it (pick 4A). */
+    val pauseFrom: LocalDate? = null,
+    val pauseUntil: LocalDate? = null,
+    /** "Add new" on an ending one (pick 8A): the one it comes after; it counts per month only from its first month. */
+    val follows: String? = null,
+    /** Goal id -> amount, waiting until the one it follows has ended (see [Life.handOver]). */
+    val takeGoals: Map<String, Cents> = emptyMap()
 )
 
 /** One person's part of a shared recurring payment. */

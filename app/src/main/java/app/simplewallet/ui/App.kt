@@ -374,7 +374,7 @@ fun WalletApp(vm: WalletViewModel) {
 
                 AccountSheet(vm, ui, fmt)
                 RecurringDetailSheet(vm, ui, fmt)
-                RecurringFormSheet(vm, ui)
+                RecurringFormSheet(vm, ui, fmt)
                 ItemFormSheet(vm, ui)
                 StockPageSheet(vm, ui, fmt)
                 TradeSheet(vm, ui, fmt)

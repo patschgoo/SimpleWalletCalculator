@@ -278,7 +278,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null,
     // New savings account goals finish by themselves; new Every month goals wait for the button.
     var autoKeepSet by remember { mutableStateOf(g?.autoKeep) }
     val autoKeep = autoKeepSet ?: (mode == 1)
-    val incomes = d.recurring.filter { it.income }
+    val incomes = d.recurring.filter { it.income && (!app.simplewallet.core.Life.isOver(it) || it.id == g?.payIncome) }
     var pickDate by remember { mutableStateOf(false) }
     // Payday amount and colour sit under "More options" (open when the goal already fills on payday).
     var more by remember { mutableStateOf((g?.payCents ?: 0L) > 0L) }

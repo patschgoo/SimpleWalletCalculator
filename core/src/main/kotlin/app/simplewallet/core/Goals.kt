@@ -468,22 +468,27 @@ object Goals {
         // Payday filling.
         var filled = 0L
         val goalsFilled = mutableSetOf<String>()
-        for (g0 in out.goals.filter { !it.done && it.payCents > 0 }) {
-            val incomes = out.txs.filter { !it.date.isAfter(today) && isPayday(out, g0, it) }.sortedBy { it.id }
-            if (incomes.isEmpty()) continue
-            val newSince = incomes.maxOf { it.id } + 1
-            for (t in incomes) {
-                val g = out.goals.first { it.id == g0.id }
-                val from = g.payFrom?.takeIf { id -> out.accounts.any { it.id == id && !it.archived } } ?: t.accountId
-                val before = held(Ledger(out, today), g) + (if (isAccount(g)) accountSavings(Ledger(out, today), g) else 0)
-                out = putIn(out, g.id, g.payCents, from, t.date)
-                val g2 = out.goals.first { it.id == g0.id }
-                val after = held(Ledger(out, today), g2) + (if (isAccount(g2)) accountSavings(Ledger(out, today), g2) else 0)
-                if (after > before) { filled += after - before; goalsFilled += g.id }
+        fun fillAll() {
+            for (g0 in out.goals.filter { !it.done && it.payCents > 0 }) {
+                val incomes = out.txs.filter { !it.date.isAfter(today) && isPayday(out, g0, it) }.sortedBy { it.id }
+                if (incomes.isEmpty()) continue
+                val newSince = incomes.maxOf { it.id } + 1
+                for (t in incomes) {
+                    val g = out.goals.first { it.id == g0.id }
+                    val from = g.payFrom?.takeIf { id -> out.accounts.any { it.id == id && !it.archived } } ?: t.accountId
+                    val before = held(Ledger(out, today), g) + (if (isAccount(g)) accountSavings(Ledger(out, today), g) else 0)
+                    out = putIn(out, g.id, g.payCents, from, t.date)
+                    val g2 = out.goals.first { it.id == g0.id }
+                    val after = held(Ledger(out, today), g2) + (if (isAccount(g2)) accountSavings(Ledger(out, today), g2) else 0)
+                    if (after > before) { filled += after - before; goalsFilled += g.id }
+                }
+                // Later entries with smaller ids can't appear, so remember where this goal's payday reading stopped.
+                out = out.copy(goals = out.goals.map { if (it.id == g0.id) it.copy(paySince = max(it.paySince, newSince)) else it })
             }
-            // Later entries with smaller ids can't appear, so remember where this goal's payday reading stopped.
-            out = out.copy(goals = out.goals.map { if (it.id == g0.id) it.copy(paySince = max(it.paySince, newSince)) else it })
         }
+        fillAll()
+        // A new job takes over the goals of the one that has just ended, from its own first pay on (22 Dec pick 8A).
+        Life.handOver(out).let { h -> if (h !== out) { out = h; fillAll() } }
         if (filled > 0) msgs += "payday|${goalsFilled.size}|$filled"
         // Reached savings account goals that finish by themselves.
         for (g in out.goals.filter { isAccount(it) && it.autoKeep && !it.done }) {

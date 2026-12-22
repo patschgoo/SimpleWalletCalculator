@@ -14,7 +14,7 @@ object AskFirst {
     }
 
     /** Is [r] due and waiting for a yes? */
-    fun isWaiting(r: Recurring, today: LocalDate): Boolean = r.ask && !r.nextDate.isAfter(today)
+    fun isWaiting(r: Recurring, today: LocalDate): Boolean = r.ask && !r.nextDate.isAfter(today) && !Life.isOver(r) && !Life.isOpenPause(r)
 
     /** Every payment waiting for a yes, oldest first (also the ones put off with "Not yet"). */
     fun waiting(d: WalletData, today: LocalDate): List<Waiting> =
@@ -35,8 +35,7 @@ object AskFirst {
         if (!isWaiting(r, today)) return d
         val use = if (amount != null && amount > 0) r.copy(amountCents = amount) else r
         val booked = Ops.bookRecurring(d, use, r.nextDate, today)
-        val next = Recur.after(r, r.nextDate)
-        return booked.copy(recurring = booked.recurring.map { if (it.id == id) it.copy(nextDate = next, pausedNext = null, askAgain = null) else it })
+        return booked.copy(recurring = booked.recurring.map { if (it.id == id) Life.booked(it, r.nextDate).copy(askAgain = null) else it })
     }
 
     /** "Not yet": Home asks again tomorrow. Nothing is booked and nothing moves. */
