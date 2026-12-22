@@ -52,6 +52,8 @@ object WalletJson {
                 .put("shares", JSONArray(r.shares.map { JSONObject().put("name", it.name).put("amt", it.amountCents) }))
                 .put("ask", r.ask).putOpt("askAgain", r.askAgain?.toString()).putOpt("stock", r.stockId).putOpt("depot", r.depotId).put("planFee", r.planFeeCents)
                 .apply { r.contractEnd?.let { put("cEnd", it.toString()).put("notice", r.notice).put("noticeUnit", r.noticeUnit.name).put("renew", r.renewMonths) } }
+                .putOpt("end", r.endDate?.toString()).putOpt("endSeen", r.endSeen?.toString()).putOpt("pauseFrom", r.pauseFrom?.toString()).putOpt("pauseUntil", r.pauseUntil?.toString())
+                .putOpt("follows", r.follows).putOpt("takeGoals", r.takeGoals.takeIf { it.isNotEmpty() }?.let { m -> JSONObject().apply { m.forEach { (k, v) -> put(k, v) } } })
         }))
         o.put("planned", JSONArray(d.planned.map { p ->
             JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
@@ -194,6 +196,7 @@ object WalletJson {
                 sid = t.str("sid"), ro = t.optBoolean("ro", false)
             )
         }
+        fun optDay(s: String?): LocalDate? = s?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         val recurring = o.optJSONArray("recurring").list(c) { r ->
             val next = day(r.getString("next"))
             Recurring(
@@ -212,7 +215,10 @@ object WalletJson {
                 contractEnd = r.str("cEnd")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 notice = r.optInt("notice", 0).coerceIn(0, 24),
                 noticeUnit = enumOr(r.str("noticeUnit"), RepeatUnit.MONTH).let { if (it == RepeatUnit.YEAR) RepeatUnit.MONTH else it },
-                renewMonths = r.optInt("renew", 12).coerceIn(1, 60)
+                renewMonths = r.optInt("renew", 12).coerceIn(1, 60),
+                endDate = optDay(r.str("end")), endSeen = optDay(r.str("endSeen")), pauseFrom = optDay(r.str("pauseFrom")), pauseUntil = optDay(r.str("pauseUntil")),
+                follows = r.str("follows"),
+                takeGoals = r.optJSONObject("takeGoals")?.let { m -> m.keys().asSequence().associateWith { m.optLong(it).coerceAtLeast(0) } } ?: emptyMap()
             )
         }
         val planned = o.optJSONArray("planned").list(c) { p ->

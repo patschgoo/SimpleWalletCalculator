@@ -11,6 +11,8 @@ import java.time.YearMonth
 class BudgetPeriod(private val d: WalletData) {
     private val salary: Recurring? = if (!d.settings.monthStartPay) null
         else d.recurring.filter { it.income && it.unit == RepeatUnit.MONTH && it.every == 1 }
+            // The salary you get now; one that has ended only when there is no other.
+            .let { all -> all.filter { !Life.isOver(it) }.ifEmpty { all } }
             .maxByOrNull { if (it.categoryId == MoneyIn.SALARY || it.categoryId == null) Long.MAX_VALUE else it.amountCents }
 
     /** 1 = calendar months. */
@@ -20,7 +22,10 @@ class BudgetPeriod(private val d: WalletData) {
     }
     val custom: Boolean get() = startDay > 1 || salary != null
 
-    private val salaryDays: List<LocalDate> = salary?.let { r -> d.txs.filter { it.kind == TxKind.IN && it.sourceId == r.id }.map { it.date }.sorted() } ?: emptyList()
+    private val salaryDays: List<LocalDate> = salary?.let { r ->
+        // A new job keeps the paydays of the one it follows, so past months don't move.
+        val ids = generateSequence(r) { x -> d.recurring.firstOrNull { it.id == x.follows } }.take(20).map { it.id }.toSet()
+        d.txs.filter { it.kind == TxKind.IN && it.sourceId in ids }.map { it.date }.sorted() } ?: emptyList()
     private val cache = HashMap<YearMonth, LocalDate>()
 
     /** First day of budget month [m]. */

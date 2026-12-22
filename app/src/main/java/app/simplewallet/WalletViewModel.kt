@@ -716,7 +716,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** What goals do by themselves (month end, payday filling, keep when full); returns the data and a message. */
     private fun protectGoals(d: WalletData): Pair<WalletData, String?> {
         val (out, msgs) = try { app.simplewallet.core.Goals.automatic(d, today) } catch (e: Exception) { return d to null }
-        if (msgs.isEmpty()) return d to null
+        // Goals that moved to a new job (Life.handOver) say nothing, but are kept.
+        if (msgs.isEmpty()) return (if (out.recurring != d.recurring) out else d) to null
         // Goals that kept or filled by themselves moved bills nobody picked (pick 6A).
         askMoves(d, out)
         fun name(id: String) = out.goals.firstOrNull { it.id == id }?.let { app.simplewallet.ui.goalName(it) } ?: ""

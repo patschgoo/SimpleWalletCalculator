@@ -136,6 +136,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         // "Did Lohn arrive?": recurring payments with Ask me first that are due wait here until you say yes.
         if (app.simplewallet.core.AskFirst.toAsk(d, today).isNotEmpty()) block { AskFirstCards(vm, fmt) }
+        // Two weeks before the last salary or payment (22 Dec pick 7A).
+        if (app.simplewallet.core.Life.headsUp(d, today).isNotEmpty()) block { EndingCards(vm, ui, fmt) }
         // Payments read from your bank app's notifications (pick 11A), waiting for Add / Skip.
         if (s.bankNotifs) item { BankNotifCard(vm, fmt) }
         if (wrap != null) block { WrapUpCard(vm, wrap, fmt) }
@@ -620,7 +622,7 @@ private fun SummaryLine(label: String, amount: String, color: Color, bold: Boole
 private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val l = vm.ledger
-    val recs = vm.data.recurring
+    val recs = vm.data.recurring.filter { app.simplewallet.core.Life.counts(it, vm.today) }
     Card(onClick = { openRecurring(ui, vm.data.settings) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip("repeat", p.surface2, p.text)

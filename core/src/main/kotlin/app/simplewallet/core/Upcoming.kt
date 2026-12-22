@@ -58,12 +58,10 @@ fun Ledger.upcoming(until: LocalDate, owed: Boolean = data.settings.showOwed, sh
             t.kind == TxKind.IN || t.kind == TxKind.REPAY, t.accountId, t.categoryId, t.kind)
     }
     for (r in data.recurring) {
-        var d = r.nextDate
-        var n = 0
-        // Always its next day (a yearly one may be far off), then every further one up to [until].
-        while ((n == 0 || !d.isAfter(until)) && n < 400) {
+        // Always its next day (a yearly one may be far off), then every further one up to [until]. None once ended or paused.
+        for ((n, d) in Life.dates(r).withIndex()) {
+            if ((n > 0 && d.isAfter(until)) || n >= 400) break
             out += Upcoming(UpcomingKind.RECURRING, r.id, r.name, d, mainAmount(r), r.income, r.accountId, r.categoryId)
-            d = Recur.after(r, d); n++
         }
     }
     for (p in openPlanned) {

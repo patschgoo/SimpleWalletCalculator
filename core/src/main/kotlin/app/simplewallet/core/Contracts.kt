@@ -25,7 +25,7 @@ object Contracts {
 
     /** The term end that still matters today: past ends roll on by the renewal until cancelling is possible again. */
     fun status(r: Recurring, today: LocalDate): Status? {
-        val first = r.contractEnd ?: return null
+        val first = r.contractEnd?.takeIf { !Life.isOver(r) } ?: return null
         var end = first
         var k = 0L
         // Always from the original date, so a 31st stays the month's last day (audit RED-105).

@@ -374,14 +374,10 @@ object Ops {
         var out = d
         val recs = d.recurring.map { r ->
             if (r.ask) return@map r
-            var next = r.nextDate
-            var guard = 0
-            while (!next.isAfter(today) && guard < 1000) {
-                out = bookRecurring(out, r, next, today)
-                next = Recur.after(r, next)
-                guard++
-            }
-            if (next == r.nextDate) r else r.copy(nextDate = next, pausedNext = null)
+            val due = Life.dates(r).takeWhile { !it.isAfter(today) }.take(1000).toList()
+            if (due.isEmpty()) return@map Life.settle(r)
+            due.forEach { out = bookRecurring(out, r, it, today) }
+            Life.booked(r, due.last())
         }
         return out.copy(recurring = recs)
     }
@@ -428,27 +424,13 @@ object Ops {
 
     /** Leaves out the next payment: the one after it becomes the next. */
     fun skipNext(d: WalletData, id: String): WalletData =
-        d.copy(recurring = d.recurring.map { if (it.id == id) it.copy(nextDate = Recur.after(it, it.nextDate)) else it })
+        d.copy(recurring = d.recurring.map { if (it.id == id) Life.settle(it.copy(nextDate = Recur.after(it, it.nextDate))) else it })
 
-    /** Pauses for [months]: payments until then are not booked; it starts again on the first date after the pause. */
-    fun pauseRecurring(d: WalletData, id: String, months: Int, today: LocalDate): WalletData = d.copy(recurring = d.recurring.map { r ->
-        if (r.id != id) return@map r
-        val until = today.plusMonths(months.toLong())
-        var x = r.nextDate
-        var guard = 0
-        while (x.isBefore(until) && guard++ < 10_000) x = Recur.after(r, x)
-        r.copy(nextDate = x, pausedNext = r.pausedNext ?: r.nextDate)
-    })
+    /** Pauses from today for [months]: payments until then are not booked; it starts again on the first date after the pause. */
+    fun pauseRecurring(d: WalletData, id: String, months: Int, today: LocalDate): WalletData = Life.pause(d, id, today, months, today)
 
     /** Ends a pause now: the next date is the first one from today on. */
-    fun resumeRecurring(d: WalletData, id: String, today: LocalDate): WalletData = d.copy(recurring = d.recurring.map { r ->
-        val from = r.pausedNext
-        if (r.id != id || from == null) return@map r
-        var x: LocalDate = from
-        var guard = 0
-        while (x.isBefore(today) && guard++ < 10_000) x = Recur.after(r, x)
-        r.copy(nextDate = x, pausedNext = null)
-    })
+    fun resumeRecurring(d: WalletData, id: String, today: LocalDate): WalletData = Life.resume(d, id, today)
 
     /** Deletes a recurring payment. Payments already booked stay in the history. */
     fun deleteRecurring(d: WalletData, id: String): WalletData = d.copy(recurring = d.recurring.filter { it.id != id })
@@ -667,7 +649,7 @@ object Ops {
     /** Other currencies in use (picked on +, accounts, recurring payments, trip) that have no rate yet. */
     fun missingRates(d: WalletData): List<String> {
         val s = d.settings
-        return ((if (s.multiCurrency) s.currencies else emptySet()) + d.accounts.mapNotNull { it.currency } + d.recurring.mapNotNull { it.currency } + listOfNotNull(s.tripCurrency))
+        return ((if (s.multiCurrency) s.currencies else emptySet()) + d.accounts.mapNotNull { it.currency } + d.recurring.filter { !Life.isOver(it) }.mapNotNull { it.currency } + listOfNotNull(s.tripCurrency))
             .filter { it != s.currency && s.rates[it]?.let { r -> r > 0 && r.isFinite() } != true }.distinct().sorted()
     }
 
@@ -763,7 +745,7 @@ object Ops {
     /** Only an empty account that nothing upcoming uses can be archived (its history stays). */
     fun canArchive(d: WalletData, id: String, today: LocalDate): Boolean =
         d.accounts.count { !it.archived } > 1 && Ledger(d, today).nativeBalance(id) == 0L && d.txs.none { it.date.isAfter(today) && (it.accountId == id || it.toAccountId == id) } &&
-            d.recurring.none { it.accountId == id || it.saveTo == id } && d.owed.none { it.accountId == id && !it.done } &&
+            d.recurring.none { (it.accountId == id || it.saveTo == id) && !Life.isOver(it) } && d.owed.none { it.accountId == id && !it.done } &&
             d.planned.none { it.accountId == id && !it.done } && d.accounts.none { it.payFromId == id && !it.archived }
 
     /** Archives or brings back an account; the default account moves to another one when archived. */
@@ -776,7 +758,7 @@ object Ops {
 
     fun canDeleteAccount(d: WalletData, id: String): Boolean =
         d.accounts.size > 1 && d.txs.none { it.accountId == id || it.toAccountId == id } &&
-            d.recurring.none { it.accountId == id || it.saveTo == id } && d.owed.none { it.accountId == id && !it.done } &&
+            d.recurring.none { (it.accountId == id || it.saveTo == id) && !Life.isOver(it) } && d.owed.none { it.accountId == id && !it.done } &&
             d.planned.none { it.accountId == id && !it.done } && d.goals.none { it.accountId == id }
 
     fun deleteAccount(d: WalletData, id: String): WalletData {
@@ -785,7 +767,8 @@ object Ops {
             if (it.payFromId == id) it.copy(payFromId = payerFor(d.accounts.filter { a -> a.id != id }, d.settings.defaultAccountId.takeIf { x -> x != id })) else it
         }
         val s = if (d.settings.defaultAccountId == id) d.settings.copy(defaultAccountId = accounts.first().id) else d.settings
-        return d.copy(accounts = accounts, settings = s)
+        // Ended recurring payments of this account go with it: there is nothing left to restart them on.
+        return d.copy(accounts = accounts, settings = s, recurring = d.recurring.filter { it.accountId != id && it.saveTo != id })
     }
 
     fun updateCategory(d: WalletData, c: Category): WalletData = d.copy(categories = d.categories.map { if (it.id == c.id) c else it })

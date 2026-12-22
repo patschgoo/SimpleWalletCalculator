@@ -79,7 +79,8 @@ object PaymentReminders {
         val due = Reminders.due(Ledger(d, today), today)
         val late = Reminders.overdue(Ledger(d, today), today)
         val contracts = app.simplewallet.core.Contracts.toRemind(d, today)
-        if (due.isEmpty() && late.isEmpty() && contracts.isEmpty()) return
+        val ending = app.simplewallet.core.Life.endingSoon(d, today)
+        if (due.isEmpty() && late.isEmpty() && contracts.isEmpty() && ending.isEmpty()) return
         val prefs = ctx.getSharedPreferences("reminders", Context.MODE_PRIVATE)
         val sent = prefs.getStringSet("sent", emptySet())!!.filter { k -> k.substringBefore('|').let { runCatching { !LocalDate.parse(it).isBefore(today.minusDays(7)) }.getOrDefault(false) } }.toMutableSet()
         for (it in due) {
@@ -104,6 +105,15 @@ object PaymentReminders {
             if (key in sent) continue
             show(ctx, tr("Cancel %1\$s by %2\$s?", r.name, app.simplewallet.ui.shortDate(st.cancelBy, style = app.simplewallet.ui.Dates.of(d.settings))),
                 tr("Otherwise the contract runs on. Ends %1\$s.", app.simplewallet.ui.shortDate(st.end, true, app.simplewallet.ui.Dates.of(d.settings))), "cancel:${r.id}", null)
+            sent += key
+        }
+        // The last salary or payment (22 Dec pick 7B): once, two weeks before it.
+        for (e in ending) {
+            val key = "${e.last}|end|${e.rec.id}"
+            if (key in sent) continue
+            val title = app.simplewallet.ui.endingTitle(e, app.simplewallet.ui.shortDate(e.last, style = app.simplewallet.ui.Dates.of(d.settings)))
+            val body = if (d.settings.hideAmounts) tr("Open the app to extend it or add what comes next.") else app.simplewallet.ui.endingBody(d, Ledger(d, today), e.rec) { Money.format(it) }
+            show(ctx, title, body, "ending:${e.rec.id}", null, if (lockOn(ctx)) title else null)
             sent += key
         }
         prefs.edit().putStringSet("sent", sent).apply()
