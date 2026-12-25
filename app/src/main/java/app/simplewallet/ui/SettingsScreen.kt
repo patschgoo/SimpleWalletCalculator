@@ -232,20 +232,17 @@ fun SettingsBudgetPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // When the budget month starts (14 Dec pick 5B): the 1st by default, a day, or when pay arrives.
         SectionLabel(tr("My month starts"))
         Card {
-            val mode = if (s.monthStartPay) 2 else if (s.monthStart > 1) 1 else 0
+            var pickDay by remember { mutableStateOf(false) }
+            val mode = if (s.monthStartPay) 2 else if (s.monthStart > 1 || pickDay) 1 else 0
             Segmented(listOf(0 to tr("1st"), 1 to tr("A day"), 2 to tr("Payday")), mode, { m ->
+                pickDay = m == 1
                 vm.setSettings { it.copy(monthStartPay = m == 2, monthStart = if (m == 1) (if (it.monthStart > 1) it.monthStart else 25) else 1) }
             }, fitLabels = true)
             Gap(10.dp)
             val per = vm.ledger.period
             val cur = vm.ledger.curMonth
             if (mode == 1) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EvenText(tr("Day of the month"), color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    TextButtonSmall("−") { vm.setSettings { it.copy(monthStart = (it.monthStart - 1).coerceIn(2, 28)) } }
-                    Text(s.monthStart.toString(), style = num(17.sp))
-                    TextButtonSmall("+") { vm.setSettings { it.copy(monthStart = (it.monthStart + 1).coerceIn(2, 28)) } }
-                }
+                DayGrid(s.monthStart) { n -> vm.setSettings { it.copy(monthStart = n) } }
                 Gap(6.dp)
             }
             if (mode == 2 && !per.custom) EvenText(tr("Add your salary as recurring money in (monthly) first. Until then the month starts on the 1st."), color = p.warn, fontSize = 12.sp)
@@ -826,7 +823,7 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(16.dp)
             TitleInfo(tr("Money summary")) { look = if (look == "sum") null else "sum" }
             if (look == "sum") LookDialog(vm, look) { look = null }
-            Segmented(listOf(MoneySummaryStyle.TILES to tr("Tiles"), MoneySummaryStyle.SPLIT to tr("Split bar")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } })
+            Segmented(listOf(MoneySummaryStyle.TILES to tr("Free, set aside, stocks"), MoneySummaryStyle.SPLIT to tr("By account")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } })
             Gap(16.dp)
             TitleInfo(tr("Money lists")) { look = if (look == "list") null else "list" }
             if (look == "list") LookDialog(vm, look) { look = null }
@@ -868,7 +865,7 @@ private fun LookDialog(vm: WalletViewModel, which: String?, onClose: () -> Unit)
         "home" -> LookPreviewDialog(tr("Home shows"), listOf(HomeShows.BOTH to tr("Both"), HomeShows.TOTAL to tr("Total"), HomeShows.ACCOUNTS to tr("Accounts")), s.homeShows, { v -> set { it.copy(homeShows = v) } }, onClose) { DrawHomeShows(it) }
         "coming" -> LookPreviewDialog(tr("Coming up on Home"), listOf(ComingStyle.TILES to tr("Tiles"), ComingStyle.COMPACT to tr("Compact"), ComingStyle.DATES to tr("Dates")), s.comingStyle, { v -> set { it.copy(comingStyle = v) } }, onClose) { DrawComing(it) }
         "rec" -> LookPreviewDialog(tr("Recurring total"), listOf(RecurringTotalStyle.TILES to tr("Tiles"), RecurringTotalStyle.SPLIT to tr("Split bar"), RecurringTotalStyle.DAYS30 to tr("30 days")), s.recurringTotalStyle, { v -> set { it.copy(recurringTotalStyle = v) } }, onClose) { DrawRecurringTotal(it) }
-        "sum" -> LookPreviewDialog(tr("Money summary"), listOf(MoneySummaryStyle.TILES to tr("Tiles"), MoneySummaryStyle.SPLIT to tr("Split bar")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } }, onClose) { DrawMoneySummary(it) }
+        "sum" -> LookPreviewDialog(tr("Money summary"), listOf(MoneySummaryStyle.TILES to tr("Free, set aside, stocks"), MoneySummaryStyle.SPLIT to tr("By account")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } }, onClose) { DrawMoneySummary(it) }
         "list" -> LookPreviewDialog(tr("Money lists"), listOf(MoneyListStyle.BUTTONS to tr("Buttons"), MoneyListStyle.TICK to tr("Tick off")), s.moneyListStyle, { v -> set { it.copy(moneyListStyle = v) } }, onClose) { DrawMoneyList(it) }
         "calcTravel" -> LookPreviewDialog(tr("Button on Travel card"), listOf(false to tr("Off"), true to tr("On")), s.calcTravel, { v -> set { it.copy(calcTravel = v) } }, onClose) { DrawCalcTravel(it) }
         "acctIcons" -> LookPreviewDialog(tr("Coloured account icons"), listOf(false to tr("Off"), true to tr("On")), s.colorAcctIcons, { v -> set { it.copy(colorAcctIcons = v) } }, onClose) { on ->

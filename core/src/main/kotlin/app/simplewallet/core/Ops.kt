@@ -669,6 +669,7 @@ object Ops {
         return d.copy(
             accounts = accts, txs = txs,
             categories = d.categories.map { it.copy(limitCents = conv(it.limitCents)) },
+            oldLimits = d.oldLimits.map { o -> o.copy(monthlyCents = conv(o.monthlyCents), keepCents = conv(o.keepCents), cats = o.cats.mapValues { conv(it.value) }) },
             recurring = d.recurring.map { rc ->
                 // What friends pay and what goes to goals or savings is kept in the main currency.
                 val kept = rc.copy(saveCents = conv(rc.saveCents), shares = rc.shares.map { it.copy(amountCents = conv(it.amountCents)) }, takeGoals = rc.takeGoals.mapValues { conv(it.value) })

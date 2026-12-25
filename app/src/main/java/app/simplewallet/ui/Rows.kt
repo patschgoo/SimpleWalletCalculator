@@ -71,18 +71,37 @@ fun inDays(n: Long): String = when {
 /** [approx]: the main currency amount under a foreign one; [badge]: a small currency mark by the title. */
 data class TxLook(val icon: String, val color: Color, val meta: String, val amount: String, val amountColor: Color, val approx: String? = null, val badge: String? = null,
     /** A purchase money came back for: "↩ 20 € back" under the amount (14 Dec pick 4B). */
-    val back: String? = null)
+    val back: String? = null,
+    /** Under the name when the money isn't gone or new: "↩ comes back", "still yours · Konto 1" (25 Dec pick 50 A). */
+    val own: String? = null)
 
 @Composable
 fun txLook(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
     val back0 = if (t.kind == TxKind.OUT || t.kind == TxKind.BILL) l.refundedFor(t.id) else 0L
-    val base = txLookMain(t, l, fmt, today).let { if (back0 > 0) it.copy(back = tr("↩ %1\$s back", fmt.small(back0))) else it }
+    val base = txLookMain(t, l, fmt, today).let { x ->
+        // Minus only for money that is gone, plus only for new money; the rest is grey and says where it is.
+        if (app.simplewallet.core.Flow.of(l, t) != app.simplewallet.core.Flow.OWN || t.kind == TxKind.ADJ || x.amount.isEmpty()) x
+        else x.copy(amount = x.amount.removePrefix("−").removePrefix("+"), amountColor = if (t.kind == TxKind.GOAL || t.kind == TxKind.SAVE) x.amountColor else P.muted, own = ownText(t, l))
+    }.let { if (t.shares.isNotEmpty() && t.kind == TxKind.OUT) it.copy(own = tr("your part %1\$s", fmt.small(t.myCents))) else it }.let { if (back0 > 0) it.copy(back = tr("↩ %1\$s back", fmt.small(back0))) else it }
     // Paid in another currency: show it the way chosen in Settings.
     val fx = t.fx?.takeIf { it.code != app.simplewallet.core.Money.currency.code } ?: return base
     val sign = base.amount.takeWhile { it == '−' || it == '+' }
     return if (l.data.settings.fxStyle == app.simplewallet.core.FxStyle.BOTH)
         base.copy(amount = sign + fmt.inCur(kotlin.math.abs(fx.cents), fx.code), approx = "≈ " + sign + fmt.small(kotlin.math.abs(t.amountCents)))
     else base.copy(badge = app.simplewallet.core.Currency.of(fx.code).symbol)
+}
+
+/** Where money is that is neither gone nor new. */
+private fun ownText(t: Tx, l: Ledger): String {
+    val acct = l.account(t.accountId)?.name ?: "?"
+    return when (t.kind) {
+        TxKind.LEND -> "↩ " + tr("comes back")
+        TxKind.REPAY -> if (app.simplewallet.core.People.isLetGo(t)) tr("not coming back") else if (t.title.startsWith("Borrowed from ")) "↩ " + tr("you pay it back") else "↩ " + tr("came back · %1\$s", acct)
+        TxKind.BILL -> "↩ " + tr("paid back")
+        TxKind.MOVE -> tr("still yours") + " · " + acct + " → " + (l.account(t.toAccountId)?.name ?: "?")
+        TxKind.GOAL, TxKind.SAVE -> if (t.amountCents < 0) tr("free again · %1\$s", acct) else tr("still yours") + " · " + acct
+        else -> tr("still yours") + " · " + acct
+    }
 }
 
 @Composable
@@ -225,6 +244,7 @@ fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, 
         if (selected) Chip("check", P.acc, P.accInk, 34.dp, 17.dp, 17.dp)
         else GoalBadged(t, l) { Chip(look.icon, look.color.copy(alpha = if (P.dark) 0.18f else 0.12f), look.color, 34.dp, 17.dp, 17.dp) }
         // The account (if shown) sits under the title, so the amount stays alone on the right and nothing gets squeezed.
+        val acct = l.account(t.accountId)?.name ?: "?"
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(txName(t, l), color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -237,7 +257,8 @@ fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, 
                 // From the partner's phone (pick 3A): their name as a small tag.
                 if (app.simplewallet.core.Partner.isPartners(l.data, t)) PartnerTag(l.data.share?.partnerName ?: "")
             }
-            if (showAccount) Text(l.account(t.accountId)?.name ?: "", color = P.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (look.own != null) Text(look.own, color = P.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (showAccount && (look.own == null || acct !in look.own)) Text(l.account(t.accountId)?.name ?: "", color = P.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             TxExtrasLine(t, 12.5f)
         }
         AmountColumn(look, 15.sp)

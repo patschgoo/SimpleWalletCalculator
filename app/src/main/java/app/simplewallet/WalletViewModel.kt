@@ -720,7 +720,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val before = data
         // A counted cash whose balance moved without its bills is fixed by a guess, marked as such (audit 4 pick 18B).
         val changed = change(before).let { ch -> try { app.simplewallet.core.Cash.reconcile(before, ch) } catch (e: Exception) { ch } }
-        val (after, goalMsg) = protectGoals(changed)
+        val (after0, goalMsg) = protectGoals(changed)
+        // A changed limit counts from this month on; earlier months keep theirs (25 Dec pick 54 A).
+        val after = app.simplewallet.core.Limits.keep(before, after0, today)
         if (after == before) { if (message != null) showToast(message, null); return }
         // An older undo would also throw away this change, so it is no longer offered.
         keepUndo(before, after)
@@ -765,7 +767,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Saves a small preference without a message. An open undo would throw it away again, so that offer ends. */
     fun remember(change: (WalletData) -> WalletData) {
-        val after = change(data)
+        val after = app.simplewallet.core.Limits.keep(data, change(data), today)
         if (after == data) return
         keepUndo(data, after)
         set(after)

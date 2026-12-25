@@ -100,7 +100,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Gap(6.dp)
                 if (st.limitCents > 0) LimitSum(st, fmt) else SumLine(tr("Everyday spending"), fmt.small(st.spentCents), p.text)
                 Gap(4.dp)
-                EvenText(tr("With today's limit.") + (if (st.savedCents != 0L) " " + tr("Saved: %1\$s", fmt.small(st.savedCents)) else ""), color = p.muted, fontSize = 12.sp)
+                EvenText(tr("With the limit you had then.") + (if (st.savedCents != 0L) " " + tr("Saved: %1\$s", fmt.small(st.savedCents)) else ""), color = p.muted, fontSize = 12.sp)
             }
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -140,7 +140,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 SmallIconButton("pencil", tr("Change the limit")) { ui.entry = Entry.Limit }
             }
             val big = fmt.small(if (over) -st.leftCents else st.leftCents)
-            FitLine(big, num(fitSize(big, 40.sp, 10), FontWeight.SemiBold, if (over) p.over else p.text))
+            Box(Modifier.tap { ui.sum = SumAsk(app.simplewallet.core.Sums.Of.LEFT, month) }) { FitLine(big, num(fitSize(big, 40.sp, 10), FontWeight.SemiBold, if (over) p.over else p.text)) }
             Gap(14.dp)
             val recAll = st.recurringCents + st.recurringDueCents
             // Recurring counted (pick 1B): the bar shows recurring (paid, striped = still due) and everyday spending before what is left.
@@ -182,8 +182,8 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         SectionLabel(tr("Spending by category")) { TextButtonSmall(tr("Edit limits")) { ui.page = Page.CATEGORIES } }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                val withLimit = st.byCategory.filter { it.category.limitCents > 0 }
-                val noLimit = st.byCategory.filter { it.category.limitCents == 0L && it.spentCents != 0L }
+                val withLimit = st.byCategory.filter { it.limitCents > 0 }
+                val noLimit = st.byCategory.filter { it.limitCents == 0L && it.spentCents != 0L }
                 if (withLimit.isEmpty() && noLimit.isEmpty()) EvenText(tr("No category limits yet. Tap Edit limits to add some."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp))
                 // "Spent of limit" sits beside each bar in one column as wide as the widest of them, so every bar has the same length.
                 val measurer = androidx.compose.ui.text.rememberTextMeasurer()
@@ -212,17 +212,19 @@ internal fun Stat(label: String, value: String, color: androidx.compose.ui.graph
 }
 
 private fun spentOf(c: Ledger.CatSpend, fmt: Fmt): String =
-    if (c.spentCents > 0) tr("%1\$s of %2\$s", fmt.small(c.spentCents), fmt.plain(c.category.limitCents)) else tr("limit %1\$s", fmt.plain(c.category.limitCents))
+    if (c.countedCents > 0) tr("%1\$s of %2\$s", fmt.small(c.countedCents), fmt.plain(c.limitCents)) else tr("limit %1\$s", fmt.plain(c.limitCents))
 
 /** One category in two lines: name and what's left, then the bar with "spent of limit" in a column of [ofWidth] (14 Dec "less space" pick 5A). */
 @Composable
 private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt, ofWidth: androidx.compose.ui.unit.Dp) {
     val p = P
     val col = p.cat(c.category.color)
-    val lim = c.category.limitCents
+    val lim = c.limitCents
+    // Its bills count in the limit (25 Dec pick 53 A); without a limit the row shows everyday spending only.
+    val all = if (lim > 0) c.countedCents else c.spentCents
     // Below 0: money back this month for an earlier purchase (audit 4 pick 15A).
-    val refund = c.spentCents < 0
-    val sp = maxOf(0L, c.spentCents)
+    val refund = all < 0
+    val sp = maxOf(0L, all)
     val over = lim > 0 && sp > lim
     val near = lim > 0 && !over && sp * 100 >= lim * 85
     val w by animateFloatAsState(if (lim == 0L) 0f else if (over) 1f else (lim - sp).toFloat() / lim, tween(500), label = "cat")
@@ -233,7 +235,7 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt, ofWidth: androidx.compose.
                 Text(c.category.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (near) Box(Modifier.size(7.dp).clip(CircleShape).background(p.over))
                 val right = when {
-                    refund -> tr("refund %1\$s", "−" + fmt.small(-c.spentCents))
+                    refund -> tr("refund %1\$s", "−" + fmt.small(-all))
                     lim == 0L -> fmt.small(sp)
                     over -> fmt.small(sp - lim) + tr(" over")
                     sp == 0L -> tr("Nothing yet")
@@ -242,9 +244,17 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt, ofWidth: androidx.compose.
                 Text(right, style = num(if (lim == 0L) 15.sp else 14.sp, FontWeight.SemiBold, if (over) p.over else if (refund) p.pos else p.text), maxLines = 1, softWrap = false)
             }
             if (lim > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f)) { ProgressBar(w, if (over) p.over else col, p.track, height = 6.dp) }
+                Box(Modifier.weight(1f)) {
+                    ProgressBar(w, if (over) p.over else col, p.track, height = 6.dp)
+                    // The bills as the paler part at the end of what is used up.
+                    if (!over && c.billsCents > 0) Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth((c.billsCents.toFloat() / lim).coerceIn(0f, 1f - w)).height(6.dp).clip(CircleShape).background(col.copy(alpha = 0.4f)))
+                }
                 Text(spentOf(c, fmt), style = num(12.sp, FontWeight.Normal, p.muted), maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.width(ofWidth))
             } else EvenText(tr("No limit"), color = p.muted, fontSize = 12.sp)
+            if (lim > 0) listOfNotNull(
+                if (c.billsCents > 0) (if (c.spentCents > 0) fmt.small(c.spentCents) + " + " else "") + fmt.small(c.billsCents) + " ↻" else null,
+                if (c.carriedCents > 0) tr("%1\$s left from last month is in it", fmt.small(c.carriedCents)) else null
+            ).takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp) }
         }
     }
 }

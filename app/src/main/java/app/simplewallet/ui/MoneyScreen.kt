@@ -87,22 +87,15 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (!d.settings.travelMode) Pill(tr("Trip"), false, icon = "plane") { askStartTrip(vm) }
             }
             val big = fmt.big(l.total)
-            FitLine(big, num(fitSize(big, 40.sp, 11), FontWeight.SemiBold, p.text))
+            Box(Modifier.tap { ui.sum = SumAsk(app.simplewallet.core.Sums.Of.TOTAL) }) { FitLine(big, num(fitSize(big, 40.sp, 11), FontWeight.SemiBold, p.text)) }
             if (fmt.showing) Text("= " + fmt.main(l.total) + " · " + tr("1 %1\$s = %2\$s %3\$s", Money.currency.code, d.settings.rates[fmt.view?.code]?.let { rateText(it) } ?: "?", fmt.view?.code ?: ""), color = p.muted, fontSize = 13.sp)
             if (why) EvenText(tr("Accounts, cash and stocks. Money owed to you counts when it arrives."), color = p.muted, fontSize = 13.sp)
             Gap(14.dp)
             if (d.settings.moneySummaryStyle == MoneySummaryStyle.TILES) {
-                val stocks = d.accounts.filter { it.kind == AccountKind.DEPOT }.sumOf { l.balance(it.id) }
-                val hasStocks = d.accounts.any { it.kind == AccountKind.DEPOT }
-                val anyCrypto = d.accounts.any { it.kind == AccountKind.DEPOT && app.simplewallet.core.Crypto.hasCoins(it) }
-                val onlyCrypto = hasStocks && d.accounts.filter { it.kind == AccountKind.DEPOT }.all { it.crypto }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatTile(tr("Savings"), fmt.big(l.savingsTotal), p.pos, Modifier.weight(1f))
-                    if (hasStocks) StatTile(if (onlyCrypto) tr("Crypto") else if (anyCrypto) tr("Stocks & crypto") else tr("Stocks"), fmt.big(stocks), p.text, Modifier.weight(1f))
-                }
+                WorthBar(ui, l, fmt)
                 Gap(8.dp)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(afterLabel, color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(afterLabel, color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(end = 8.dp))
                     Text(fmt.big(after), style = num(16.sp, FontWeight.SemiBold, p.acc))
                 }
             } else {
@@ -149,6 +142,8 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 d.accounts.filter { !it.archived }.forEachIndexed { i, a ->
                     if (i > 0) Divider()
                     val bal = l.shown(a.id)
+                    // What the card owes is already off the account it is paid from: shown grey (25 Dec pick 49 A).
+                    val taken = a.kind == AccountKind.CARD && bal < 0 && l.account(a.payFromId) != null
                     // Hold a cash row: its bills and coins in a small pop-up (19 Dec pick 5B).
                     Row(Modifier.fillMaxWidth().combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = if (a.kind == AccountKind.CASH || (a.kind == AccountKind.DEPOT && a.stocks.isNotEmpty())) ({ cashPeek = a.id }) else null)
                         .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -156,13 +151,13 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         // Name and balance share the top line; the grey line under them gets the full width.
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(a.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text(a.name, color = if (taken) p.muted else p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 if (a.locked && a.kind != AccountKind.CARD && !d.settings.travelMode) LineIcon("lock", p.muted, 13.dp)
                                 // Cash entries whose bills still need a look (13 Dec pick 3A).
                                 val toCheck = if (a.kind == AccountKind.CASH) app.simplewallet.core.Cash.unsure(d, a.id).size else 0
                                 if (toCheck > 0) Text(tr("%1\$s to check", toCheck), color = p.warn, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
                                     modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(p.warnSoft).padding(horizontal = 8.dp, vertical = 2.dp))
-                                Text(fmt.acctShown(l, a), style = num(16.sp, FontWeight.SemiBold, if (bal < 0) p.minus else p.text), maxLines = 1, softWrap = false)
+                                Text(fmt.acctShown(l, a), style = num(16.sp, FontWeight.SemiBold, if (taken) p.muted else if (bal < 0) p.minus else p.text), maxLines = 1, softWrap = false)
                             }
                             fmt.acctReal(l, a)?.let { Text(tr("Holds %1\$s", it), color = p.muted, fontSize = 13.sp, maxLines = 1) }
                             Text(accountSub(l, a.id, fmt), color = p.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
@@ -252,6 +247,7 @@ fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
     l.curOf(a)?.let { return tr("≈ %1\$s · in %2\$s", fmt.big(l.balance(id)), it) + lock }
     if (debt < 0) return tr("%1\$s on it · %2\$s on the card%3\$s", fmt.big(l.balance(id)), fmt.big(-debt), lock)
     return when {
+        a.kind == AccountKind.CARD && l.balance(id) < 0 && l.account(a.payFromId) != null -> tr("Already taken off %1\$s", l.account(a.payFromId)!!.name)
         a.kind == AccountKind.CARD -> tr("Credit card · paid from %1\$s", l.account(a.payFromId)?.name ?: "–") + if (a.payDay > 0) tr(" on the %1\$s", dayOrd(a.payDay)) else ""
         // Crypto (15 Dec picks 2B + 13A): own wallets show only coins; the change over the last day follows.
         a.crypto && a.coinsOnly -> tr("%1\$s in coins%2\$s", fmt.big(l.stocksValue(a)), lock) + change24Text(a)
@@ -261,14 +257,6 @@ fun accountSub(l: Ledger, id: String, fmt: Fmt): String {
         a.savings == SavingsMode.WHOLE -> tr("Savings account")
         a.savings == SavingsMode.PART && l.savingsOf(id) > 0 -> tr("%1\$s set aside · %2\$s free", fmt.big(l.savingsOf(id)), fmt.big(l.freeAfterCards(id)))
         else -> tr("Everyday account")
-    }
-}
-
-@Composable
-private fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(P.surface2).padding(horizontal = 12.dp, vertical = 10.dp)) {
-        WholeWordText(label, color = P.muted, fontSize = 12.sp)
-        FitLine(value, num(16.sp, FontWeight.SemiBold, color))
     }
 }
 

@@ -28,7 +28,7 @@ object WalletJson {
         o.put("categories", JSONArray(d.categories.map { c ->
             JSONObject().put("id", c.id).put("name", c.name).put("color", c.color).put("icon", c.icon)
                 .put("limit", c.limitCents).put("income", c.isIncome).put("asIncome", c.asIncome)
-                .put("spendOnly", c.spendOnly).put("onS", c.onSpent).put("onR", c.onReceived)
+                .put("spendOnly", c.spendOnly).put("onS", c.onSpent).put("onR", c.onReceived).putOpt("keepSince", c.keepSince)
         }))
         fun txJson(t: Tx): JSONObject =
             JSONObject().put("id", t.id).put("kind", t.kind.name).put("amt", t.amountCents).put("title", t.title)
@@ -74,6 +74,10 @@ object WalletJson {
         }))
         d.share?.let { o.put("share", ShareJson.write(it)) }
         d.pastShare?.let { o.put("pastShare", ShareJson.write(it)) }
+        if (d.oldLimits.isNotEmpty()) o.put("oldLimits", JSONArray(d.oldLimits.map { l ->
+            JSONObject().put("until", l.until.toString()).put("limit", l.monthlyCents).put("mode", l.mode.name).put("keep", l.keepCents).put("rec", l.countsRecurring)
+                .put("cats", JSONObject().also { j -> l.cats.forEach { (id, c) -> j.put(id, c) } })
+        }))
         o.put("favs", JSONArray(d.favs.map { v ->
             JSONObject().put("name", v.name).putOpt("cat", v.categoryId).putOpt("acct", v.accountId).putOpt("amt", v.amountCents)
         }))
@@ -174,7 +178,7 @@ object WalletJson {
         }.ifEmpty { Defaults.accounts }
         val categories = o.optJSONArray("categories").list(c) { c ->
             Category(c.getString("id"), c.getString("name"), c.getLong("color"), c.optString("icon", "grid"), c.optLong("limit"), c.optBoolean("income"), c.optBoolean("asIncome", c.getString("id") == MoneyIn.SALARY),
-                spendOnly = c.optBoolean("spendOnly", false), onSpent = c.optBoolean("onS", true), onReceived = c.optBoolean("onR", true))
+                spendOnly = c.optBoolean("spendOnly", false), onSpent = c.optBoolean("onS", true), onReceived = c.optBoolean("onR", true), keepSince = c.str("keepSince")?.takeIf { runCatching { java.time.YearMonth.parse(it) }.isSuccess })
                 // The built-in "Family" is now "Family & friends" (only if it was never renamed).
                 .let { cat -> if (cat.id == "family" && cat.name == "Family") cat.copy(name = "Family & friends") else cat }
         }.ifEmpty { Defaults.categories }
@@ -266,7 +270,7 @@ object WalletJson {
         val settings = Settings(
             theme = enumOr(so.str("theme"), def.theme), accent = so.optString("accent", def.accent), accentHue = so.optDouble("accentHue", def.accentHue.toDouble()).toFloat().coerceIn(0f, 360f), accentBright = so.optDouble("accentBright", def.accentBright.toDouble()).toFloat().coerceIn(0f, 1f),
             hideAmounts = so.optBoolean("hide", def.hideAmounts), recognise = so.optBoolean("recognise", def.recognise),
-            monthStart = so.optInt("monthStart", 1).coerceIn(1, 28), monthStartPay = so.optBoolean("monthStartPay", false),
+            monthStart = so.optInt("monthStart", 1).coerceIn(1, 31), monthStartPay = so.optBoolean("monthStartPay", false),
             blackTheme = so.optBoolean("black", false), bankNotifs = so.optBoolean("bankNotifs", false),
             homeShows = enumOr(so.str("homeShows"), def.homeShows), showOwed = so.optBoolean("showOwed", def.showOwed), homeGoals = so.optBoolean("homeGoals", def.homeGoals), goalAmounts = so.str("goalAmts2")?.let { enumOr(it, def.goalAmounts) } ?: (if (so.optBoolean("goalAmts", false)) GoalAmtColor.COLOR else def.goalAmounts), goalAmtColor = if (so.has("goalAmts2")) so.optLong("goalAmtColor", def.goalAmtColor) else if (so.optBoolean("goalAmts", false)) 0L else def.goalAmtColor,
             roundSmall = enumOr(so.str("roundSmall"), def.roundSmall), roundBig = enumOr(so.str("roundBig"), def.roundBig),
@@ -340,6 +344,11 @@ object WalletJson {
             goals = goals,
             cards = cards,
             favs = favs,
+            oldLimits = o.optJSONArray("oldLimits").list(c) { l ->
+                OldLimits(java.time.YearMonth.parse(l.getString("until")), l.optLong("limit").coerceAtLeast(0),
+                    l.optJSONObject("cats")?.let { j -> j.keys().asSequence().associateWith { k -> j.optLong(k) }.filterValues { it > 0 } } ?: emptyMap(),
+                    enumOr(l.str("mode"), LimitMode.SPEND), l.optLong("keep"), l.optBoolean("rec", true))
+            }.distinctBy { it.until }.sortedBy { it.until },
             share = o.optJSONObject("share")?.let { runCatching { ShareJson.read(it) }.getOrNull() },
             pastShare = o.optJSONObject("pastShare")?.let { runCatching { ShareJson.read(it) }.getOrNull() },
             inSorted = o.optJSONObject("inSorted")?.let { m -> m.keys().asSequence().associateWith { k -> m.optString(k) } } ?: emptyMap()

@@ -18,7 +18,7 @@ class BudgetPeriod(private val d: WalletData) {
     /** 1 = calendar months. Payday goes up to the 31st (the last day in shorter months). */
     val startDay: Int = when {
         d.settings.monthStartPay -> salary?.let(::payDay) ?: 1
-        else -> d.settings.monthStart.coerceIn(1, 28)
+        else -> d.settings.monthStart.coerceIn(1, 31)
     }
     val custom: Boolean get() = startDay > 1 || salary != null
 

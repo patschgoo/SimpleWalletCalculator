@@ -134,13 +134,12 @@ fun ColumnScope.DrawRecurringTotal(v: RecurringTotalStyle) {
 fun ColumnScope.DrawMoneySummary(v: MoneySummaryStyle) {
     val p = P
     when (v) {
-        MoneySummaryStyle.TILES -> repeat(2) { Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { Tile(Modifier.weight(1f)); Tile(Modifier.weight(1f)) } }
-        MoneySummaryStyle.SPLIT -> Tile(Modifier.fillMaxWidth()) {
+        else -> Tile(Modifier.fillMaxWidth()) {
             Ln(0.6f, 8.dp, p.text)
             Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))) {
-                listOf(0.45f to p.acc, 0.3f to p.moneyIn, 0.25f to p.muted).forEach { (w, c) -> Box(Modifier.weight(w).height(10.dp).background(c)) }
+                (if (v == MoneySummaryStyle.TILES) listOf(0.2f to p.text, 0.5f to p.cat(0xFFFBBF24), 0.3f to p.cat(0xFFA78BFA)) else listOf(0.35f to p.acc, 0.25f to p.moneyIn, 0.2f to p.cat(0xFFFBBF24), 0.2f to p.muted)).forEach { (w, c) -> Box(Modifier.weight(w).height(10.dp).background(c)) }
             }
-            repeat(3) { Ln(0.75f, 4.dp) }
+            repeat(if (v == MoneySummaryStyle.TILES) 3 else 4) { Ln(0.75f, 4.dp) }
         }
     }
 }
