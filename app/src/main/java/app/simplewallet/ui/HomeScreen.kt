@@ -503,12 +503,12 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 rows.add(Row3(r.name, inDays(l.daysUntil(day, today)).replaceFirstChar { it.uppercase() } + " · " + acct, null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + recAmount(r, fmt), if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(day, acct).copy(tile = c))
             }
             UpcomingKind.PLANNED -> d.planned.firstOrNull { it.id == u.id }?.let { pl ->
-                rows.add(Row3(pl.name, whenText(pl.date, tr("No date yet")) + " · " + acct, "gift", null, p.surface2, p.muted, "−" + fmt.small(pl.amountCents), p.moneyOut) { ui.itemForm = ItemForm.edit(pl) }.on(pl.date, acct))
+                rows.add(Row3(pl.name, whenText(pl.date, tr("No date yet")) + " · " + acct, "gift", null, p.surface2, p.muted, (if (pl.kind == TxKind.MOVE) "" else "−") + fmt.small(pl.amountCents), if (pl.kind == TxKind.MOVE) p.muted else p.moneyOut) { ui.entry = Entry.Later(pl.id) }.on(pl.date, acct))
             }
             UpcomingKind.DIVIDEND -> rows.add(Row3(tr("Dividend · %1\$s", u.name), "≈ " + inDays(l.daysUntil(u.date ?: today, today)).replaceFirstChar { it.uppercase() } + " · " + acct,
                 "trend", null, p.posSoft, p.pos, "+" + fmt.small(u.cents), p.moneyIn) { openExpectedDividend(vm, ui, u) }.on(u.date, acct))
             UpcomingKind.OWED, UpcomingKind.EXPECTED -> d.owed.firstOrNull { it.id == u.id }?.let { o ->
-                rows.add(Row3(if (o.lent) tr("%1\$s owes you", o.name) else o.name, if (o.lent) tr("Lent ") + dateText(o.since, today) else whenText(o.expected, tr("No date yet")) + " · " + acct, if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(u.cents), p.moneyIn) { ui.itemForm = ItemForm.edit(o) }.on(o.expected, if (o.lent) tr("Lent") else acct))
+                rows.add(Row3(if (o.lent) tr("%1\$s owes you", o.name) else o.name, if (o.lent) tr("Lent ") + dateText(o.since, today) else whenText(o.expected, tr("No date yet")) + " · " + acct, if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(u.cents), p.moneyIn) { if (o.lent) ui.itemForm = ItemForm.edit(o) else ui.entry = Entry.Later(o.id) }.on(o.expected, if (o.lent) tr("Lent") else acct))
             }
         }
     }

@@ -533,15 +533,16 @@ fun Sheet(visible: Boolean, onClose: () -> Unit, full: Boolean = false, dim: Boo
             } else Column(outer) {
                 // A form taller than the screen scrolls; "More below" says so, and Save can sit pinned under it (13 Dec, 1 C / 2 B).
                 val scroll = rememberScrollState()
+                val slot = remember { FooterSlot() }
                 Box(Modifier.weight(1f, fill = false)) {
                     Column(Modifier.verticalScroll(scroll).then(pad), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         // The grab line belongs to a sheet from the bottom, not to the side panel.
                         if (!side) Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
-                        content()
+                        androidx.compose.runtime.CompositionLocalProvider(LocalFooterSlot provides slot) { content() }
                     }
                     MoreBelow(scroll)
                 }
-                if (footer != null) PinnedFooter(footer)
+                if (footer != null) PinnedFooter(footer) else FooterOf(slot)
             }
         }
     }
@@ -565,6 +566,27 @@ fun BoxScope.MoreBelow(scroll: androidx.compose.foundation.ScrollState) {
         }
     }
 }
+
+/** Where a form's [FormFooter] goes: the pinned place under it, given by the sheet the form is in. */
+class FooterSlot { internal var content by androidx.compose.runtime.mutableStateOf<(@Composable ColumnScope.() -> Unit)?>(null) }
+
+val LocalFooterSlot = androidx.compose.runtime.compositionLocalOf<FooterSlot?> { null }
+
+/**
+ * The Save button of a form (25 Dec pick 6A): always at the bottom, under what scrolls. Written where the form knows its
+ * values; the sheet around it draws it pinned. Outside such a sheet it stays where it is.
+ */
+@Composable
+fun ColumnScope.FormFooter(content: @Composable ColumnScope.() -> Unit) {
+    val slot = LocalFooterSlot.current
+    if (slot == null) { content(); return }
+    androidx.compose.runtime.SideEffect { slot.content = content }
+    androidx.compose.runtime.DisposableEffect(slot) { onDispose { slot.content = null } }
+}
+
+/** Draws what the form put into [slot]. On its own, so a change there doesn't redraw the form. */
+@Composable
+internal fun ColumnScope.FooterOf(slot: FooterSlot) { slot.content?.let { PinnedFooter(it) } }
 
 /** Save (and friends) pinned under a scrolling form, so it is never cut off; a thin line marks where the form ends. */
 @Composable

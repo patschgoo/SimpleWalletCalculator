@@ -113,7 +113,7 @@ fun BankNotifCard(vm: WalletViewModel, fmt: Fmt) {
     pickFor?.let { pn ->
         BottomPanel(tr("Which account is %1\$s?", pn.app), onClose = { pickFor = null }) {
             EvenText(tr("Payments from %1\$s go there from now on. You can change it on any of them.", pn.app), color = p.muted, fontSize = 13.sp)
-            AccountPills(if (pn.out) tr("From") else tr("Into"), open.map { it.id to it.name }, acctOf(pn.app)?.id) { id ->
+            AccountRows(vm, open, acctOf(pn.app)?.id) { id ->
                 BankNotifs.setAccountFor(ctx, pn.app, id); picks++
                 pickFor = null
                 if (pickAdds) addIt(pn, id)

@@ -220,7 +220,7 @@ object Money {
         return Regex("(?<=\\d)[.,](?=\\d)").replace(text) { if (it.value == ".") g else c.decimal.toString() }
     }
 
-    /** Turns cents back into keypad text: 1250 -> "12,5", 1200 -> "12". */
+    /** Turns cents back into keypad text: 1250 -> "12,50", 1200 -> "12". */
     fun toInput(cents: Cents, signed: Boolean = false): String {
         val sign = if (signed && cents < 0) "-" else ""
         return sign + toInputAbs(cents)
@@ -232,7 +232,6 @@ object Money {
         val c = v % 100
         return when {
             c == 0L -> e.toString()
-            c % 10 == 0L -> "$e,${c / 10}"
             else -> "$e,${c.toString().padStart(2, '0')}"
         }
     }

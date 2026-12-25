@@ -20,7 +20,7 @@ object Ops {
         rateBetween(d, from, to)?.let { Math.round(cents * it) }
 
 
-    private fun WalletData.takeId(): Pair<Long, WalletData> = nextId to copy(nextId = nextId + 1)
+    internal fun WalletData.takeId(): Pair<Long, WalletData> = nextId to copy(nextId = nextId + 1)
 
     fun addTx(d: WalletData, t: Tx): Pair<WalletData, Tx> {
         val (id, d2) = d.takeId()
@@ -45,7 +45,7 @@ object Ops {
      */
     private fun followDebt(before: WalletData, after: WalletData, t: Tx): WalletData {
         val src = t.sourceId ?: return after
-        fun isPay(x: Tx) = x.sourceId == src && (x.kind == TxKind.BILL || x.kind == TxKind.OUT)
+        fun isPay(x: Tx) = x.sourceId == src && (x.kind == TxKind.BILL || x.kind == TxKind.OUT || (x.kind == TxKind.MOVE && src.startsWith("p")))
         before.planned.firstOrNull { it.id == src }?.let { p ->
             if (after.planned.none { it.id == src }) return after
             val loan = { d: WalletData -> d.txs.firstOrNull { it.kind == TxKind.REPAY && it.sourceId == src }?.amountCents }
@@ -208,7 +208,9 @@ object Ops {
             // ("Hans" -> Family & friends, "Rückerstattung Zalando" -> money back), else Income.
             categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guessReceived(d, o.name)?.categoryId ?: MoneyIn.SALARY, sourceId = o.id,
             // An expected refund stays linked to its purchase.
-            refundOf = o.refundOf?.takeIf { id -> d.txs.any { it.id == id } })
+            refundOf = o.refundOf?.takeIf { id -> d.txs.any { it.id == id } },
+            fx = o.draft?.fx?.takeIf { o.amountCents > 0 }?.let { x -> x.copy(cents = Math.round(x.cents.toDouble() * pay / o.amountCents)) }?.takeIf { it.cents > 0 },
+            memo = o.draft?.memo ?: "", tags = o.draft?.tags ?: emptyList(), photo = o.draft?.photo, trade = o.draft?.trade?.takeIf { t -> Stocks.stock(d, o.accountId, t.stockId) != null })
         // Into cash: the bills picked on +, else the app's guess to check on Home.
         val d2 = if (pay <= 0) d else if (bills != null) addTx(d, tx.copy(bills = bills)).first else guessNew(d, addTx(d, tx).first)
         return if (part) d2 else d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
@@ -309,10 +311,14 @@ object Ops {
     }
 
     /** Pays a planned payment; [amount] and [accountId] when it was more or less, or came from somewhere else. */
-    fun payPlanned(d: WalletData, plannedId: String, date: LocalDate, amount: Cents? = null, accountId: String? = null): WalletData {
+    fun payPlanned(d: WalletData, plannedId: String, date: LocalDate, amount: Cents? = null, accountId: String? = null, /** The form shows the foreign amount and its rate: booked just like that. */ keepRate: Boolean = false): WalletData {
         val p0 = d.planned.firstOrNull { it.id == plannedId } ?: return d
         if (p0.done) return d
         val p = p0.copy(amountCents = amount?.takeIf { it > 0 } ?: p0.amountCents, accountId = accountId?.takeIf { a -> d.accounts.any { it.id == a } } ?: p0.accountId)
+        // Typed on +: everything of it comes back (kind, note, tags, receipt, split, foreign amount).
+        if (p0.draft != null) return guessNew(d, Later.book(d, p.copy(amountCents = p0.amountCents), date, amount?.takeIf { it > 0 }, keepRate)).let { x ->
+            x.copy(planned = x.planned.map { if (it.id == plannedId) it.copy(done = true) else it })
+        }
         // A planned purchase with a category is spending once paid; without one it is a bill.
         val cat = p.categoryId?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } }
         val (d1, _) = addTx(d, Tx(0, if (cat != null) TxKind.OUT else TxKind.BILL, p.amountCents, p.name, p.accountId, date, categoryId = cat, sourceId = p.id))
@@ -322,7 +328,7 @@ object Ops {
     }
 
     fun unpayPlanned(d: WalletData, plannedId: String): WalletData {
-        val gone = { t: Tx -> t.sourceId == plannedId && (t.kind == TxKind.BILL || t.kind == TxKind.OUT) }
+        val gone = { t: Tx -> t.sourceId == plannedId && (t.kind == TxKind.BILL || t.kind == TxKind.OUT || t.kind == TxKind.MOVE) }
         val d0 = undoBills(d, d.txs.filter(gone))
         return d0.copy(
             txs = d0.txs.filter { !gone(it) },
@@ -617,7 +623,7 @@ object Ops {
             }.let { b -> b.allowanceCents?.let { b.copy(allowanceCents = conv(it)) } ?: b }
         }
         val acctCur = accts.associate { it.id to it.currency }
-        val txs = d.txs.map { t ->
+        fun convTx(t: Tx): Tx {
             // Exact amounts known for this entry, by currency, and their rate against the new main currency.
             val exact = LinkedHashMap<String, Fx>()
             exact[old] = Fx(old, t.amountCents, 1.0 / r)
@@ -631,8 +637,9 @@ object Ops {
             t.fx?.takeIf { it.code != code }?.let { keep += exact.getValue(it.code) }
             sides.filter { c -> keep.none { it.code == c } }.forEach { c -> exact[c]?.let { keep += it } }
             if (keep.size > 2) keep.removeAt(0)
-            t.copy(amountCents = amount, fx = keep.getOrNull(0), toFx = keep.getOrNull(1), shares = t.shares.map { it.copy(amountCents = conv(it.amountCents)) })
+            return t.copy(amountCents = amount, fx = keep.getOrNull(0), toFx = keep.getOrNull(1), shares = t.shares.map { it.copy(amountCents = conv(it.amountCents)) })
         }
+        val txs = d.txs.map(::convTx)
         val trip = s.tripCurrency?.takeIf { it != code }
         val rates = Currency.rebase(s.rates, old, code)
         return d.copy(
@@ -647,8 +654,8 @@ object Ops {
                     else -> kept
                 }
             },
-            planned = d.planned.map { it.copy(amountCents = conv(it.amountCents), totalCents = conv(it.totalCents)) },
-            owed = d.owed.map { it.copy(amountCents = conv(it.amountCents), fx = if (it.fx?.code == code) null else it.fx?.let { f -> f.copy(rate = f.rate / r) } ?: if (it.lent) Fx(old, it.amountCents, 1.0 / r) else null) },
+            planned = d.planned.map { it.copy(amountCents = conv(it.amountCents), totalCents = conv(it.totalCents), split = it.split.map { (c, a) -> c to conv(a) }, draft = it.draft?.let(::convTx)) },
+            owed = d.owed.map { it.copy(amountCents = conv(it.amountCents), draft = it.draft?.let(::convTx), fx = if (it.fx?.code == code) null else it.fx?.let { f -> f.copy(rate = f.rate / r) } ?: if (it.lent) Fx(old, it.amountCents, 1.0 / r) else null) },
             // Favourite prices and the partner's shared-budget amounts follow too (audit LOGIC-120).
             favs = d.favs.map { f -> f.amountCents?.let { f.copy(amountCents = conv(it)) } ?: f },
             share = d.share?.let { st -> st.copy(budget = st.budget.map { it.copy(cents = conv(it.cents)) }) },
@@ -793,7 +800,7 @@ object Ops {
     fun canArchive(d: WalletData, id: String, today: LocalDate): Boolean =
         d.accounts.count { !it.archived } > 1 && Ledger(d, today).nativeBalance(id) == 0L && d.txs.none { it.date.isAfter(today) && (it.accountId == id || it.toAccountId == id) } &&
             d.recurring.none { (it.accountId == id || it.saveTo == id) && !Life.isOver(it) } && d.owed.none { it.accountId == id && !it.done } &&
-            d.planned.none { it.accountId == id && !it.done } && d.accounts.none { it.payFromId == id && !it.archived }
+            d.planned.none { (it.accountId == id || it.draft?.toAccountId == id) && !it.done } && d.accounts.none { it.payFromId == id && !it.archived }
 
     /** Archives or brings back an account; the default account moves to another one when archived. */
     fun setArchived(d: WalletData, id: String, archived: Boolean): WalletData {
@@ -808,7 +815,7 @@ object Ops {
     fun canDeleteAccount(d: WalletData, id: String): Boolean =
         d.accounts.size > 1 && d.txs.none { it.accountId == id || it.toAccountId == id } &&
             d.recurring.none { (it.accountId == id || it.saveTo == id) && !Life.isOver(it) } && d.owed.none { it.accountId == id && !it.done } &&
-            d.planned.none { it.accountId == id && !it.done } && d.goals.none { it.accountId == id }
+            d.planned.none { (it.accountId == id || it.draft?.toAccountId == id) && !it.done } && d.goals.none { it.accountId == id }
 
     fun deleteAccount(d: WalletData, id: String): WalletData {
         if (!canDeleteAccount(d, id)) return d
@@ -843,7 +850,7 @@ object Ops {
         return d.copy(
             categories = d.categories.filter { it.id != id },
             txs = d.txs.map { if (it.categoryId == id) it.copy(categoryId = into) else it },
-            planned = d.planned.map { if (it.categoryId == id) it.copy(categoryId = "other") else it },
+            planned = d.planned.map { p -> (if (p.categoryId == id) p.copy(categoryId = "other") else p).let { x -> if (x.split.any { it.first == id }) x.copy(split = x.split.map { (c, a) -> (if (c == id) "other" else c) to a }) else x } },
             recurring = d.recurring.map { if (it.categoryId == id) it.copy(categoryId = if (it.income) MoneyIn.SALARY else null) else it },
             // Money still expected keeps its kind: a refund stays money back (into Other), never becomes income.
             owed = d.owed.map { if (it.refundCat == id) it.copy(refundCat = into) else it },

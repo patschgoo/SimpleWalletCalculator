@@ -83,7 +83,11 @@ sealed class Entry {
         /** From the calculator widget's ✓: the amount, in [currency] (14 Dec pick 5A). */ val amountCents: Long? = null, val currency: String? = null,
         /** From the Quick log widget: the category to start on. */ val categoryId: String? = null,
         /** From the Quick log widget: a favourite without a price, filled in (audit 4 pick 27A). */ val fav: String? = null,
-        /** A refund for this purchase, filled in from it (14 Dec pick 5A). */ val refundOf: Long? = null) : Entry()
+        /** A refund for this purchase, filled in from it (14 Dec pick 5A). */ val refundOf: Long? = null,
+        /** What for, already typed in another form. */ val name: String? = null,
+        /** Opened to plan something: starts without a day, and always waits under Coming up (25 Dec pick 7A). */ val later: Boolean = false) : Entry()
+    /** A planned payment, move or loan, or expected money, opened from Coming up in the same form as + ([Later]). */
+    data class Later(val id: String) : Entry()
     data class Edit(val txId: Long) : Entry()
     data class SetBalance(val accountId: String) : Entry()
     data class Aside(val accountId: String, val takeOut: Boolean) : Entry()

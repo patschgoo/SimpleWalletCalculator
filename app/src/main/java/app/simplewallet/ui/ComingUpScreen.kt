@@ -74,8 +74,8 @@ fun ComingUpAdd(vm: WalletViewModel, ui: Ui) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(p.surface2)) {
             val acct = vm.data.settings.defaultAccountId
             val choices = listOf<Triple<String, String, () -> Unit>>(
-                Triple(tr("Planned payment"), tr("I'll pay"), { ui.itemForm = ItemForm.new(acct) }),
-                Triple(tr("Expected money"), tr("I'll get"), { ui.itemForm = ItemForm.new(acct).copy(owed = true) }),
+                Triple(tr("Planned payment"), tr("I'll pay"), { ui.entry = Entry.New(TxKind.OUT, later = true) }),
+                Triple(tr("Expected money"), tr("I'll get"), { ui.entry = Entry.New(TxKind.IN, later = true) }),
                 Triple(tr("Recurring"), tr("every month…"), { ui.recurringForm = RecurringForm.new(acct, vm.today) }),
                 Triple(tr("Owed to you"), tr("I lent"), { ui.entry = Entry.New(TxKind.LEND) })
             )
@@ -202,19 +202,19 @@ private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         when (u.kind) {
             UpcomingKind.ENTRY -> u.id.toLongOrNull()?.let { ui.entry = Entry.Edit(it) }
             UpcomingKind.RECURRING -> ui.recurringOpen = u.id
-            UpcomingKind.PLANNED -> planned?.let { ui.itemForm = ItemForm.edit(it) }
-            UpcomingKind.EXPECTED, UpcomingKind.OWED -> owedItem?.let { ui.itemForm = ItemForm.edit(it) }
+            UpcomingKind.PLANNED -> planned?.let { ui.entry = Entry.Later(it.id) }
+            UpcomingKind.EXPECTED, UpcomingKind.OWED -> owedItem?.let { if (it.lent) ui.itemForm = ItemForm.edit(it) else ui.entry = Entry.Later(it.id) }
             UpcomingKind.DIVIDEND -> openExpectedDividend(vm, ui, u)
         }
     }
     // Paid / Got it, the same as the planned and owed rows had before.
     val settle: (() -> Unit)? = when {
         u.kind == UpcomingKind.DIVIDEND -> { { openExpectedDividend(vm, ui, u) } }
-        planned != null -> { { vm.update(tr("Paid −%1\$s · %2\$s", fmt.plain(planned.amountCents), l.account(planned.accountId)?.name)) { Ops.payPlanned(it, planned.id, today) } } }
+        planned != null -> { { vm.update(if (planned.kind == TxKind.MOVE || planned.kind == TxKind.LEND) tr("Paid %1\$s", planned.name) else tr("Paid −%1\$s · %2\$s", fmt.plain(planned.amountCents), l.account(planned.accountId)?.name)) { Ops.payPlanned(it, planned.id, today) } } }
         owedItem != null -> { { vm.update(tr("Got +%1\$s · %2\$s", fmt.plain(l.owedLeft(owedItem)), l.account(owedItem.accountId)?.name ?: "")) { Ops.settleOwed(it, owedItem.id, today) } } }
         else -> null
     }
-    val settleLabel = if (planned != null) tr("Paid") else if (u.kind == UpcomingKind.DIVIDEND) tr("Add") else trAs("btn.gotit", "Got it")
+    val settleLabel = if (planned?.kind == TxKind.MOVE || planned?.kind == TxKind.LEND) tr("Done") else if (planned != null) tr("Paid") else if (u.kind == UpcomingKind.DIVIDEND) tr("Add") else trAs("btn.gotit", "Got it")
     val hideKey = when (u.kind) {
         UpcomingKind.PLANNED -> "p:${u.id}"
         UpcomingKind.OWED, UpcomingKind.EXPECTED -> "o:${u.id}"
@@ -247,7 +247,7 @@ private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 u.kind == UpcomingKind.ENTRY && cat != null -> p.cat(cat.color).let { col -> Chip(catIcon(cat), col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp) }
                 u.kind == UpcomingKind.ENTRY -> Chip("calendar", p.surface2, p.muted, 36.dp, 18.dp)
-                u.kind == UpcomingKind.PLANNED -> Chip("gift", p.surface2, p.muted, 36.dp, 18.dp)
+                u.kind == UpcomingKind.PLANNED -> Chip(when (planned?.kind) { TxKind.MOVE -> "move"; TxKind.LEND -> "user"; else -> "gift" }, p.surface2, p.muted, 36.dp, 18.dp)
                 else -> Chip(when (u.kind) { UpcomingKind.OWED -> "user"; UpcomingKind.DIVIDEND -> "trend"; else -> "receipt" }, p.posSoft, p.pos, 36.dp, 18.dp, 18.dp)
             }
         }

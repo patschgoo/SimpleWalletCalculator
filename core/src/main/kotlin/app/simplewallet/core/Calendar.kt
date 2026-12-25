@@ -61,6 +61,7 @@ class MoneyCalendar(private val l: Ledger) {
         }
         // Open planned payments and money you expect; an overdue one shows on today.
         for (p in l.openPlanned) {
+            if (p.kind == TxKind.MOVE) continue
             val d = p.date?.let { maxOf(it, today) } ?: continue
             if (inRange(d)) out += CalItem(d, p.name, p.amountCents, false, true, p.categoryId, "planned", p.id)
         }

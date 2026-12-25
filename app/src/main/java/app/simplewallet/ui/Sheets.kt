@@ -114,153 +114,97 @@ fun AccountPills(label: String, accounts: List<Pair<String, String>>, selected: 
 
 // ---------------- planned payment / money owed form ----------------
 
+/** Money you lent, opened from Coming up. Planned payments and expected money use the + form ([Entry.Later]). */
 data class ItemForm(
-    val owed: Boolean, val editId: String?, val name: String, val amount: String,
-    val accountId: String, val date: LocalDate?, val note: String,
+    val editId: String, val name: String, val amount: String, val accountId: String, val date: LocalDate?, val note: String,
     /** A partial payback being typed in. */
-    val part: String = "",
-    /** Category picked by hand for a planned payment: null = guess from the name, "" = none (a bill). */
-    val cat: String? = null
+    val part: String = ""
 ) {
     companion object {
-        fun new(acct: String) = ItemForm(false, null, "", "", acct, null, "")
-        fun edit(p: Planned) = ItemForm(false, p.id, p.name, Money.toInput(p.amountCents), p.accountId, p.date, "", cat = p.categoryId ?: "")
-        fun edit(o: Owed) = ItemForm(true, o.id, o.name, Money.toInput(o.amountCents), o.accountId, o.expected, o.note)
+        fun edit(o: Owed) = ItemForm(o.id, o.name, Money.toInput(o.amountCents), o.accountId, o.expected, o.note)
     }
 }
 
 @Composable
 fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
     val f = ui.itemForm
-    var picking by remember { mutableStateOf(false) }
     Sheet(f != null, onClose = { ui.itemForm = null }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (f == null) return@Sheet
         val d = vm.data
-        SheetHeader(if (f.editId != null) (if (f.owed) tr("Money owed to you") else tr("Planned payment")) else tr("Add"), onClose = { ui.itemForm = null })
-        if (f.editId == null) Segmented(listOf(false to tr("I'll pay"), true to tr("I'll get money")), f.owed, { ui.itemForm = f.copy(owed = it) })
-        InputField(f.name, { ui.itemForm = f.copy(name = it) }, if (f.owed) tr("Who or what? e.g. Hans") else tr("What for? e.g. Gift for Papa"), icon = "pencil")
-        InputField(f.amount, { v -> ui.itemForm = f.copy(amount = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Amount in %1\$s", Money.currency.symbol), icon = "cash", numeric = true)
-        AccountPills(if (f.owed) tr("To") else tr("From"), d.accounts.filter { it.kind != AccountKind.DEPOT && (!it.archived || it.id == f.accountId) }.map { it.id to it.name }, f.accountId, { id -> d.accounts.firstOrNull { it.id == id }?.icon }, acctColors(d)) { ui.itemForm = f.copy(accountId = it) }
-        if (f.owed) InputField(f.note, { ui.itemForm = f.copy(note = it) }, tr("Note, e.g. Return 1 of 3"), icon = "pencil")
-        if (!f.owed) PlannedCategoryRow(d, f.name, f.cat) { ui.itemForm = f.copy(cat = it) }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (f.owed) tr("Expected") else tr("When"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(LABEL_W))
-            Pill(tr("No date"), f.date == null) { ui.itemForm = f.copy(date = null) }
-            Pill(f.date?.let { dateText(it, vm.today) } ?: tr("Pick a date"), f.date != null) { picking = true }
-        }
+        val item = d.owed.firstOrNull { it.id == f.editId }
+        val hide = d.settings.hideAmounts
+        SheetHeader(tr("Money you lent"), onClose = { ui.itemForm = null })
+        InputField(f.name, { ui.itemForm = f.copy(name = it) }, tr("Who? e.g. Hans"), icon = "pencil")
+        AmountField(f.amount, { v -> ui.itemForm = f.copy(amount = v) }, tr("Amount"))
+        WhereWhen(vm, tr("Comes back to"), payAccounts(vm, f.accountId), f.accountId, { ui.itemForm = f.copy(accountId = it) },
+            f.date, { ui.itemForm = f.copy(date = it) }, onNoDate = { ui.itemForm = f.copy(date = null) }, dayLabel = tr("Expected"))
+        InputField(f.note, { ui.itemForm = f.copy(note = it) }, tr("Note, e.g. Return 1 of 3"), icon = "pencil")
         val amt = Money.parse(f.amount)
         val ok = f.name.isNotBlank() && amt != null && amt > 0
-        SaveButton(if (f.editId != null) tr("Save") else if (f.owed) tr("Add money owed") else tr("Add planned payment"), ok) {
-            val cents = amt ?: return@SaveButton
-            vm.update(if (f.editId == null) tr("Added %1\$s", f.name.trim()) else trAs("toast.saved", "Saved")) { data -> saveItem(f, data, cents, vm.today) }
+        val open = item != null && !item.done
+        val paid = item?.let { vm.ledger.owedPaid(it) } ?: 0L
+        val left = maxOf(0L, (amt ?: 0L) - paid)
+        // Edits made in the form (amount, account) are saved first, so the booked amount is the one shown.
+        if (open && ok) PaidButton(vm, true, "+" + Money.format(left), d.accounts.firstOrNull { it.id == f.accountId }?.name ?: "") {
+            vm.update(tr("Received %1\$s", f.name)) { d0 -> Ops.settleOwed(saveItem(f, d0, amt!!), f.editId, vm.today) }
             ui.itemForm = null
         }
-        val open = f.editId != null && (if (f.owed) d.owed.any { it.id == f.editId && !it.done } else d.planned.any { it.id == f.editId && !it.done })
-        if (open && f.editId != null) {
-            // Edits made in the form (amount, account) are saved first, so the booked amount is the one shown.
-            val paid = if (f.owed) d.owed.firstOrNull { it.id == f.editId }?.let { vm.ledger.owedPaid(it) } ?: 0L else 0L
-            val left = maxOf(0L, (amt ?: 0L) - paid)
-            val hide = d.settings.hideAmounts
-            if (f.owed && paid > 0) EvenText(maskAmounts(tr("%1\$s of %2\$s paid back so far · %3\$s left", Money.format(paid), Money.format(amt ?: 0), Money.format(left)), hide), color = P.muted, fontSize = 13.sp)
+        if (item != null && open) {
             // 19 Dec pick 6A: a bar and each part paid back (date, account), with Undo.
-            val owedItem = if (f.owed) d.owed.firstOrNull { it.id == f.editId } else null
-            if (owedItem != null && paid > 0) {
+            if (paid > 0) {
+                EvenText(maskAmounts(tr("%1\$s of %2\$s paid back so far · %3\$s left", Money.format(paid), Money.format(amt ?: 0), Money.format(left)), hide), color = P.muted, fontSize = 13.sp)
                 ProgressBar(if ((amt ?: 0L) > 0) (paid.toFloat() / amt!!).coerceIn(0f, 1f) else 0f, P.pos, P.surface2, height = 8.dp)
                 HistoryCard(tr("Paid back")) {
-                    vm.ledger.owedPayments(owedItem).forEachIndexed { i, t ->
+                    vm.ledger.owedPayments(item).forEachIndexed { i, t ->
                         if (i > 0) Divider()
                         HistoryRow(rowDate(t.date, vm.today), vm.ledger.account(t.accountId)?.name ?: "", null, maskAmounts("+" + Money.format(t.amountCents), hide), P.pos,
                             tr("Undo"), { vm.update(tr("Payback taken back")) { Ops.deleteTx(it, t.id) } })
                     }
                 }
             }
-            val acctName = d.accounts.firstOrNull { it.id == f.accountId }?.name ?: ""
-            val money = if (f.owed) "+${Money.format(left)}" else "−${Money.format(amt ?: 0)}"
-            // Two looks, chosen in Settings: amount in brackets, or a small second line saying what happens.
-            val twoLines = d.settings.paidStyle == app.simplewallet.core.PaidStyle.TWO_LINES
-            val main = if (twoLines) (if (f.owed) tr("Received") else tr("Paid")) else maskAmounts(if (f.owed) tr("Received (%1\$s)", money) else tr("Paid (%1\$s)", money), hide)
-            val sub = if (!twoLines) null else maskAmounts(if (f.owed) tr("adds %1\$s to %2\$s now", money, acctName) else tr("takes %1\$s off %2\$s now", money, acctName), hide)
-            BigButton(main, true, Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc, sub = sub) {
-                val cents = amt?.takeIf { f.name.isNotBlank() && it > 0 }
-                vm.update(if (f.owed) tr("Received %1\$s", f.name) else tr("Paid %1\$s", f.name)) { d0 ->
-                    val d1 = if (cents != null) saveItem(f, d0, cents, vm.today) else d0
-                    if (f.owed) Ops.settleOwed(d1, f.editId, vm.today) else Ops.payPlanned(d1, f.editId, vm.today)
-                }
-                ui.itemForm = null
-            }
-            if (f.owed) {
-                // Partial payback: books what came in, the rest stays open.
-                val part = Money.parse(f.part)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InputField(f.part, { v -> ui.itemForm = f.copy(part = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("Got part of it? %1\$s", Money.currency.symbol), icon = "cash", numeric = true, modifier = Modifier.weight(1f))
-                    val okPart = part != null && part > 0 && part < left && amt != null && f.name.isNotBlank()
-                    SoftButton(tr("Add part"), bg = if (okPart) P.accSoft else P.surface2, fg = if (okPart) P.acc else P.muted) {
-                        if (!okPart || part == null || amt == null) return@SoftButton
-                        vm.update(tr("Got +%1\$s from %2\$s · %3\$s left", Money.format(part), f.name.trim(), Money.format(left - part))) { d0 ->
-                            Ops.settleOwed(saveItem(f, d0, amt, vm.today), f.editId, vm.today, part)
-                        }
-                        ui.itemForm = null
-                    }
-                }
-            }
-        }
-        if (f.editId != null) {
-            SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = P.warn) {
-                // Lent money: deleting the item keeps the lending booked; say so, and how to undo the lending instead.
-                val lentItem = f.owed && vm.data.owed.firstOrNull { it.id == f.editId }?.lent == true
-                vm.ask(tr("Delete %1\$s?", f.name), if (lentItem) tr("The lent amount stays booked as gone and nothing is expected back. To undo the lending itself, delete the “Lent to” entry instead.") else null, tr("Delete")) {
-                    vm.update(tr("%1\$s deleted", f.name)) { if (f.owed) Ops.deleteOwed(it, f.editId) else Ops.deletePlanned(it, f.editId) }
+            // Partial payback: books what came in, the rest stays open.
+            val part = Money.parse(f.part)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AmountField(f.part, { v -> ui.itemForm = f.copy(part = v) }, tr("Got part of it?"), modifier = Modifier.weight(1f))
+                val okPart = part != null && part > 0 && part < left && ok
+                SoftButton(tr("Add part"), bg = if (okPart) P.accSoft else P.surface2, fg = if (okPart) P.acc else P.muted) {
+                    if (!okPart || part == null || amt == null) return@SoftButton
+                    vm.update(tr("Got +%1\$s from %2\$s · %3\$s left", Money.format(part), f.name.trim(), Money.format(left - part))) { d0 -> Ops.settleOwed(saveItem(f, d0, amt), f.editId, vm.today, part) }
                     ui.itemForm = null
                 }
             }
         }
-    }
-    if (picking && f != null) DatePickDialog(f.date ?: vm.today, { ui.itemForm = ui.itemForm?.copy(date = it) }) { picking = false }
-}
-
-/**
- * The category a planned payment gets: the one picked by hand ("" = none, a bill outside the budget),
- * else guessed from its name like on +. With a category it counts as spending once paid.
- */
-fun plannedCategory(d: app.simplewallet.core.WalletData, name: String, picked: String?): String? {
-    val spend = d.categories.filter { !it.isIncome }
-    if (picked != null) return picked.takeIf { id -> spend.any { it.id == id } }
-    return app.simplewallet.core.Recognition.guess(name, d.learned, app.simplewallet.core.Cats.guessIds(d, received = false), app.simplewallet.core.Recognition.peopleOf(d))?.categoryId
-}
-
-/** Category row for planned payments: guessed from the name until one is picked; "None" makes it a bill. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-fun PlannedCategoryRow(d: app.simplewallet.core.WalletData, name: String, picked: String?, onPick: (String?) -> Unit) {
-    val now = plannedCategory(d, name, picked)
-    EvenText(if (picked == null && now != null) tr("Category · guessed from the name") else tr("Category (optional)"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-    CatPills(d, app.simplewallet.core.Cats.spent(d, now), app.simplewallet.core.Cats.spentOff(d, now), now, { id -> onPick(if (now == id && picked != null) null else id) }) {
-        Pill(tr("None"), now == null) { onPick("") }
-    }
-    EvenText(if (now == null) tr("No category: a bill, not counted in the budget.") else tr("Counts in the budget once paid."), color = P.muted, fontSize = 12.sp)
-}
-
-/** Adds or saves a planned payment / money owed from the form. */
-private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents: Long, today: java.time.LocalDate): app.simplewallet.core.WalletData =
-                when {
-                    f.editId == null && f.owed -> Ops.addOwed(data, f.name, cents, f.accountId, f.note.trim(), today, f.date)
-                    f.editId == null -> Ops.addPlanned(data, f.name, cents, f.accountId, f.date, plannedCategory(data, f.name, f.cat))
-                    f.owed -> {
-                        val old = data.owed.firstOrNull { it.id == f.editId }
-                        var nd = data.copy(owed = data.owed.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, note = f.note.trim(), expected = f.date,
-                            fx = it.fx?.let { x -> if (it.amountCents == cents || it.amountCents <= 0) x else x.copy(cents = Math.round(x.cents.toDouble() * cents / it.amountCents)) }) else it })
-                        // Lent money: the lend entry follows the new amount (paybacks keep what really came back).
-                        // Through the normal entry update, so an account kept in another currency gets its amount recalculated.
-                        if (old != null && old.lent) nd.txs.firstOrNull { t -> t.sourceId == old.id && t.kind == app.simplewallet.core.TxKind.LEND }?.let { t ->
-                            val same = t.amountCents == cents && t.accountId == f.accountId
-                            nd = Ops.updateTx(nd, t.copy(amountCents = cents, accountId = f.accountId, title = "Lent to ${f.name.trim()}", fx = if (same) t.fx else null, toFx = if (same) t.toFx else null))
-                        }
-                        nd
-                    }
-                    else -> data.copy(planned = data.planned.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, date = f.date, categoryId = plannedCategory(data, f.name, f.cat),
-                        // The field holds what is still open; what was paid already stays paid.
-                        totalCents = if (it.totalCents > 0) cents + (it.totalCents - it.amountCents) else 0) else it })
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SoftButton(tr("Delete"), Modifier.weight(1f), fg = P.warn) {
+                // Deleting the item keeps the lending booked; say so, and how to undo the lending instead.
+                vm.ask(tr("Delete %1\$s?", f.name), tr("The lent amount stays booked as gone and nothing is expected back. To undo the lending itself, delete the “Lent to” entry instead."), tr("Delete")) {
+                    vm.update(tr("%1\$s deleted", f.name)) { Ops.deleteOwed(it, f.editId) }
+                    ui.itemForm = null
                 }
+            }
+        }
+        FormFooter {
+            SaveButton(if (f.name.isBlank()) tr("Type who you lent it to") else if (!ok) tr("Enter an amount") else tr("Save"), ok) {
+                val cents = amt ?: return@SaveButton
+                vm.update(trAs("toast.saved", "Saved")) { saveItem(f, it, cents) }
+                ui.itemForm = null
+            }
+        }
+    }
+}
+
+/** Saves lent money from the form. */
+private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents: Long): app.simplewallet.core.WalletData {
+    val old = data.owed.firstOrNull { it.id == f.editId } ?: return data
+    val nd = data.copy(owed = data.owed.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, note = f.note.trim(), expected = f.date,
+        fx = it.fx?.let { x -> if (it.amountCents == cents || it.amountCents <= 0) x else x.copy(cents = Math.round(x.cents.toDouble() * cents / it.amountCents)) }) else it })
+    // The lend entry follows the new amount (paybacks keep what really came back).
+    // Through the normal entry update, so an account kept in another currency gets its amount recalculated.
+    val t = nd.txs.firstOrNull { t -> t.sourceId == old.id && t.kind == app.simplewallet.core.TxKind.LEND } ?: return nd
+    // It left the account it was lent from; the one in the form is where it comes back to.
+    val same = t.amountCents == cents
+    return Ops.updateTx(nd, t.copy(amountCents = cents, title = "Lent to ${f.name.trim()}", fx = if (same) t.fx else null, toFx = if (same) t.toFx else null))
+}
 
 // ---------------- stocks ----------------
 
@@ -393,24 +337,26 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
         val ok = f.name.isNotBlank() && shares != null && shares >= 0 && price != null
         // What the app understood, so a slipped dot or comma shows before saving.
         if (ok) EvenText((if (coinsOnly || f.coin) sharesText(shares!!) + " " + unit else tr("%1\$s shares", sharesText(shares!!))) + " · " + tr("worth %1\$s", Money.format(Math.round(shares * fine!!), c = dc)), color = P.muted, fontSize = 14.sp)
-        SaveButton(tr("Save"), ok) {
-            val o = f.orig
-            // Pulled now: an online price. Untouched: as before. Otherwise typed by you (the next morning price replaces it).
-            val (at, typed) = when {
-                f.pulledAt != null -> f.pulledAt to false
-                o != null && Math.abs(o.price - fine!!) < 1e-6 -> o.priceAt to o.priceTyped
-                else -> vm.nowText() to true
+        FormFooter {
+            SaveButton(if (ok) tr("Save") else if (f.name.isBlank()) tr("Enter a name") else if (shares == null || shares < 0) (if (coinsOnly || f.coin) tr("Enter an amount") else tr("Enter the shares")) else tr("Enter a price"), ok) {
+                val o = f.orig
+                // Pulled now: an online price. Untouched: as before. Otherwise typed by you (the next morning price replaces it).
+                val (at, typed) = when {
+                    f.pulledAt != null -> f.pulledAt to false
+                    o != null && Math.abs(o.price - fine!!) < 1e-6 -> o.priceAt to o.priceTyped
+                    else -> vm.nowText() to true
+                }
+                vm.update(tr("%1\$s saved", f.name.trim())) { d ->
+                    val (id, d1) = if (f.id != null) f.id to d else Ops.newStockId(d)
+                    // Keeps what the form doesn't show (dividends, alerts, the last day's change).
+                    val base = f.orig ?: Stock(id, "", 0.0, 0)
+                    Ops.upsertStock(d1, f.accountId, base.copy(id = id, name = f.name.trim(), shares = shares!!, priceCents = price!!, priceFine = finePart(fine), symbol = f.symbol, exchange = f.exchange?.takeIf { f.symbol != null },
+                        priceAt = at, priceTyped = typed, costCents = Money.parse(f.cost)?.coerceAtLeast(0) ?: 0,
+                        coin = f.coin || coinsOnly, ticker = f.ticker.ifBlank { null }))
+                }
+                app.simplewallet.StockPrices.schedule(vm.getApplication<android.app.Application>(), app.simplewallet.core.StockQuotes.autoSymbols(vm.data).isNotEmpty())
+                ui.stockForm = null
             }
-            vm.update(tr("%1\$s saved", f.name.trim())) { d ->
-                val (id, d1) = if (f.id != null) f.id to d else Ops.newStockId(d)
-                // Keeps what the form doesn't show (dividends, alerts, the last day's change).
-                val base = f.orig ?: Stock(id, "", 0.0, 0)
-                Ops.upsertStock(d1, f.accountId, base.copy(id = id, name = f.name.trim(), shares = shares!!, priceCents = price!!, priceFine = finePart(fine), symbol = f.symbol, exchange = f.exchange?.takeIf { f.symbol != null },
-                    priceAt = at, priceTyped = typed, costCents = Money.parse(f.cost)?.coerceAtLeast(0) ?: 0,
-                    coin = f.coin || coinsOnly, ticker = f.ticker.ifBlank { null }))
-            }
-            app.simplewallet.StockPrices.schedule(vm.getApplication<android.app.Application>(), app.simplewallet.core.StockQuotes.autoSymbols(vm.data).isNotEmpty())
-            ui.stockForm = null
         }
         if (f.id != null) SoftButton(if (f.coin) tr("Remove coin") else tr("Remove stock"), Modifier.fillMaxWidth(), fg = P.warn) {
             vm.ask(tr("Remove %1\$s?", f.name), null, tr("Remove")) {

@@ -75,7 +75,7 @@ object BankMatch {
             .minByOrNull { abs(it.nextDate.toEpochDay() - date.toEpochDay()) * 2 + if (sameName(it.name, text)) 0 else 1 }
             ?.let { return Match(How.RECURRING, it.id, it.name) }
 
-        if (out) l.openPlanned.filter { it.id !in usedIds && l.fromMain(it.amountCents, code) == amt && (sameName(it.name, text) || it.date?.let { x -> near(x, DAYS) } == true) }
+        if (out) l.openPlanned.filter { it.kind != TxKind.MOVE && it.id !in usedIds && l.fromMain(it.amountCents, code) == amt && (sameName(it.name, text) || it.date?.let { x -> near(x, DAYS) } == true) }
             .minByOrNull { p -> p.date?.let { abs(it.toEpochDay() - date.toEpochDay()) } ?: 99 }?.let { return Match(How.PLANNED, it.id, it.name) }
 
         // Between your own accounts: the text names one, or says it is a transfer and there is just one savings account.

@@ -319,12 +319,14 @@ fun CardFormSheet(vm: WalletViewModel, ui: Ui) {
         val format = f.format ?: Cards.guessFormat(number)
         val ok = f.name.isNotBlank() && number.isNotEmpty()
         if (number.isNotEmpty() && !Cards.fits(number, format)) EvenText(tr("This number doesn't fit that code, so it's shown as a plain barcode."), color = p.muted, fontSize = 13.sp)
-        SaveButton(if (f.editId != null) tr("Save") else tr("Save card"), ok) {
-            val id = f.editId
-            vm.update(if (id == null) tr("Added %1\$s", f.name.trim()) else trAs("toast.saved", "Saved")) { d ->
-                if (id == null) Cards.add(d, f.name, number, format, f.color) else Cards.edit(d, id, f.name, number, format, f.color)
+        FormFooter {
+            SaveButton(if (f.name.isBlank()) tr("Enter a name") else if (!ok) tr("Enter the card number") else if (f.editId != null) tr("Save") else tr("Save card"), ok) {
+                val id = f.editId
+                vm.update(if (id == null) tr("Added %1\$s", f.name.trim()) else trAs("toast.saved", "Saved")) { d ->
+                    if (id == null) Cards.add(d, f.name, number, format, f.color) else Cards.edit(d, id, f.name, number, format, f.color)
+                }
+                ui.cardForm = null
             }
-            ui.cardForm = null
         }
         if (f.editId != null) {
             val id = f.editId

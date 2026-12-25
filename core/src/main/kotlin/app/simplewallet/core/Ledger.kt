@@ -293,7 +293,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     val openPlanned: List<Planned> get() = data.planned.filter { !it.done }
     /** Open money owed, leaving out lends dated in the future (the money hasn't left yet). */
     val openOwed: List<Owed> get() = data.owed.filter { o -> !o.done && !(o.lent && scheduled.any { it.sourceId == o.id && it.kind == TxKind.LEND }) }
-    val openPlannedCents: Cents get() = openPlanned.sumOf { it.amountCents }
+    /** Money that will go out; a planned move between your own accounts isn't. */
+    val openPlannedCents: Cents get() = openPlanned.filter { it.kind != TxKind.MOVE }.sumOf { it.amountCents }
     val openOwedCents: Cents get() = openOwed.sumOf { owedLeft(it) }
 
     /** What was paid back of money owed so far (partial paybacks add up). */
@@ -350,7 +351,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
                 if (next.isAfter(today) || waiting) sum += mainAmount(r)
             }
         }
-        sum += openPlanned.filter { (it.date == null || !it.date.isAfter(end)) && counts(it.accountId) }.sumOf { it.amountCents }
+        sum += openPlanned.filter { (it.date == null || !it.date.isAfter(end)) && (if (it.kind == TxKind.MOVE) counts(it.accountId) && !counts(it.draft?.toAccountId ?: "") else counts(it.accountId)) }.sumOf { it.amountCents }
         // Entries you dated later this month are held back too.
         sum += scheduled.filter { !it.date.isAfter(end) && it.kind in listOf(TxKind.OUT, TxKind.BILL, TxKind.LEND) && counts(it.accountId) }.sumOf { it.amountCents }
         // So is money you planned to move into savings (or set aside) later this month: it is promised already.

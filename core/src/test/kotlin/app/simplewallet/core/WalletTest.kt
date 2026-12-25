@@ -38,7 +38,7 @@ class MoneyTest {
         "12,345".forEach { s = Money.press(s, it) }
         assertEquals("12,34", s)
         assertEquals("0,", Money.press("", ','))
-        assertEquals("12,5", Money.toInput(1250))
+        assertEquals("12,50", Money.toInput(1250))
         assertEquals("12,05", Money.toInput(1205))
     }
 }

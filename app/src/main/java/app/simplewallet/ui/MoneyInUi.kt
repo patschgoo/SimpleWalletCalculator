@@ -30,25 +30,6 @@ internal fun guessReceived(d: WalletData, f: Form, text: String) {
     f.setInCat(d, g?.categoryId ?: MoneyIn.SALARY)
 }
 
-/** Categories for received money as chips; the picked one is filled. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun MoneyInChips(d: WalletData, cats: List<Category>, picked: String, hint: String?, off: List<Category> = emptyList(), onPick: (String) -> Unit) {
-    val p = P
-    if (hint != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        LineIcon("sparkle", p.acc, 11.dp)
-        EvenText(hint, color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-    }
-    // Two groups (pick 3A): money that comes in, and money back that lowers a spending category.
-    val isIn = { c: Category -> c.isIncome || c.id in MoneyIn.IN_SPENDING }
-    val back = cats.filter { !isIn(it) }
-    if (back.isEmpty()) { CatPills(d, cats, off, picked, onPick); return }
-    androidx.compose.material3.Text("↓ " + tr("Money in"), color = p.pos, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-    CatPills(d, cats.filter(isIn), emptyList(), picked, onPick)
-    androidx.compose.material3.Text("↩ " + tr("Money back · lowers spending"), color = p.pos, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-    CatPills(d, back, off, picked, onPick)
-}
-
 /**
  * Category chips: the switched-on ones, then "More…" with the switched-off ones (Settings › Categories).
  * Picking an off one uses it for this entry only; it stays off. [extra] adds chips after the on ones ("None").
