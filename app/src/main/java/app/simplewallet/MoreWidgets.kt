@@ -130,7 +130,7 @@ object MoreWidgets {
         if (!anyPlaced(ctx)) return
         // The calculator and Quick log show nothing private, so they work while App lock is on too.
         CalcWidgets.draw(ctx, l?.data?.settings)
-        quickLog(ctx, l, today)
+        quickLog(ctx, l, today, locked)
         val names = mapOf<Class<*>, String>(
             CatRingWidget::class.java to tr("Categories"), WeekRingWidget::class.java to tr("This week"), GoalsWidget::class.java to tr("Goals"),
             CurrencyWidget::class.java to tr("Currency"), ComingWidget::class.java to tr("Coming up"), RecentWidget::class.java to tr("Recent"),
@@ -156,7 +156,7 @@ object MoreWidgets {
     // ---------------------------------------------------------------- quick log
 
     /** 14 Dec pick 6A: three categories at 4 cells, four at 5; a tap opens + on Spent with that category. */
-    private fun quickLog(ctx: Context, l: Ledger?, today: LocalDate) {
+    private fun quickLog(ctx: Context, l: Ledger?, today: LocalDate, locked: Boolean) {
         if (ids(ctx, QuickLogWidget::class.java).isEmpty()) return
         if (l == null) {
             put(ctx, QuickLogWidget::class.java, listOf(SizeF(40f, 40f) to { message(ctx, tr("Quick log"), tr("Open the app to start")) }))
@@ -164,7 +164,8 @@ object MoreWidgets {
         }
         // Audit 4 pick 27A: starred favourites first, then the categories you use most.
         val items = WidgetData.quickItems(l, today, 4)
-        val hide = l.data.settings.hideAmounts
+        // Prices are dots with "Hide amounts", and while App lock is on (25 Dec pick 111 A).
+        val hide = l.data.settings.hideAmounts || locked
         val cx = Ctx(ctx, l, today, false)
         val pictures = l.data.settings.catIconStyle == CatIconStyle.PICTURE
         fun views(n: Int) = RemoteViews(ctx.packageName, R.layout.widget_quicklog).apply {
@@ -175,7 +176,7 @@ object MoreWidgets {
                 val cat = item.category
                 val fav = item.fav
                 setViewVisibility(tile, View.VISIBLE)
-                val price = fav?.amountCents?.takeIf { !hide }?.let { " " + app.simplewallet.core.Money.format(it) }
+                val price = fav?.amountCents?.let { if (hide) " ••" else " " + app.simplewallet.core.Money.format(it) }
                 setTextViewText(name, if (fav != null) fav.name + (price ?: "") else cat.name)
                 val art = CatArt.artFor(cat.id, cat.icon)
                 val pic = if (pictures && art != null) CatArt.picture(art) else 0

@@ -1001,6 +1001,8 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
             Divider()
             NavRow(tr("Restore a backup"), sub = tr("Replaces what's in the app now")) { importer() }
+            Divider()
+            NavRow(tr("Moving to a new phone"), sub = tr("What comes along, and what you set up again")) { ui.openPage(Page.MOVE) }
             Gap(4.dp)
             val lastDay = lastBackupDay(s)
             EvenText(lastDay?.let { ld -> java.time.temporal.ChronoUnit.DAYS.between(ld, vm.today).let { n -> if (n <= 0) tr("Last backup: today") else if (n == 1L) tr("Last backup: yesterday") else tr("Last backup: %1\$s days ago", n) } } ?: tr("Last backup: none yet"),
@@ -1020,7 +1022,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         // Safety copies: made by themselves inside the app.
         Card {
-            ToggleRow(tr("Safety copies on this phone"), tr("Made by themselves, kept inside the app. Delete all data never removes them."), s.safetyOn, { set { it.copy(safetyOn = !it.safetyOn) } })
+            ToggleRow(tr("Safety copies on this phone"), tr("Made by themselves, kept inside the app. Delete all data leaves them unless you tick them."), s.safetyOn, { set { it.copy(safetyOn = !it.safetyOn) } })
             if (s.safetyOn) {
                 EvenText(tr("How often"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("How often")))
                 Gap(8.dp)
@@ -1044,7 +1046,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 val gone = app.simplewallet.core.Trash.prune(d, vm.today).trash.size
                 NavRow(tr("Recently deleted"), if (gone > 0) "$gone" else "", tr("Kept for 30 days")) { ui.page = Page.TRASH }
                 Divider()
-                NavRow(tr("Delete all data"), sub = tr("Empties the app. Backup files and safety copies stay."), valueColor = p.over) { deleteAsk = true }
+                NavRow(tr("Delete all data"), sub = tr("You pick what goes. Backup files stay."), valueColor = p.over) { deleteAsk = true }
             }
         }
         if (safetyList) androidx.compose.material3.AlertDialog(
@@ -1074,25 +1076,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             dismissButton = { TextButtonSmall(tr("Close"), p.muted) { safetyList = false } },
             containerColor = p.surface
         )
-        if (deleteAsk) {
-            var typed by remember { mutableStateOf("") }
-            val word = tr("DELETE")
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { deleteAsk = false },
-                title = { EvenText(tr("Delete all data?")) },
-                text = {
-                    Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        EvenText(tr("Removes every account, entry and setting from the app. Your backup files and safety copies are not deleted, so you can restore them."), color = p.text, fontSize = 14.sp)
-                        InputField(typed, { typed = it }, tr("Type %1\$s", word), bg = p.surface)
-                    }
-                },
-                confirmButton = { TextButtonSmall(tr("Delete"), if (typed.trim().equals(word, ignoreCase = true)) p.over else p.muted) {
-                    if (typed.trim().equals(word, ignoreCase = true)) { deleteAsk = false; vm.deleteAll() }
-                } },
-                dismissButton = { TextButtonSmall(tr("Cancel"), p.muted) { deleteAsk = false } },
-                containerColor = p.surface
-            )
-        }
+        if (deleteAsk) DeleteAllDialog(vm, ui) { deleteAsk = false }
 
         val version = appVersion(ctx)
         SectionLabel(tr("About"))

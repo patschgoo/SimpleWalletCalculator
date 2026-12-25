@@ -500,7 +500,22 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         goalMsg?.let { showToast(it) }
         makeSafetyCopy()
         autoBackupIfDue()
+        checkPhone()
         remindBackup()
+    }
+
+    /** Notes what this phone has that no backup holds; a wallet from another phone gets its list of what is left to do (25 Dec picks 115 A, 116 A). */
+    private fun checkPhone() {
+        if (recovery != null || !data.settings.setupDone) return
+        val ctx = getApplication<Application>()
+        val s = try { app.simplewallet.core.NewPhone.check(data.settings, PhoneMark.id(ctx), PhoneMark.has(ctx, data)) } catch (e: Exception) { return }
+        if (s != data.settings) remember { it.copy(settings = s) }
+    }
+
+    /** "Later" on the card about the backup that doesn't work: quiet for three days. */
+    fun backupFailLater() {
+        AutoBackupFolder.later(getApplication(), today.plusDays(3))
+        autoBackup = AutoBackupFolder.status(getApplication())
     }
 
     // ---------- safety copies (kept inside the app, never removed by Delete all data) ----------
@@ -574,16 +589,13 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private var remindedToday: LocalDate? = null
 
     /**
-     * A gentle note when no backup file was made for a while, with "Back up now". With "Back up by itself" on,
-     * it only comes when that didn't work.
+     * A gentle note when no backup file was made for a while, with "Back up now". Not with "Back up by itself" on.
      */
     private fun remindBackup() {
         val s = data.settings
         if (!s.setupDone || remindedToday == today || autoRunning) return
         if (s.autoBackupOn && s.autoBackupUri != null) {
-            if (!autoBackup.failed) return
-            remindedToday = today
-            showToast(tr("Automatic backup didn't work"), action = tr("Back up now") to { backupNow() })
+            // When it doesn't work, a card on Home says so (25 Dec pick 114 A).
             return
         }
         if (s.backupRemind <= 0) return
@@ -625,7 +637,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Writes a backup into the picked folder now. [showResult]: says how it went (tapped by the user); if the folder
-     * didn't work, the file goes to Downloads instead. Run by itself, only a failure is said.
+     * didn't work, the file goes to Downloads instead. Run by itself, a failure shows as a card on Home.
      */
     fun runAutoBackup(showResult: Boolean) {
         if (autoRunning) return
@@ -646,7 +658,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                         val name = saveToDownloads()
                         showToast(if (name != null) tr("The folder didn't work · saved to Downloads · %1\$s", name) else tr("Couldn't save the backup"))
                     }
-                    else -> { remindedToday = today; showToast(tr("Automatic backup didn't work"), action = tr("Back up now") to { backupNow() }) }
+                    // Home shows a card with the reason (25 Dec pick 114 A).
+                    else -> Unit
                 }
             }
         }
@@ -671,17 +684,44 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** Notes that a backup file was just made. */
     fun markBackedUp() = remember { it.copy(settings = it.settings.copy(lastBackupAt = nowText())) }
 
+    /** What "Delete all data" takes along (25 Dec pick 113 A). Safety copies stay unless ticked. */
+    data class Wipe(val entries: Boolean = true, val vault: Boolean = true, val links: Boolean = true, val copies: Boolean = false) {
+        val any: Boolean get() = entries || vault || links || copies
+    }
+
     /**
-     * Deletes everything in the app and starts setup again. Backup files and safety copies are not touched;
-     * a safety copy of what is there now is made first.
+     * Deletes what is ticked; with the entries, setup starts again. Backup files elsewhere are never touched, and
+     * unless the safety copies go too, one of what is there now is made first.
      */
-    fun deleteAll() {
-        makeSafetyCopy(force = true, label = "_before-delete")
-        val lang = data.settings.language
-        app.simplewallet.ui.EntryDraft.clear(getApplication())
+    fun deleteAll(w: Wipe) {
+        val ctx = getApplication<Application>()
+        if (!w.copies) makeSafetyCopy(force = true, label = "_before-delete")
         toast = null
-        val fresh = WalletData.fresh(LocalDate.now())
-        set(fresh.copy(settings = fresh.settings.copy(language = lang, currency = app.simplewallet.core.Region.phoneCurrency(java.util.Locale.getDefault()))))
+        undoTo = null
+        if (w.vault) DocVault.list(ctx).forEach { try { DocVault.delete(ctx, it.id) } catch (_: Exception) { } }
+        // Sharing needs the accounts, so it ends with them.
+        if (w.links || w.entries) PartnerKeys.forget(ctx)
+        if (w.links) { lock.turnOff(); BackupLockStore.turnOff(ctx) }
+        val old = data
+        var next = old
+        if (w.entries) {
+            app.simplewallet.ui.EntryDraft.clear(ctx)
+            AutoBackupFolder.release(ctx, old.settings.autoBackupUri)
+            AutoBackupFolder.clearFailure(ctx)
+            BankNotifs.save(ctx, emptyList())
+            val fresh = WalletData.fresh(LocalDate.now())
+            next = fresh.copy(cards = old.cards, settings = fresh.settings.copy(language = old.settings.language, currency = app.simplewallet.core.Region.phoneCurrency(java.util.Locale.getDefault()), payApps = old.settings.payApps))
+        }
+        if (w.vault) next = next.copy(cards = emptyList(), settings = next.settings.copy(payApps = emptyList()))
+        if (w.links) next = app.simplewallet.core.Partner.remove(next)
+        set(next)
+        viewModelScope.launch(io) {
+            if (w.copies) safetyCopies().forEach { it.delete() }
+            if (w.copies && w.entries) Receipts.dir(ctx).listFiles()?.forEach { it.delete() }
+            // The file kept from the save before would still hold everything: written twice, both are the new one.
+            withContext(NonCancellable) { saveLock.withLock { try { repeat(2) { writeAtomically(WalletJson.write(next)) } } catch (_: Exception) { } } }
+        }
+        if (!w.entries) showToast(tr("Deleted"))
     }
 
     private fun set(d: WalletData) {
@@ -886,8 +926,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             val d2 = if (fromSetup) d1.copy(settings = d1.settings.copy(setupDone = true)) else d1
             // Paired: sharing pauses until the partner's phone was heard from, so nothing is deleted there (audit 4, pick 3A).
             val d = app.simplewallet.core.Partner.afterRestore(d2)
-            lockGone = d.settings.lockWas && !lock.on
+            // Another phone's file: Home lists what is left to do, the lock too.
+            lockGone = d.settings.lockWas && !lock.on && (d.settings.phone.isEmpty() || d.settings.phone == PhoneMark.id(getApplication()))
             update(if (r.skipped > 0) app.simplewallet.ui.tr("Backup restored · %1\$s broken entries skipped", r.skipped) else app.simplewallet.ui.tr("Backup restored")) { d }
+            checkPhone()
             true
         } catch (e: Exception) {
             false

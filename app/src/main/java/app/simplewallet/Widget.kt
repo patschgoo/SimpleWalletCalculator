@@ -63,7 +63,7 @@ object Widget {
     private fun ids(ctx: Context, cls: Class<*>): IntArray =
         AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, cls))
 
-    private fun anyPlaced(ctx: Context) = listOf(WalletWidget::class.java, WalletBigWidget::class.java, WalletRingWidget::class.java, SmallRingWidget::class.java).any { ids(ctx, it).isNotEmpty() } || MoreWidgets.anyPlaced(ctx)
+    fun anyPlaced(ctx: Context) = listOf(WalletWidget::class.java, WalletBigWidget::class.java, WalletRingWidget::class.java, SmallRingWidget::class.java).any { ids(ctx, it).isNotEmpty() } || MoreWidgets.anyPlaced(ctx)
 
     /** App lock on: the widget shows no amount (Settings › Privacy). */
     private fun locked(ctx: Context): Boolean =

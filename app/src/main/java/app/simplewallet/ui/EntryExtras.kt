@@ -275,19 +275,19 @@ internal fun FavRow(vm: WalletViewModel, f: Form) {
         Text(if (favs.isEmpty()) tr("Recent") else if (recent.isEmpty()) tr("Favourites") else tr("Favourites and recent"),
             color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            favs.forEach { v -> FavChip(v, true, { f.fillFav(d, v) }) {
+            favs.forEach { v -> FavChip(v, true, d.settings.hideAmounts, { f.fillFav(d, v) }) {
                 vm.update(tr("%1\$s is no longer a favourite", v.name)) { Favs.unstar(it, v.name) }
             } }
-            recent.forEach { v -> FavChip(v, false, { f.fillFav(d, v) }, null) }
+            recent.forEach { v -> FavChip(v, false, d.settings.hideAmounts, { f.fillFav(d, v) }, null) }
         }
     }
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun FavChip(v: Favourite, star: Boolean, onTap: () -> Unit, onHold: (() -> Unit)?) {
+private fun FavChip(v: Favourite, star: Boolean, /** "Hide amounts" is on: dots for the price (25 Dec pick 111 A). */ dots: Boolean, onTap: () -> Unit, onHold: (() -> Unit)?) {
     val p = P
-    val label = v.name + (v.amountCents?.let { " " + Money.format(it) } ?: "")
+    val label = v.name + (v.amountCents?.let { if (dots) " ••" else " " + Money.format(it) } ?: "")
     var held by remember { mutableStateOf(false) }
     Box {
     HoldMenu(held, listOfNotNull(HoldItem("pencil", tr("Fill in"), go = onTap), onHold?.let { HoldItem("star", tr("Remove star"), danger = true, go = it) })) { held = false }

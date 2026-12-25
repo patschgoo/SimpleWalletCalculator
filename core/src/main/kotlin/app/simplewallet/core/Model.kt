@@ -482,6 +482,10 @@ data class Settings(
     val limitCountsRecurring: Boolean = true,
     /** Only in backup files: the app lock was on when the file was made, so a new phone can say that it is off there. */
     val lockWas: Boolean = false,
+    /** The phone this wallet was last open on, what was in use there that no backup holds, and what a new phone still has to set up ([NewPhone]). */
+    val phone: String = "",
+    val phoneHad: Set<String> = emptySet(),
+    val toMove: Set<String> = emptySet(),
     /** Counting recurring was turned on by the 14 Dec update: Budget asks once whether to raise the limit (pick 2A). */
     val limitRecAsk: Boolean = false,
     /** Budget card bar: the colour of the recurring part and of the everyday part (0 = grey). Settings › Customise › Colours. */

@@ -83,7 +83,7 @@ object BackupLockStore {
      */
     fun backupText(ctx: Context, d: WalletData, today: LocalDate): String {
         // A new phone can then say that the lock is off there.
-        @Suppress("NAME_SHADOWING") val d = d.copy(settings = d.settings.copy(lockWas = ctx.getSharedPreferences("lock", Context.MODE_PRIVATE).getBoolean("on", false)))
+        @Suppress("NAME_SHADOWING") val d = d.copy(settings = d.settings.copy(lockWas = ctx.getSharedPreferences("lock", Context.MODE_PRIVATE).getBoolean("on", false), phoneHad = PhoneMark.has(ctx, d)))
         val base = Backup.text(d, today)
         val plain = if (d.settings.backupReceipts) Receipts.addToBackup(ctx, base) else base
         if (!isOn(ctx)) return plain

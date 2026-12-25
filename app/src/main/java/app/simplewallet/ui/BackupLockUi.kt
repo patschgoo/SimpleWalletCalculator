@@ -114,7 +114,7 @@ fun BackupLockCard(vm: WalletViewModel, on: Boolean, onChanged: (Boolean) -> Uni
 
 /** Turning the lock on: password twice, and the recovery key shown once with Copy and Save as file (8B). */
 @Composable
-private fun LockSetupDialog(vm: WalletViewModel, onDone: (Boolean) -> Unit) {
+internal fun LockSetupDialog(vm: WalletViewModel, onDone: (Boolean) -> Unit) {
     val p = P
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()

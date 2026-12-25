@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -54,9 +55,9 @@ import java.time.YearMonth
 
 /** A tick box for a list line (bank import). */
 @Composable
-private fun TickBox(on: Boolean) {
+internal fun TickBox(on: Boolean) {
     val p = P
-    Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(if (on) p.acc else p.surface2), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(if (on) p.acc else p.surface2).then(if (on) Modifier else Modifier.border(1.5.dp, p.muted, RoundedCornerShape(6.dp))), contentAlignment = Alignment.Center) {
         if (on) LineIcon("check", p.accInk, 15.dp)
     }
 }

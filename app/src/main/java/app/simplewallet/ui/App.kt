@@ -82,7 +82,9 @@ enum class Page {
     /** Settings › Backup & about › Recently deleted (pick 109 B). */
     TRASH,
     /** Home › Arrange (25 Dec pick 81 A). */
-    ARRANGE
+    ARRANGE,
+    /** Settings › Backup & about › Moving to a new phone (25 Dec pick 115 A). */
+    MOVE
 }
 
 /** What the entry sheet is doing. */
@@ -421,6 +423,7 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.CATEGORIES -> CategoriesScreen(vm, ui, fmt)
                             Page.ACCOUNTS -> AccountsScreen(vm, ui, fmt)
                             Page.TRIPS -> PastTripsScreen(vm, ui, fmt)
+                            Page.MOVE -> MovePage(vm, ui)
                             Page.ARRANGE -> ArrangeHomeScreen(vm, ui)
                             Page.TRASH -> TrashScreen(vm, ui, fmt)
                             Page.RATES -> RatesScreen(vm, ui)

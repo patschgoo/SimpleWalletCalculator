@@ -22,25 +22,37 @@ object AutoBackupFolder {
     private const val PREFS = "autobackup"
 
     /** The last good backup, the last try (good or not) and, if the last try failed, when. */
-    data class Status(val lastOk: LocalDateTime?, val lastTry: LocalDateTime?, val failedAt: LocalDateTime?) {
+    data class Status(val lastOk: LocalDateTime?, val lastTry: LocalDateTime?, val failedAt: LocalDateTime?, /** The first of the failures in a row, and why. */ val failedSince: LocalDateTime? = null, val why: Why? = null,
+        /** "Later" on Home's card: quiet until then. */ val quietUntil: LocalDate? = null) {
         val failed: Boolean get() = failedAt != null
     }
+
+    /** The folder is gone or not allowed any more, the password lock can't be used, or the file couldn't be written. */
+    enum class Why { FOLDER, LOCK, WRITE }
 
     private fun time(s: String?): LocalDateTime? = s?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
 
     fun status(ctx: Context): Status {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        return Status(time(p.getString("ok", null)), time(p.getString("try", null)), time(p.getString("fail", null)))
+        return Status(time(p.getString("ok", null)), time(p.getString("try", null)), time(p.getString("fail", null)),
+            time(p.getString("failSince", null)), p.getString("why", null)?.let { w -> Why.entries.firstOrNull { it.name == w } }, p.getString("quiet", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() })
     }
 
-    private fun note(ctx: Context, ok: Boolean, at: LocalDateTime) {
-        val e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("try", at.toString())
-        if (ok) e.putString("ok", at.toString()).remove("fail") else e.putString("fail", at.toString())
+    private fun note(ctx: Context, why: Why?, at: LocalDateTime) {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val e = p.edit().putString("try", at.toString())
+        if (why == null) e.putString("ok", at.toString()).remove("fail").remove("failSince").remove("why").remove("quiet")
+        else {
+            e.putString("fail", at.toString()).putString("why", why.name)
+            if (p.getString("failSince", null) == null) e.putString("failSince", at.toString())
+        }
         e.apply()
     }
 
     /** A folder was picked again: an old failure no longer counts. */
-    fun clearFailure(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("fail").remove("try").apply()
+    fun clearFailure(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("fail").remove("try").remove("failSince").remove("why").remove("quiet").apply()
+
+    fun later(ctx: Context, until: LocalDate) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("quiet", until.toString()).apply()
 
     /** Keeps the right to write into the picked folder after a restart. False when Android didn't allow it. */
     fun keep(ctx: Context, tree: Uri): Boolean = try {
@@ -80,15 +92,21 @@ object AutoBackupFolder {
      */
     fun write(ctx: Context, d: WalletData, today: LocalDate): Boolean {
         val now = LocalDateTime.now().withNano(0)
+        var why = Why.FOLDER
         val ok = try {
+            // The text first: a lock that can't be used isn't the folder's fault.
+            val text = try { BackupLockStore.backupText(ctx, d, today).toByteArray(Charsets.UTF_8) }
+                catch (e: Exception) { why = if (BackupLockStore.isOn(ctx)) Why.LOCK else Why.WRITE; throw e }
+                catch (e: OutOfMemoryError) { why = Why.WRITE; throw java.io.IOException(e) } // very many receipt photos: a failed backup, not a crash
             val tree = Uri.parse(d.settings.autoBackupUri ?: throw java.io.IOException("no folder"))
             val cr = ctx.contentResolver
             val treeId = DocumentsContract.getTreeDocumentId(tree)
             val dir = DocumentsContract.buildDocumentUriUsingTree(tree, treeId)
             val doc = DocumentsContract.createDocument(cr, dir, "application/json", AutoBackup.fileName(now)) ?: throw java.io.IOException("not created")
             val written = try {
-                cr.openOutputStream(doc, "w")?.use { it.write(BackupLockStore.backupText(ctx, d, today).toByteArray(Charsets.UTF_8)) } != null
-            } catch (e: Exception) { false } catch (e: OutOfMemoryError) { false } // very many receipt photos: a failed backup, not a crash
+                cr.openOutputStream(doc, "w")?.use { it.write(text) } != null
+            } catch (e: Exception) { false }
+            if (!written) why = Why.WRITE
             if (!written) {
                 try { DocumentsContract.deleteDocument(cr, doc) } catch (e: Exception) { }
                 false
@@ -107,7 +125,7 @@ object AutoBackupFolder {
                 true
             }
         } catch (e: Exception) { false }
-        note(ctx, ok, now)
+        note(ctx, if (ok) null else why, now)
         return ok
     }
 
