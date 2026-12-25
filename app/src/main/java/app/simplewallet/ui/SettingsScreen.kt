@@ -467,8 +467,6 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (on.isEmpty()) Pill(tr("+ Add"), false) { curDialog = "fav" }
                 else OneRowChips(on.size, { i -> Pill(curLabel(on[i]), true) { curDialog = "fav" } }) { n -> Pill("+$n", false) { curDialog = "favAll" } }
                 Gap(8.dp)
-                ToggleRow(tr("Also for recurring payments"), tr("E.g. a subscription billed in dollars, converted each time it's paid."), s.fxRecurring, { set { it.copy(fxRecurring = !it.fxRecurring) } })
-                Gap(8.dp)
                 TitleInfo(tr("In lists, entries in another currency show")) { look = if (look == "fx") null else "fx" }
             if (look == "fx") LookDialog(vm, look) { look = null }
                 Segmented(listOf(FxStyle.BOTH to tr("Both amounts"), FxStyle.BADGE to tr("Small badge")), s.fxStyle, { v -> set { it.copy(fxStyle = v) } })
@@ -1105,19 +1103,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     }
 
     val picked = pendingImport
-    if (picked != null) AlertDialog(
-        onDismissRequest = { pendingImport = null },
-        title = { EvenText(tr("Restore this backup?")) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                BackupPreviewBox(vm, picked.first, picked.second, fmt)
-                EvenText(tr("Everything in the app now is replaced by the backup. You can undo right after."))
-            }
-        },
-        confirmButton = { TextButtonSmall(tr("Restore"), P.acc) { if (!vm.importText(picked.first)) vm.showToast(tr("That file isn't a SimpleWallet backup")); pendingImport = null } },
-        dismissButton = { TextButtonSmall(tr("Cancel"), P.muted) { pendingImport = null } },
-        containerColor = P.surface
-    )
+    if (picked != null) RestoreDialog(vm, fmt, picked.first, picked.second) { pendingImport = null }
 }
 
 private val SETTINGS_ICONS get() = mapOf(
@@ -1219,6 +1205,48 @@ fun rememberBackupPicker(vm: WalletViewModel, onText: (String, String?) -> Unit)
         }
     }
     return { vm.lock.openingOwnScreen(); launcher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+}
+
+/** "Restore this backup?" with what is in it; [text] is the open (unlocked) file. */
+@Composable
+internal fun RestoreDialog(vm: WalletViewModel, fmt: Fmt, text: String, made: String?, onClose: () -> Unit) = AlertDialog(
+    onDismissRequest = onClose,
+    title = { EvenText(tr("Restore this backup?")) },
+    text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BackupPreviewBox(vm, text, made, fmt)
+            EvenText(tr("Everything in the app now is replaced by the backup. You can undo right after."))
+        }
+    },
+    confirmButton = { TextButtonSmall(tr("Restore"), P.acc) { if (!vm.importText(text)) vm.showToast(tr("That file isn't a SimpleWallet backup")); onClose() } },
+    dismissButton = { TextButtonSmall(tr("Cancel"), P.muted) { onClose() } },
+    containerColor = P.surface
+)
+
+/** Opens a file shared into the app (25 Dec pick 23A), once the app is unlocked: bank import, receipt photo or backup. */
+@Composable
+internal fun SharedFileHost(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val ctx = LocalContext.current
+    var bank by remember { mutableStateOf<String?>(null) }
+    var backup by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    var locked by remember { mutableStateOf<String?>(null) }
+    val uri = app.simplewallet.Shared.pending
+    androidx.compose.runtime.LaunchedEffect(uri) {
+        if (uri == null) return@LaunchedEffect
+        when (val w = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.simplewallet.Shared.read(ctx, uri) }) {
+            is app.simplewallet.Shared.What.Photo ->
+                if ((ui.entry as? Entry.New)?.draft == true) vm.showToast(tr("Finish or close the half-typed entry first"))
+                else ui.entry = Entry.New(kind = app.simplewallet.core.TxKind.OUT, photo = w.name)
+            is app.simplewallet.Shared.What.Bank -> bank = w.text
+            is app.simplewallet.Shared.What.Backup -> backup = w.text to null
+            is app.simplewallet.Shared.What.LockedBackup -> locked = w.text
+            app.simplewallet.Shared.What.Unreadable -> vm.showToast(tr("Couldn't read that file"))
+        }
+        app.simplewallet.Shared.pending = null
+    }
+    bank?.let { t -> ImportSheet(vm, fmt, t) { bank = null } }
+    locked?.let { t -> UnlockBackupDialog(t, { open -> locked = null; backup = open to (app.simplewallet.core.BackupLock.made(t) ?: "") }, { locked = null }) }
+    backup?.let { (t, made) -> RestoreDialog(vm, fmt, t, made) { backup = null } }
 }
 
 private fun warnName(v: WarnColor): String = when (v) {

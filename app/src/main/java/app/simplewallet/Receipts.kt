@@ -47,8 +47,10 @@ object Receipts {
         val o = JSONObject(json)
         val txs = o.optJSONArray("txs")
         val pics = JSONObject()
-        if (txs != null) for (i in 0 until txs.length()) {
-            val name = txs.optJSONObject(i)?.optString("photo", "") ?: ""
+        val names = (0 until (txs?.length() ?: 0)).mapNotNull { txs?.optJSONObject(it)?.optString("photo", "") } +
+            // Planned payments and expected money can have a photo already.
+            listOf("planned", "owed").flatMap { k -> o.optJSONArray(k)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optJSONObject("draft")?.optString("photo", "") } } ?: emptyList() }
+        for (name in names) {
             if (name.isNotEmpty() && !pics.has(name)) file(ctx, name)?.let { pics.put(name, java.util.Base64.getEncoder().encodeToString(it.readBytes())) }
         }
         if (pics.length() > 0) { o.put("receipts", pics); o.toString() } else json

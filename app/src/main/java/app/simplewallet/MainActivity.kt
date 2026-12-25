@@ -100,6 +100,8 @@ class MainActivity : FragmentActivity() {
 
     /** “Mark paid” on a reminder for a planned payment. */
     private fun handle(i: Intent?) {
+        // Shared into the app from another one: it opens once unlocked (Shared).
+        if (Shared.take(this, i)) return
         // Widget, app shortcuts, Quick Settings tile, budget notes: the app opens it once unlocked (QuickAdd).
         QuickAdd.take(this, i)
         // A note about guessed bills: Looks right keeps them, Change opens the bills (pick 2B).

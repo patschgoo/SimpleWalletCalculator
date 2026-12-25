@@ -49,6 +49,22 @@ object Tags {
         return out
     }
 
+    /**
+     * Splits an entry that is already booked (25 Dec pick 25A): it keeps what is left, its bills and photo; the other
+     * parts are new entries of the same payment. Unchanged when the parts don't fit or it is a part already.
+     */
+    fun splitTx(d: WalletData, id: Long, parts: List<Pair<String, Cents>>): WalletData {
+        val t = d.txs.firstOrNull { it.id == id } ?: return d
+        val rest = t.amountCents - parts.sumOf { it.second }
+        if (t.kind != TxKind.OUT || t.group != null || t.fx != null || t.ro || parts.isEmpty() || parts.any { it.second <= 0 } || rest <= 0) return d
+        // Straight on the list: the payment as a whole stays the same, so debts and cash don't move.
+        var out = d.copy(txs = d.txs.map { if (it.id == id) it.copy(amountCents = rest, group = id) else it })
+        parts.forEach { (cat, cents) ->
+            out = Ops.addTx(out, t.copy(amountCents = cents, categoryId = cat, bills = null, photo = null, group = id, sid = null)).first
+        }
+        return out
+    }
+
     /** The other parts of a split payment. */
     fun groupOf(d: WalletData, t: Tx): List<Tx> = t.group?.let { g -> d.txs.filter { it.group == g } } ?: listOf(t)
 }

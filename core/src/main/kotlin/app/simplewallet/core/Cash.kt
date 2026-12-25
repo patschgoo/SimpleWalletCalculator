@@ -423,6 +423,21 @@ object Cash {
         return Ops.addTx(d, Tx(0, TxKind.OUT, cents, title, fromId, date, categoryId = cat)).first
     }
 
+    /**
+     * A move that costs something (25 Dec pick 24A): [fee] is in the currency the move was typed in. On top: the
+     * whole amount arrives and the fee is paid beside it. [off]: the fee is taken off, so less arrives.
+     */
+    fun moveWithFee(d: WalletData, move: Tx, fee: Cents, off: Boolean, title: String): WalletData {
+        // A rate that turns the fee into the main currency; the move's own one only when the typed amount was in it.
+        val out = move.fx?.takeIf { Ledger(d).let { l -> l.curOf(l.account(move.toAccountId)) } != it.code || Ledger(d).let { l -> l.curOf(l.account(move.accountId)) } == it.code }
+        val main = if (out == null) fee else Math.round(fee / out.rate)
+        val sent = if (!off) move else move.copy(amountCents = move.amountCents - main, fx = when { out != null -> out.copy(cents = out.cents - fee); else -> move.fx?.let { it.copy(rate = it.cents.toDouble() / (move.amountCents - main)) } })
+        if (fee <= 0 || main <= 0 || sent.amountCents <= 0) return Ops.addTx(d, move).first
+        val cat = if (d.categories.any { it.id == "fees" && !it.isIncome }) "fees" else "other"
+        val (d1, _) = Ops.addTx(d, sent)
+        return Ops.addTx(d1, Tx(0, TxKind.OUT, main, title, move.accountId, move.date, categoryId = cat, fx = out?.let { Fx(it.code, fee, it.rate) })).first
+    }
+
     // ---------- see and fix bills (19 Dec picks 1A, 2B, 4A, 6A) ----------
 
     /** The pieces of one pocket ([saved] = Set aside), as stored. */
