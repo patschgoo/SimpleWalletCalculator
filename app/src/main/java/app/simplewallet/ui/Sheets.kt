@@ -529,22 +529,25 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             SoftButton(tr("Correct balance"), Modifier.weight(1f)) { ui.entry = Entry.SetBalance(a.id) }
             SoftButton(tr("Move money"), Modifier.weight(1f)) { ui.entry = Entry.New(app.simplewallet.core.TxKind.MOVE, a.id, d.accounts.firstOrNull { it.id != a.id && !it.archived }?.id) }
         }
-        // An empty account you no longer use: hidden from lists, its history stays.
-        if (!a.archived && Ops.canArchive(d, a.id, vm.today)) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).tap {
-            vm.update(tr("%1\$s archived · history kept", a.name)) { Ops.setArchived(it, a.id, true) }
-            ui.accountOpen = null
-        }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                EvenText(tr("Archive account"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                EvenText(tr("Hidden from lists; history kept; bring it back in Settings › Accounts"), color = p.muted, fontSize = 12.sp)
-            }
-            LineIcon("chevron", p.muted, 16.dp)
-        }
+        var closing by remember(a.id) { mutableStateOf(false) }
+        if (closing) CloseAccountSheet(vm, fmt, a, { closing = false }) { closing = false; ui.accountOpen = null }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 ToggleRow(tr("Show on Home"), tr("Off: hidden from the Home screen, still counted in the total"), a.showOnHome, {
                     vm.update { Ops.updateAccount(it, a.copy(showOnHome = !a.showOnHome)) }
                 })
+                if (a.kind == AccountKind.BANK || a.kind == AccountKind.CARD) {
+                    Divider()
+                    ToggleRow(tr("Ask once a month if it matches"), tr("Home asks whether the balance is still the same as at your bank"), a.askMatch, {
+                        vm.update { app.simplewallet.core.BalanceCheck.never(it, a.id, !a.askMatch) }
+                    })
+                }
+                if (a.kind == AccountKind.CASH && !a.cashCounted) {
+                    Divider()
+                    ToggleRow(tr("Ask which bills and coins"), tr("Off: this cash is never counted, only its balance"), !a.neverCount, {
+                        vm.update { Ops.updateAccount(it, a.copy(neverCount = !a.neverCount)) }
+                    })
+                }
                 if (a.kind != AccountKind.DEPOT) {
                     Divider()
                     val empty = d.txs.none { it.accountId == a.id || it.toAccountId == a.id }
@@ -557,6 +560,11 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Divider()
                     NavRow(tr("Fee on other currencies"), if (a.feePercent > 0) pct(rateText(a.feePercent)) else tr("None"),
                         sub = tr("What your bank or card adds when you pay in another currency")) { feeText = if (a.feePercent > 0) rateText(a.feePercent) else ""; feeEdit = true }
+                }
+                // Not in use any more: everything on it goes to another account (25 Dec pick 59 A).
+                if (!a.archived && d.accounts.count { !it.archived } > 1) {
+                    Divider()
+                    NavRow(tr("Close account"), "", sub = tr("Moves what is on it to another account; old entries stay")) { closing = true }
                 }
             }
         }
@@ -595,14 +603,10 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val p = P
     val d = vm.data
     var renaming by remember { mutableStateOf<String?>(null) }
-    var newName by remember { mutableStateOf("") }
-    var newKind by remember { mutableStateOf(AccountKind.BANK) }
-    // Crypto (15 Dec picks 1C + 2B): a depot with coins; an exchange holds money and coins, your own wallet only coins.
-    var newCrypto by remember { mutableStateOf(false) }
-    var newOwn by remember { mutableStateOf(false) }
-    var newBal by remember { mutableStateOf("") }
-    var newCur by remember { mutableStateOf<String?>(null) }
-    var newCurPick by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf<String?>(null) }
+    if (adding) AddAccountSheet(vm, { adding = false })
+    closing?.let { id -> d.accounts.firstOrNull { it.id == id }?.let { a -> CloseAccountSheet(vm, fmt, a, { closing = null }) { closing = null; renaming = null } } }
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
@@ -630,9 +634,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                 if (a.id != d.settings.defaultAccountId) SoftButton(tr("Make default"), Modifier.weight(1f)) {
                                     vm.update(tr("New entries use %1\$s", a.name)) { it.copy(settings = it.settings.copy(defaultAccountId = a.id)) }; renaming = null
                                 }
-                                if (!Ops.canDeleteAccount(d, a.id) && Ops.canArchive(d, a.id, vm.today)) SoftButton(tr("Archive"), Modifier.weight(1f)) {
-                                    vm.update(tr("%1\$s archived · history kept", a.name)) { Ops.setArchived(it, a.id, true) }; renaming = null
-                                }
+                                if (!Ops.canDeleteAccount(d, a.id) && live.size > 1) SoftButton(tr("Close account"), Modifier.weight(1f)) { closing = a.id }
                                 if (Ops.canDeleteAccount(d, a.id)) SoftButton(tr("Remove"), Modifier.weight(1f), fg = p.warn) {
                                     vm.ask(tr("Remove %1\$s?", a.name), null, tr("Remove")) { vm.update(tr("%1\$s deleted", a.name)) { Ops.deleteAccount(it, a.id) }; renaming = null }
                                 }
@@ -655,10 +657,11 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        EvenText(tr("Accounts with entries can't be removed, so your history stays right. An empty one can be archived instead."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        SoftButton(tr("+ Add account"), Modifier.fillMaxWidth(), fg = p.acc) { adding = true }
+        EvenText(tr("Accounts with entries can't be removed, so your history stays right. Close them instead: what is on it goes to another account."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
         val archived = d.accounts.filter { it.archived }
         if (archived.isNotEmpty()) {
-            SectionLabel(tr("Archived"))
+            SectionLabel(tr("Closed"))
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     archived.forEachIndexed { i, a ->
@@ -673,51 +676,6 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         }
                     }
                 }
-            }
-        }
-        SectionLabel(tr("Add an account"))
-        Card {
-            InputField(newName, { newName = it }, tr("Name, e.g. Savings"), bg = p.surface2)
-            Gap(10.dp)
-            Segmented(listOf("B" to tr("Bank"), "C" to tr("Cash"), "D" to tr("Depot"), "K" to tr("Card"), "X" to tr("Crypto")),
-                if (newCrypto) "X" else when (newKind) { AccountKind.CASH -> "C"; AccountKind.DEPOT -> "D"; AccountKind.CARD -> "K"; else -> "B" },
-                { k -> newCrypto = k == "X"; newKind = when (k) { "C" -> AccountKind.CASH; "D", "X" -> AccountKind.DEPOT; "K" -> AccountKind.CARD; else -> AccountKind.BANK } }, fitLabels = true)
-            if (newCrypto) {
-                Gap(10.dp)
-                Segmented(listOf(false to tr("Exchange · %1\$s + coins", Money.currency.symbol), true to tr("Own wallet · coins only")), newOwn, { newOwn = it }, fontSize = 12.sp, fitLabels = true)
-                EvenText(if (newOwn) tr("Add your coins after this. Nothing connects to the wallet; no keys or seed phrase are ever asked for.")
-                    else tr("Money on the exchange plus your coins. Add the coins after this; nothing logs in to the exchange."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp))
-            }
-            Gap(10.dp)
-            // Balance and currency in one go (afterwards the currency is fixed once the account has entries).
-            val curNow = newCur ?: d.settings.currency
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!(newCrypto && newOwn)) InputField(newBal, { v -> newBal = v.filter { it.isDigit() || it == ',' || it == '.' } }, if (newKind == AccountKind.CARD) tr("Owed now") else if (newCrypto) tr("Money on it now") else tr("Balance now"), numeric = true, modifier = Modifier.weight(1f), bg = p.surface2)
-                else Spacer(Modifier.weight(1f))
-                Pill(curLabel(curNow) + " ›", false) { newCurPick = true }
-            }
-            if (newCurPick) CurrencyListDialog(tr("Currency"), setOf(curNow), multi = false, onPick = { newCur = it; newCurPick = false }, onClose = { newCurPick = false }, first = (d.settings.currencies + d.settings.currency).sorted())
-            Gap(10.dp)
-            BigButton(tr("Add account")) {
-                val crypto = newCrypto && newKind == AccountKind.DEPOT
-                val own = crypto && newOwn
-                val kindName = if (crypto) (if (own) tr("Wallet") else tr("Crypto")) else when (newKind) { AccountKind.BANK -> if (Tr.lang == app.simplewallet.core.Lang.DE) "Konto" else tr("Bank account"); AccountKind.CASH -> tr("Cash"); AccountKind.DEPOT -> tr("Stocks"); AccountKind.CARD -> tr("Credit card") }
-                // Plain name for the first of a kind; numbers once there are two ("Stocks" becomes "Stocks 1").
-                fun same(a: app.simplewallet.core.Account) = a.kind == newKind && a.crypto == crypto && (!crypto || a.coinsOnly == own)
-                val sameKind = d.accounts.count { same(it) }
-                val auto = newName.isBlank()
-                if (auto) newName = if (sameKind == 0) kindName else "${kindName} ${sameKind + 1}"
-                val renameFirst = auto && sameKind == 1 && d.accounts.firstOrNull { same(it) }?.name == kindName
-                val savings = when (newKind) { AccountKind.DEPOT, AccountKind.CARD -> SavingsMode.NONE; else -> SavingsMode.PART }
-                val firstId = d.accounts.firstOrNull { same(it) }?.id
-                val bal = if (own) 0L else Money.parse(newBal)?.let { if (newKind == AccountKind.CARD) -kotlin.math.abs(it) else it } ?: 0L
-                val cur = newCur
-                vm.update(tr("Added %1\$s", newName.trim())) { dd ->
-                    val renamed = if (renameFirst && firstId != null) dd.copy(accounts = dd.accounts.map { if (it.id == firstId) it.copy(name = "${kindName} 1") else it }) else dd
-                    val added = Ops.addAccount(renamed, newName, newKind, savings, cur)
-                    added.copy(accounts = added.accounts.mapIndexed { i, a -> if (i == added.accounts.lastIndex) a.copy(openingCents = bal, crypto = crypto, coinsOnly = own) else a })
-                }
-                newName = ""; newBal = ""; newCur = null; newCrypto = false; newOwn = false
             }
         }
     }

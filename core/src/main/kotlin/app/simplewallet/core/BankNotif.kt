@@ -161,17 +161,18 @@ object BankNotif {
 
     /** What it really is (your salary, your rent, a move), see [BankMatch]. */
     fun match(d: WalletData, p: Pending, accountId: String?): BankMatch.Match? =
-        BankMatch.find(d, p.cents, p.date, p.name, accountId, p.cur)?.takeIf { it.how != BankMatch.How.SPLIT }
+        BankRules.move(d, BankRules.of(d, p.name), accountId) ?: BankMatch.find(d, p.cents, p.date, p.name, accountId, p.cur)?.takeIf { it.how != BankMatch.How.SPLIT }
 
     /** The entry it becomes, with a guessed category. */
     fun toTx(d: WalletData, p: Pending, accountId: String): Tx {
-        val cat = if (p.out) Recognition.guess(p.name, d.learned, Cats.guessIds(d, received = false), Recognition.peopleOf(d))?.categoryId ?: "other"
+        val rule = BankRules.of(d, p.name)
+        val cat = BankRules.category(d, rule, p.out) ?: if (p.out) Recognition.guess(p.name, d.learned, Cats.guessIds(d, received = false), Recognition.peopleOf(d))?.categoryId ?: "other"
             else MoneyIn.guessReceived(d, p.name)?.categoryId ?: MoneyIn.OTHER_IN
         val abs = Math.abs(p.cents)
         // Another currency: worked out in the main one with the saved rate (kept on the entry like on +).
         val rate = p.cur?.takeIf { it != d.settings.currency }?.let { d.settings.rates[it] }
         val main = rate?.let { Money.convert(abs, it) }
-        return Tx(0, if (p.out) TxKind.OUT else TxKind.IN, main ?: abs, p.name, accountId, p.date, cat, fx = if (main != null) Fx(p.cur!!, abs, rate) else null)
+        return Tx(0, if (p.out) TxKind.OUT else TxKind.IN, main ?: abs, rule?.name?.ifBlank { null } ?: p.name, accountId, p.date, cat, fx = if (main != null) Fx(p.cur!!, abs, rate) else null)
     }
 
     /**

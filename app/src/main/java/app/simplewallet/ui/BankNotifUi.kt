@@ -71,52 +71,78 @@ fun BankNotifCard(vm: WalletViewModel, fmt: Fmt) {
         change(before.filter { x -> x.key != it.key })
         vm.showToast(tr("Skipped %1\$s", it.name), undo = { change(before) })
     }
+    var all by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<BankNotif.Pending?>(null) }
+    var addingAll by remember { mutableStateOf(false) }
+    /** Adds every one (25 Dec pick 64 A). An app whose account isn't known yet, or a missing rate, is asked first. */
+    fun addAll() {
+        val ls = BankNotif.waiting(vm.data, list)
+        ls.firstOrNull { acctOf(it.app) == null }?.let { addingAll = true; pickAdds = false; pickFor = it; return }
+        addingAll = false
+        ls.firstOrNull { BankNotif.needsRate(vm.data, it) || !vm.ledger.hasRate(vm.ledger.curOf(acctOf(it.app))) }?.let { rateFor = it to acctOf(it.app)!!.id; return }
+        val before = BankNotifs.load(ctx)
+        change(before.filter { x -> ls.none { it.key == x.key } })
+        vm.update(trN(ls.size, "Added %1\$s entries from your bank", ls.size), onUndo = { change(before) }) { data -> ls.fold(data) { x, it -> BankNotif.add(x, it, acctOf(it.app)!!.id, vm.today) } }
+    }
+    fun skipAll() {
+        val before = BankNotifs.load(ctx)
+        change(before.filter { x -> shown.none { it.key == x.key } })
+        vm.showToast(tr("Skipped: %1\$s", shown.size), undo = { change(before) })
+    }
+    fun money(it: BankNotif.Pending) = (if (it.out) "−" else "+") + (if (it.cur == null || it.cur == d.settings.currency) fmt.small(Math.abs(it.cents)) else fmt.inCur(Math.abs(it.cents), it.cur))
     // The gap above sits here, so Home has no empty band when nothing waits (audit 4 PROD-207).
     Box(Modifier.padding(top = 16.dp)) {
     Card {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Chip("bank", p.accSoft, p.acc, 32.dp, 16.dp, 10.dp)
-            EvenText(tr("From your bank app · %1\$s new", shown.size), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        }
-        shown.sortedByDescending { it.date }.take(5).forEachIndexed { i, it ->
+        EvenText(tr("From your bank app · %1\$s new", shown.size), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Gap(4.dp)
+        // One card, one button for all (25 Dec pick 64 A): a tap on a line changes it, ✕ skips one.
+        shown.sortedByDescending { it.date }.let { if (all) it else it.take(5) }.forEachIndexed { i, it ->
             if (i > 0) Divider()
             val acct = acctOf(it.app)
             val tx = BankNotif.toTx(d, it, acct?.id ?: open.first().id)
             val cat = vm.ledger.category(tx.categoryId)
             val real = remember(d, it, acct) { BankNotif.match(d, it, acct?.id) }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().tap { editing = it }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (cat != null) Chip(catIcon(cat), p.cat(cat.color).copy(alpha = if (p.dark) 0.18f else 0.12f), p.cat(cat.color), 32.dp, 16.dp, 10.dp)
                 else Chip("arrowIn", p.posSoft, p.pos, 32.dp, 16.dp, 10.dp)
                 Column(Modifier.weight(1f)) {
-                    Text(it.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(it.app, dayLabel(it.date, vm.today), if (real != null) null else cat?.name ?: if (!it.out) tr("Other money in") else null).joinToString(" · "), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (real != null) Text(matchText(real, !it.out, fmt, it.cur), color = p.acc, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(tr(if (it.out) "from %1\$s ▾" else "into %1\$s ▾", acct?.name ?: tr("which account?")), color = p.acc, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                        modifier = Modifier.tap { pickAdds = false; pickFor = it })
+                    Text(tx.title, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text((if (real != null) matchText(real, !it.out, fmt, it.cur) else cat?.name ?: if (!it.out) tr("Other money in") else tr("Other")) + " ▾", color = p.acc, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text((if (it.out) "−" else "+") + (if (it.cur == null || it.cur == d.settings.currency) fmt.small(Math.abs(it.cents)) else fmt.inCur(Math.abs(it.cents), it.cur)), style = num(15.sp, FontWeight.SemiBold, if (it.out) p.moneyOut else p.moneyIn))
-            }
-            ButtonRow(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SoftButton(tr("Skip"), Modifier.weight(1f), height = 40.dp) { skip(it) }
-                SoftButton(tr("Add"), Modifier.weight(1f), bg = p.acc, fg = p.accInk, height = 40.dp) {
-                    if (acct == null) { pickAdds = true; pickFor = it } else addIt(it, acct.id)
-                }
+                Text(money(it), style = num(15.sp, FontWeight.SemiBold, if (it.out) p.moneyOut else p.moneyIn), maxLines = 1, softWrap = false)
+                Box(Modifier.touch48().tap { skip(it) }.semanticsLabel(tr("Skip") + " " + tx.title).padding(4.dp)) { LineIcon("close", p.muted, 16.dp) }
             }
         }
-        if (shown.size > 5) EvenText(tr("and %1\$s more", shown.size - 5), color = p.muted, fontSize = 12.sp)
+        if (shown.size > 5) TextButtonSmall(if (all) tr("Show less") else tr("and %1\$s more", shown.size - 5) + " ▾", color = p.muted) { all = !all }
+        Gap(8.dp)
+        ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SoftButton(if (shown.size == 1) tr("Skip") else tr("Skip all"), Modifier.weight(1f)) { if (shown.size == 1) skip(shown[0]) else skipAll() }
+            SoftButton(if (shown.size == 1) tr("Add") else tr("Add all %1\$s", shown.size), Modifier.weight(1f), bg = p.acc, fg = p.accInk) {
+                if (shown.size > 1) addAll() else { val it = shown[0]; val ac = acctOf(it.app); if (ac == null) { pickAdds = true; pickFor = it } else addIt(it, ac.id) }
+            }
+        }
     }
+    }
+    editing?.let { pn ->
+        val acct = acctOf(pn.app)
+        val tx = BankNotif.toTx(d, pn, acct?.id ?: open.first().id)
+        BankLineSheet(vm, pn.name, money(pn) + " · " + pn.app + " · " + dayLabel(pn.date, vm.today), pn.out,
+            app.simplewallet.core.BankRule(tx.title, tx.categoryId, BankNotif.match(d, pn, acct?.id)?.takeIf { it.how == app.simplewallet.core.BankMatch.How.MOVE }?.id), acct?.id, { editing = null },
+            extra = { AccountPills(if (pn.out) tr("Paid from") else tr("Into"), open.map { it.id to it.name }, acct?.id) { id -> BankNotifs.setAccountFor(ctx, pn.app, id); picks++ } }) { r ->
+            vm.remember { app.simplewallet.core.BankRules.set(it, pn.name, r) }; editing = null
+        }
     }
     rateFor?.let { (pn, id) ->
         val code = pn.cur?.takeIf { !vm.ledger.hasRate(it) } ?: vm.ledger.curOf(vm.ledger.account(id))
         if (code == null) rateFor = null else RateDialog(vm, code) { r -> rateFor = null; if (r != null) addIt(pn, id) }
     }
     pickFor?.let { pn ->
-        BottomPanel(tr("Which account is %1\$s?", pn.app), onClose = { pickFor = null }) {
+        BottomPanel(tr("Which account is %1\$s?", pn.app), onClose = { pickFor = null; addingAll = false }) {
             EvenText(tr("Payments from %1\$s go there from now on. You can change it on any of them.", pn.app), color = p.muted, fontSize = 13.sp)
             AccountRows(vm, open, acctOf(pn.app)?.id) { id ->
                 BankNotifs.setAccountFor(ctx, pn.app, id); picks++
                 pickFor = null
-                if (pickAdds) addIt(pn, id)
+                if (pickAdds) addIt(pn, id) else if (addingAll) addAll()
             }
         }
     }

@@ -77,7 +77,7 @@ internal fun billsQuestion(kind: TxKind, dir: Int): String = when {
 @Composable
 internal fun CashBillsDialog(
     a: Account, amount: Long, dir: Int, kind: TxKind, sub: String, button: String, initial: CashBills?,
-    onDone: (CashBills) -> Unit, onSkip: (() -> Unit)?, onCount: (() -> Unit)?, onClose: () -> Unit, same: Tx? = null
+    onDone: (CashBills) -> Unit, onSkip: (() -> Unit)?, onCount: (() -> Unit)?, onClose: () -> Unit, same: Tx? = null, /** "Never ask for this cash" (25 Dec pick 61 A). */ onNever: (() -> Unit)? = null
 ) {
     val p = P
     val cc = Cash.currencyOf(a)
@@ -90,6 +90,7 @@ internal fun CashBillsDialog(
             Gap(16.dp)
             if (onCount != null) BigButton(tr("Count my cash now"), sub = tr("Your entry is added first")) { onCount() }
             if (onSkip != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButtonSmall(tr("Skip, add without bills")) { onSkip() } }
+            if (onNever != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButtonSmall(tr("Never ask for this cash"), color = p.muted) { onNever() } }
             return@BottomForm
         }
         val start = remember(a.id, amount, dir) {

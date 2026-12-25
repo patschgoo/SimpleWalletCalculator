@@ -17,6 +17,7 @@ object WalletJson {
             JSONObject().put("id", a.id).put("name", a.name).put("kind", a.kind.name).put("savings", a.savings.name)
                 .put("opening", a.openingCents).put("openingSaved", a.openingSavedCents).put("showOnHome", a.showOnHome).put("archived", a.archived)
                 .put("locked", a.locked).putOpt("payFrom", a.payFromId).put("payDay", a.payDay).putOpt("paidMonth", a.paidMonth)
+                .putOpt("noCount", if (a.neverCount) true else null).putOpt("matched", a.matchedOn?.toString()).putOpt("askMatch", if (a.askMatch) null else false)
                 .put("cashSpend", Cash.toJson(a.cashSpend)).put("cashSaved", Cash.toJson(a.cashSaved)).putOpt("countedOn", a.cashCountedOn?.toString()).put("keepCount", a.cashKeepCount).putOpt("cur", a.currency).put("fee", if (a.feePercent.isFinite()) a.feePercent else 0.0).putOpt("shareId", a.shareId).put("fromPartner", a.fromPartner).put("cashGuessed", a.cashGuessed).putOpt("allowance", a.allowanceCents).putOpt("nudgeAfter", a.cashNudgeAfter?.toString()).put("crypto", a.crypto).put("coinsOnly", a.coinsOnly)
                 .put("stocks", JSONArray(a.stocks.map { s ->
                     JSONObject().put("id", s.id).put("name", s.name).put("shares", if (s.shares.isFinite()) s.shares else 0.0).put("price", s.priceCents)
@@ -78,6 +79,9 @@ object WalletJson {
             JSONObject().put("until", l.until.toString()).put("limit", l.monthlyCents).put("mode", l.mode.name).put("keep", l.keepCents).put("rec", l.countsRecurring)
                 .put("cats", JSONObject().also { j -> l.cats.forEach { (id, c) -> j.put(id, c) } })
         }))
+        if (d.bankRules.isNotEmpty()) o.put("bankRules", JSONObject().also { j ->
+            d.bankRules.forEach { (k, r) -> j.put(k, JSONObject().put("name", r.name).putOpt("cat", r.categoryId).putOpt("move", r.moveTo)) }
+        })
         o.put("favs", JSONArray(d.favs.map { v ->
             JSONObject().put("name", v.name).putOpt("cat", v.categoryId).putOpt("acct", v.accountId).putOpt("amt", v.amountCents)
         }))
@@ -166,6 +170,7 @@ object WalletJson {
                 currency = a.str("cur")?.takeIf { Currency.known(it) },
                 feePercent = a.optDouble("fee", 0.0).takeIf { it.isFinite() }?.coerceIn(0.0, 20.0) ?: 0.0,
                 shareId = a.str("shareId"), fromPartner = a.optBoolean("fromPartner", false),
+                neverCount = a.optBoolean("noCount", false), matchedOn = a.str("matched")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }, askMatch = a.optBoolean("askMatch", true),
                 cashNudgeAfter = a.str("nudgeAfter")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 crypto = a.optBoolean("crypto", false), coinsOnly = a.optBoolean("coinsOnly", false),
                 allowanceCents = if (a.has("allowance") && !a.isNull("allowance")) a.optLong("allowance").coerceAtLeast(0) else null,
@@ -344,6 +349,7 @@ object WalletJson {
             goals = goals,
             cards = cards,
             favs = favs,
+            bankRules = o.optJSONObject("bankRules")?.let { m -> m.keys().asSequence().mapNotNull { k -> m.optJSONObject(k)?.let { r -> k to BankRule(r.optString("name"), r.str("cat"), r.str("move")) } }.toMap() } ?: emptyMap(),
             oldLimits = o.optJSONArray("oldLimits").list(c) { l ->
                 OldLimits(java.time.YearMonth.parse(l.getString("until")), l.optLong("limit").coerceAtLeast(0),
                     l.optJSONObject("cats")?.let { j -> j.keys().asSequence().associateWith { k -> j.optLong(k) }.filterValues { it > 0 } } ?: emptyMap(),

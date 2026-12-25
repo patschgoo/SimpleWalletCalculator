@@ -140,7 +140,12 @@ data class Account(
      * (pick 2B) is your own wallet: coins only, no euro part shown.
      */
     val crypto: Boolean = false,
-    val coinsOnly: Boolean = false
+    val coinsOnly: Boolean = false,
+    /** For cash: "Never ask for this cash" (25 Dec pick 61 A): neither which bills nor to count it, until it is counted. */
+    val neverCount: Boolean = false,
+    /** Last time the balance was the bank's (25 Dec pick 60 A), and whether Home asks once a month. */
+    val matchedOn: LocalDate? = null,
+    val askMatch: Boolean = true
 ) {
     /** True once the cash has been counted bill by bill. */
     val cashCounted: Boolean get() = cashSpend.isNotEmpty() || cashSaved.isNotEmpty()
@@ -737,7 +742,9 @@ data class WalletData(
     /** The last sharing that was removed: pairing again with the same partner reconnects to it (audit 4 pick 2A). */
     val pastShare: ShareState? = null,
     /** Limits of earlier months, kept when one was changed (25 Dec pick 54 A), see [Limits]. */
-    val oldLimits: List<OldLimits> = emptyList()
+    val oldLimits: List<OldLimits> = emptyList(),
+    /** What the user made of a name in a bank file or message (25 Dec pick 63 A): bank name -> [BankRule]. */
+    val bankRules: Map<String, BankRule> = emptyMap()
 ) {
     companion object {
         fun fresh(today: LocalDate): WalletData = WalletData(

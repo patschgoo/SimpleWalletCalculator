@@ -363,9 +363,12 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
             SoftButton(tr("Close"), Modifier.fillMaxWidth()) { onClose() }
             return@BottomPanel
         }
-        val items = remember(d, acct) { BankCsv.plan(d, parsed.lines, acct!!) }
+        // Lines corrected by hand (25 Dec pick 63 A); the names are remembered too, for the other lines and next time.
+        var edits by remember(parsed, acct) { mutableStateOf<Map<Int, app.simplewallet.core.BankRule>>(emptyMap()) }
+        var editing by remember(parsed, acct) { mutableStateOf<Int?>(null) }
+        val items = remember(d, acct, edits) { BankCsv.plan(d, parsed.lines, acct!!).mapIndexed { i, x -> edits[i]?.let { r -> app.simplewallet.core.BankRules.edit(d, x, r, acct!!) } ?: x } }
         // Every line with a tick (audit 4 pick 10A): new ones ticked, the ones already in the app not.
-        var ticked by remember(items) { mutableStateOf(items.indices.filter { items[it].skip == BankCsv.Skip.NONE }.toSet()) }
+        var ticked by remember(parsed, acct, d.settings.rates) { mutableStateOf(items.indices.filter { items[it].skip == BankCsv.Skip.NONE }.toSet()) }
         val add = ticked.size
         val own = l.curOf(l.account(acct!!))
         val noRate = items.filter { it.skip == BankCsv.Skip.NO_RATE }.mapNotNull { it.line.cur ?: own }.distinct()
@@ -396,8 +399,8 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
                     if (i > 0) Divider()
                     val on = idx in ticked
                     val skip = !on
-                    Row(Modifier.fillMaxWidth().tap { if (it.skip == BankCsv.Skip.NO_RATE) askRate = it.line.cur ?: own else ticked = if (on) ticked - idx else ticked + idx }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TickBox(on)
+                    Row(Modifier.fillMaxWidth().tap { if (it.skip == BankCsv.Skip.NO_RATE) askRate = it.line.cur ?: own else if (it.skip == BankCsv.Skip.NONE) editing = idx else ticked = if (on) ticked - idx else ticked + idx }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.tap { if (it.skip != BankCsv.Skip.NO_RATE) ticked = if (on) ticked - idx else ticked + idx }.padding(vertical = 6.dp)) { TickBox(on) }
                         Column(Modifier.weight(1f)) {
                             Text(it.title, color = if (skip) p.muted else p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(shortDate(it.line.date) + " · " + when (it.skip) {
@@ -407,17 +410,43 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
                                 BankCsv.Skip.SPLIT -> matchText(it.match!!, it.line.cents > 0, fmt, it.line.cur ?: own)
                                 BankCsv.Skip.NO_RATE -> tr("Needs a rate for %1\$s first", it.line.cur ?: own)
                                 else -> it.match?.let { m -> matchText(m, it.line.cents > 0, fmt, it.line.cur ?: own) } ?: l.category(it.categoryId)?.name ?: if (it.line.cents > 0) tr("Other money in") else tr("Other")
-                            }, color = if (it.match != null && it.skip != BankCsv.Skip.SPLIT) p.acc else p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            } + if (it.skip == BankCsv.Skip.NONE) " ▾" else "", color = if (it.match != null && it.skip != BankCsv.Skip.SPLIT) p.acc else p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Text((if (it.line.cents < 0) "−" else "+") + (it.line.cur ?: own).let { c -> if (c == null || c == d.settings.currency) fmt.small(Math.abs(it.line.cents)) else fmt.inCur(Math.abs(it.line.cents), c) }, style = num(14.sp, FontWeight.SemiBold, if (skip) p.muted else if (it.line.cents < 0) p.moneyOut else p.moneyIn))
                     }
                 }
             }
         }
+        // Older than anything here: today's balance most likely had them in it already (25 Dec pick 62 A).
+        var keep by remember(acct) { mutableStateOf(true) }
+        val old = remember(d, items, ticked) { app.simplewallet.core.OldEntries.older(d, items, acct!!, ticked) }
+        if (old.isNotEmpty()) {
+            val now = remember(d, items, ticked, keep) { l.nativeBalance(acct!!) }
+            val (stay, become) = remember(d, items, ticked) {
+                fun after(k: Boolean) = app.simplewallet.core.Ledger(app.simplewallet.core.OldEntries.add(d, items, acct!!, ticked, k, vm.today).first, vm.today).nativeBalance(acct!!)
+                after(true) to after(false)
+            }
+            fun m(c: Long) = (if (c < 0) "−" else "") + fmt.inCur(Math.abs(c), own)
+            Card {
+                EvenText(tr("%1\$s has %2\$s now", l.account(acct!!)?.name ?: "", m(now)), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Gap(8.dp)
+                Segmented(listOf(true to (if (stay == now) tr("Stays %1\$s", m(stay)) else tr("Becomes %1\$s", m(stay))), false to tr("Becomes %1\$s", m(become))), keep, { keep = it }, fontSize = 12.sp, fitLabels = true)
+                Gap(8.dp)
+                EvenText((if (old.size == ticked.size) tr("These entries are older than your first one here.") else tr("%1\$s of these entries are older than your first one here.", old.size)) + " " +
+                    (if (keep) tr("They were already in that balance.") else tr("They are counted on top of that balance.")), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+        }
+        editing?.let { idx -> items.getOrNull(idx)?.let { x ->
+            BankLineSheet(vm, BankCsv.title(x.line), (if (x.line.cents < 0) "−" else "+") + fmt.inCur(Math.abs(x.line.cents), (x.line.cur ?: own)?.takeIf { it != d.settings.currency }) + " · " + shortDate(x.line.date), x.line.cents < 0,
+                app.simplewallet.core.BankRule(x.title, x.categoryId, x.match?.takeIf { it.how == app.simplewallet.core.BankMatch.How.MOVE }?.id), acct, { editing = null }) { r ->
+                edits = edits + (idx to r); ticked = ticked + idx; editing = null
+                vm.remember { app.simplewallet.core.BankRules.set(it, BankCsv.title(x.line), r) }
+            }
+        } }
         SaveButton(if (add == 1) tr("Add 1 entry") else tr("Add %1\$s entries", add), add > 0) {
             val a = acct ?: return@SaveButton
             val pick = ticked
-            vm.update(trN(add, "Added %1\$s entries from your bank", add)) { BankCsv.apply(it, items, a, pick).first }
+            vm.update(trN(add, "Added %1\$s entries from your bank", add)) { app.simplewallet.core.OldEntries.add(it, items, a, pick, keep, vm.today).first }
             onClose()
         }
     }

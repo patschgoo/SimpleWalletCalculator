@@ -189,6 +189,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val unsure = if (s.cashBillsCard) app.simplewallet.core.Cash.unsure(d) else emptyList()
         if (unsure.isNotEmpty()) block { CashBillsHomeCard(vm, ui, unsure) }
         // Cash not counted for two weeks (pick 9A): a gentle nudge; Later hides it for a week.
+        app.simplewallet.core.BalanceCheck.ask(d, today)?.let { a -> block { MatchCard(vm, ui, fmt, a) } }
         app.simplewallet.core.Cash.nudge(d, l, today)?.let { a -> block { CountNudgeCard(vm, ui, a) } }
 
         // ---- Recent ----
