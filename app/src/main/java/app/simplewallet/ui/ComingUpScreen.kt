@@ -236,7 +236,7 @@ private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val cat = l.category(u.categoryId)
         Box(Modifier.alpha(if (hidden) 0.55f else 1f)) {
             when {
-                tick -> Box(Modifier.size(36.dp).clip(CircleShape).tap { settle?.invoke() }.semanticsLabel("$settleLabel: $name"), contentAlignment = Alignment.Center) {
+                tick -> Box(Modifier.size(48.dp).clip(CircleShape).tap { settle?.invoke() }.semanticsLabel("$settleLabel: $name"), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(26.dp).clip(CircleShape).border(2.dp, if (p.dark) p.dash else Color(0xFF9AA1AD), CircleShape))
                 }
                 rec != null -> {
@@ -260,6 +260,10 @@ private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 if (hidden) Text(tr("Hidden"), color = p.muted, fontSize = 12.sp, maxLines = 1, softWrap = false)
                 else KindTag(u.kind)
+            }
+            // Part of a loan or a bigger bill is paid already.
+            planned?.takeIf { it.totalCents > it.amountCents }?.let {
+                Text(tr("%1\$s of %2\$s paid", fmt.plain(it.totalCents - it.amountCents), fmt.plain(it.totalCents)), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         val amount = rec?.let { recAmount(it, fmt) } ?: fmt.small(u.cents)

@@ -171,19 +171,21 @@ private fun monthCards(r: Review.Month, fmt: Fmt, p: Palette): List<StoryCard> {
     val name = monthName(r.month)
     if (r.empty) return listOf(StoryCard(tr("Nothing logged in %1\$s", name), null, null, tr("Add entries with + and the review fills itself.")))
     val out = ArrayList<StoryCard>()
-    out += if (r.keptCents >= 0) StoryCard(tr("In %1\$s you kept", name), fmt.small(r.keptCents), p.acc,
+    // The month still runs: "so far", and compared with the same days of other months.
+    val now = r.soFar
+    out += if (r.keptCents >= 0) StoryCard(if (now) tr("%1\$s so far: you kept", name) else tr("In %1\$s you kept", name), fmt.small(r.keptCents), p.acc,
             tr("%1\$s came in, %2\$s went out, recurring payments included.", fmt.small(r.inCents), fmt.small(r.outCents))) { InOutKept(r.inCents, r.outCents, fmt) }
-        else StoryCard(tr("In %1\$s more went out than came in", name), fmt.small(-r.keptCents), p.warn,
+        else StoryCard(if (now) tr("%1\$s so far: more went out than came in", name) else tr("In %1\$s more went out than came in", name), fmt.small(-r.keptCents), p.warn,
             tr("%1\$s came in, %2\$s went out, recurring payments included.", fmt.small(r.inCents), fmt.small(r.outCents))) { InOutKept(r.inCents, r.outCents, fmt) }
     r.top.firstOrNull()?.let { t ->
         val up = r.top.drop(1).filter { (it.changePct ?: 0) >= 20 }.maxByOrNull { it.changePct ?: 0 }
         val line = listOfNotNull(
-            t.changePct?.let { ch -> if (ch < 0) tr("%1\$s %% less than your usual month.", -ch) else if (ch > 0) tr("%1\$s %% more than your usual month.", ch) else tr("The same as your usual month.") },
+            t.changePct?.let { ch -> if (now) (if (ch < 0) tr("%1\$s %% less than usual by this day.", -ch) else if (ch > 0) tr("%1\$s %% more than usual by this day.", ch) else tr("The same as usual by this day.")) else if (ch < 0) tr("%1\$s %% less than your usual month.", -ch) else if (ch > 0) tr("%1\$s %% more than your usual month.", ch) else tr("The same as your usual month.") },
             up?.let { tr("%1\$s went up %2\$s %%.", it.category.name, it.changePct ?: 0) }
         ).joinToString(" ").ifBlank { null }
-        out += StoryCard(tr("%1\$s was your biggest spend", t.category.name), fmt.small(t.cents), p.cat(t.category.color), line) {
+        out += StoryCard(if (now) tr("%1\$s is your biggest spend so far", t.category.name) else tr("%1\$s was your biggest spend", t.category.name), fmt.small(t.cents), p.cat(t.category.color), line) {
             CatBars(r.top.take(4), fmt, r.top.any { it.changePct != null })
-            if (r.top.any { it.changePct != null }) EvenText(tr("Change against your usual month (the 3 months before)."), color = p.muted, fontSize = 12.sp)
+            if (r.top.any { it.changePct != null }) EvenText(if (now) tr("Change against the same days of the 3 months before.") else tr("Change against your usual month (the 3 months before)."), color = p.muted, fontSize = 12.sp)
         }
     }
     r.biggest?.let { b -> out += StoryCard(tr("Your biggest buy"), fmt.small(b.cents), p.text, tr("%1\$s on %2\$s.", sysTitle(b.title).ifBlank { tr("Spent") }, shortDate(b.date))) }
@@ -201,7 +203,7 @@ private fun monthCards(r: Review.Month, fmt: Fmt, p: Palette): List<StoryCard> {
     }
     if (r.limitCents > 0) {
         val left = r.limitCents - r.countedCents
-        out += if (left >= 0) StoryCard(tr("You stayed under your limit"), fmt.small(left), p.pos, tr("left of %1\$s.", fmt.small(r.limitCents)))
+        out += if (left >= 0) StoryCard(if (now) tr("Still left of your limit") else tr("You stayed under your limit"), fmt.small(left), p.pos, tr("left of %1\$s.", fmt.small(r.limitCents)))
             else StoryCard(tr("You went over your limit by"), fmt.small(-left), p.warn, tr("Your limit was %1\$s.", fmt.small(r.limitCents)))
     }
     return out
@@ -213,7 +215,8 @@ private fun yearCards(r: Review.Year, fmt: Fmt, p: Palette, vm: WalletViewModel)
     out += StoryCard(tr("Your %1\$s in money", r.year), fmt.small(r.inCents), p.pos, tr("came in. Here is where it went.")) { InOutKept(r.inCents, r.outCents, fmt) }
     val points = r.worthByMonth.filterNotNull()
     out += StoryCard(if (r.grewCents >= 0) tr("You grew your money by") else tr("Your money went down by"), signed(r.grewCents, fmt), if (r.grewCents >= 0) p.pos else p.warn,
-        tr("From %1\$s at the start of the year to %2\$s now.", fmt.small(r.worthStart), fmt.small(r.worthEnd))) {
+        if (r.year < vm.today.year) tr("From %1\$s at the start of the year to %2\$s at the end of %3\$s.", fmt.small(r.worthStart), fmt.small(r.worthEnd), r.year)
+        else tr("From %1\$s at the start of the year to %2\$s now.", fmt.small(r.worthStart), fmt.small(r.worthEnd))) {
         WorthLine(listOf(r.worthStart) + points, if (r.grewCents >= 0) p.pos else p.warn)
     }
     if (r.top.isNotEmpty()) out += StoryCard(tr("Where it went"), null, null, tr("Your top categories of the year.")) {

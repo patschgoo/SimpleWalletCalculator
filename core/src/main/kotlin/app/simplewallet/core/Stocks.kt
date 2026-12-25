@@ -41,20 +41,22 @@ object Stocks {
      */
     fun buy(
         d: WalletData, accountId: String, stockId: String, shares: Double, priceCents: Cents, feeCents: Cents,
-        date: LocalDate, now: String, topUpFrom: String? = null, topUpCents: Cents = 0
+        date: LocalDate, now: String, topUpFrom: String? = null, topUpCents: Cents = 0,
+        /** The exact price in cents (0,1249 € = 12.49); null = [priceCents]. */
+        fine: Double? = null
     ): WalletData {
         val s = stock(d, accountId, stockId) ?: return d
         if (!(shares > EPS) || priceCents < 0) return d
         var out = d
         if (topUpFrom != null && topUpCents > 0 && topUpFrom != accountId)
             out = Ops.addTx(out, Tx(0, TxKind.MOVE, topUpCents, s.name, topUpFrom, date, toAccountId = accountId)).first
-        val cost = Math.round(shares * priceCents) + max(0, feeCents)
+        val cost = Math.round(shares * (fine ?: priceCents.toDouble())) + max(0, feeCents)
         val trade = Trade(stockId, shares, priceCents, max(0, feeCents))
         out = Ops.addTx(out, tradeTx(out, -cost, s.name, accountId, date, trade)).first
         // Cost stays unknown (0) when it was unknown for shares already held.
         val known = s.costCents > 0 || s.shares <= EPS
         return setStock(out, accountId, s.copy(shares = s.shares + shares, costCents = if (known) s.costCents + cost else 0,
-            priceCents = priceCents, priceAt = now, priceTyped = true))
+            priceCents = priceCents, priceAt = now, priceTyped = true, priceFine = fine))
     }
 
     /**
@@ -97,18 +99,18 @@ object Stocks {
         val tx = if (intoAccount == depotId) Ops.nativeTx(d, TxKind.IN, cents, title, intoAccount, date).copy(categoryId = cat, trade = trade) else t
         val out = Ops.addTx(d, tx).first
         val s = stock(out, depotId, stockId)
-        if (!reinvest || intoAccount != depotId || s == null || s.priceCents <= 0) return out
-        val shares = reinvestShares(cents, s.priceCents)
+        if (!reinvest || intoAccount != depotId || s == null || s.price <= 0) return out
+        val shares = reinvestShares(cents, s.price)
         if (shares <= EPS) return out
         // Like a Buy, but the stock keeps its price as it is (nothing was typed).
-        val cost = Math.round(shares * s.priceCents)
+        val cost = Math.round(shares * s.price)
         val known = s.costCents > 0 || s.shares <= EPS
         val out2 = Ops.addTx(out, tradeTx(out, -cost, s.name, depotId, date, Trade(s.id, shares, s.priceCents))).first
         return setStock(out2, depotId, s.copy(shares = s.shares + shares, costCents = if (known) s.costCents + cost else 0))
     }
 
     /** Part shares a reinvested [cents] buys at [priceCents] (6 decimals, never more than the money). */
-    fun reinvestShares(cents: Cents, priceCents: Cents): Double = if (priceCents <= 0) 0.0 else Math.floor(cents.toDouble() / priceCents * 1e6) / 1e6
+    fun reinvestShares(cents: Cents, price: Double): Double = if (price <= 0) 0.0 else Math.floor(cents / price * 1e6) / 1e6
 
     /**
      * A split (pick 4A): each old share becomes [ratio] shares (4.0 for 1:4; 0.25 for a 4:1 reverse split). The price
@@ -124,6 +126,26 @@ object Stocks {
             divPerShare = Math.round(s.divPerShare / ratio)))
     }
 
+    /** By how much later splits multiplied the shares of [t] (1.0 without one): 10 old shares are 40 of today's after 1:4. */
+    fun splitAfter(d: WalletData, t: Tx): Double {
+        val id = t.trade?.stockId ?: return 1.0
+        return d.txs.filter { it.kind == TxKind.TRADE && it.trade != null && it.trade.stockId == id && it.trade.split > 0 && isAfter(it, t) }
+            .fold(1.0) { f, s -> f * s.trade!!.split }
+    }
+
+    private fun isAfter(a: Tx, b: Tx) = a.id != b.id && (a.date.isAfter(b.date) || (a.date == b.date && a.id > b.id))
+
+    /** [shares] fewer (or more, below 0) before later splits: the shares those splits added change along. */
+    private fun fixSplits(d: WalletData, t: Tx, shares: Double): WalletData {
+        val id = t.trade!!.stockId
+        val later = d.txs.filter { it.trade != null && it.trade.stockId == id && it.trade.split > 0 && isAfter(it, t) }.sortedWith(compareBy({ it.date }, { it.id }))
+        if (later.isEmpty()) return d
+        var n = shares
+        val add = HashMap<Long, Double>()
+        for (s in later) { val r = s.trade!!.split; add[s.id] = n * (r - 1); n *= r }
+        return d.copy(txs = d.txs.map { x -> add[x.id]?.let { x.copy(trade = x.trade!!.copy(shares = x.trade.shares - it)) } ?: x })
+    }
+
     /**
      * A buy whose shares were sold since can't go first (audit LOGIC-109): deleting it and then the sale would
      * leave shares that were never bought. Delete the sale first.
@@ -132,7 +154,7 @@ object Stocks {
         val r = t.trade ?: return false
         if (t.kind != TxKind.TRADE || r.shares < EPS || r.split > 0) return false
         val s = depotOf(d, r.stockId)?.stocks?.firstOrNull { it.id == r.stockId } ?: return false
-        return s.shares + EPS < r.shares
+        return s.shares + EPS < r.shares * splitAfter(d, t)
     }
 
     /** 19 Dec pick 3A: a plain buy or sale can be changed in place (not splits, coin sends/swaps/rewards or coin fees). */
@@ -152,12 +174,13 @@ object Stocks {
         if (r.shares <= 0 || !(shares > EPS) || priceCents < 0) return null
         val a = depotOf(d, r.stockId) ?: return null
         val s = a.stocks.first { it.id == r.stockId }
-        val left = s.shares - r.shares + shares
+        val f = splitAfter(d, t)
+        val left = s.shares + (shares - r.shares) * f
         if (left < -EPS) return null
         val oldCost = abs(nativeAmount(d, t))
         val cost = Math.round(shares * priceCents) + max(0, feeCents)
         val tx = tradeTx(d, -cost, t.title, t.accountId, date, r.copy(shares = shares, priceCents = priceCents, feeCents = max(0, feeCents))).copy(id = t.id, memo = t.memo, sourceId = t.sourceId)
-        val out = Ops.updateTx(d, tx)
+        val out = fixSplits(Ops.updateTx(d, tx), t, r.shares - shares)
         return setStock(out, a.id, s.copy(shares = if (left < EPS) 0.0 else left, costCents = if (s.costCents > 0 && left > EPS) max(0, s.costCents - oldCost + cost) else s.costCents))
     }
 
@@ -185,14 +208,14 @@ object Stocks {
         if (t.kind != TxKind.TRADE || abs(r.shares) < EPS) return d
         val a = depotOf(d, r.stockId) ?: return d
         val s = a.stocks.first { it.id == r.stockId }
-        if (r.split > 0) return setStock(d, a.id, s.copy(shares = max(0.0, s.shares - r.shares), priceCents = Math.round(s.priceCents * r.split),
+        if (r.split > 0) return setStock(d, a.id, s.copy(shares = max(0.0, s.shares - r.shares * splitAfter(d, t)), priceCents = Math.round(s.priceCents * r.split),
             divPerShare = Math.round(s.divPerShare * r.split)))
-        val shares = max(0.0, s.shares - r.shares)
+        val shares = max(0.0, s.shares - r.shares * splitAfter(d, t))
         val cost = if (r.shares > 0) {
             // A buy: its cost comes off again (stays unknown if it was).
             if (s.costCents > 0) max(0, s.costCents - (if (r.costIn > 0) r.costIn else abs(nativeAmount(d, t)))) else 0
         } else s.costCents + r.costCents
-        return setStock(d, a.id, s.copy(shares = if (shares < EPS) 0.0 else shares, costCents = if (shares < EPS) 0 else cost))
+        return setStock(fixSplits(d, t, r.shares), a.id, s.copy(shares = if (shares < EPS) 0.0 else shares, costCents = if (shares < EPS) 0 else cost))
     }
 
     /** A trade's amount in its depot's own currency. */
@@ -325,15 +348,15 @@ object Stocks {
         val l = Ledger(d)
         val main = l.mainAmount(r)
         var out = Ops.addTx(d, Tx(0, TxKind.MOVE, main, r.name, r.accountId, date, toAccountId = a.id, sourceId = r.id)).first
-        if (s == null || s.priceCents <= 0) return out
+        if (s == null || s.price <= 0) return out
         val native = Ledger(out).fromMain(main, Ledger(out).curOf(a))
         // The broker's fee per run (pick 7A) comes off first; the rest buys shares.
         val fee = min(max(0, r.planFeeCents), native)
         // Coins go to 8 decimals (pick 11A), shares to 6.
         val dec = if (s.coin) 1e8 else 1e6
-        val shares = Math.floor((native - fee).toDouble() / s.priceCents * dec) / dec
+        val shares = Math.floor((native - fee).toDouble() / s.price * dec) / dec
         if (shares <= EPS) return out
-        val cost = Math.round(shares * s.priceCents) + fee
+        val cost = Math.round(shares * s.price) + fee
         val known = s.costCents > 0 || s.shares <= EPS
         out = Ops.addTx(out, tradeTx(out, -cost, s.name, a.id, date, Trade(s.id, shares, s.priceCents, fee)).copy(sourceId = r.id)).first
         return setStock(out, a.id, s.copy(shares = s.shares + shares, costCents = if (known) s.costCents + cost else 0))
@@ -343,8 +366,8 @@ object Stocks {
     fun planShares(d: WalletData, r: Recurring): Double? {
         val a = depot(d, r.depotId) ?: return null
         val s = a.stocks.firstOrNull { it.id == r.stockId } ?: return null
-        if (s.priceCents <= 0) return null
+        if (s.price <= 0) return null
         val l = Ledger(d)
-        return (l.fromMain(l.mainAmount(r), l.curOf(a)) - max(0, r.planFeeCents)).coerceAtLeast(0).toDouble() / s.priceCents
+        return (l.fromMain(l.mainAmount(r), l.curOf(a)) - max(0, r.planFeeCents)).coerceAtLeast(0).toDouble() / s.price
     }
 }

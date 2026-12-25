@@ -49,11 +49,17 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** Saved rate for [code]: how much of it one unit of the main currency buys. */
     fun rate(code: String): Double? = data.settings.rates[code]?.takeIf { it > 0 && it.isFinite() }
 
-    /** An amount in [code] (null = main) in the main currency, at the saved rate (1:1 if there is none). */
-    fun toMain(cents: Cents, code: String?): Cents = if (code == null || code == main) cents else rate(code)?.let { Math.round(cents / it) } ?: cents
+    /** Whether amounts in [code] can be worked out in the main currency. */
+    fun hasRate(code: String?): Boolean = code == null || code == main || rate(code) != null
 
-    /** Money held in [code]: in the main currency at the saved rate, or left out (0) while there is no rate yet. */
-    fun heldInMain(cents: Cents, code: String?): Cents = if (code == null || code == main) cents else rate(code)?.let { Math.round(cents / it) } ?: 0L
+    /**
+     * An amount in [code] (null = main) in the main currency, at the saved rate. Left out (0) while there is no rate
+     * yet, in every sum alike; Home asks for the missing rate ([Ops.missingRates]).
+     */
+    fun toMain(cents: Cents, code: String?): Cents = if (code == null || code == main) cents else rate(code)?.let { Math.round(cents / it) } ?: 0L
+
+    /** Money held in [code] in the main currency, see [toMain]. */
+    fun heldInMain(cents: Cents, code: String?): Cents = toMain(cents, code)
 
     /** An amount in the main currency in [code], at the saved rate. */
     fun fromMain(cents: Cents, code: String?): Cents = if (code == null || code == main) cents else rate(code)?.let { Math.round(cents * it) } ?: cents
@@ -321,11 +327,12 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     fun stocksValueOn(a: Account, date: LocalDate): Cents {
         if (a.stocks.isEmpty()) return 0
         // A split doesn't change what the shares are worth, so it is left out (its shares are already at today's price).
+        // Trades before a later split count in today's shares ([Stocks.splitAfter]).
         val later = data.txs.filter { it.kind == TxKind.TRADE && it.accountId == a.id && it.date.isAfter(date) && it.trade != null && it.trade.split <= 0 }
         if (later.isEmpty()) return stocksValue(a)
         val native = a.stocks.sumOf { s ->
-            val then = s.shares - later.filter { it.trade!!.stockId == s.id }.sumOf { it.trade!!.shares }
-            if (then <= 1e-9) 0L else Math.round(then * s.priceCents)
+            val then = s.shares - later.filter { it.trade!!.stockId == s.id }.sumOf { it.trade!!.shares * Stocks.splitAfter(data, it) }
+            if (then <= 1e-9) 0L else Math.round(then * s.price)
         }
         return heldInMain(native, curOf(a))
     }
@@ -346,6 +353,14 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         sum += openPlanned.filter { (it.date == null || !it.date.isAfter(end)) && counts(it.accountId) }.sumOf { it.amountCents }
         // Entries you dated later this month are held back too.
         sum += scheduled.filter { !it.date.isAfter(end) && it.kind in listOf(TxKind.OUT, TxKind.BILL, TxKind.LEND) && counts(it.accountId) }.sumOf { it.amountCents }
+        // So is money you planned to move into savings (or set aside) later this month: it is promised already.
+        if (!data.settings.travelMode) sum += scheduled.filter { !it.date.isAfter(end) }.sumOf { t ->
+            when (t.kind) {
+                TxKind.MOVE -> { val from = counts(t.accountId); val to = counts(t.toAccountId ?: ""); if (from && !to) t.amountCents else 0L }
+                TxKind.SAVE -> if (counts(t.accountId)) max(0, t.amountCents) else 0L
+                else -> 0L
+            }
+        }
         return sum
     }
 
@@ -426,22 +441,42 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         /** Recurring payments still to come this month (current month only). */
         val recurringDueCents: Cents = 0,
         /** Whether recurring payments (paid and due) come off what is left ("Spend up to" with the switch on). */
-        val countsRecurring: Boolean = false
+        val countsRecurring: Boolean = false,
+        /** Planned payments without a category paid in the month: not spending, not recurring, but gone. */
+        val otherBillsCents: Cents = 0
     ) {
+        /** The recurring part of [countedCents]. */
+        val countedRecurringCents: Cents get() = if (countsRecurring) recurringCents + recurringDueCents else 0
+        /** What is left of the limit for everyday money, once the month's bills are set aside. */
+        val everydayLimitCents: Cents get() = max(0, limitCents - countedRecurringCents)
         /** What comes off the limit: everyday spending, plus the month's recurring payments when they count. */
         val countedCents: Cents get() = spentCents + if (countsRecurring) recurringCents + recurringDueCents else 0
         val leftCents: Cents get() = limitCents - countedCents
         /** All money received in the month (income and other money in, refunds left out). */
         val moneyInCents: Cents get() = incomeCents + otherInCents
-        /** Money in minus everyday spending and recurring payments booked in the month. */
-        val differenceCents: Cents get() = moneyInCents - spentCents - recurringCents
+        /** Money in minus everyday spending and every bill paid in the month. */
+        val differenceCents: Cents get() = moneyInCents - spentCents - recurringCents - otherBillsCents
         val over: Boolean get() = countedCents > limitCents
     }
 
     /** A recurring payment or received money in a month: booked ([done]) or still to come. */
-    data class MonthItem(val name: String, val categoryId: String?, val amountCents: Cents, val date: LocalDate, val done: Boolean, val sourceId: String?)
+    data class MonthItem(val name: String, val categoryId: String?, val amountCents: Cents, val date: LocalDate, val done: Boolean, val sourceId: String?,
+        /** A shared payment: the whole price; [amountCents] is your part. */
+        val fullCents: Cents = amountCents
+    )
 
     private val plannedIds: Set<String> by lazy { data.planned.map { it.id }.toSet() }
+
+    /** "Pay back" items of money you borrowed: neither the loan nor paying it back is money in or out of your month. */
+    private val borrowedIds: Set<String> by lazy { data.txs.filter { it.kind == TxKind.REPAY && it.sourceId in plannedIds }.mapNotNull { it.sourceId }.toSet() }
+
+    /**
+     * The spending that stands behind a category's sum in month [m], newest first: its entries, money back, and the
+     * fees and taxes of trades (as "Fee"/"Tax" lines that carry the trade's id).
+     */
+    fun costEntries(m: YearMonth, categoryId: String): List<Tx> =
+        Stocks.costsAsSpending(this, booked.filter { inMonth(it, m) && countsHere(it) }).filter { it.categoryId == categoryId }
+            .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
 
     /** Later payments of [r] within [m] (after today, from its next date; none while paused, once ended or for past months). */
     private fun comingIn(r: Recurring, m: YearMonth): List<LocalDate> {
@@ -467,12 +502,12 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
      * The partner's entries count only in shared-budget categories.
      */
     fun spendIn(from: LocalDate, to: LocalDate): SpendIn {
-        val recs = data.recurring.associateBy { it.id }
         val ts = booked.filter { !it.date.isBefore(from) && !it.date.isAfter(to) && countsHere(it) }
-        val out = ts.filter { it.kind == TxKind.OUT }.sumOf { it.amountCents }
+        // A trade's fee and tax are spending here too, like in the month.
+        val out = ts.filter { it.kind == TxKind.OUT }.sumOf { it.amountCents } + Stocks.costsAsSpending(this, ts).sumOf { it.amountCents }
         val back = ts.filter { isRefund(it) }.sumOf { it.amountCents }
         val bills = ts.filter { it.kind == TxKind.BILL }
-        val billSum = bills.sumOf { t -> max(0, t.amountCents - (recs[t.sourceId]?.shares?.sumOf { it.amountCents } ?: 0)) }
+        val billSum = bills.sumOf { it.myCents }
         return SpendIn(max(0, out - back), billSum, bills.map { it.title }.filter { it.isNotBlank() }.distinct())
     }
 
@@ -480,12 +515,12 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val recs = data.recurring.associateBy { it.id }
         // Audit 4 pick 16A: only your part of a shared payment (Spotify Family) counts; a savings plan counts the
         // same before and after it books (its move into the depot); the partner's bills only in shared categories.
-        fun part(t: Tx): Cents = max(0, t.amountCents - (recs[t.sourceId]?.shares?.sumOf { it.amountCents } ?: 0))
+        // Each payment knows its own shares, so deleting or changing the subscription never moves a past month.
         val done = booked.filter { t ->
             inMonth(t, m) && countsHere(t) &&
                 ((t.kind == TxKind.BILL && t.sourceId !in plannedIds) || (t.kind == TxKind.MOVE && recs[t.sourceId]?.stockId != null))
-        }.map { MonthItem(it.title, it.categoryId ?: recs[it.sourceId]?.categoryId, if (it.kind == TxKind.BILL) part(it) else it.amountCents, it.date, true, it.sourceId) }
-        val coming = data.recurring.filter { !it.income }.flatMap { r -> comingIn(r, m).map { MonthItem(r.name, r.categoryId, yourPart(r), it, false, r.id) } }
+        }.map { MonthItem(it.title, it.categoryId ?: recs[it.sourceId]?.categoryId, it.myCents, it.date, true, it.sourceId, it.amountCents) }
+        val coming = data.recurring.filter { !it.income }.flatMap { r -> comingIn(r, m).map { MonthItem(r.name, r.categoryId, yourPart(r), it, false, r.id, mainAmount(r)) } }
         return done.sortedBy { it.date } + coming.sortedBy { it.date }
     }
 
@@ -576,6 +611,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             txCount = txs.size,
             recurringCents = rec.filter { it.done }.sumOf { it.amountCents },
             recurringDueCents = rec.filter { !it.done }.sumOf { it.amountCents },
+            otherBillsCents = txs.filter { it.kind == TxKind.BILL && it.sourceId in plannedIds && it.sourceId !in borrowedIds }.sumOf { it.amountCents },
             countsRecurring = data.settings.limitCountsRecurring && data.settings.limitMode == LimitMode.SPEND && !(data.settings.travelMode && m >= curMonth)
         )
     }
@@ -616,17 +652,19 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         return set.filter { it <= current }.sorted()
     }
 
-    data class Pace(val daysLeft: Int, val expectedCents: Cents, val perDayCents: Cents, val ahead: Boolean, val fraction: Float)
+    /** [markFraction]: where the "you could be here" tick stands on the month bar, bills included. */
+    data class Pace(val daysLeft: Int, val expectedCents: Cents, val perDayCents: Cents, val ahead: Boolean, val fraction: Float, val markFraction: Float = fraction)
 
     fun pace(today: LocalDate): Pace {
         val m = period.monthOf(today)
         val dim = period.days(m)
         val day = (today.toEpochDay() - period.start(m).toEpochDay() + 1).toInt().coerceIn(1, dim)
         val stats = monthStats(m)
-        val expected = stats.limitCents * day / dim
+        // The month's bills are set aside from day 1: only the everyday part is spread over the days.
+        val expected = stats.countedRecurringCents + stats.everydayLimitCents * day / dim
         val daysLeft = dim - day + 1
         val perDay = if (stats.leftCents > 0) stats.leftCents / daysLeft else 0
-        return Pace(daysLeft, expected, perDay, stats.countedCents > expected, day.toFloat() / dim)
+        return Pace(daysLeft, expected, perDay, stats.spentCents > stats.everydayLimitCents * day / dim, day.toFloat() / dim, if (stats.limitCents > 0) (expected.toFloat() / stats.limitCents).coerceIn(0f, 1f) else 0f)
     }
 
     // ---------- recurring ----------

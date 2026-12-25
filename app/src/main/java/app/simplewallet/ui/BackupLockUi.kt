@@ -96,9 +96,9 @@ fun BackupLockCard(vm: WalletViewModel, on: Boolean, onChanged: (Boolean) -> Uni
     Card(padding = 0.dp) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             ToggleRow(tr("Lock backups with a password"),
-                tr("Every backup file, the weekly ones too, can only be opened with your password or recovery key. Documents are never in it."), on, {
+                if (on) tr("Every backup file, the weekly ones too, can only be opened with your password or recovery key. Documents are never in it.") else tr("Off: anyone who has a backup file can read everything in it."), on, {
                     if (!on) setup = true
-                    else vm.ask(tr("Stop locking backups?"), tr("New backup files can be read by anyone who has them. Files you already made stay locked."), tr("Stop locking")) {
+                    else vm.ask(tr("Stop locking backups?"), tr("New backup files can be read by anyone who has them. Files you already made stay locked."), tr("Stop locking"), danger = false) {
                         BackupLockStore.turnOff(ctx); onChanged(false); vm.showToast(tr("Backups are no longer locked"))
                     }
                 })
@@ -256,7 +256,7 @@ fun BackupPreviewBox(vm: WalletViewModel, text: String, made: String?, fmt: Fmt)
             }
         if (made != null) line("lock", tr("Unlocked with your password"), p.pos)
         made?.let { m -> runCatching { java.time.LocalDateTime.parse(m) }.getOrNull() }?.let { t ->
-            line("calendar", tr("Made %1\$s, %2\$s", dateText(t.toLocalDate(), vm.today), "%02d:%02d".format(t.hour, t.minute)))
+            line("calendar", tr("Made %1\$s, %2\$s", dateText(t.toLocalDate(), vm.today), app.simplewallet.core.Region.time(t.toLocalTime())))
         }
         if (info != null) {
             line("nav_money", tr("%1\$s accounts · %2\$s", info.accounts, fmt.plain(info.netCents)))

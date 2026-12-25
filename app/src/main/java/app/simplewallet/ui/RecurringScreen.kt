@@ -123,7 +123,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Gap(10.dp)
                 incomeLine()
-                EvenText(tr("Not part of your spending limit."), color = p.muted, fontSize = 13.sp)
+                EvenText(if (vm.data.settings.limitCountsRecurring) tr("Counts in your spending limit.") else tr("Not part of your spending limit."), color = p.muted, fontSize = 13.sp)
                 OutlookLines(vm, fmt)
             }
             RecurringTotalStyle.DAYS30 -> Card(padding = 18.dp) {
@@ -494,6 +494,15 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         if (f.income && saveTargets.isNotEmpty()) {
             InputField(f.save, { v -> ui.recurringForm = f.copy(save = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("To savings each time (optional)"), icon = "piggy", numeric = true)
+            val each = Money.parse(f.amount) ?: 0L
+            if (each > 0) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val now = Money.parse(f.save) ?: 0L
+                Pill(tr("None"), now == 0L) { ui.recurringForm = f.copy(save = "") }
+                listOf(10, 25, 50).forEach { part ->
+                    val v = each * part / 100
+                    Pill(pct(part), v > 0 && now == v) { ui.recurringForm = f.copy(save = if (v > 0) Money.toInput(v) else "") }
+                }
+            }
             val targets = saveTargets
             if ((Money.parse(f.save) ?: 0L) > 0 && targets.isNotEmpty()) {
                 val sel = app.simplewallet.core.Ops.saveTargetFor(d, f.acct, f.saveTo) ?: targets.first().id
@@ -601,7 +610,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val next = if (f.first.isBefore(vm.today)) Recur.after(r0, vm.today.minusDays(1)) else f.first
                     Ops.processRecurring(Ops.addRecurring(data, withEnd(r0.copy(nextDate = next), f.end)), vm.today)
                 }
-                else -> vm.update(tr("Saved %1\$s", nm)) { data0 ->
+                else -> vm.update(tr("%1\$s saved", nm)) { data0 ->
                     val old = data0.recurring.firstOrNull { it.id == f.editId } ?: return@update data0
                     val waits = old.takeGoals.isNotEmpty() || data0.recurring.any { it.id == old.follows && !Life.isOver(it) }
                     val data = if (f.income && !waits) applyGoalPay(data0, f.editId, f.goalPay) else data0
@@ -698,12 +707,12 @@ private fun RecurringPayments(vm: WalletViewModel, ui: Ui, fmt: Fmt, r: app.simp
     if (list.isEmpty()) return
     var all by remember(r.id) { mutableStateOf(false) }
     HistoryCard(if (r.income) tr("Money in so far") else tr("Payments"), tr("%1\$s so far", fmt.small(l.paidSoFar(r)))) {
-        list.take(if (all) 60 else 4).forEachIndexed { i, t ->
+        list.take(if (all) list.size else 4).forEachIndexed { i, t ->
             if (i > 0) Divider()
             // A one-off: different from the usual amount and from the payments either side (a price rise isn't one).
             val near = listOfNotNull(list.getOrNull(i - 1)?.amountCents, list.getOrNull(i + 1)?.amountCents, r.amountCents)
             val odd = r.currency == null && list.size > 1 && near.none { it == t.amountCents }
-            HistoryRow(dateText(t.date, vm.today), l.account(t.accountId)?.name ?: "", if (odd) tr("not the usual amount") else null,
+            HistoryRow(rowDate(t.date, vm.today), l.account(t.accountId)?.name ?: "", if (odd) tr("not the usual amount") else null,
                 (if (r.income) "+" else "−") + fmt.small(t.amountCents), if (r.income) p.pos else p.text, onTap = { ui.entry = Entry.Edit(t.id) })
         }
         HistoryMore(if (all || list.size <= 4) tr("Tap one to change just that time") else tr("See all %1\$s · tap one to change just that time", list.size)) { if (list.size > 4) all = !all }

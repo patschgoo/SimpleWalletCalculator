@@ -165,7 +165,7 @@ fun SetupScreen(vm: WalletViewModel) {
                 // Guessed from the phone; the German tax helpers only show for Germany (15 Dec pick 1A).
                 CountryRow(st) { c -> vm.update(undoable = false) { it.copy(settings = it.settings.copy(country = c)) } }
                 EvenText(tr("Which accounts do you have?"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp)
-                EvenText(tr("Add each bank account, your cash, your depot and credit cards if you have them. Type what is on them right now. You can change all of this later."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
+                EvenText(tr("Add each bank account, your cash, your stock account and credit cards if you have them. Type what is on them right now. You can change all of this later."), color = p.muted, fontSize = 15.sp, lineHeight = 21.sp)
 
                 Card(onClick = restore) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -184,7 +184,7 @@ fun SetupScreen(vm: WalletViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             EvenText(tr("Number of accounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                            EvenText(tr("Including cash, depot and cards"), color = p.muted, fontSize = 12.sp)
+                            EvenText(tr("Including cash, stock account and cards"), color = p.muted, fontSize = 12.sp)
                         }
                         IconButtonBox("minus", tr("One account less"), bg = p.surface2, size = 40.dp) { if (rows.size > 1) rows.removeAt(rows.lastIndex) }
                         Text("${rows.size}", style = num(22.sp, FontWeight.SemiBold, p.text), textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 44.dp))
@@ -208,7 +208,7 @@ fun SetupScreen(vm: WalletViewModel) {
                             InputFieldOn(if (r.edited) r.name else "", { r.name = it; r.edited = it.isNotBlank() }, tr("%1\$s (or type a name)", autoName(rows, r)))
                             Segmented(SetupType.entries.map { it to it.label }, r.type, { r.type = it }, height = 36.dp, fontSize = 11.sp, fitLabels = true)
                             Text(r.type.sub, color = p.muted, fontSize = 12.sp)
-                            InputFieldOn(r.balance, { r.balance = it }, when (r.type) { SetupType.STOCKS -> tr("Cash in the depot, e.g. 1.442"); SetupType.CARD -> tr("Owed on the card now, e.g. 500"); else -> tr("Balance now, e.g. 1.240,50") }, numeric = true)
+                            InputFieldOn(r.balance, { r.balance = it }, when (r.type) { SetupType.STOCKS -> tr("Cash in the stock account, e.g. 1.442"); SetupType.CARD -> tr("Owed on the card now, e.g. 500"); else -> tr("Balance now, e.g. 1.240,50") }, numeric = true)
                             if (bad) EvenText(tr("Type an amount like 1.240,50 (a minus for overdrawn)"), color = p.warn, fontSize = 12.sp)
                         }
                     }

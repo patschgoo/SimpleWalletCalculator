@@ -13,7 +13,7 @@ import java.util.zip.ZipOutputStream
  */
 object Export {
     /** Words the file uses, in the app's language. */
-    class Names(val tr: (String) -> String, val category: (Category) -> String, val german: Boolean)
+    class Names(val tr: (String) -> String, val category: (Category) -> String, val german: Boolean, /** Titles the app made up ("Balance corrected"), in the app's language. */ val title: (String) -> String = { it })
 
     data class Row(val date: LocalDate, val title: String, val category: String, val account: String, val cents: Cents, val type: String, val note: String, val tags: String, val categoryId: String?, val kind: TxKind)
 
@@ -40,7 +40,7 @@ object Export {
                 // A trade's amount is already signed (a buy is money out of the depot, a sale money in).
                 val cents = when (t.kind) { TxKind.ADJ, TxKind.TRADE -> t.amountCents; TxKind.GOAL -> -t.amountCents; else -> sign * t.amountCents }
                 Row(
-                    t.date, t.title, cat?.let { n.category(it) } ?: "",
+                    t.date, n.title(t.title), cat?.let { n.category(it) } ?: "",
                     if (t.kind == TxKind.MOVE) acct + " → " + (l.account(t.toAccountId)?.name ?: "") else acct,
                     if (t.kind == TxKind.MOVE) t.amountCents else cents,
                     n.tr(typeName(t.kind)), t.memo, t.tags.joinToString(", "), cat?.id, t.kind

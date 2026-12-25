@@ -32,9 +32,22 @@ object AskFirst {
      */
     fun confirm(d: WalletData, id: String, today: LocalDate, amount: Cents? = null): WalletData {
         val r = d.recurring.firstOrNull { it.id == id } ?: return d
-        if (!isWaiting(r, today)) return d
+        if (!isWaiting(r, today) || !Ledger(d, today).hasRate(r.currency)) return d
         val use = if (amount != null && amount > 0) r.copy(amountCents = amount) else r
         val booked = Ops.bookRecurring(d, use, r.nextDate, today)
+        return booked.copy(recurring = booked.recurring.map { if (it.id == id) Life.booked(it, r.nextDate).copy(askAgain = null) else it })
+    }
+
+    /**
+     * The next payment of [id] happened on [date]: booked on that day with [amount] (in the currency it is kept in,
+     * null = the usual one) and [accountId] (null = its own), also when it came before its day. The next date moves on,
+     * so it's booked exactly once.
+     */
+    fun arrived(d: WalletData, id: String, date: LocalDate, today: LocalDate, amount: Cents? = null, accountId: String? = null): WalletData {
+        val r = d.recurring.firstOrNull { it.id == id } ?: return d
+        if (Life.isOver(r) || Life.isOpenPause(r) || !Ledger(d, today).hasRate(r.currency)) return d
+        val use = r.copy(amountCents = amount?.takeIf { it > 0 } ?: r.amountCents, accountId = accountId?.takeIf { a -> d.accounts.any { it.id == a } } ?: r.accountId)
+        val booked = Ops.bookRecurring(d, use, date, today)
         return booked.copy(recurring = booked.recurring.map { if (it.id == id) Life.booked(it, r.nextDate).copy(askAgain = null) else it })
     }
 

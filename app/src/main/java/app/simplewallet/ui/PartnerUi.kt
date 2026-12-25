@@ -295,7 +295,7 @@ fun SettingsSharePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
 private fun syncTime(ms: Long, today: java.time.LocalDate): String {
     val t = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime()
-    val hm = "%02d:%02d".format(t.hour, t.minute)
+    val hm = app.simplewallet.core.Region.time(t.toLocalTime())
     return when (t.toLocalDate()) {
         today -> tr("today %1\$s", hm)
         today.minusDays(1) -> tr("yesterday %1\$s", hm)
@@ -363,14 +363,14 @@ private fun LastSyncCard(vm: WalletViewModel, ui: Ui, fmt: Fmt, st: app.simplewa
     val fromThem = d.txs.filter { it.sid != null }.map { it.id }.toSet()
     var all by remember { mutableStateOf(false) }
     HistoryCard(head) {
-        rows.take(if (all) 60 else 3).forEachIndexed { i, (t, isNew) ->
+        rows.take(if (all) rows.size else 3).forEachIndexed { i, (t, isNew) ->
             if (i > 0) Divider()
             val look = txLook(t, l, fmt, vm.today)
-            HistoryRow(dateText(t.date, vm.today), txName(t, l), (l.account(t.accountId)?.name ?: "") + " · " + (if (isNew) tr("new") else tr("changed")),
+            HistoryRow(rowDate(t.date, vm.today), txName(t, l), (l.account(t.accountId)?.name ?: "") + " · " + (if (isNew) tr("new") else tr("changed")),
                 look.amount, look.amountColor, onTap = { ui.entry = Entry.Edit(t.id) })
         }
         if (st.lastGone > 0) { if (rows.isNotEmpty()) Divider(); EvenText(tr("%1\$s deleted on %2\$s's phone", st.lastGone, name), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp)) }
-        if (rows.size > 3) HistoryMore(if (all) tr("Show fewer") else tr("See all %1\$s", rows.size)) { all = !all }
+        if (rows.size > 3) HistoryMore(if (all) tr("Show less") else tr("See all %1\$s", rows.size)) { all = !all }
         if (fromThem.isNotEmpty()) HistoryMore(tr("See everything from %1\$s", name)) { ui.showEntries(EntryFilter(tr("From %1\$s", name), txIds = fromThem)) }
     }
 }

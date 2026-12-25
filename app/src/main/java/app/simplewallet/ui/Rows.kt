@@ -1,5 +1,7 @@
 package app.simplewallet.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +32,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** The date style in use (Settings › Dates): "dmy" 08.12., "mdy" 12.08., "name" 8 Dec. Set from the settings on each draw. */
+/** The date style in use (Settings › Dates): "dmy" 08.12., "mdy" 12/08, "name" 8 Dec. Set from the settings on each draw. */
 object Dates {
     var style: String = "dmy"
     /** The style for these settings: the picked one, or the language's own. */
@@ -39,7 +41,7 @@ object Dates {
 
 /** A day and month (and the year when [withYear]) in the chosen style. */
 fun shortDate(d: LocalDate, withYear: Boolean = false, style: String = Dates.style): String = when (style) {
-    "mdy" -> String.format("%02d.%02d.", d.monthValue, d.dayOfMonth) + if (withYear) d.year.toString() else ""
+    "mdy" -> String.format("%02d/%02d", d.monthValue, d.dayOfMonth) + if (withYear) "/" + d.year.toString() else ""
     "name" -> d.format(DateTimeFormatter.ofPattern(if (withYear) "d MMM yyyy" else "d MMM", appLocale())).replace(".", "")
     else -> String.format("%02d.%02d.", d.dayOfMonth, d.monthValue) + if (withYear) d.year.toString() else ""
 }
@@ -52,6 +54,12 @@ fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {
 }
 
 fun dateText(d: LocalDate, today: LocalDate): String = shortDate(d, d.year != today.year)
+
+/** The message after deleting an entry: "Netflix deleted" (with Undo). */
+internal fun deletedText(t: app.simplewallet.core.Tx): String = sysTitle(t.title).takeIf { it.isNotBlank() }?.let { tr("%1\$s deleted", it) } ?: tr("Deleted")
+
+/** For the narrow date column of history lists: other years with a short year ("28.12.26"). */
+fun rowDate(d: LocalDate, today: LocalDate): String = if (d.year == today.year) shortDate(d) else shortDate(d, true).let { it.dropLast(4) + it.takeLast(2) }
 
 fun inDays(n: Long): String = when {
     n < 0 -> tr("due")
@@ -208,7 +216,8 @@ fun TxRowCompact(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate, hidden: Boolean, 
     val look = txLook(t, l, fmt, today)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).alpha(if (hidden) 0.55f else 1f)
-            .then(if (onLongClick != null) Modifier.combinedClickable(onLongClick = onLongClick, onClick = onClick) else Modifier.tap(onClick)).padding(vertical = 8.dp),
+            .then(if (onLongClick != null) Modifier.combinedClickable(onLongClick = onLongClick, onClick = onClick) else Modifier.tap(onClick))
+            .then(if (selecting) Modifier.semantics { this.selected = selected } else Modifier).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Selected for "edit many at once" (pick 16A): a tick takes the picture's place.

@@ -112,11 +112,11 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /** An "Are you sure?" question waiting for an answer (deletes, discarding typed text). */
     /** [no]: the second button's word (Cancel when null); [onNo] runs on it and on tapping outside. */
-    class Confirm(val title: String, val body: String?, val yes: String, val action: () -> Unit, val no: String? = null, val onNo: (() -> Unit)? = null)
+    class Confirm(val title: String, val body: String?, val yes: String, val action: () -> Unit, val no: String? = null, val onNo: (() -> Unit)? = null, /** Shown in the warning colour: it deletes, removes or throws away something. */ val danger: Boolean = false)
     var confirm: Confirm? by mutableStateOf(null)
 
     /** Asks first, then runs [action] on yes. */
-    fun ask(title: String, body: String?, yes: String, action: () -> Unit) { confirm = Confirm(title, body, yes, action) }
+    fun ask(title: String, body: String?, yes: String, danger: Boolean = true, action: () -> Unit) { confirm = Confirm(title, body, yes, action, danger = danger) }
     /** Asks with two answers that both do something. */
     fun choose(title: String, body: String?, yes: String, no: String, onNo: () -> Unit, onYes: () -> Unit) { confirm = Confirm(title, body, yes, onYes, no, onNo) }
     private var toastJob: Job? = null
@@ -392,7 +392,11 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** Coin price alerts that went off (pick 14A): a note each, then they turn off. */
     private fun coinAlerts() {
         val fired = CoinAlerts.check(getApplication(), data)
-        if (fired.isNotEmpty()) remember { d -> app.simplewallet.core.Crypto.clearAlerts(d, fired) }
+        if (fired.isEmpty()) return
+        // Notes aren't allowed: the app itself says it, instead of turning the alert off without a word.
+        if (!PaymentReminders.canNotify(getApplication())) showToast(fired.joinToString(" · ") { CoinAlerts.title(data, it) } + " · " + tr("The alert is now off."))
+        remember { d -> app.simplewallet.core.Crypto.clearAlerts(d, fired) }
+        CoinAlerts.forget(getApplication(), fired)
     }
 
     /** A search hit with its price in the depot's currency (null when there is no price or rate). */
@@ -555,12 +559,20 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (s.backupRemind <= 0) return
         val last = s.lastBackupAt?.let { runCatching { java.time.LocalDateTime.parse(it).toLocalDate() }.getOrNull() }
-        if (last != null && last.plusDays(s.backupRemind.toLong()).isAfter(today)) return
+        // Nothing backed up yet: the first reminder comes a week after the first entry, not on day one.
+        val from = last ?: data.txs.minOfOrNull { it.date }?.let { maxOf(it, firstDay()) } ?: return
+        if (from.plusDays(if (last == null) 7L else s.backupRemind.toLong()).isAfter(today)) return
         remindedToday = today
         showToast(if (last == null) tr("No backup yet")
             else java.time.temporal.ChronoUnit.DAYS.between(last, today).let { n -> if (n == 1L) tr("Last backup yesterday") else tr("Last backup %1\$s days ago", n) },
             action = tr("Back up now") to { backupNow() })
     }
+
+    /** The day the app was first installed on this phone. */
+    private fun firstDay(): java.time.LocalDate = runCatching {
+        val a: Application = getApplication()
+        java.time.Instant.ofEpochMilli(a.packageManager.getPackageInfo(a.packageName, 0).firstInstallTime).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    }.getOrDefault(today)
 
     /** "Back up now" on the reminder: into the picked folder when "Back up by itself" has one, else to Downloads. */
     fun backupNow() {
@@ -690,15 +702,26 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         save(data)
     }
 
-    /** Applies a change. With [message], shows a toast that can undo it. */
-    fun update(message: String? = null, undoable: Boolean = true, watchMoves: Boolean = false, change: (WalletData) -> WalletData) {
+    /** The wallet an open undo goes back to; settings changed meanwhile (the eye, a tab) are kept. */
+    private var undoTo: WalletData? = null
+
+    /** A change that only touches settings leaves an open undo standing; any other change ends it. */
+    private fun keepUndo(before: WalletData, after: WalletData) {
+        val t = toast?.takeIf { it.undo != null } ?: return
+        val u = undoTo
+        if (u != null && before.copy(settings = after.settings) == after) undoTo = u.copy(settings = after.settings)
+        else toast = t.copy(undo = null)
+    }
+
+    /** Applies a change. With [message], shows a toast that can undo it; [onUndo] puts back what isn't in the wallet. */
+    fun update(message: String? = null, undoable: Boolean = true, watchMoves: Boolean = false, onUndo: (() -> Unit)? = null, change: (WalletData) -> WalletData) {
         val before = data
         // A counted cash whose balance moved without its bills is fixed by a guess, marked as such (audit 4 pick 18B).
         val changed = change(before).let { ch -> try { app.simplewallet.core.Cash.reconcile(before, ch) } catch (e: Exception) { ch } }
         val (after, goalMsg) = protectGoals(changed)
         if (after == before) { if (message != null) showToast(message, null); return }
         // An older undo would also throw away this change, so it is no longer offered.
-        toast?.let { if (it.undo != null) toast = it.copy(undo = null) }
+        keepUndo(before, after)
         set(after)
         askGuesses(before, after)
         // A guess checked or changed in the app: its "I guessed the bills" note goes from the shade (audit RED-106).
@@ -710,7 +733,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         // Goal Keep moves bills without asking which: say which ones moved.
         if (watchMoves) askMoves(before, changed)
         val msg = listOfNotNull(message, goalMsg).joinToString(" · ").ifEmpty { null }
-        if (msg != null) showToast(msg, if (undoable && message != null) ({ set(before); movedAsk = emptyList() }) else null)
+        if (msg != null) {
+            undoTo = before
+            showToast(msg, if (undoable && message != null) ({ set(undoTo ?: before); undoTo = null; movedAsk = emptyList(); onUndo?.invoke() }) else null)
+        }
     }
 
     /** What goals do by themselves (month end, payday filling, keep when full); returns the data and a message. */
@@ -739,7 +765,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     fun remember(change: (WalletData) -> WalletData) {
         val after = change(data)
         if (after == data) return
-        toast?.let { if (it.undo != null) toast = it.copy(undo = null) }
+        keepUndo(data, after)
         set(after)
     }
 
@@ -748,7 +774,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         toast = t
         toastJob?.cancel()
         toastJob = viewModelScope.launch {
-            delay(if (undo != null || action != null) 5000 else 2600)
+            val ms = if (undo != null || action != null) 5000 else 2600
+            // With a screen reader (or "time to take action" set in Android) it stays as long as that person needs.
+            val am = getApplication<Application>().getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+            delay((if (android.os.Build.VERSION.SDK_INT >= 29 && am != null) am.getRecommendedTimeoutMillis(ms, android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or (if (ms == 5000) android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS else 0)) else ms).toLong())
             if (toast?.id == t.id) toast = null
         }
     }
@@ -805,6 +834,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         (getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(BackupLockStore.backupText(getApplication(), data, today).toByteArray(Charsets.UTF_8)) } != null).also { if (it) markBackedUp() }
     } catch (e: Exception) { false }
 
+    /** The restored backup came from a phone with the app lock on, but it is off here: the app says so once. */
+    var lockGone by mutableStateOf(false)
+
     /** Replaces everything with a backup. Returns false if the file could not be read. */
     fun importText(text: String, fromSetup: Boolean = false, keepCopy: Boolean = true): Boolean {
         if (!WalletJson.looksLikeBackup(text)) return false
@@ -822,6 +854,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             val d2 = if (fromSetup) d1.copy(settings = d1.settings.copy(setupDone = true)) else d1
             // Paired: sharing pauses until the partner's phone was heard from, so nothing is deleted there (audit 4, pick 3A).
             val d = app.simplewallet.core.Partner.afterRestore(d2)
+            lockGone = d.settings.lockWas && !lock.on
             update(if (r.skipped > 0) app.simplewallet.ui.tr("Backup restored · %1\$s broken entries skipped", r.skipped) else app.simplewallet.ui.tr("Backup restored")) { d }
             true
         } catch (e: Exception) {

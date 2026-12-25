@@ -59,6 +59,9 @@ internal fun HistoryCard(title: String, trailing: String? = null, content: @Comp
     }
 }
 
+/** The date column of history lists: wide enough for "28.12.26". */
+internal val DATE_COL = 60.dp
+
 /** One line of history: date · what (and a grey line under it) · amount, and an optional small action like Undo. */
 @Composable
 internal fun HistoryRow(date: String, label: String, sub: String?, amount: String, amountColor: Color, action: String? = null,
@@ -66,7 +69,7 @@ internal fun HistoryRow(date: String, label: String, sub: String?, amount: Strin
     val p = P
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (onTap != null) Modifier.tap(onTap) else Modifier).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(date, color = p.muted, fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.width(52.dp))
+        Text(date, color = p.muted, fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.width(DATE_COL))
         Column(Modifier.weight(1f)) {
             Text(label, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!sub.isNullOrBlank()) Text(sub, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

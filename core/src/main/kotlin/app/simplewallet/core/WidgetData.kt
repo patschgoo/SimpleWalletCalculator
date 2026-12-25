@@ -68,7 +68,7 @@ object WidgetData {
     fun charges(l: Ledger, today: LocalDate): List<Upcoming> =
         Coming.filter(l.upcoming(Coming.until(today)), UpcomingFilter.PAY).filter { it.date != null }.sortedBy { it.date }
 
-    /** What is still to pay this month, from [charges]. */
+    /** What is still to pay this month, from [charges]; overdue payments count too. */
     fun chargesThisMonth(items: List<Upcoming>, today: LocalDate): Cents =
-        items.filter { it.date!!.year == today.year && it.date.monthValue == today.monthValue }.sumOf { it.cents }
+        items.filter { !it.date!!.isAfter(YearMonth.from(today).atEndOfMonth()) }.sumOf { it.cents }
 }

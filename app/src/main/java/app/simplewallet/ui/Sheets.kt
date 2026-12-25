@@ -167,9 +167,9 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
             if (owedItem != null && paid > 0) {
                 ProgressBar(if ((amt ?: 0L) > 0) (paid.toFloat() / amt!!).coerceIn(0f, 1f) else 0f, P.pos, P.surface2, height = 8.dp)
                 HistoryCard(tr("Paid back")) {
-                    vm.ledger.owedPayments(owedItem).take(12).forEachIndexed { i, t ->
+                    vm.ledger.owedPayments(owedItem).forEachIndexed { i, t ->
                         if (i > 0) Divider()
-                        HistoryRow(dateText(t.date, vm.today), vm.ledger.account(t.accountId)?.name ?: "", null, maskAmounts("+" + Money.format(t.amountCents), hide), P.pos,
+                        HistoryRow(rowDate(t.date, vm.today), vm.ledger.account(t.accountId)?.name ?: "", null, maskAmounts("+" + Money.format(t.amountCents), hide), P.pos,
                             tr("Undo"), { vm.update(tr("Payback taken back")) { Ops.deleteTx(it, t.id) } })
                     }
                 }
@@ -178,7 +178,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
             val money = if (f.owed) "+${Money.format(left)}" else "−${Money.format(amt ?: 0)}"
             // Two looks, chosen in Settings: amount in brackets, or a small second line saying what happens.
             val twoLines = d.settings.paidStyle == app.simplewallet.core.PaidStyle.TWO_LINES
-            val main = if (twoLines) (if (f.owed) tr("Got it all") else tr("Mark as paid")) else maskAmounts(if (f.owed) tr("Mark as received (%1\$s)", money) else tr("Mark as paid (%1\$s)", money), hide)
+            val main = if (twoLines) (if (f.owed) tr("Received") else tr("Paid")) else maskAmounts(if (f.owed) tr("Received (%1\$s)", money) else tr("Paid (%1\$s)", money), hide)
             val sub = if (!twoLines) null else maskAmounts(if (f.owed) tr("adds %1\$s to %2\$s now", money, acctName) else tr("takes %1\$s off %2\$s now", money, acctName), hide)
             BigButton(main, true, Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc, sub = sub) {
                 val cents = amt?.takeIf { f.name.isNotBlank() && it > 0 }
@@ -209,7 +209,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
                 // Lent money: deleting the item keeps the lending booked; say so, and how to undo the lending instead.
                 val lentItem = f.owed && vm.data.owed.firstOrNull { it.id == f.editId }?.lent == true
                 vm.ask(tr("Delete %1\$s?", f.name), if (lentItem) tr("The lent amount stays booked as gone and nothing is expected back. To undo the lending itself, delete the “Lent to” entry instead.") else null, tr("Delete")) {
-                    vm.update(tr("Deleted %1\$s", f.name)) { if (f.owed) Ops.deleteOwed(it, f.editId) else Ops.deletePlanned(it, f.editId) }
+                    vm.update(tr("%1\$s deleted", f.name)) { if (f.owed) Ops.deleteOwed(it, f.editId) else Ops.deletePlanned(it, f.editId) }
                     ui.itemForm = null
                 }
             }
@@ -247,15 +247,19 @@ private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents:
                     f.editId == null -> Ops.addPlanned(data, f.name, cents, f.accountId, f.date, plannedCategory(data, f.name, f.cat))
                     f.owed -> {
                         val old = data.owed.firstOrNull { it.id == f.editId }
-                        var nd = data.copy(owed = data.owed.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, note = f.note.trim(), expected = f.date) else it })
+                        var nd = data.copy(owed = data.owed.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, note = f.note.trim(), expected = f.date,
+                            fx = it.fx?.let { x -> if (it.amountCents == cents || it.amountCents <= 0) x else x.copy(cents = Math.round(x.cents.toDouble() * cents / it.amountCents)) }) else it })
                         // Lent money: the lend entry follows the new amount (paybacks keep what really came back).
                         // Through the normal entry update, so an account kept in another currency gets its amount recalculated.
                         if (old != null && old.lent) nd.txs.firstOrNull { t -> t.sourceId == old.id && t.kind == app.simplewallet.core.TxKind.LEND }?.let { t ->
-                            nd = Ops.updateTx(nd, t.copy(amountCents = cents, accountId = f.accountId, title = "Lent to ${f.name.trim()}", fx = null, toFx = null))
+                            val same = t.amountCents == cents && t.accountId == f.accountId
+                            nd = Ops.updateTx(nd, t.copy(amountCents = cents, accountId = f.accountId, title = "Lent to ${f.name.trim()}", fx = if (same) t.fx else null, toFx = if (same) t.toFx else null))
                         }
                         nd
                     }
-                    else -> data.copy(planned = data.planned.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, date = f.date, categoryId = plannedCategory(data, f.name, f.cat)) else it })
+                    else -> data.copy(planned = data.planned.map { if (it.id == f.editId) it.copy(name = f.name.trim(), amountCents = cents, accountId = f.accountId, date = f.date, categoryId = plannedCategory(data, f.name, f.cat),
+                        // The field holds what is still open; what was paid already stays paid.
+                        totalCents = if (it.totalCents > 0) cents + (it.totalCents - it.amountCents) else 0) else it })
                 }
 
 // ---------------- stocks ----------------
@@ -274,7 +278,7 @@ data class StockForm(
     val coin: Boolean = false, val ticker: String = ""
 )
 
-internal fun stockForm(accountId: String, s: Stock) = StockForm(accountId, s.id, s.name, sharesText(s.shares), Money.toInput(s.priceCents), s.symbol, s.exchange, orig = s,
+internal fun stockForm(accountId: String, s: Stock) = StockForm(accountId, s.id, s.name, sharesInput(s.shares), Money.fineInput(s.price), s.symbol, s.exchange, orig = s,
     cost = if (s.costCents > 0) Money.toInput(s.costCents) else "", coin = s.coin, ticker = s.ticker ?: "")
 
 /** Share counts the German way, never as 1.0E-4: 0,0001 · 2,5 · 1.500. Coins go to 8 decimals (0,00012345). */
@@ -284,6 +288,9 @@ internal fun sharesText(x: Double): String {
     val frac = bd.remainder(java.math.BigDecimal.ONE).abs().toPlainString().removePrefix("0").removePrefix(".")
     return if (frac.isEmpty() || frac == "0") whole else "$whole,$frac"
 }
+
+/** A share count for a typing field: no thousands dots, so "1500" is never read back as 1,5. */
+internal fun sharesInput(x: Double): String = sharesText(x).replace(".", "")
 
 /** Reads a share count: "2,5", "1.500,25", "1.500" (thousands) or "0.5". */
 internal fun parseShares(t: String): Double? {
@@ -381,22 +388,24 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
         } else EvenText(if (coinsOnly || f.coin) tr("Coin prices are typed by you. Change it in Settings › Live data.") else tr("Stock search and current prices: Settings › Live data"), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         InputField(f.cost, { v -> ui.stockForm = ui.stockForm?.copy(cost = v.filter { it.isDigit() || it == ',' || it == '.' }) }, tr("What you paid in total (optional, for your gain)"), icon = "receipt", numeric = true)
         val shares = parseShares(f.shares)
-        val price = Money.parse(f.price)
+        val fine = Money.parseFine(f.price)
+        val price = fine?.let { Math.round(it) }
         val ok = f.name.isNotBlank() && shares != null && shares >= 0 && price != null
-        if (ok) EvenText(tr("Worth %1\$s", Money.format(Math.round(shares!! * price!!), c = dc)), color = P.muted, fontSize = 14.sp)
+        // What the app understood, so a slipped dot or comma shows before saving.
+        if (ok) EvenText((if (coinsOnly || f.coin) sharesText(shares!!) + " " + unit else tr("%1\$s shares", sharesText(shares!!))) + " · " + tr("worth %1\$s", Money.format(Math.round(shares * fine!!), c = dc)), color = P.muted, fontSize = 14.sp)
         SaveButton(tr("Save"), ok) {
             val o = f.orig
             // Pulled now: an online price. Untouched: as before. Otherwise typed by you (the next morning price replaces it).
             val (at, typed) = when {
                 f.pulledAt != null -> f.pulledAt to false
-                o != null && o.priceCents == price -> o.priceAt to o.priceTyped
+                o != null && Math.abs(o.price - fine!!) < 1e-6 -> o.priceAt to o.priceTyped
                 else -> vm.nowText() to true
             }
-            vm.update(tr("Saved %1\$s", f.name.trim())) { d ->
+            vm.update(tr("%1\$s saved", f.name.trim())) { d ->
                 val (id, d1) = if (f.id != null) f.id to d else Ops.newStockId(d)
                 // Keeps what the form doesn't show (dividends, alerts, the last day's change).
                 val base = f.orig ?: Stock(id, "", 0.0, 0)
-                Ops.upsertStock(d1, f.accountId, base.copy(id = id, name = f.name.trim(), shares = shares!!, priceCents = price!!, symbol = f.symbol, exchange = f.exchange?.takeIf { f.symbol != null },
+                Ops.upsertStock(d1, f.accountId, base.copy(id = id, name = f.name.trim(), shares = shares!!, priceCents = price!!, priceFine = finePart(fine), symbol = f.symbol, exchange = f.exchange?.takeIf { f.symbol != null },
                     priceAt = at, priceTyped = typed, costCents = Money.parse(f.cost)?.coerceAtLeast(0) ?: 0,
                     coin = f.coin || coinsOnly, ticker = f.ticker.ifBlank { null }))
             }
@@ -405,7 +414,7 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
         }
         if (f.id != null) SoftButton(if (f.coin) tr("Remove coin") else tr("Remove stock"), Modifier.fillMaxWidth(), fg = P.warn) {
             vm.ask(tr("Remove %1\$s?", f.name), null, tr("Remove")) {
-                vm.update(tr("Removed %1\$s", f.name)) { Ops.deleteStock(it, f.accountId, f.id) }
+                vm.update(tr("%1\$s deleted", f.name)) { Ops.deleteStock(it, f.accountId, f.id) }
                 ui.stockForm = null
             }
         }
@@ -456,14 +465,22 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             EvenText(if (bal < 0) tr("You owe %1\$s on this card. It's already taken off %2\$s.", fmt.big(-bal), l.account(a.payFromId)?.name ?: tr("the paying account")) else tr("Nothing owed on this card."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
             // 19 Dec pick 7A: what makes up what you owe, newest first, to tick off against the card statement.
             val (lastPay, since) = l.sinceLastPayOff(a.id)
-            if (since.isNotEmpty()) {
+            // What isn't explained by the entries (they were left out of a backup): one line, so the list adds up.
+            val before = -bal + since.sumOf { l.effect(it, a.id) }
+            if (since.isNotEmpty() || before > 0) {
                 var allCard by remember(a.id) { mutableStateOf(false) }
                 HistoryCard(lastPay?.let { tr("Since last pay-off (%1\$s)", dateText(it.date, vm.today)) } ?: tr("On the card so far"), if (since.size > 1) tr("%1\$s entries", since.size) else null) {
-                    since.take(if (allCard) 80 else 3).forEachIndexed { i, t ->
+                    since.take(if (allCard) since.size else 3).forEachIndexed { i, t ->
                         if (i > 0) Divider()
                         TxRowCompact(t, l, fmt, vm.today, hidden = false, showAccount = false) { ui.entry = Entry.Edit(t.id) }
                     }
-                    if (since.size > 3) HistoryMore(if (allCard) tr("Show fewer") else tr("+ %1\$s more · see all %2\$s", since.size - 3, since.size)) { allCard = !allCard }
+                    if (since.size > 3) HistoryMore(if (allCard) tr("Show less") else tr("+ %1\$s more · see all %2\$s", since.size - 3, since.size)) { allCard = !allCard }
+                    if (before > 0) {
+                        if (since.isNotEmpty()) Divider()
+                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            EvenText(tr("%1\$s from before", fmt.small(before)), color = p.muted, fontSize = 14.sp)
+                        }
+                    }
                 }
             }
             AccountPills(tr("Paid from"), payers.map { it.id to it.name }, a.payFromId) { pid -> vm.update { Ops.updateAccount(it, a.copy(payFromId = pid)) } }
@@ -505,7 +522,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         first = false
                         Row(Modifier.fillMaxWidth().tap { ui.entry = Entry.SetBalance(a.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                EvenText(if (a.crypto) tr("Money on %1\$s", a.name) else tr("Cash in depot"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                                EvenText(if (a.crypto) tr("Money on %1\$s", a.name) else tr("Cash in it"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                 EvenText(if (a.crypto) tr("Ready to buy · tap to correct") else tr("Not invested · tap to correct"), color = p.muted, fontSize = 13.sp)
                             }
                             Text(fmt.big(l.cashBalance(a.id)), style = num(16.sp, color = p.text))
@@ -540,7 +557,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                     g?.let { (if (it >= 0) "+" else "−") + Money.format(kotlin.math.abs(it), c = dcur) + " (" + (if (it >= 0) "+" else "−") + pct(String.format(appLocale(), "%.1f", kotlin.math.abs(app.simplewallet.core.Stocks.gainPercent(s) ?: 0.0))) + ")" },
                                     dv.takeIf { it > 0 }?.let { if (s.coin) tr("rewards %1\$s", fmt.small(it)) else tr("dividends %1\$s", fmt.small(it)) }
                                 ).joinToString(" · "), color = if ((g ?: 0) >= 0) p.pos else p.warn, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                                val priceTxt = if (fmt.hidden) Money.withSymbol("••••", dcur) else Money.format(s.priceCents, c = dcur)
+                                val priceTxt = if (fmt.hidden) Money.withSymbol("••••", dcur) else Money.formatPrice(s.price, dcur)
                                 Text(if (s.coin) sharesText(s.shares) + " " + app.simplewallet.core.Crypto.unit(s) + " × " + priceTxt + (s.change24?.let { " · " + signedPct(it) } ?: "")
                                     else tr("%1\$s shares × %2\$s", sharesText(s.shares), priceTxt), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -667,7 +684,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                                     vm.update(tr("%1\$s archived · history kept", a.name)) { Ops.setArchived(it, a.id, true) }; renaming = null
                                 }
                                 if (Ops.canDeleteAccount(d, a.id)) SoftButton(tr("Remove"), Modifier.weight(1f), fg = p.warn) {
-                                    vm.ask(tr("Remove %1\$s?", a.name), null, tr("Remove")) { vm.update(tr("Removed %1\$s", a.name)) { Ops.deleteAccount(it, a.id) }; renaming = null }
+                                    vm.ask(tr("Remove %1\$s?", a.name), null, tr("Remove")) { vm.update(tr("%1\$s deleted", a.name)) { Ops.deleteAccount(it, a.id) }; renaming = null }
                                 }
                             }
                         }
@@ -710,7 +727,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         SectionLabel(tr("Add an account"))
         Card {
-            InputField(newName, { newName = it }, tr("Name, e.g. Tagesgeld"), bg = p.surface2)
+            InputField(newName, { newName = it }, tr("Name, e.g. Savings"), bg = p.surface2)
             Gap(10.dp)
             Segmented(listOf("B" to tr("Bank"), "C" to tr("Cash"), "D" to tr("Depot"), "K" to tr("Card"), "X" to tr("Crypto")),
                 if (newCrypto) "X" else when (newKind) { AccountKind.CASH -> "C"; AccountKind.DEPOT -> "D"; AccountKind.CARD -> "K"; else -> "B" },

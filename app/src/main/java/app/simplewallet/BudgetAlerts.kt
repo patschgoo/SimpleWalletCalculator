@@ -40,6 +40,7 @@ object BudgetWarnings {
             cat != null && a.percent >= 100 -> tr("Your %1\$s limit is used up", cat)
             cat != null -> tr("%1\$s of your %2\$s limit is used", pct, cat)
             a.percent >= 100 -> tr("%1\$s's budget is used up", month)
+            a.billsCents > 0 -> tr("%1\$s of your everyday money is used", pct)
             else -> tr("%1\$s of your budget is used", pct)
         }
         val days = if (a.daysLeft == 1) tr("Last day of the month.") else tr("%1\$s days to go.", a.daysLeft)
@@ -49,10 +50,10 @@ object BudgetWarnings {
             a.percent >= 100 -> tr("%1\$s of %2\$s spent.", amount(d, a.spentCents), amount(d, a.limitCents)) + " " + days
             cat != null -> tr("You've used %1\$s of your %2\$s for %3\$s.", pct, amount(d, a.limitCents), cat) + " " + leftFor(d, a)
             else -> tr("You've used %1\$s of %2\$s's %3\$s.", pct, month, amount(d, a.limitCents)) + " " + leftFor(d, a)
-        }
+        }.let { if (a.billsCents > 0 && cat == null && !d.settings.hideAmounts) it + " " + tr("Bills (%1\$s) are set aside.", amount(d, a.billsCents)) else it }
         val tag = "budget:${a.key}"
         PaymentReminders.channel(ctx)
-        val b = NotificationCompat.Builder(ctx, PaymentReminders.CHANNEL).setOnlyAlertOnce(true)
+        val b = NotificationCompat.Builder(ctx, PaymentReminders.BUDGET_CHANNEL).setOnlyAlertOnce(true)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title).setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -61,7 +62,7 @@ object BudgetWarnings {
             .addAction(0, tr("Turn off"), QuickAdd.pendingIntent(ctx, QuickAdd.WARN_OFF, tag))
         // App lock on: the lock screen shows the title only ("80 % of your budget is used"), no amounts.
         if (PaymentReminders.lockOn(ctx)) b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(NotificationCompat.Builder(ctx, PaymentReminders.CHANNEL).setSmallIcon(R.drawable.ic_notify).setContentTitle(title).setContentText(tr("Unlock to see the amount")).build())
+            .setPublicVersion(NotificationCompat.Builder(ctx, PaymentReminders.BUDGET_CHANNEL).setSmallIcon(R.drawable.ic_notify).setContentTitle(title).setContentText(tr("Unlock to see the amount")).build())
         try { NotificationManagerCompat.from(ctx).notify(tag, 1, b.build()) } catch (e: SecurityException) { }
     }
 

@@ -99,7 +99,24 @@ fun CoinPage(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account, s: Stock) {
     fun money(c: Long) = if (fmt.hidden) Money.withSymbol("••••", dc) else Money.format(c, c = dc)
     val unit = Crypto.unit(s)
     val mode = Crypto.mode(d)
-    SheetHeader(s.name, sub = tr("%1\$s · %2\$s", a.name, coinAmt(s, s.shares)), icon = "coin", onClose = { ui.stockPage = null })
+    var menu by remember(s.id) { mutableStateOf(false) }
+    SheetHeader(s.name, sub = tr("%1\$s · %2\$s", a.name, coinAmt(s, s.shares)), icon = "coin", onClose = { ui.stockPage = null }) {
+        Box {
+            Box(Modifier.touch48().size(48.dp).clip(RoundedCornerShape(14.dp)).background(p.surface).tap { menu = true }.semanticsLabel(tr("More")), contentAlignment = Alignment.Center) {
+                Text("⋮", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(p.surface2)) {
+                @Composable fun item(label: String, go: () -> Unit) = DropdownMenuItem(text = { Text(label, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }, onClick = { menu = false; go() })
+                item(tr("Swap for another coin")) { if (s.shares > 0) ui.trade = tradeForm(TradeKind.SWAP, a, s).copy(price = "") else vm.showToast(tr("You have no %1\$s here", unit)) }
+                item(tr("Reward (staking, airdrop)")) { ui.trade = tradeForm(TradeKind.REWARD, a, s) }
+                item(if (s.alertAbove > 0 || s.alertBelow > 0) tr("Price alert · on") else tr("Price alert")) {
+                    ui.trade = tradeForm(TradeKind.ALERT, a, s).copy(alertUp = if (s.alertAbove > 0) Money.toInput(s.alertAbove) else "", alertDown = if (s.alertBelow > 0) Money.toInput(s.alertBelow) else "")
+                }
+                if (mode != CryptoMode.OFF && s.symbol != null) item(tr("Update price now")) { vm.refreshCoins(force = true) }
+                item(tr("Correct amount by hand")) { ui.stockForm = stockForm(a.id, s) }
+            }
+        }
+    }
     Text(money(s.valueCents), style = num(34.sp, FontWeight.Medium, p.text))
     val g = Stocks.gain(s)
     if (g != null) {
@@ -113,10 +130,9 @@ fun CoinPage(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account, s: Stock) {
     // Price, when it's from and the change over the last day (pick 4A).
     val priceAt = s.priceAt?.takeIf { s.symbol != null && !s.priceTyped }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        EvenText(tr("1 %1\$s = %2\$s", unit, money(s.priceCents)) + " · " + (priceAt?.let { tr("price %1\$s", fetchedText(it)) } ?: tr("your price")), color = p.muted, fontSize = 12.5.sp, modifier = Modifier.weight(1f, fill = false))
+        EvenText(tr("1 %1\$s = %2\$s", unit, if (fmt.hidden) money(0) else Money.formatPrice(s.price, dc)) + " · " + (priceAt?.let { tr("price %1\$s", fetchedText(it)) } ?: tr("your price")), color = p.muted, fontSize = 12.5.sp, modifier = Modifier.weight(1f, fill = false))
         s.change24?.let { ch -> Text("  " + signedPct(ch) + " " + tr("24 h"), color = if (ch >= 0) p.pos else p.warn, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
     }
-    var menu by remember(s.id) { mutableStateOf(false) }
     ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SoftButton(tr("Buy"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) { ui.trade = tradeForm(TradeKind.BUY, a, s) }
         SoftButton(tr("Sell"), Modifier.weight(1f), fg = if (s.shares > 0) p.text else p.muted) {
@@ -124,19 +140,6 @@ fun CoinPage(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account, s: Stock) {
         }
         SoftButton(tr("Send"), Modifier.weight(1f), fg = if (s.shares > 0) p.text else p.muted) {
             if (s.shares > 0) ui.trade = tradeForm(TradeKind.SEND, a, s).copy(price = "") else vm.showToast(tr("You have no %1\$s here", unit))
-        }
-        Box(Modifier.weight(0.6f)) {
-            SoftButton("⋯", Modifier.fillMaxWidth()) { menu = true }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(p.surface2)) {
-                @Composable fun item(label: String, go: () -> Unit) = DropdownMenuItem(text = { Text(label, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }, onClick = { menu = false; go() })
-                item(tr("Swap for another coin")) { if (s.shares > 0) ui.trade = tradeForm(TradeKind.SWAP, a, s).copy(price = "") else vm.showToast(tr("You have no %1\$s here", unit)) }
-                item(tr("Reward (staking, airdrop)")) { ui.trade = tradeForm(TradeKind.REWARD, a, s) }
-                item(if (s.alertAbove > 0 || s.alertBelow > 0) tr("Price alert · on") else tr("Price alert")) {
-                    ui.trade = tradeForm(TradeKind.ALERT, a, s).copy(alertUp = if (s.alertAbove > 0) Money.toInput(s.alertAbove) else "", alertDown = if (s.alertBelow > 0) Money.toInput(s.alertBelow) else "")
-                }
-                if (mode != CryptoMode.OFF && s.symbol != null) item(tr("Update price now")) { vm.refreshCoins(force = true) }
-                item(tr("Correct amount by hand")) { ui.stockForm = stockForm(a.id, s) }
-            }
         }
     }
     if (s.alertAbove > 0 || s.alertBelow > 0) EvenText(listOfNotNull(s.alertAbove.takeIf { it > 0 }?.let { tr("Alert above %1\$s", money(it)) }, s.alertBelow.takeIf { it > 0 }?.let { tr("below %1\$s", money(it)) }).joinToString(" · "),
@@ -155,11 +158,12 @@ fun CoinPage(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account, s: Stock) {
         }
     }
     val hist = Stocks.history(d, s.id).filter { !(it.kind == TxKind.IN && it.trade?.move == "reward") }
+    var all by remember(s.id) { mutableStateOf(false) }
     EvenText(tr("History"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-    if (hist.isEmpty()) EvenText(tr("Nothing yet. Buy, Sell, Send and Reward keep the coins and the money right."), color = p.muted, fontSize = 13.sp)
+    if (hist.isEmpty()) EvenText(tr("Nothing yet. What you buy and sell shows here, and the money follows by itself."), color = p.muted, fontSize = 13.sp)
     else Card(padding = 0.dp) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 2.dp)) {
-            hist.take(30).forEachIndexed { i, t ->
+            hist.take(if (all) hist.size else 12).forEachIndexed { i, t ->
                 if (i > 0) Divider()
                 val r = t.trade!!
                 val native = Stocks.nativeAmount(d, t)
@@ -169,10 +173,10 @@ fun CoinPage(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account, s: Stock) {
                     else if (Stocks.canEdit(t)) ui.tradeEdit = t.id  // 19 Dec pick 3A: change it, Delete is in there too
                     else if (Stocks.blocksDelete(vm.data, t)) vm.showToast(tr("These coins left since. Delete that entry first."))
                     else vm.ask(tr("Delete this entry?"), tr("The coins and the money go back to how they were before it."), tr("Delete")) {
-                        vm.update(tr("Deleted")) { Ops.deleteTx(it, t.id) }
+                        vm.update(deletedText(t)) { Ops.deleteTx(it, t.id) }
                     }
                 }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(dateText(t.date, vm.today), color = p.muted, fontSize = 12.5.sp, modifier = Modifier.width(52.dp))
+                    Text(rowDate(t.date, vm.today), color = p.muted, fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.width(DATE_COL))
                     Column(Modifier.weight(1f)) {
                         Text(label, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val extra = listOfNotNull(
@@ -186,6 +190,7 @@ fun CoinPage(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account, s: Stock) {
                     else Text((if (native >= 0) "+" else "−") + money(abs(native)), style = num(14.sp, color = if (native >= 0) p.pos else p.text))
                 }
             }
+            if (hist.size > 12) HistoryMore(if (all) tr("Show less") else tr("See all %1\$s", hist.size)) { all = !all }
         }
     }
 }
@@ -224,8 +229,8 @@ fun CoinActionSheet(vm: WalletViewModel, ui: Ui, f: TradeForm, a: Account, s: St
             val coins = parseShares(f.shares)
             val fee = parseShares(f.fee) ?: 0.0
             val notes = listOfNotNull(
-                coins?.let { c -> if (f.toOther) tr("Worth %1\$s today. Counts as spending (Gifts given).", money(Math.round(c * s.priceCents))) else tr("Not spending. The coins keep what they cost.") },
-                fee.takeIf { it > 0 }?.let { tr("Fee ≈ %1\$s goes to Fees & bank.", money(Math.round(it * s.priceCents))) },
+                coins?.let { c -> if (f.toOther) tr("Worth %1\$s today. Counts as spending (Gifts given).", money(Math.round(c * s.price))) else tr("Not spending. The coins keep what they cost.") },
+                fee.takeIf { it > 0 }?.let { tr("Fee ≈ %1\$s goes to Fees & bank.", money(Math.round(it * s.price))) },
                 if (coins != null && coins + fee > s.shares + 1e-10) tr("That's more than the %1\$s you have.", coinAmt(s, s.shares)) else null)
             if (notes.isNotEmpty()) EvenText(notes.joinToString(" "), color = if (coins != null && coins + fee > s.shares + 1e-10) p.warn else p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
             val ok = coins != null && coins > 0 && coins + fee <= s.shares + 1e-10 && (f.toOther || to != null)
@@ -279,7 +284,7 @@ fun CoinActionSheet(vm: WalletViewModel, ui: Ui, f: TradeForm, a: Account, s: St
             }
         }
         else -> {
-            EvenText(tr("Now %1\$s for 1 %2\$s. You get one note when the price gets there; then the alert turns off.", money(s.priceCents), unit), color = p.muted, fontSize = 13.sp)
+            EvenText(tr("Now %1\$s for 1 %2\$s. You get one note when the price gets there; then the alert turns off.", Money.formatPrice(s.price, dc), unit), color = p.muted, fontSize = 13.sp)
             InputField(f.alertUp, { v -> set { it.copy(alertUp = nums(v)) } }, tr("Tell me above, e.g. %1\$s", Money.toInput(s.priceCents * 11 / 10)), icon = "up", numeric = true)
             InputField(f.alertDown, { v -> set { it.copy(alertDown = nums(v)) } }, tr("Tell me below, e.g. %1\$s", Money.toInput(s.priceCents * 9 / 10)), icon = "down", numeric = true)
             val mode = Crypto.mode(d)

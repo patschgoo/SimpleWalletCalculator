@@ -416,10 +416,10 @@ internal fun PieceRow(v: Int, sub: String, n: Int, dec: () -> Unit, inc: () -> U
             // What changed since the last count, e.g. "−1".
             if (chg != null) Text(chg, color = p.acc, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
-        IconButtonBox("minus", tr("One less"), bg = p.surface2, size = 40.dp, onClick = dec)
+        IconButtonBox("minus", tr("One less"), bg = p.surface2, size = 48.dp, onClick = dec)
         if (onSet != null) CountField(n, tr("Number of %1\$s", pieceLabel(v, c)), onSet)
         else Text("${n}", style = num(16.sp, color = p.text), modifier = Modifier.widthIn(min = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, softWrap = false)
-        IconButtonBox("plus", tr("One more"), bg = p.surface2, size = 40.dp, onClick = inc)
+        IconButtonBox("plus", tr("One more"), bg = p.surface2, size = 48.dp, onClick = inc)
     }
 }
 

@@ -1,5 +1,10 @@
 package app.simplewallet.ui
 
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -323,11 +328,21 @@ fun WalletApp(vm: WalletViewModel) {
             // Widget, app shortcuts, Quick Settings tile, budget notes: open what was asked for (only ever unlocked).
             val quick = app.simplewallet.QuickAdd.pending
             androidx.compose.runtime.LaunchedEffect(quick) { if (quick != null) { app.simplewallet.QuickAdd.pending = null; app.simplewallet.QuickAdd.open(quick, ui, vm) } }
+            androidx.compose.runtime.LaunchedEffect(vm.lockGone) {
+                if (vm.lockGone) {
+                    // After the "Backup restored" message.
+                    kotlinx.coroutines.delay(3000)
+                    vm.lockGone = false
+                    vm.showToast(tr("App lock is off on this phone"), action = tr("Turn on") to { ui.page = Page.SET_PRIVACY })
+                }
+            }
             Box(Modifier.fillMaxSize().background(pal.bg)) {
                 val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
                 // From about 840 dp (tablets, phones turned sideways) the menu is a rail on the left and pages are capped at 840 dp.
                 val wide = isWideLayout()
-                Row(Modifier.fillMaxSize()) {
+                val sheetOpen = ui.entry != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null || ui.stockPage != null || ui.trade != null || ui.cardForm != null || ui.goalSheet != null || ui.tradeEdit != null || ui.payAdd != 0 || ui.docForm != null
+                // Behind an open sheet nothing is read out, so a screen reader stays inside the sheet.
+                Row(Modifier.fillMaxSize().then(if (sheetOpen) Modifier.clearAndSetSemantics { } else Modifier)) {
                 if (wide) SideRail(ui)
                 Column(Modifier.weight(1f).fillMaxHeight().then(if (ui.entry == null) Modifier.imePadding() else Modifier)) {
                     // The last change couldn't be saved: a banner on top (it takes the status bar space from the page).
@@ -388,7 +403,6 @@ fun WalletApp(vm: WalletViewModel) {
                 DocFormSheet(vm, ui)
                 DocShowScreen(vm, ui)
                 // While a sheet is open, messages show at the top so they don't cover its buttons or the number pad.
-                val sheetOpen = ui.entry != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null || ui.stockPage != null || ui.trade != null || ui.cardForm != null || ui.payAdd != 0 || ui.docForm != null
                 ToastBar(vm, top = sheetOpen)
                 // Guessed bills to check right away, and bills a goal moved (13 Dec picks 1A, 6A).
                 GuessedBillsHost(vm, ui)
@@ -398,7 +412,7 @@ fun WalletApp(vm: WalletViewModel) {
                         title = { EvenText(q.title) },
                         text = q.body?.let { b -> { EvenText(b, color = pal.muted, fontSize = 14.sp) } },
                         // One dialog style everywhere: grey Cancel; orange only for deleting or removing, else the accent.
-                        confirmButton = { TextButtonSmall(q.yes, if (isDanger(q.yes)) pal.warn else pal.acc) { vm.confirm = null; q.action() } },
+                        confirmButton = { TextButtonSmall(q.yes, if (q.danger) pal.warn else pal.acc) { vm.confirm = null; q.action() } },
                         dismissButton = { TextButtonSmall(q.no ?: tr("Cancel"), pal.muted) { vm.confirm = null; q.onNo?.invoke() } },
                         containerColor = pal.surface
                     )
@@ -493,7 +507,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.RailItem(label: Strin
 private fun androidx.compose.foundation.layout.RowScope.NavItem(label: String, icon: String, on: Boolean, onClick: () -> Unit) {
     val p = P
     Column(
-        Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).tap(onClick),
+        Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).tap(onClick)
+            .semantics(mergeDescendants = true) { selected = on; role = androidx.compose.ui.semantics.Role.Tab },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
     ) {
         LineIcon(icon, if (on) p.acc else p.muted, 22.dp)
@@ -508,7 +523,8 @@ private fun ToastBar(vm: WalletViewModel, top: Boolean) {
     val place = if (top) Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = 16.dp, end = 16.dp, top = 8.dp)
     else Modifier.windowInsetsPadding(WindowInsets.navigationBars).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 88.dp)
     Box(Modifier.fillMaxSize().then(place), contentAlignment = if (top) Alignment.TopCenter else Alignment.BottomCenter) {
-        AnimatedVisibility(t != null, enter = fadeIn(), exit = fadeOut()) {
+        // Read out as soon as it shows ("Netflix deleted, Undo").
+        AnimatedVisibility(t != null, Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, enter = fadeIn(), exit = fadeOut()) {
             val shown = t ?: return@AnimatedVisibility
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(p.text).tap { vm.dismissToast() }
@@ -530,9 +546,3 @@ private fun ToastBar(vm: WalletViewModel, top: Boolean) {
         }
     }
 }
-
-/** Words of a destructive "yes" (shown in the warning colour). */
-internal fun isDanger(yes: String): Boolean = yes.lowercase().split(' ', '?', '.', '…').any { it in DANGER_WORDS }
-
-/** Confirm words that remove or end something, in both languages: these get the warning colour. */
-private val DANGER_WORDS = setOf("delete", "remove", "forget", "end", "archive", "discard", "löschen", "entfernen", "vergessen", "beenden", "archivieren", "verwerfen")

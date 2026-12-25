@@ -336,7 +336,6 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 set { it.copy(currencies = if (code in it.currencies) it.currencies - code else it.currencies + code) }
             }, onClose = { curDialog = null; vm.refreshRates(force = true) })
         }
-        LookDialog(vm, look) { look = null }
 
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
@@ -470,7 +469,8 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Gap(8.dp)
                 ToggleRow(tr("Also for recurring payments"), tr("E.g. a subscription billed in dollars, converted each time it's paid."), s.fxRecurring, { set { it.copy(fxRecurring = !it.fxRecurring) } })
                 Gap(8.dp)
-                TitleInfo(tr("In lists, entries in another currency show")) { look = "fx" }
+                TitleInfo(tr("In lists, entries in another currency show")) { look = if (look == "fx") null else "fx" }
+            if (look == "fx") LookDialog(vm, look) { look = null }
                 Segmented(listOf(FxStyle.BOTH to tr("Both amounts"), FxStyle.BADGE to tr("Small badge")), s.fxStyle, { v -> set { it.copy(fxStyle = v) } })
                 Gap(4.dp)
                 EvenText(if (s.fxStyle == FxStyle.BOTH) tr("The amount you paid, with the converted amount small underneath.") else tr("Your main currency amount, with a small currency badge by the title."), color = p.muted, fontSize = 12.sp)
@@ -488,8 +488,10 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 EvenText(tr("When you pick a currency on + whose rate is that old, + asks: get today's rate or keep yours."), color = p.muted, fontSize = 12.sp)
             }
             NavRow(tr("Currency calculator"), sub = tr("Check a price in your own money")) { ui.openPage(Page.CALC) }
-            QuickSwitch(tr("Button on Travel card"), s.calcTravel, { look = "calcTravel" }) { set { it.copy(calcTravel = !it.calcTravel) } }
-            QuickSwitch(tr("Button on Home"), s.calcHome, { look = "calcHome" }) { set { it.copy(calcHome = !it.calcHome) } }
+            QuickSwitch(tr("Button on Travel card"), s.calcTravel, { look = if (look == "calcTravel") null else "calcTravel" }) { set { it.copy(calcTravel = !it.calcTravel) } }
+            if (look == "calcTravel") LookDialog(vm, look) { look = null }
+            QuickSwitch(tr("Button on Home"), s.calcHome, { look = if (look == "calcHome") null else "calcHome" }) { set { it.copy(calcHome = !it.calcHome) } }
+            if (look == "calcHome") LookDialog(vm, look) { look = null }
         }
     }
 }
@@ -509,7 +511,7 @@ fun SettingsCategoriesPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         SectionLabel(tr("Adding entries"))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                ToggleRow(tr("Recognise category from text"), tr("Type “Lidl”, “Shell” or “Amazon” and the category is picked for you. Shops and words from many countries, in English and German. It learns when you change it."), s.recognise, { set { it.copy(recognise = !it.recognise) } })
+                ToggleRow(tr("Recognise category from text"), tr("Type “Lidl”, “Shell” or “Amazon” and the category is picked for you. Shops and words from many countries, in 8 languages. It learns when you change it."), s.recognise, { set { it.copy(recognise = !it.recognise) } })
                 if (d.learned.isNotEmpty()) {
                     Divider()
                     NavRow(tr("Learned words"), "${d.learned.size}", sub = tr("What it learned when you changed a category")) { ui.openPage(Page.LEARNED) }
@@ -561,7 +563,7 @@ fun SettingsPrivacyPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 (ctx as? app.simplewallet.MainActivity)?.let { a -> if (vm.data.settings.remindOn) a.askNotifyNow() else app.simplewallet.PaymentReminders.schedule(a, vm.data.settings.autoBackupOn) }
             })
             if (s.remindOn) {
-                if (!app.simplewallet.PaymentReminders.canNotify(ctx)) EvenText(tr("Notifications are off for SimpleWallet. Allow them in Android's settings to get reminders."), color = p.warn, fontSize = 12.sp)
+                if (!app.simplewallet.PaymentReminders.canNotify(ctx)) NotifyOff { act?.openNotifySettings() }
                 Gap(6.dp)
                 EvenText(tr("How early"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
@@ -575,7 +577,7 @@ fun SettingsPrivacyPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (vm.data.settings.budgetWarnOn) (ctx as? app.simplewallet.MainActivity)?.askNotifyNow()
             })
             if (s.budgetWarnOn) {
-                if (!s.remindOn && !app.simplewallet.PaymentReminders.canNotify(ctx)) EvenText(tr("Notifications are off for SimpleWallet. Allow them in Android's settings to get reminders."), color = p.warn, fontSize = 12.sp)
+                if (!s.remindOn && !app.simplewallet.PaymentReminders.canNotify(ctx)) NotifyOff { act?.openNotifySettings() }
                 Gap(6.dp)
                 EvenText(tr("Warn me at"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
@@ -601,7 +603,7 @@ fun SettingsPrivacyPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 EvenText(tr("How long you can be in another app before it asks again."), color = p.muted, fontSize = 12.sp)
                 ToggleRow(tr("Amounts in reminders on the lock screen"), tr("Off: “Tomorrow: Rent”, the amount shows after unlocking."), lock.notifyAmounts, { if (!lock.notifyAmounts) pinCheck = { lock.changeNotifyAmounts(true) } else lock.changeNotifyAmounts(false) })
                 ToggleRow(tr("Mark paid without unlocking"), tr("From a reminder, while the app is locked."), lock.payUnlocked, { if (!lock.payUnlocked) pinCheck = { lock.changePayUnlocked(true) } else lock.changePayUnlocked(false) })
-                ToggleRow(tr("Hide content in recent apps"), tr("Blank preview in the app switcher; screenshots are blocked too."), lock.hideRecents, { lock.changeHideRecents(!lock.hideRecents); act?.applySecure() })
+                ToggleRow(tr("Hide content in recent apps"), tr("Blank preview in the app switcher; screenshots are blocked too."), lock.hideRecents, { if (lock.hideRecents) pinCheck = { lock.changeHideRecents(false); act?.applySecure() } else { lock.changeHideRecents(true); act?.applySecure() } })
                 NavRow(tr("Change PIN")) { pinCheck = { pinSetup = true } }
                 EvenText(tr("Forgot the PIN? Your phone's screen lock opens the app and turns the lock off. Nothing is deleted."), color = p.muted, fontSize = 12.sp)
             }
@@ -713,7 +715,6 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     fun set(change: (Settings) -> Settings) = vm.setLook(change)
     var look by remember { mutableStateOf<String?>(null) }
     SettingsPage(tr("Customise"), ui) {
-        LookDialog(vm, look) { look = null }
 
         SectionLabel(tr("Colours"))
         Card {
@@ -785,13 +786,16 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(8.dp)
-            QuickSwitch(tr("Coloured account icons"), s.colorAcctIcons, { look = "acctIcons" }) { set { it.copy(colorAcctIcons = !it.colorAcctIcons) } }
+            QuickSwitch(tr("Coloured account icons"), s.colorAcctIcons, { look = if (look == "acctIcons") null else "acctIcons" }) { set { it.copy(colorAcctIcons = !it.colorAcctIcons) } }
+            if (look == "acctIcons") LookDialog(vm, look) { look = null }
             EvenText(tr("On the account buttons, e.g. “From” on +. Off: grey."), color = p.muted, fontSize = 12.sp)
             Gap(8.dp)
-            QuickSwitch(tr("Coloured category icons"), s.colorCatIcons, { look = "catIcons" }) { set { it.copy(colorCatIcons = !it.colorCatIcons) } }
+            QuickSwitch(tr("Coloured category icons"), s.colorCatIcons, { look = if (look == "catIcons") null else "catIcons" }) { set { it.copy(colorCatIcons = !it.colorCatIcons) } }
+            if (look == "catIcons") LookDialog(vm, look) { look = null }
             EvenText(tr("On the category buttons, e.g. in planned payments. Off: grey."), color = p.muted, fontSize = 12.sp)
             Gap(16.dp)
-            TitleInfo(tr("Category icons")) { look = "catStyle" }
+            TitleInfo(tr("Category icons")) { look = if (look == "catStyle") null else "catStyle" }
+            if (look == "catStyle") LookDialog(vm, look) { look = null }
             Segmented(listOf(CatIconStyle.SOLID to tr("Solid"), CatIconStyle.PICTURE to tr("3D pictures")), s.catIconStyle, { v -> set { it.copy(catIconStyle = v) } })
             Gap(6.dp)
             EvenText(tr("Solid: shapes in each category's colour. 3D pictures: colourful pictures on a tile in that colour."), color = p.muted, fontSize = 12.sp)
@@ -801,28 +805,34 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         SectionLabel(tr("Home and lists"))
         Card {
-            TitleInfo(tr("Home shows")) { look = "home" }
+            TitleInfo(tr("Home shows")) { look = if (look == "home") null else "home" }
+            if (look == "home") LookDialog(vm, look) { look = null }
             Segmented(listOf(HomeShows.BOTH to tr("Both"), HomeShows.TOTAL to tr("Total"), HomeShows.ACCOUNTS to tr("Accounts")), s.homeShows, { h -> set { it.copy(homeShows = h) } })
             Gap(6.dp)
             EvenText(tr("Hide single accounts from Home in each account. They still count in the total."), color = p.muted, fontSize = 12.sp)
             ToggleRow(tr("Show money owed to you"), tr("Off: hidden on Home and Money. Still one tap away, and counted when it arrives."), s.showOwed, { set { it.copy(showOwed = !it.showOwed) }; ui.owedPeek = false })
             Divider()
             Gap(12.dp)
-            TitleInfo(tr("Coming up on Home")) { look = "coming" }
+            TitleInfo(tr("Coming up on Home")) { look = if (look == "coming") null else "coming" }
+            if (look == "coming") LookDialog(vm, look) { look = null }
             Segmented(listOf(ComingStyle.TILES to tr("Tiles"), ComingStyle.COMPACT to tr("Compact"), ComingStyle.DATES to tr("Dates")), s.comingStyle, { v -> set { it.copy(comingStyle = v) } })
             Gap(16.dp)
-            TitleInfo(tr("Recurring total")) { look = "rec" }
+            TitleInfo(tr("Recurring total")) { look = if (look == "rec") null else "rec" }
+            if (look == "rec") LookDialog(vm, look) { look = null }
             Segmented(listOf(RecurringTotalStyle.TILES to tr("Tiles"), RecurringTotalStyle.SPLIT to tr("Split bar"), RecurringTotalStyle.DAYS30 to tr("30 days")), s.recurringTotalStyle, { v -> set { it.copy(recurringTotalStyle = v) } })
             Gap(16.dp)
-            TitleInfo(tr("Money summary")) { look = "sum" }
+            TitleInfo(tr("Money summary")) { look = if (look == "sum") null else "sum" }
+            if (look == "sum") LookDialog(vm, look) { look = null }
             Segmented(listOf(MoneySummaryStyle.TILES to tr("Tiles"), MoneySummaryStyle.SPLIT to tr("Split bar")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } })
             Gap(16.dp)
-            TitleInfo(tr("Money lists")) { look = "list" }
+            TitleInfo(tr("Money lists")) { look = if (look == "list") null else "list" }
+            if (look == "list") LookDialog(vm, look) { look = null }
             Segmented(listOf(MoneyListStyle.BUTTONS to tr("Buttons"), MoneyListStyle.TICK to tr("Tick off")), s.moneyListStyle, { v -> set { it.copy(moneyListStyle = v) } })
             Gap(6.dp)
             EvenText(tr("For planned payments and money coming to you."), color = p.muted, fontSize = 13.sp)
             Gap(16.dp)
-            TitleInfo(tr("“Paid” button")) { look = "paid" }
+            TitleInfo(tr("“Paid” button")) { look = if (look == "paid") null else "paid" }
+            if (look == "paid") LookDialog(vm, look) { look = null }
             Segmented(listOf(PaidStyle.BRACKETS to tr("In brackets"), PaidStyle.TWO_LINES to tr("Two lines")), s.paidStyle, { v -> set { it.copy(paidStyle = v) } })
             Gap(6.dp)
             EvenText(tr("In a planned payment or money owed to you."), color = p.muted, fontSize = 13.sp)
@@ -946,9 +956,9 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Segmented(listOf(0 to tr("Everything"), 1 to tr("This month"), 2 to tr("Balances")), scope, { v -> set { it.copy(backupHistory = v == 0, backupMonth = v != 2) } }, fitLabels = true)
             Gap(6.dp)
             Text(when (scope) {
-                0 -> tr("On: every entry in Recent is in the backup file.")
+                0 -> tr("Everything: all your entries, accounts, goals and settings.")
                 1 -> tr("Balances, setup, open items and this month's entries; older entries are left out.")
-                else -> tr("Off: the backup keeps balances, accounts, recurring, upcoming items and settings, but not what you bought.")
+                else -> tr("Balances, accounts, recurring, upcoming items and settings, but not what you bought.")
             }, color = p.muted, fontSize = 12.sp)
             Gap(8.dp)
             Divider()
@@ -1036,7 +1046,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         val tag = when { n.contains("_before-restore") -> tr(" · before a restore"); n.contains("_before-delete") -> tr(" · before Delete all data"); n.contains("_before-update") -> tr(" · before an update"); else -> "" }
                         Row(Modifier.fillMaxWidth().tap {
                             safetyList = false
-                            vm.ask(tr("Restore this copy?"), tr("Replaces what's in the app now. A copy of it is kept first."), tr("Restore")) {
+                            vm.ask(tr("Restore this copy?"), tr("Replaces what's in the app now. A copy of it is kept first."), tr("Restore"), danger = false) {
                                 if (!vm.restoreSafety(f)) vm.showToast(tr("This copy couldn't be read"))
                             }
                         }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1120,6 +1130,16 @@ private val SETTINGS_ICONS get() = mapOf(
 )
 
 /** One choice of the money in/out colour: the sample amount in that colour. */
+/** Android blocks this app's notifications: says so, with a button that asks again or opens the right settings page. */
+@Composable
+private fun NotifyOff(onAllow: () -> Unit) {
+    val p = P
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        EvenText(tr("Notifications are off for SimpleWallet."), color = p.warn, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        TextButtonSmall(tr("Allow"), onClick = onAllow)
+    }
+}
+
 /** A switch with an (i) that previews what it adds. */
 @Composable
 private fun QuickSwitch(label: String, on: Boolean, onInfo: () -> Unit, onFlip: () -> Unit) {

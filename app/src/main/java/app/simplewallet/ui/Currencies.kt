@@ -58,10 +58,10 @@ fun currencyName(code: String): String = when (Tr.lang) {
 fun curLabel(c: CurrencyInfo): String = Currency.label(c)
 fun curLabel(code: String): String = Currency.label(Currency.of(code))
 
-/** A rate as typed text: "1,0825". */
+/** A rate as text, "1,0825" or "1.0825" like the other amounts; [Money.parseRate] reads both. */
 fun rateText(r: Double): String =
     java.math.BigDecimal(r).round(java.math.MathContext(6)).setScale(minOf(6, maxOf(2, java.math.BigDecimal(r).round(java.math.MathContext(6)).scale())), java.math.RoundingMode.HALF_UP)
-        .stripTrailingZeros().toPlainString().replace('.', ',')
+        .stripTrailingZeros().toPlainString().replace('.', Money.currency.decimal)
 
 /** An amount in [code], hidden like other amounts when "Hide amounts" is on. */
 fun Fmt.inCur(cents: Long, code: String?): String {

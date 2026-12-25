@@ -54,12 +54,13 @@ object Crypto {
      */
     fun buyFeeInCoins(
         d: WalletData, acct: String, stockId: String, coins: Double, priceCents: Cents, feeCoins: Double, date: LocalDate, now: String,
-        topUpFrom: String? = null, topUpCents: Cents = 0
+        topUpFrom: String? = null, topUpCents: Cents = 0, fine: Double? = null
     ): WalletData {
         if (!(coins > feeCoins) || feeCoins < 0) return d
+        val price = fine ?: priceCents.toDouble()
         // The fee's worth is what's left once the coins that arrive are priced, so coins + fee = what you pay.
-        val feeValue = Math.round(coins * priceCents) - Math.round((coins - feeCoins) * priceCents)
-        val out = Stocks.buy(d, acct, stockId, coins - feeCoins, priceCents, feeValue, date, now, topUpFrom, topUpCents)
+        val feeValue = Math.round(coins * price) - Math.round((coins - feeCoins) * price)
+        val out = Stocks.buy(d, acct, stockId, coins - feeCoins, priceCents, feeValue, date, now, topUpFrom, topUpCents, fine)
         if (out === d || feeCoins <= 0) return out
         val last = out.txs.lastOrNull { it.kind == TxKind.TRADE && it.trade?.stockId == stockId } ?: return out
         return out.copy(txs = out.txs.map { if (it.id == last.id) it.copy(trade = it.trade!!.copy(feeCoins = feeCoins)) else it })
@@ -70,7 +71,7 @@ object Crypto {
         val b = Stocks.depot(d, toAcct) ?: return s to d
         b.stocks.firstOrNull { it.coin && key(it) == key(s) }?.let { return it to d }
         val (id, d1) = Ops.newStockId(d)
-        val n = Stock(id, s.name, 0.0, s.priceCents, s.symbol, s.exchange, s.priceAt, s.priceTyped, coin = true, ticker = s.ticker, change24 = s.change24)
+        val n = Stock(id, s.name, 0.0, s.priceCents, s.symbol, s.exchange, s.priceAt, s.priceTyped, priceFine = s.priceFine, coin = true, ticker = s.ticker, change24 = s.change24)
         return n to put(d1, toAcct, n)
     }
 
@@ -85,10 +86,10 @@ object Crypto {
         val total = coins + fee
         if (!(coins > EPS) || total > s.shares + 1e-10 || toAcct == fromAcct) return d
         val price = s.priceCents
-        val feeValue = Math.round(fee * price)
+        val feeValue = Math.round(fee * s.price)
         val costOut = costOf(s, total)
         if (toAcct == null) {
-            val value = Math.round(coins * price)
+            val value = Math.round(coins * s.price)
             val t = coinTx(d, 0, title.ifBlank { s.name }, fromAcct, date, Trade(stockId, -total, price, feeValue, costCents = costOut, move = "gift", valueCents = value, feeCoins = fee))
                 .copy(categoryId = catId)
             val out = Ops.addTx(d, t).first
@@ -106,7 +107,7 @@ object Crypto {
 
     /** What [giveCoins] of a coin are worth for a swap: at its price, else at what you get. */
     fun swapValue(give: Stock, giveCoins: Double, get: Stock?, getCoins: Double): Cents =
-        Math.round(giveCoins * give.priceCents).takeIf { it > 0 } ?: get?.let { Math.round(getCoins * it.priceCents) } ?: 0
+        Math.round(giveCoins * give.price).takeIf { it > 0 } ?: get?.let { Math.round(getCoins * it.price) } ?: 0
 
     /**
      * Swap (pick 8A): [giveCoins] of one coin for [getCoins] of another in the same account, [feeCoins] of the new coin

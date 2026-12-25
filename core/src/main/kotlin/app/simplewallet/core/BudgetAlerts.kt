@@ -22,7 +22,9 @@ object BudgetAlerts {
         val spentCents: Cents,
         val limitCents: Cents,
         /** Days left in the month, today included (like Home). */
-        val daysLeft: Int
+        val daysLeft: Int,
+        /** Bills of the month that are set aside first; [spentCents] and [limitCents] are then only everyday money. */
+        val billsCents: Cents = 0
     ) {
         val leftCents: Cents get() = limitCents - spentCents
     }
@@ -48,7 +50,7 @@ object BudgetAlerts {
         val wanted = thresholds(s)
         val alerts = ArrayList<Alert>()
         val marks = HashSet<String>()
-        fun check(categoryId: String?, name: String?, spent: Cents, limit: Cents) {
+        fun check(categoryId: String?, name: String?, spent: Cents, limit: Cents, bills: Cents = 0) {
             if (limit <= 0) return
             val reached = wanted.filter { spent * 100 >= limit * it }
             if (reached.isEmpty()) return
@@ -57,9 +59,14 @@ object BudgetAlerts {
             reached.forEach { marks += key(m, categoryId, it) }
             val top = reached.max()
             // Only announce when the highest threshold reached is new (80 % after 100 % was already said is no news).
-            if (top in fresh) alerts += Alert(key(m, categoryId, top), top, categoryId, name, m, spent, limit, daysLeft)
+            if (top in fresh) alerts += Alert(key(m, categoryId, top), top, categoryId, name, m, spent, limit, daysLeft, bills)
         }
-        check(null, null, st.countedCents, st.limitCents)
+        // Rent can't set it off: the bills are set aside, and the note looks at the money you decide about each day.
+        val bills = st.countedRecurringCents
+        if (bills <= 0) check(null, null, st.countedCents, st.limitCents)
+        else if (st.everydayLimitCents > 0) check(null, null, st.spentCents, st.everydayLimitCents, bills)
+        // The bills alone use up the limit: any everyday spending is over it.
+        else if (st.spentCents > 0 && st.limitCents > 0) check(null, null, st.countedCents, st.limitCents)
         if (s.budgetWarnCats) st.byCategory.forEach { c -> check(c.category.id, c.category.name, c.spentCents, c.category.limitCents) }
         return Result(alerts, marks)
     }

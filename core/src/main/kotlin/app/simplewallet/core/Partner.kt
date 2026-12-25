@@ -67,6 +67,8 @@ data class ShareState(
 object Partner {
     private val rnd = SecureRandom()
     const val MAGIC = "SWS1"
+    /** [Result.error] when the partner's main currency is another one; its code follows. */
+    const val OTHER_MAIN = "other main:"
     private const val DAY = 24L * 3600 * 1000
     private const val PAIR = "SWPAIR1"
     private const val AAD = "SimpleWallet share v1"
@@ -354,7 +356,7 @@ object Partner {
         val st = d1.share ?: return d1 to ""
         val items = items(d1)
         val m = shareMap(d1)
-        val o = JSONObject().put("v", 1).put("from", st.me).putOpt("to", st.partnerId).put("name", st.myName).put("time", now)
+        val o = JSONObject().put("v", 1).put("from", st.me).putOpt("to", st.partnerId).put("name", st.myName).put("time", now).put("main", d1.settings.currency)
         val l = Ledger(d1, today)
         o.put("accounts", JSONArray(d1.accounts.filter { it.shareId != null }.map { a ->
             // What this phone holds back in it (set aside + goal money), so the partner doesn't see it as free (pick 7A).
@@ -397,6 +399,9 @@ object Partner {
         if (st0.partnerId != null && from != st0.partnerId) return Result(d, 0, "another phone")
         val to = if (o.has("to") && !o.isNull("to")) o.getString("to") else null
         if (to != null && to != st0.me) return Result(d, 0, "another phone")
+        // Amounts travel in the main currency: euros must never be taken in as dollars (25 Dec repair).
+        val main = o.optString("main")
+        if (main.isNotEmpty() && main != d.settings.currency) return Result(d, 0, OTHER_MAIN + main)
         // A phone whose clock runs ahead must not freeze anything here (audit SEC-006).
         val time = minOf(o.optLong("time"), now)
 

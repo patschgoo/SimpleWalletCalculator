@@ -81,9 +81,13 @@ data class Stock(
     val change24: Double? = null,
     /** Price alerts (pick 14A) in the account's currency: tell me once the price is at or above / at or below; 0 = off. */
     val alertAbove: Cents = 0,
-    val alertBelow: Cents = 0
+    val alertBelow: Cents = 0,
+    /** The exact price in cents when it isn't a whole cent (a coin at 0,1249 €); used only while it rounds to [priceCents]. */
+    val priceFine: Double? = null
 ) {
-    val valueCents: Cents get() = Math.round(shares * priceCents)
+    /** The price in cents, with the parts of a cent when they are known. */
+    val price: Double get() = priceFine?.takeIf { it.isFinite() && it > 0 && Math.round(it) == priceCents } ?: priceCents.toDouble()
+    val valueCents: Cents get() = Math.round(shares * price)
 }
 
 data class Account(
@@ -212,8 +216,13 @@ data class Tx(
     /** An entry that came from the partner's phone (pick 12): its id there ("<phone>:<id>"); null = made here. */
     val sid: String? = null,
     /** From the partner, shown but not changeable here (e.g. their move to an account that isn't shared). */
-    val ro: Boolean = false
-)
+    val ro: Boolean = false,
+    /** A shared payment ([TxKind.BILL]): who paid which part of it that day, so later changes never move the past. */
+    val shares: List<Share> = emptyList()
+) {
+    /** What this payment cost you: the amount less everyone else's part. */
+    val myCents: Cents get() = if (shares.isEmpty()) amountCents else kotlin.math.max(0, amountCents - shares.sumOf { it.amountCents })
+}
 
 /**
  * One trade of a stock in a depot. [shares] is signed (+ bought, − sold; 0 for a dividend). [priceCents] is the price
@@ -330,7 +339,9 @@ data class Planned(
     val accountId: String,
     val done: Boolean = false,
     /** Set for a planned purchase: paying it books spending in this category instead of a bill. */
-    val categoryId: String? = null
+    val categoryId: String? = null,
+    /** Once a part was paid: the whole amount it started with; [amountCents] is then what is still open. 0 = never part paid. */
+    val totalCents: Cents = 0
 )
 
 /** Money someone owes you, or money you expect (tax refund). */
@@ -347,7 +358,13 @@ data class Owed(
     /** When you expect to get it; null = no set date. */
     val expected: LocalDate? = null,
     /** Its category when it arrives: a spending one for a refund, a money-in one (Tax back…) otherwise. */
-    val refundCat: String? = null
+    val refundCat: String? = null,
+    /** A part of a shared payment: the payment's entry. */
+    val txId: Long? = null,
+    /** Lent in another currency: that much comes back, whatever the rate does meanwhile. */
+    val fx: Fx? = null,
+    /** An expected refund: the purchase it is for. */
+    val refundOf: Long? = null
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -419,6 +436,8 @@ data class Settings(
     val monthlyLimitCents: Cents = 100_000,
     /** "Spend up to" only: recurring payments of the month (paid and still due) also come off what is left (on by default since 14 Dec pick 1B). */
     val limitCountsRecurring: Boolean = true,
+    /** Only in backup files: the app lock was on when the file was made, so a new phone can say that it is off there. */
+    val lockWas: Boolean = false,
     /** Counting recurring was turned on by the 14 Dec update: Budget asks once whether to raise the limit (pick 2A). */
     val limitRecAsk: Boolean = false,
     /** Budget card bar: the colour of the recurring part and of the everyday part (0 = grey). Settings › Customise › Colours. */
@@ -550,7 +569,7 @@ data class Settings(
     val plusMoreOpen: Boolean = false,
     /** The three-card tour after setup was shown (or skipped). Existing wallets without it count as seen. */
     val tourSeen: Boolean = false,
-    /** How dates show: "dmy" 08.12., "mdy" 12.08., "name" 8 Dec; null follows the language (German dmy, English name). */
+    /** How dates show: "dmy" 08.12., "mdy" 12/08, "name" 8 Dec; null follows the language (German dmy, English name). */
     val dateStyle: String? = null,
     /**
      * Where the user lives, as an ISO code ("DE", "FR", "US"); null = not known yet (filled from the phone on the

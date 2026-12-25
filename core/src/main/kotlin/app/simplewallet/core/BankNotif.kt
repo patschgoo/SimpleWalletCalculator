@@ -11,7 +11,9 @@ import java.time.LocalDate
  */
 object BankNotif {
     /** [cur] is the currency the notification named, when it isn't the main one (null = main). */
-    data class Pending(val key: String, val app: String, val cents: Cents, val name: String, val date: LocalDate, val cur: String? = null) {
+    data class Pending(val key: String, val app: String, val cents: Cents, val name: String, val date: LocalDate, val cur: String? = null,
+        /** How many equal payments of that day were added from here already: this one is another, not the same again. */
+        val others: Int = 0) {
         val out get() = cents < 0
     }
 
@@ -82,6 +84,18 @@ object BankNotif {
         "deposit", "credited", "sent you", "paid you", "reçu", "virement reçu", "remboursement", "recibido", "ingreso", "abono", "ricevuto", "accredito", "otrzymano", "wpływ", "gelen", "alındı")
     private val NAME_AFTER = Regex("""(?i)\b(?:bei|an|at|to|von|from|für|chez|à|de|en|da|presso)\s+([^\d€${'$'}£,.:;!?()]{2,40})""")
 
+    private val NO_MONEY = Regex("(?iu)\\b(abgelehnt|fehlgeschlagen|verweigert|nicht (ausgeführt|erfolgreich|möglich)|konnte nicht|declined|rejected|refused|failed|unsuccessful|not approved|refusée?|échoué|rechazad[oa]|denegad[oa]|rifiutat[oa]|negat[oa]|recusad[oa]|odrzucon[aoy]|reddedildi|başarısız" +
+        "|geldanfrage|zahlungsanfrage|zahlungsaufforderung|fordert|angefordert|(money|payment) request|requested|requests|is asking|demande de paiement|vous demande|solicita|te pide|richiesta di (denaro|pagamento)|ti chiede|pedido de pagamento|prośba o|istiyor)\\b")
+    private val BALANCE = Regex("(?iu)\\b(kontostand|saldo|balance|verfügbar(er)?|guthaben|restguthaben|available|solde|disponible|disponibile|disponível|dostępne|bakiye(niz)?)\\b")
+
+    /** Whether the amount at [at] stands in a part of the text that talks about the balance. */
+    private fun isBalance(all: String, at: IntRange): Boolean {
+        val cuts = Regex("[.;,!?|·](?=\\s)|\n").findAll(all).map { it.range.first }.filter { it < at.first || it > at.last }.toList()
+        val from = cuts.lastOrNull { it < at.first }?.plus(1) ?: 0
+        val to = cuts.firstOrNull { it > at.last } ?: all.length
+        return BALANCE.containsMatchIn(all.substring(from, to))
+    }
+
     /** Reads one notification; null when it has no money amount (logins, TANs, ads). */
     fun parse(pkg: String, title: String, text: String, date: LocalDate, appName: String? = null, main: String = Money.currency.code): Pending? {
         val app = appName ?: known(pkg) ?: return null
@@ -89,11 +103,15 @@ object BankNotif {
         val low = all.lowercase()
         // Whole words for tan/login/code, so "Tankstelle", "Tanja" or "Codecademy" still count (audit SEC-008).
         if (listOf("tan\\b", "anmeld", "login\\b", "code\\b", "passwort", "password").any { w -> Regex("\\b$w").containsMatchIn(low) } && !low.contains("zahlung") && !low.contains("payment")) return null
+        // Nothing left the account: a declined payment, or someone only asking for money.
+        if (NO_MONEY.containsMatchIn(all)) return null
         // Needs a currency sign or word next to the number, so dates and card digits aren't taken for money.
-        val m = AMOUNT.findAll(all).firstOrNull { it.groupValues[2].isNotEmpty() || it.groupValues[4].isNotEmpty() } ?: return null
+        // The balance a bank adds ("Kontostand 1.234 €. Rewe 23 €") is not the payment.
+        val m = AMOUNT.findAll(all).firstOrNull { (it.groupValues[2].isNotEmpty() || it.groupValues[4].isNotEmpty()) && !isBalance(all, it.range) } ?: return null
         val cents = BankCsv.amount(m.groupValues[3].replace(" ", "").replace("'", "")) ?: return null
         val cur = currencyOf(m.groupValues[2].ifEmpty { m.groupValues[4] }, main)
-        if (cents <= 0 || cents > 100_000_00) return null
+        // Currencies without cents run into millions (rupiah, yen).
+        if (cents <= 0 || cents > (if (Currency.of(cur).cents) 100_000_00L else 100_000_000_00L)) return null
         val sign = m.groupValues[1]
         val incoming = sign == "+" || (sign.isEmpty() && IN_WORDS.any { low.contains(it) })
         val name = when {
@@ -112,11 +130,38 @@ object BankNotif {
         return SIGNS.firstOrNull { it.first == sign }?.second ?: main
     }
 
-    /** Already typed (same amount, a day either side): not asked about. */
-    fun alreadyIn(d: WalletData, p: Pending): Boolean = d.txs.any { t ->
-        t.amountCents == Math.abs(p.cents) && Math.abs(t.date.toEpochDay() - p.date.toEpochDay()) <= 1 &&
+    /** Entries that could be [p]: same amount in the currency it named, a day either side. */
+    private fun same(d: WalletData, l: Ledger, p: Pending): List<Tx> = d.txs.filter { t ->
+        Math.abs(t.date.toEpochDay() - p.date.toEpochDay()) <= 1 && l.amountIn(t, p.cur) == Math.abs(p.cents) &&
             (if (p.out) t.kind in setOf(TxKind.OUT, TxKind.BILL, TxKind.LEND, TxKind.MOVE) else t.kind in setOf(TxKind.IN, TxKind.REPAY, TxKind.MOVE))
     }
+
+    /**
+     * The ones still to ask about: not typed already, and not here as a split. Each entry answers for one payment only,
+     * so the second coffee of a day stays after the first was added.
+     */
+    fun waiting(d: WalletData, list: List<Pending>): List<Pending> {
+        val l = Ledger(d)
+        val used = HashSet<Long>()
+        return list.sortedBy { it.date }.filter { p ->
+            val hits = same(d, l, p).filter { it.id !in used }
+            if (hits.size > p.others) { used += hits.last().id; return@filter false }
+            BankMatch.find(d, p.cents, p.date, p.name, null, p.cur, used)?.how != BankMatch.How.SPLIT
+        }
+    }
+
+    fun alreadyIn(d: WalletData, p: Pending): Boolean = waiting(d, listOf(p)).isEmpty()
+
+    /** The list after [p] was added: equal payments of that day know that one entry isn't theirs. */
+    fun afterAdd(list: List<Pending>, p: Pending): List<Pending> = list.filter { it.key != p.key }
+        .map { if (it.cents == p.cents && it.cur == p.cur && Math.abs(it.date.toEpochDay() - p.date.toEpochDay()) <= 1) it.copy(others = it.others + 1) else it }
+
+    /** In a currency without a saved rate: it can only be added once there is one. */
+    fun needsRate(d: WalletData, p: Pending): Boolean = !Ledger(d).hasRate(p.cur?.takeIf { it != d.settings.currency })
+
+    /** What it really is (your salary, your rent, a move), see [BankMatch]. */
+    fun match(d: WalletData, p: Pending, accountId: String?): BankMatch.Match? =
+        BankMatch.find(d, p.cents, p.date, p.name, accountId, p.cur)?.takeIf { it.how != BankMatch.How.SPLIT }
 
     /** The entry it becomes, with a guessed category. */
     fun toTx(d: WalletData, p: Pending, accountId: String): Tx {
@@ -129,17 +174,23 @@ object BankNotif {
         return Tx(0, if (p.out) TxKind.OUT else TxKind.IN, main ?: abs, p.name, accountId, p.date, cat, fx = if (main != null) Fx(p.cur!!, abs, rate) else null)
     }
 
-    /** Adds [p] as an entry in [accountId]; unknown money in becomes other money in (audit 4 pick 9A). */
-    fun add(d: WalletData, p: Pending, accountId: String): WalletData {
+    /**
+     * Adds [p] as an entry in [accountId], or books what it really is ([match]); unknown money in becomes other money in
+     * (audit 4 pick 9A). Without a rate for its currency nothing is booked ([needsRate]).
+     */
+    fun add(d: WalletData, p: Pending, accountId: String, today: LocalDate = LocalDate.now()): WalletData {
+        if (needsRate(d, p)) return d
         val d1 = if (!p.out) MoneyIn.otherIn(d).first else d
-        return Ops.addTx(d1, toTx(d1, p, accountId)).first
+        val tx = Bulk.forAccount(d1, toTx(d1, p, accountId), accountId) ?: return d
+        match(d, p, accountId)?.let { return BankMatch.apply(d, it, tx, today) }
+        return Ops.addTx(d1, tx).first
     }
 
-    fun write(list: List<Pending>): String = JSONArray(list.map { JSONObject().put("key", it.key).put("app", it.app).put("cents", it.cents).put("name", it.name).put("date", it.date.toString()).putOpt("cur", it.cur) }).toString()
+    fun write(list: List<Pending>): String = JSONArray(list.map { JSONObject().put("key", it.key).put("app", it.app).put("cents", it.cents).put("name", it.name).put("date", it.date.toString()).putOpt("cur", it.cur).put("others", it.others) }).toString()
 
     fun read(text: String?): List<Pending> = runCatching {
         val a = JSONArray(text ?: return emptyList())
-        (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> runCatching { Pending(o.getString("key"), o.getString("app"), o.getLong("cents"), o.getString("name"), LocalDate.parse(o.getString("date")), o.optString("cur").takeIf { it.length == 3 }) }.getOrNull() } }
+        (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> runCatching { Pending(o.getString("key"), o.getString("app"), o.getLong("cents"), o.getString("name"), LocalDate.parse(o.getString("date")), o.optString("cur").takeIf { it.length == 3 }, o.optInt("others", 0).coerceAtLeast(0)) }.getOrNull() } }
     }.getOrDefault(emptyList())
 
     /** Adds one, without doubles, keeping the newest 50. */
