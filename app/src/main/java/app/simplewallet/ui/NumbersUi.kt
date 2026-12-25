@@ -49,6 +49,7 @@ private fun sumTitle(l: Ledger, a: SumAsk): String = when (a.of) {
     Sums.Of.LEFT -> if (a.trip) tr("Left of trip budget") else tr("Left to spend")
     Sums.Of.FREE_BILLS -> tr("Free after bills")
     Sums.Of.TOTAL -> tr("Total balance")
+    Sums.Of.NET -> tr("Net worth today")
     Sums.Of.FREE -> tr("Free to spend")
     Sums.Of.SAVED -> tr("Set aside, goals and savings")
     Sums.Of.STOCKS -> worthStocks(l)
@@ -67,6 +68,8 @@ private fun lineName(l: Ledger, x: Sums.Line, a: SumAsk): String = when (x.what)
     Sums.What.TRIP_BUDGET -> tr("Trip budget")
     Sums.What.TRIP_SPENT -> tr("Spent on this trip")
     Sums.What.CATEGORY -> l.category(x.id)?.name ?: tr("Other")
+    Sums.What.THING -> l.data.things.firstOrNull { it.id == x.id }?.name ?: "?"
+    Sums.What.LOAN -> l.data.loans.firstOrNull { it.id == x.id }?.name ?: "?"
     Sums.What.ROUND -> tr("Everything else")
 }
 
@@ -97,6 +100,7 @@ fun SumSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt, ask: SumAsk, onClose: () -> 
             }
             Sums.Of.FREE_BILLS -> tr("What is free in your accounts, without money you set aside, minus cards and the bills still due this month.")
             Sums.Of.TOTAL -> tr("Accounts, cash and stocks. Money owed to you counts when it arrives.")
+            Sums.Of.NET -> tr("Your accounts and the things you own, minus loans. Money owed to you counts when it arrives.")
             Sums.Of.FREE -> tr("Money in your accounts that isn't set aside, after what your cards owe.")
             Sums.Of.SAVED -> tr("Savings accounts, locked accounts, and what you set aside for goals or just so.")
             Sums.Of.STOCKS -> null
@@ -120,7 +124,9 @@ internal fun WorthBar(ui: Ui, l: Ledger, fmt: Fmt) {
     val parts = listOfNotNull(
         Sums.Of.FREE to Triple(tr("Free to spend"), Worth.free(l), p.text),
         Sums.Of.SAVED to Triple(tr("Set aside, goals and savings"), Worth.saved(l), p.cat(0xFFFBBF24)),
-        (Sums.Of.STOCKS to Triple(worthStocks(l), Worth.stocks(l), p.cat(0xFFA78BFA))).takeIf { l.data.accounts.any { a -> a.kind == app.simplewallet.core.AccountKind.DEPOT } }
+        (Sums.Of.STOCKS to Triple(worthStocks(l), Worth.stocks(l), p.cat(0xFFA78BFA))).takeIf { l.data.accounts.any { a -> a.kind == app.simplewallet.core.AccountKind.DEPOT } },
+        (Sums.Of.NET to Triple(tr("Things you own"), l.data.things.sumOf { it.valueCents }, p.cat(0xFF38BDF8))).takeIf { l.data.things.isNotEmpty() },
+        (Sums.Of.NET to Triple(tr("Loans"), -app.simplewallet.core.Loans.openTotal(l), p.warn)).takeIf { l.data.loans.isNotEmpty() }
     )
     val sum = parts.sumOf { it.second.second.coerceAtLeast(0) }.coerceAtLeast(1)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

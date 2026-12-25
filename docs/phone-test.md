@@ -74,3 +74,14 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Import a bank file with entries older than your first one: the balance stays, or "Becomes …" if you pick it
 - [ ] Import: tap a line, change name, category or "It's a move to…". The next file does it by itself
 - [ ] Bank messages on Home: one compact card, "Add all" and "Skip all", ✕ on one line, tap a line to change it
+
+## Card, loans, stocks and things you own (25 Dec)
+- [ ] A credit card › "Pays itself" and "Statement ends": the card above shows what is taken next and what comes a month later
+- [ ] Money › + Add account › Loan: with a new monthly payment; the loan shows what is open and when it's done. "Paid extra" and "Correct"
+- [ ] + › Spent › Instalments: 6 months; the first part is booked, Recurring shows the end
+- [ ] An account › "Counts to my total" off: it moves under "Not counted" and the total goes down
+- [ ] + › Spent › Not in my budget: the account goes down, "Left to spend" stays
+- [ ] Money › + Add account › Something you own: net worth goes up, "Total balance" on Home doesn't
+- [ ] A stock with a ticker: the price line with a circle per purchase; 1 month, 1 year, 2 years. With live data off it only loads on a tap
+- [ ] A stock account: one bar with a part per stock, and the percent at each row
+- [ ] Buy or sell for an earlier day: the entry has that day, today's price stays. Also "Paid" › "It was on another day"

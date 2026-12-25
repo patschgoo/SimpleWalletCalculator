@@ -39,6 +39,10 @@ object StockPrices {
         return null
     }
 
+    /** How a stock's price went (25 Dec pick 71 A). Null when offline. */
+    fun history(symbol: String, span: StockQuotes.Span): List<StockQuotes.PricePoint>? =
+        get(StockQuotes.historyPath(symbol, span))?.let { runCatching { StockQuotes.parseHistory(it) }.getOrNull() }
+
     /** Matching shares and funds, German listings first. Null when offline. Call off the main thread. */
     fun search(q: String): List<StockHit>? = get(StockQuotes.searchPath(q))?.let { runCatching { StockQuotes.parseSearch(it) }.getOrNull() }
 

@@ -55,9 +55,13 @@ object Stocks {
         out = Ops.addTx(out, tradeTx(out, -cost, s.name, accountId, date, trade)).first
         // Cost stays unknown (0) when it was unknown for shares already held.
         val known = s.costCents > 0 || s.shares <= EPS
+        // Logged for an earlier day (25 Dec pick 73 A): that day's price isn't today's.
+        if (s.priceCents > 0 && earlier(date, now)) return setStock(out, accountId, s.copy(shares = s.shares + shares, costCents = if (known) s.costCents + cost else 0))
         return setStock(out, accountId, s.copy(shares = s.shares + shares, costCents = if (known) s.costCents + cost else 0,
             priceCents = priceCents, priceAt = now, priceTyped = true, priceFine = fine))
     }
+
+    private fun earlier(date: LocalDate, now: String): Boolean = runCatching { LocalDate.parse(now.take(10)) }.getOrNull()?.let { date.isBefore(it) } == true
 
     /**
      * Sells [shares] for [netCents] that arrived in the depot's cash (after [feeCents] and [taxCents], which are only
@@ -77,8 +81,9 @@ object Stocks {
         val trade = Trade(stockId, -n, price, fee, tax, costOut)
         val out = Ops.addTx(d, tradeTx(d, netCents, s.name, accountId, date, trade)).first
         val left = s.shares - n
+        val fresh = price > 0 && !(s.priceCents > 0 && earlier(date, now))
         return setStock(out, accountId, s.copy(shares = if (left < EPS) 0.0 else left, costCents = if (left < EPS) 0 else max(0, s.costCents - costOut),
-            priceCents = if (price > 0) price else s.priceCents, priceAt = if (price > 0) now else s.priceAt, priceTyped = price > 0 || s.priceTyped))
+            priceCents = if (fresh) price else s.priceCents, priceAt = if (fresh) now else s.priceAt, priceTyped = fresh || s.priceTyped))
     }
 
     /**

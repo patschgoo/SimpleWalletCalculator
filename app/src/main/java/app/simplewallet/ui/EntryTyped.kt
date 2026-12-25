@@ -51,7 +51,7 @@ internal sealed class TypedHint(val key: String) {
 /** The one thing a new entry with this name, amount and day most likely is, or null. Never for later days or splits. */
 internal fun typedHint(vm: WalletViewModel, e: Entry, f: Form, amt: Long): TypedHint? {
     if (e !is Entry.New || f.note.isBlank() || (f.kind != TxKind.OUT && f.kind != TxKind.IN) || f.refundOf != null) return null
-    if (f.noDate || f.date.isAfter(vm.today) || f.split.any { (Money.parse(it.second) ?: 0L) > 0 } || f.people.isNotEmpty()) return null
+    if (f.noDate || f.date.isAfter(vm.today) || f.split.any { (Money.parse(it.second) ?: 0L) > 0 } || f.people.isNotEmpty() || f.parts > 1) return null
     val d = vm.data
     if (f.kind == TxKind.IN) {
         if (f.payFrom != null) return null

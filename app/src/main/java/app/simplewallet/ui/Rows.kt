@@ -151,7 +151,7 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
         }
         TxKind.OUT -> {
             val c = l.category(t.categoryId) ?: l.category("other")
-            val fromGoal = if (app.simplewallet.core.Goals.isGoalSpend(t)) " · " + tr("from goal") else ""
+            val fromGoal = if (t.noBudget) " · " + tr("not in your budget") else if (app.simplewallet.core.Goals.isGoalSpend(t)) " · " + tr("from goal") else ""
             TxLook(c?.let { catIcon(it) } ?: "grid", p.cat(c?.color ?: 0xFF64748B), (if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.name ?: tr("Other")} · ${acct}") + (if (t.shares.isNotEmpty()) " · " + tr("your part %1\$s", fmt.small(t.myCents)) else "") + fromGoal, "−" + fmt.small(t.amountCents), p.moneyOut)
         }
     }

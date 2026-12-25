@@ -404,7 +404,7 @@ object Partner {
         // Shared budget: spending in those categories from accounts that aren't shared (shared ones travel as entries).
         val from = today.minusDays(400)
         o.put("budget", JSONArray(d1.txs.filter { t ->
-            t.accountId !in m && !t.date.isAfter(today) && !t.date.isBefore(from) && (t.categoryId ?: "other") in st.cats &&
+            t.accountId !in m && !l.outside(t) && !t.date.isAfter(today) && !t.date.isBefore(from) && (t.categoryId ?: "other") in st.cats &&
                 (t.kind == TxKind.OUT || (t.kind == TxKind.IN && MoneyIn.isBack(d1, t.categoryId)))
         }.map { t ->
             val c = t.categoryId ?: "other"

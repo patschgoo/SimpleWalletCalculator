@@ -70,7 +70,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // A trip on: the full Travel card on top. Off: a small Trip chip on the net worth card.
         if (d.settings.travelMode) TravelCard(vm, ui)
 
-        val after = l.afterAll(d.settings.showOwed)
+        val after = l.afterAll(d.settings.showOwed) + app.simplewallet.core.Things.netWorth(l) - l.total
         val afterLabel = if (d.settings.showOwed) tr("After planned & owed") else tr("After planned payments")
         Card(padding = 18.dp) {
             // The explanation hides behind a small (i) (14 Dec "less space" pick 6B).
@@ -86,10 +86,12 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 if (!d.settings.travelMode) Pill(tr("Trip"), false, icon = "plane") { askStartTrip(vm) }
             }
-            val big = fmt.big(l.total)
-            Box(Modifier.tap { ui.sum = SumAsk(app.simplewallet.core.Sums.Of.TOTAL) }) { FitLine(big, num(fitSize(big, 40.sp, 11), FontWeight.SemiBold, p.text)) }
-            if (fmt.showing) Text("= " + fmt.main(l.total) + " · " + tr("1 %1\$s = %2\$s %3\$s", Money.currency.code, d.settings.rates[fmt.view?.code]?.let { rateText(it) } ?: "?", fmt.view?.code ?: ""), color = p.muted, fontSize = 13.sp)
-            if (why) EvenText(tr("Accounts, cash and stocks. Money owed to you counts when it arrives."), color = p.muted, fontSize = 13.sp)
+            val net = app.simplewallet.core.Things.netWorth(l)
+            val more = d.things.isNotEmpty() || d.loans.isNotEmpty()
+            val big = fmt.big(net)
+            Box(Modifier.tap { ui.sum = SumAsk(if (more) app.simplewallet.core.Sums.Of.NET else app.simplewallet.core.Sums.Of.TOTAL) }) { FitLine(big, num(fitSize(big, 40.sp, 11), FontWeight.SemiBold, p.text)) }
+            if (fmt.showing) Text("= " + fmt.main(net) + " · " + tr("1 %1\$s = %2\$s %3\$s", Money.currency.code, d.settings.rates[fmt.view?.code]?.let { rateText(it) } ?: "?", fmt.view?.code ?: ""), color = p.muted, fontSize = 13.sp)
+            if (why) EvenText(if (more) tr("Your accounts and the things you own, minus loans. Money owed to you counts when it arrives.") else tr("Accounts, cash and stocks. Money owed to you counts when it arrives."), color = p.muted, fontSize = 13.sp)
             Gap(14.dp)
             if (d.settings.moneySummaryStyle == MoneySummaryStyle.TILES) {
                 WorthBar(ui, l, fmt)
@@ -99,7 +101,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Text(fmt.big(after), style = num(16.sp, FontWeight.SemiBold, p.acc))
                 }
             } else {
-                val parts = d.accounts.map { it to l.balance(it.id) }.filter { it.second > 0 }
+                val parts = l.mine.map { it to l.balance(it.id) }.filter { it.second > 0 }
                 val sum = parts.sumOf { it.second }.coerceAtLeast(1)
                 Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     parts.forEach { (a, v) -> Box(Modifier.weight(v.toFloat().coerceAtLeast(sum / 60f)).fillMaxHeight().background(p.accountColor(d, a.id))) }
@@ -115,6 +117,8 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         Text(pct(pcts[i]), style = num(13.sp, FontWeight.SemiBold, p.text))
                     }
                 }
+                if (d.things.isNotEmpty()) SumLine(tr("Things you own"), "+" + fmt.big(d.things.sumOf { it.valueCents }), p.text)
+                if (d.loans.isNotEmpty()) SumLine(tr("Loans"), "−" + fmt.big(app.simplewallet.core.Loans.openTotal(l)), p.text)
                 Gap(10.dp)
                 Divider()
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -125,14 +129,24 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
 
         var addAcct by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-        if (addAcct) AddAccountSheet(vm, { addAcct = false })
+        if (addAcct) AddAccountSheet(vm, { addAcct = false }, more = true)
         var cashPeek by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         cashPeek?.let { id -> if (vm.data.accounts.firstOrNull { it.id == id }?.kind == AccountKind.DEPOT) DepotPeekDialog(vm, ui, fmt, id) { cashPeek = null } else CashPeekDialog(vm, ui, id) { cashPeek = null } }
+        var loanOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        loanOpen?.let { LoanSheet(vm, ui, fmt, it) { loanOpen = null } }
         SectionLabel(tr("Accounts")) { TextButtonSmall(tr("Manage")) { ui.page = Page.ACCOUNTS } }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                d.accounts.filter { !it.archived }.forEachIndexed { i, a ->
+                // Accounts that aren't your money stand last, under "Not counted" (25 Dec pick 68 A).
+                val shown = d.accounts.filter { !it.archived }.sortedBy { it.notMine }
+                @Composable fun loans() = d.loans.forEach { x ->
+                    val open = app.simplewallet.core.Loans.state(l, x).left
+                    MoneyRow(x.icon, x.name, (if (open > 0) "−" else "") + fmt.big(open), loanSub(vm, x), if (open > 0) p.minus else p.muted) { loanOpen = x.id }
+                    Divider()
+                }
+                shown.forEachIndexed { i, a ->
                     if (i > 0) Divider()
+                    if (a.notMine && shown.getOrNull(i - 1)?.notMine != true) { loans(); EvenText(tr("Not counted"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp)) }
                     val bal = l.shown(a.id)
                     // What the card owes is already off the account it is paid from: shown grey (25 Dec pick 49 A).
                     val taken = a.kind == AccountKind.CARD && bal < 0 && l.account(a.payFromId) != null
@@ -157,11 +171,14 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                 }
                 Divider()
+                if (shown.none { it.notMine }) loans()
                 Row(Modifier.fillMaxWidth().tap { addAcct = true }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     EvenText(tr("+ Add account"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
+
+        ThingsPart(vm, fmt)
 
         // ---- Pay button and loyalty cards (Settings switch, off by default) ----
         if (d.settings.payCards) PayCardsSection(vm, ui)

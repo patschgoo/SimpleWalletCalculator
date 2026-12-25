@@ -54,9 +54,13 @@ private fun addKinds(): List<AddKind> = listOf(
 /** "+ Add account": kind, name, balance now and currency. [onAdded] gets the new account's id. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AddAccountSheet(vm: WalletViewModel, onClose: () -> Unit, onAdded: (String) -> Unit = {}) {
+internal fun AddAccountSheet(vm: WalletViewModel, onClose: () -> Unit, more: Boolean = false, onAdded: (String) -> Unit = {}) {
     val p = P
     val d = vm.data
+    // A loan and a thing you own have their own short forms (25 Dec picks 66 A, 70 A).
+    var other by remember { mutableStateOf("") }
+    if (other == "loan") { LoanForm(vm, null, onClose); return }
+    if (other == "thing") { ThingForm(vm, null, onClose); return }
     val kinds = addKinds()
     var pick by remember { mutableStateOf(0) }
     var own by remember { mutableStateOf(false) }
@@ -70,6 +74,7 @@ internal fun AddAccountSheet(vm: WalletViewModel, onClose: () -> Unit, onAdded: 
     BottomPanel(tr("Add account"), onClose) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             kinds.forEachIndexed { i, x -> Pill(x.label, i == pick, icon = x.icon) { pick = i } }
+            if (more) { Pill(tr("Loan"), false, icon = "bank") { other = "loan" }; Pill(tr("Something you own"), false, icon = "tag") { other = "thing" } }
         }
         if (k.crypto) Segmented(listOf(false to tr("Exchange · %1\$s + coins", Money.currency.symbol), true to tr("Own wallet · coins only")), own, { own = it }, fontSize = 12.sp, fitLabels = true, onSheet = true)
         EvenText(if (wallet) tr("Add your coins after this. Nothing connects to the wallet; no keys or seed phrase are ever asked for.") else k.sub, color = p.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 4.dp))

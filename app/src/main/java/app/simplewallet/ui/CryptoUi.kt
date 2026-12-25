@@ -205,6 +205,7 @@ fun androidx.compose.foundation.layout.ColumnScope.CoinActionSheet(vm: WalletVie
     fun money(c: Long) = Money.format(c, c = dc)
     fun set(ch: (TradeForm) -> TradeForm) { ui.trade = ui.trade?.let(ch) }
     fun nums(v: String) = v.filter { c -> c.isDigit() || c == ',' || c == '.' }
+    val on = minOf(f.day ?: vm.today, vm.today)
     val unit = Crypto.unit(s)
     val title = when (f.kind) {
         TradeKind.SEND -> tr("Send · %1\$s", s.name)
@@ -213,6 +214,7 @@ fun androidx.compose.foundation.layout.ColumnScope.CoinActionSheet(vm: WalletVie
         else -> tr("Price alert · %1\$s", s.name)
     }
     SheetHeader(title, sub = tr("%1\$s · you have %2\$s", a.name, coinAmt(s, s.shares)), icon = if (f.kind == TradeKind.ALERT) "bell" else "coin", onClose = { ui.trade = null })
+    @Composable fun dayRow() = PastDay(vm, on) { x -> set { it.copy(day = x) } }
     when (f.kind) {
         TradeKind.SEND -> {
             InputField(f.shares, { v -> set { it.copy(shares = nums(v)) } }, tr("Amount of %1\$s, e.g. 0,01", unit), icon = "grid", numeric = true)
@@ -224,6 +226,7 @@ fun androidx.compose.foundation.layout.ColumnScope.CoinActionSheet(vm: WalletVie
                 else WhereWhen(vm, tr("To"), targets, to?.id, { id -> set { it.copy(toAcct = id) } })
             } else InputField(f.title, { v -> set { it.copy(title = v) } }, tr("To whom or what for, e.g. Anna"), icon = "user")
             InputField(f.fee, { v -> set { it.copy(fee = nums(v)) } }, tr("Network fee in %1\$s (optional)", unit), icon = "percent", numeric = true)
+            dayRow()
             val coins = parseShares(f.shares)
             val fee = parseShares(f.fee) ?: 0.0
             val notes = listOfNotNull(
@@ -235,7 +238,7 @@ fun androidx.compose.foundation.layout.ColumnScope.CoinActionSheet(vm: WalletVie
             FormFooter {
                 BigButton(if (coins == null || coins <= 0) tr("Enter an amount") else if (coins + fee > s.shares + 1e-10) tr("More than you have") else if (!ok) tr("Pick an account") else tr("Send %1\$s", coinAmt(s, coins)), enabled = ok, sub = if (f.toOther) f.title.trim().ifBlank { null } else to?.name?.let { tr("to %1\$s", it) }) {
                     if (!ok) return@BigButton
-                    vm.update(tr("Sent %1\$s", coinAmt(s, coins!!))) { Crypto.send(it, a.id, s.id, coins, fee, if (f.toOther) null else to?.id, vm.today, f.title.trim()) }
+                    vm.update(tr("Sent %1\$s", coinAmt(s, coins!!))) { Crypto.send(it, a.id, s.id, coins, fee, if (f.toOther) null else to?.id, on, f.title.trim()) }
                     ui.trade = null
                 }
             }
@@ -254,6 +257,7 @@ fun androidx.compose.foundation.layout.ColumnScope.CoinActionSheet(vm: WalletVie
                 InputField(f.getCoins, { v -> set { it.copy(getCoins = nums(v)) } }, tr("You get %1\$s", gu), icon = "grid", numeric = true)
                 InputField(f.fee, { v -> set { it.copy(fee = nums(v)) } }, tr("Fee in %1\$s (optional)", gu), icon = "percent", numeric = true)
             }
+            dayRow()
             val get = parseShares(f.getCoins)
             val fee = parseShares(f.fee) ?: 0.0
             if (g != null && give != null && give > 0) {
@@ -266,7 +270,7 @@ fun androidx.compose.foundation.layout.ColumnScope.CoinActionSheet(vm: WalletVie
             FormFooter {
                 BigButton(if (ok) tr("Swap") else if (g == null) tr("Pick the coin you get") else if (give != null && give > s.shares + 1e-10) tr("More than you have") else tr("Enter an amount"), enabled = ok, sub = tr("Not spending · kept for the tax year")) {
                     if (!ok) return@BigButton
-                    vm.update(tr("Swapped %1\$s", coinAmt(s, give!!))) { Crypto.swap(it, a.id, s.id, give, g!!.id, get!!, fee, vm.today) }
+                    vm.update(tr("Swapped %1\$s", coinAmt(s, give!!))) { Crypto.swap(it, a.id, s.id, give, g!!.id, get!!, fee, on) }
                     ui.trade = null
                 }
             }
@@ -276,13 +280,14 @@ fun androidx.compose.foundation.layout.ColumnScope.CoinActionSheet(vm: WalletVie
             InputField(f.price, { v -> set { it.copy(price = nums(v)) } }, tr("Price per %1\$s in %2\$s", unit, dc.symbol), icon = "cash", numeric = true)
             val coins = parseShares(f.shares)
             val price = Money.parse(f.price) ?: 0L
+            dayRow()
             val value = coins?.let { Math.round(it * price) }
             EvenText((value?.takeIf { it > 0 }?.let { tr("Worth %1\$s today.", money(it)) + " " } ?: "") + tr("Counts as other money in, like a dividend."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
             val ok = coins != null && coins > 0
             FormFooter {
                 BigButton(if (ok) tr("Add %1\$s", coinAmt(s, coins!!)) else tr("Enter an amount"), enabled = ok, sub = tr("Interest & dividends · into %1\$s", a.name)) {
                     if (!ok) return@BigButton
-                    vm.update(tr("Added %1\$s", coinAmt(s, coins!!))) { Crypto.reward(it, a.id, s.id, coins, price, vm.today, tr("Reward · %1\$s", s.name)) }
+                    vm.update(tr("Added %1\$s", coinAmt(s, coins!!))) { Crypto.reward(it, a.id, s.id, coins, price, on, tr("Reward · %1\$s", s.name)) }
                     ui.trade = null
                 }
             }

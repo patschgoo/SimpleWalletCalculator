@@ -26,6 +26,39 @@ object StockQuotes {
         // A coin trades day and night: daily points give the change over the last day (pick 4A).
         if (isYahooCoin(symbol)) "?range=5d&interval=1d" else "?range=2y&interval=1mo&events=div"
 
+    /** How far back a stock's price line goes (25 Dec pick 71 A). */
+    enum class Span(val days: Long, internal val query: String) { MONTH(31, "range=1mo&interval=1d"), YEAR(366, "range=1y&interval=1wk"), TWO(731, "range=2y&interval=1mo") }
+
+    /** A price on a day, in the listing's currency; only its shape is shown. */
+    data class PricePoint(val day: java.time.LocalDate, val price: Double)
+
+    fun historyPath(symbol: String, span: Span) = "/v8/finance/chart/" + URLEncoder.encode(symbol, "UTF-8") + "?" + span.query
+
+    /** The prices of a chart answer, oldest first; days without one are left out. */
+    fun parseHistory(json: String): List<PricePoint> {
+        val r = JSONObject(json).optJSONObject("chart")?.optJSONArray("result")?.optJSONObject(0) ?: return emptyList()
+        val at = r.optJSONArray("timestamp") ?: return emptyList()
+        val close = r.optJSONObject("indicators")?.optJSONArray("quote")?.optJSONObject(0)?.optJSONArray("close") ?: return emptyList()
+        return (0 until minOf(at.length(), close.length())).mapNotNull { i ->
+            val p = close.optDouble(i, Double.NaN)
+            if (!p.isFinite() || p <= 0) null
+            else PricePoint(java.time.Instant.ofEpochSecond(at.getLong(i)).atZone(java.time.ZoneOffset.UTC).toLocalDate(), p)
+        }.distinctBy { it.day }.sortedBy { it.day }
+    }
+
+    /** Where [day] lies on the line: 0 to 1 from left to right, and the price there; null outside it. */
+    fun spot(line: List<PricePoint>, day: java.time.LocalDate): Pair<Float, Double>? {
+        if (line.size < 2) return null
+        val a = line.first().day.toEpochDay(); val b = line.last().day.toEpochDay(); val x = day.toEpochDay()
+        // Bought today, or since the last weekly point: at the end of the line.
+        if (x < a) return null
+        if (x >= b) return 1f to line.last().price
+        val i = line.indexOfLast { it.day.toEpochDay() <= x }
+        val l = line[i]; val r = line[i + 1]
+        val part = (x - l.day.toEpochDay()).toDouble() / (r.day.toEpochDay() - l.day.toEpochDay())
+        return ((x - a).toFloat() / (b - a)) to l.price + (r.price - l.price) * part
+    }
+
     private val types = setOf("EQUITY", "ETF", "MUTUALFUND", "INDEX", "CRYPTOCURRENCY")
     private val fiat = setOf("USD", "EUR", "GBP", "CHF", "JPY", "CAD", "AUD")
 
