@@ -127,8 +127,8 @@ fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, onClick: (() -> Uni
 fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     // No extra space on top: the title sits on its card (14 Dec "less space" pick 9A).
     // Large text: what stands on the right moves under the title when both don't fit.
-    if (trailing != null && bigText()) { FlowRow(modifier.fillMaxWidth().found(text).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+    if (trailing != null && bigText()) { FlowRow(modifier.fillMaxWidth().found(text).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterVertically).semantics { heading() })
         trailing()
     }; return }
     Row(modifier.fillMaxWidth().found(text).padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
