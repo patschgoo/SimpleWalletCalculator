@@ -461,6 +461,9 @@ data class Settings(
     val hideAmounts: Boolean = false,
     val recognise: Boolean = true,
     val homeShows: HomeShows = HomeShows.BOTH,
+    /** The parts of Home in your order, and the ones switched off; empty and null = as built in ([HomeParts]). */
+    val homeOrder: List<String> = emptyList(),
+    val homeOff: Set<String>? = null,
     val showOwed: Boolean = true,
     /** Home: the small "money in goals" line under the total. */
     val homeGoals: Boolean = true,

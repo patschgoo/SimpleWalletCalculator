@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.simplewallet.core.ComingStyle
 import app.simplewallet.core.FxStyle
-import app.simplewallet.core.HomeShows
 import app.simplewallet.core.LookStyle
 import app.simplewallet.core.MoneyListStyle
 import app.simplewallet.core.MoneySummaryStyle
@@ -169,14 +168,6 @@ fun ColumnScope.DrawPaid(v: PaidStyle) {
         if (v == PaidStyle.BRACKETS) Tiny(tr("Paid") + " (" + Money.format(4700) + ")", p.accInk)
         else { Tiny(tr("Paid"), p.accInk); Tiny(Money.format(4700), p.accInk, FontWeight.Normal, 9) }
     }
-}
-
-@Composable
-fun ColumnScope.DrawHomeShows(v: HomeShows) {
-    val p = P
-    if (v != HomeShows.ACCOUNTS) Tile(Modifier.fillMaxWidth()) { Ln(0.4f, 4.dp); Ln(0.75f, 10.dp, p.text); Ln(0.55f, 4.dp) }
-    if (v != HomeShows.TOTAL) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { Tile(Modifier.weight(1f)); Tile(Modifier.weight(1f)) }
-    Tile(Modifier.fillMaxWidth()) { Ln(0.8f); Ln(0.6f) }
 }
 
 @Composable

@@ -51,12 +51,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.simplewallet.WalletViewModel
-import app.simplewallet.core.HomeShows
 import app.simplewallet.core.Ledger
 import app.simplewallet.core.LimitMode
 import app.simplewallet.core.Money
@@ -92,36 +92,56 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     // A goal entry in Recent opens its goal sheet with "This entry … · Undo it" (decision 8 A).
     var goalEntry by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Tx?>(null) }
     val all = sortedTxs(l, ui.showHidden)
-    val q = ui.query.trim().lowercase()
-    // Spending without a category counts as Other, like in Budget.
-    fun catOf(t: app.simplewallet.core.Tx) = t.categoryId ?: if (t.kind == app.simplewallet.core.TxKind.OUT) "other" else null
-    val rc = ui.recentCat.takeIf { ui.showAllRecent }
-    val rt = ui.recentTag.takeIf { ui.showAllRecent }
-    val filtered = if (ui.showAllRecent && (q.isNotEmpty() || rc != null || rt != null)) all.filter { t ->
-        (rc == null || catOf(t) == rc) && (rt == null || t.tags.any { it.equals(rt, true) }) &&
-        (q.isEmpty() || (t.title + " " + (l.category(t.categoryId)?.name ?: "") + " " + (l.account(t.accountId)?.name ?: "") + " " + t.memo + " " + t.tags.joinToString(" ")).lowercase().contains(q))
-    } else all
-    val shown = if (ui.showAllRecent) filtered else filtered.take(5)
+    val shown = all.take(5)
     val hiddenTx = d.txs.count { "t:${it.id}" in d.hidden }
 
-    // "Check my data": a card only when something in the data looks off.
     val health = rememberHealth(vm)
-    val healthShown = Health.quiet(health, s.healthIgnored).isNotEmpty()
 
-    // What you have: balance, notices, limit, accounts, Recent.
+    val bank = rememberBankList(vm)
     val wide = isWideLayout()
-    val havePane: LazyListScope.() -> Unit = {
+    val parts = app.simplewallet.core.HomeParts.shown(s, wide)
+
+    // Everything the app wants to know or tell, in one list under your number (25 Dec pick 79 A): the name for the line, how many, the card.
+    val asks = buildList<Ask> {
+        // "Did Lohn arrive?": recurring payments with Ask me first that are due wait here until you say yes.
+        app.simplewallet.core.AskFirst.toAsk(d, today).takeIf { it.isNotEmpty() }?.let { w -> add(Ask(w.map { it.rec.name }) { AskFirstCards(vm, fmt) }) }
+        // Two weeks before the last salary or payment (22 Dec pick 7A).
+        app.simplewallet.core.Life.headsUp(d, today).takeIf { it.isNotEmpty() }?.let { e -> add(Ask(e.map { it.rec.name }) { EndingCards(vm, ui, fmt) }) }
+        // One account won't cover a bill in the next days (25 Dec pick 39A).
+        app.simplewallet.core.Shortage.toShow(l, today).firstOrNull()?.let { x -> add(Ask(listOf(l.account(x.accountId)?.name ?: "")) { ShortageCard(vm, ui, fmt, x) }) }
+        // Lent until a day that has passed (25 Dec pick 45A), one at a time.
+        app.simplewallet.core.People.lateToShow(l, today).firstOrNull()?.let { o -> add(Ask(listOf(o.name)) { LateCard(vm, fmt, o) }) }
+        // Payments read from your bank app's notifications (pick 11A), waiting for Add / Skip.
+        if (s.bankNotifs) app.simplewallet.core.BankNotif.waiting(d, bank.value).size.takeIf { it > 0 }?.let { n -> add(Ask(listOf(tr("your bank")), n) { BankNotifCard(vm, fmt, bank) }) }
+        if (Trip.asksBack(d, today)) add(Ask(listOf(tr("your trip"))) { BackHomeCard(vm, ui, fmt) })
+        if (wrap != null) add(Ask(listOf(monthName(wrap.month))) { WrapUpCard(vm, wrap, fmt) }) else d.restDone?.let { add(Ask(listOf(tr("last month"))) { RestDoneCard(vm, fmt) }) }
+        // Once, after the update that brought money-in categories: older received money was sorted by name.
+        if (d.inSorted.isNotEmpty()) add(Ask(listOf(tr("Money in"))) { InSortedCard(vm, ui) })
+        // A currency in use without a rate is counted 1:1 until one is set: say so.
+        val missing = Ops.missingRates(d)
+        if (missing.isNotEmpty()) add(Ask(listOf(tr("Exchange rates"))) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.warnSoft).tap { ui.page = Page.RATES }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                EvenText("⚠ " + (if (missing.size == 1) tr("No rate for %1\$s yet", curLabel(missing[0])) else tr("%1\$s currencies have no rate", missing.size)), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                EvenText(tr("Set rates"), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        })
+        // "Check my data": a card only when something in the data looks off.
+        if (Health.quiet(health, s.healthIgnored).isNotEmpty()) add(Ask(listOf(tr("your data"))) { HealthHomeCard(vm, ui, fmt, health) })
+        // Cash entries still missing their bills, or with guessed ones to check (Settings › Cash bills on Home).
+        val unsure = if (s.cashBillsCard) app.simplewallet.core.Cash.unsure(d) else emptyList()
+        if (unsure.isNotEmpty()) add(Ask(listOf(tr("Cash bills"))) { CashBillsHomeCard(vm, ui, unsure) })
+        // Does the app still match the bank, and cash not counted for two weeks: Later hides them for a while.
+        app.simplewallet.core.BalanceCheck.ask(d, today)?.let { a -> add(Ask(listOf(a.name)) { MatchCard(vm, ui, fmt, a) }) }
+        app.simplewallet.core.Cash.nudge(d, l, today)?.let { a -> add(Ask(listOf(a.name)) { CountNudgeCard(vm, ui, a) }) }
+    }
+    if (asks.sumOf { it.n } < 2 && ui.asksOpen) androidx.compose.runtime.SideEffect { ui.asksOpen = false }
+
+    val header: LazyListScope.() -> Unit = {
         block {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (s.homeShows != HomeShows.ACCOUNTS) {
-                        EvenText(tr("Total balance"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        fmt.big(l.total).let { t -> Box(Modifier.tap { ui.sum = SumAsk(app.simplewallet.core.Sums.Of.TOTAL) }) { FitLine(t, num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text)) } }
-                        if (fmt.showing) Text("= " + fmt.main(l.total), color = p.muted, fontSize = 13.sp, maxLines = 1)
-                        // Goal money is set aside inside its accounts, so it is already in the total (no extra line).
-                    } else {
-                        Text(monthName(YearMonth.from(today)), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    if (parts.firstOrNull() == app.simplewallet.core.HomeParts.TOTAL) TotalText(vm, ui, fmt)
+                    else Text(monthName(YearMonth.from(today)), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                 }
                 if (s.calcHome) {
                     // Quick way to the currency calculator, switched on in Settings.
@@ -139,32 +159,13 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        // "Did Lohn arrive?": recurring payments with Ask me first that are due wait here until you say yes.
-        if (app.simplewallet.core.AskFirst.toAsk(d, today).isNotEmpty()) block { AskFirstCards(vm, fmt) }
-        // Two weeks before the last salary or payment (22 Dec pick 7A).
-        if (app.simplewallet.core.Life.headsUp(d, today).isNotEmpty()) block { EndingCards(vm, ui, fmt) }
-        // One account won't cover a bill in the next days (25 Dec pick 39A).
-        val short = app.simplewallet.core.Shortage.toShow(l, today)
-        if (short.isNotEmpty()) block { ShortageCard(vm, ui, fmt, short.first()) }
-        // Lent until a day that has passed (25 Dec pick 45A), one at a time.
-        app.simplewallet.core.People.lateToShow(l, today).firstOrNull()?.let { o -> block { LateCard(vm, fmt, o) } }
-        // Payments read from your bank app's notifications (pick 11A), waiting for Add / Skip.
-        if (s.bankNotifs) item { BankNotifCard(vm, fmt) }
-        if (Trip.asksBack(d, today)) block { BackHomeCard(vm, ui, fmt) }
-        if (wrap != null) block { WrapUpCard(vm, wrap, fmt) } else if (d.restDone != null) block { RestDoneCard(vm, fmt) }
-        // Once, after the update that brought money-in categories: older received money was sorted by name.
-        if (d.inSorted.isNotEmpty()) block { InSortedCard(vm, ui) }
-        // A currency in use without a rate is counted 1:1 until one is set: say so.
-        val missing = Ops.missingRates(d)
-        if (missing.isNotEmpty()) block {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.warnSoft).tap { ui.page = Page.RATES }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                EvenText("⚠ " + (if (missing.size == 1) tr("No rate for %1\$s yet", curLabel(missing[0])) else tr("%1\$s currencies have no rate", missing.size)), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                EvenText(tr("Set rates"), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        if (healthShown) block { HealthHomeCard(vm, ui, fmt, health) }
-        block { HeroCard(vm, ui, fmt) }
-        if (s.homeShows != HomeShows.TOTAL) {
+    }
+    // One question shows its card right away, more fold into one line.
+    val asking: LazyListScope.() -> Unit = {
+        if (asks.sumOf { it.n } > 1) block { AsksLine(asks, ui.asksOpen) { ui.asksOpen = !ui.asksOpen } }
+        if (ui.asksOpen || asks.sumOf { it.n } == 1) asks.forEach { a -> block { a.card() } }
+    }
+    val accountCards: LazyListScope.() -> Unit = {
             val accts = d.accounts.filter { it.showOnHome && !it.archived }
             if (accts.isNotEmpty()) block {
                 Row(Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -185,38 +186,12 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                 }
             }
-        }
-        // Cash entries still missing their bills, or with guessed ones to check (Settings › Cash bills on Home).
-        // Under the total and account cards, above Recent (user ask 13 Dec).
-        val unsure = if (s.cashBillsCard) app.simplewallet.core.Cash.unsure(d) else emptyList()
-        if (unsure.isNotEmpty()) block { CashBillsHomeCard(vm, ui, unsure) }
-        // Cash not counted for two weeks (pick 9A): a gentle nudge; Later hides it for a week.
-        app.simplewallet.core.BalanceCheck.ask(d, today)?.let { a -> block { MatchCard(vm, ui, fmt, a) } }
-        app.simplewallet.core.Cash.nudge(d, l, today)?.let { a -> block { CountNudgeCard(vm, ui, a) } }
-
-        // ---- Recent ----
+    }
+    val recent: LazyListScope.() -> Unit = {
         block {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 EvenText(tr("Recent"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (filtered.size > 5 && !ui.showAllRecent) TextButtonSmall(tr("See all")) { ui.showAllRecent = true }
-            }
-        }
-        if (ui.showAllRecent) block {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                InputField(ui.query, { ui.query = it }, tr("Search, e.g. Amazon or Fuel"), icon = "search", focus = true)
-                // Only categories your entries use, most used first.
-                val used = all.mapNotNull { catOf(it) }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
-                    .mapNotNull { (id, _) -> l.category(id) }
-                if (used.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Pill(tr("All"), rc == null) { ui.recentCat = null }
-                    used.forEach { c -> Pill(c.name, rc == c.id, catIcon(c), P.cat(c.color)) { ui.recentCat = if (rc == c.id) null else c.id } }
-                }
-                // Tags (pick 6A): tap one to list its entries and see what it adds up to.
-                val tags = app.simplewallet.core.Tags.all(d)
-                if (tags.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    tags.forEach { tg -> Pill(tg, rt.equals(tg, true), "tag") { ui.recentTag = if (rt.equals(tg, true)) null else tg } }
-                }
-                if (rt != null) EvenText(tr("%1\$s · %2\$s spent", rt, fmt.small(app.simplewallet.core.Tags.total(d, rt))), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+                if (all.size > 5) TextButtonSmall(tr("See all")) { ui.showEntries(EntryFilter(tr("All entries"), free = true)) }
             }
         }
         if (shown.isEmpty()) item {
@@ -224,8 +199,6 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Text(
                     when {
                         d.txs.isEmpty() -> tr("Nothing yet. Tap + to log what you spend.")
-                        q.isNotEmpty() -> tr("Nothing matches “%1\$s”.", ui.query.trim())
-                        rc != null -> tr("Nothing in %1\$s here.", l.category(rc)?.name ?: "")
                         else -> tr("Everything here is hidden.")
                     },
                     color = p.muted, fontSize = 14.sp
@@ -243,8 +216,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 TextButtonSmall(tr("Got it")) { prefs.edit().putBoolean("hold", true).apply(); seen = true }
             }
         }
-        // Each row is its own item so a long "Show all" list stays fast; together they look like one card.
-        val footer = ui.showAllRecent || hiddenTx > 0
+        // Each row is its own item together they look like one card.
+        val footer = hiddenTx > 0
         itemsIndexed(shown, key = { _, t -> t.id }) { i, t ->
             val top = if (i == 0) 20.dp else 0.dp
             val bottom = if (i == shown.lastIndex && !(footer && shown.isNotEmpty())) 20.dp else 0.dp
@@ -255,14 +228,12 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             ) {
                 Column {
                     val newDay = i == 0 || shown[i - 1].date != t.date
-                    // The whole day's sum, unless the list is filtered or cut off in the middle of it.
-                    if (newDay) DayHeader(dayLabel(t.date, today), l, if (ui.query.isBlank() && ui.recentCat == null && ui.recentTag == null) l.dayEntries(t.date) else shown.filter { it.date == t.date }, fmt, i == 0)
+                    if (newDay) DayHeader(dayLabel(t.date, today), l, l.dayEntries(t.date), fmt, i == 0)
                     else Divider()
                     TxRowCompact(t, l, fmt, today, "t:${t.id}" in d.hidden, s.recentAccount, selected = t.id in ui.selTx, selecting = ui.selTx.isNotEmpty(), onLongClick = { selTap(vm, ui, t) }) { if (ui.selTx.isNotEmpty()) selTap(vm, ui, t) else if (t.kind != TxKind.GOAL) { ui.entry = Entry.Edit(t.id) } else { goalEntry = t } }
                 }
             }
         }
-        // "Show all" sits inside the card, small and centred, like "See all N" under Coming up.
         if (footer) item(key = "recent-footer") {
             Row(
                 Modifier.fillMaxWidth().padding(top = if (shown.isEmpty()) 8.dp else 0.dp)
@@ -270,44 +241,77 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     .background(p.surface).padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.Center
             ) {
-                if (ui.showAllRecent) {
-                    TextButtonSmall(tr("Show less")) {
-                        ui.showAllRecent = !ui.showAllRecent; if (!ui.showAllRecent) { ui.query = ""; ui.recentCat = null; ui.recentTag = null }
-                    }
-                }
-                if (hiddenTx > 0) {
                     TextButtonSmall(if (ui.showHidden) tr("Hide the %1\$s again", hiddenTx) else tr("%1\$s hidden · Show", hiddenTx), color = p.muted) { ui.showHidden = !ui.showHidden }
-                }
             }
         }
     }
-    // What's next: Coming up, recurring.
-    val nextPane: LazyListScope.() -> Unit = {
-        // ---- Coming up ----
-        block { ComingUp(vm, ui, fmt) }
-        // ---- This month in Budget (tablets and landscape only, where the right column has room) ----
-        if (wide) block { MonthSummary(vm, ui, fmt) }
-        // ---- Recurring ----
-        block { RecurringSummary(vm, ui, fmt) }
+    fun LazyListScope.part(id: String) { when (id) {
+        app.simplewallet.core.HomeParts.TOTAL -> if (parts.first() != id) block { Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { TotalText(vm, ui, fmt) } }
+        app.simplewallet.core.HomeParts.LEFT -> block { HeroCard(vm, ui, fmt) }
+        app.simplewallet.core.HomeParts.ACCOUNTS -> accountCards()
+        app.simplewallet.core.HomeParts.RECENT -> recent()
+        app.simplewallet.core.HomeParts.COMING -> block { ComingUp(vm, ui, fmt) }
+        app.simplewallet.core.HomeParts.MONTH -> block { MonthSummary(vm, ui, fmt) }
+        app.simplewallet.core.HomeParts.RECURRING -> block { RecurringSummary(vm, ui, fmt) }
+    } }
+    fun LazyListScope.arrange() = block {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButtonSmall(tr("Arrange"), color = p.muted) { ui.page = Page.ARRANGE } }
+    }
+    // The questions stand under "Left to spend", or on top when that is switched off or further down than the accounts.
+    val number = app.simplewallet.core.HomeParts.LEFT.takeIf { it in parts.take(2) }
+    val next = setOf(app.simplewallet.core.HomeParts.COMING, app.simplewallet.core.HomeParts.MONTH, app.simplewallet.core.HomeParts.RECURRING)
+    fun LazyListScope.have(ids: List<String>) {
+        header()
+        if (number == null) asking()
+        ids.forEach { id -> part(id); if (id == number) asking() }
     }
     val pad = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp)
     if (wide) {
         // Tablets and landscape: two columns side by side, each scrolling on its own.
         Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = pad, content = havePane)
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = pad, content = nextPane)
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = pad) { have(parts.filter { it !in next }) }
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = pad) { parts.filter { it in next }.forEach { part(it) }; arrange() }
         }
     } else {
-        // Phones: one list, the same order as always.
+        // Phones: one list.
         LazyColumn(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
             contentPadding = pad
         ) {
-            havePane(this)
-            nextPane(this)
+            have(parts)
+            arrange()
         }
     }
     goalEntry?.let { t -> t.sourceId?.let { gid -> GoalSheet(vm, fmt, gid, entryId = t.id) { goalEntry = null } } }
+}
+
+/** One question or note on Home: [names] for the folded line, how many it stands for, and its card. */
+private class Ask(val names: List<String>, val n: Int = names.size, val card: @Composable () -> Unit)
+
+/** "4 things to look at · Salary, Gym, bank, data" (25 Dec pick 79 A). */
+@Composable
+private fun AsksLine(asks: List<Ask>, open: Boolean, onClick: () -> Unit) {
+    val p = P
+    Card(onClick = onClick, padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Chip("calendar", p.accSoft, p.acc, 36.dp, 18.dp)
+            Column(Modifier.weight(1f)) {
+                EvenText(tr("%1\$s things to look at", asks.sumOf { it.n }), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(asks.flatMap { it.names }.filter { it.isNotBlank() }.distinct().joinToString(", "), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.graphicsLayer { rotationZ = if (open) 90f else 0f }) { LineIcon("chevron", p.muted, 16.dp) }
+        }
+    }
+}
+
+@Composable
+private fun TotalText(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+    val p = P
+    val l = vm.ledger
+    EvenText(tr("Total balance"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    fmt.big(l.total).let { t -> Box(Modifier.tap { ui.sum = SumAsk(app.simplewallet.core.Sums.Of.TOTAL) }) { FitLine(t, num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text)) } }
+    // Goal money is set aside inside its accounts, so it is already in the total (no extra line).
+    if (fmt.showing) Text("= " + fmt.main(l.total), color = p.muted, fontSize = 13.sp, maxLines = 1)
 }
 
 /** A list item with the usual 16 dp gap above it. */

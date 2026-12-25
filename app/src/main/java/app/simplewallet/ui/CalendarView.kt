@@ -143,7 +143,7 @@ private fun MonthView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, toda
     }
     Legend(col)
     ui.calPicked?.takeIf { YearMonth.from(it) == m }?.let { d ->
-        DayList(cal.items(d, d), d, today, fmt, col, cats, header = true) { ui.showEntries(EntryFilter(dayTitle(d), from = d, to = d)) }
+        DayList(ui, cal.items(d, d), d, today, fmt, col, cats, header = true)
     }
     Totals(days.values.fold(CalSum()) { a, b -> a + b }, fmt, col, if (m == YearMonth.from(today)) tr("Paid so far, bills too") else tr("Paid, bills too"))
 }
@@ -221,7 +221,7 @@ private fun WeekView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today
             }
         }
     }
-    DayList(cal.items(picked, picked), picked, today, fmt, col, cats, header = true) { ui.showEntries(EntryFilter(dayTitle(picked), from = picked, to = picked)) }
+    DayList(ui, cal.items(picked, picked), picked, today, fmt, col, cats, header = true)
     Legend(col)
     // Audit 4 pick 14C: everyday spending minus refunds, as on the week widget; bills on their own line.
     val (total, sp) = cal.weekTotal(start)
@@ -253,8 +253,7 @@ private fun DayView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today:
     }
     StepHeader(dayTitle(d), sub, { ui.calDay = d.minusDays(1) }, { ui.calDay = d.plusDays(1) })
     val items = cal.items(d, d)
-    DayList(items, d, today, fmt, col, cats, header = false)
-    if (items.any { !it.coming }) TextButtonSmall(tr("See entries")) { ui.showEntries(EntryFilter(dayTitle(d), from = d, to = d)) }
+    DayList(ui, items, d, today, fmt, col, cats, header = true)
     Legend(col)
 }
 
@@ -262,14 +261,13 @@ private fun dayTitle(d: LocalDate): String =
     d.dayOfWeek.getDisplayName(TextStyle.SHORT, appLocale()) + " " + shortDate(d)
 
 @Composable
-private fun DayList(items: List<CalItem>, d: LocalDate, today: LocalDate, fmt: Fmt, col: CalColors, cats: List<Category>, header: Boolean, onOpen: (() -> Unit)? = null) {
+private fun DayList(ui: Ui, items: List<CalItem>, d: LocalDate, today: LocalDate, fmt: Fmt, col: CalColors, cats: List<Category>, header: Boolean) {
     val p = P
     Card(padding = 0.dp) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
             if (header) Row(verticalAlignment = Alignment.CenterVertically) {
                 EvenText(dayTitle(d) + if (d.isAfter(today)) " · " + tr("coming") else "", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
-                // Booked entries of the day open on their own page, where each can be changed.
-                if (onOpen != null && items.any { !it.coming }) TextButtonSmall(tr("See entries"), onClick = onOpen)
+                TextButtonSmall(tr("+ Add here")) { ui.entry = Entry.New(day = d) }
             }
             if (items.isEmpty()) EvenText(if (d.isAfter(today)) tr("Nothing due on this day.") else tr("Nothing spent or received on this day."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 10.dp))
             items.forEachIndexed { i, it ->
@@ -284,7 +282,13 @@ private fun DayList(items: List<CalItem>, d: LocalDate, today: LocalDate, fmt: F
                     else -> "grid" to p.cat(0xFF64748B)
                 }
                 val title = it.title.ifBlank { tr("Entry") }
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Tap: the entry, or the payment it comes from.
+                val open: () -> Unit = { when (it.source) {
+                    "recurring" -> ui.recurringOpen = it.id
+                    "planned", "owed" -> ui.entry = Entry.Later(it.id)
+                    else -> it.id.toLongOrNull()?.let { id -> ui.entry = Entry.Edit(id) }
+                } }
+                Row(Modifier.fillMaxWidth().tap(open).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Chip(icon, tint.copy(alpha = if (p.dark) 0.18f else 0.12f), tint)
                     Column(Modifier.weight(1f)) {
                         Text(title, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -299,6 +303,7 @@ private fun DayList(items: List<CalItem>, d: LocalDate, today: LocalDate, fmt: F
                     }
                     val c = when { it.coming && it.income -> col.comingIn; it.coming -> col.comingOut; it.income -> col.inn; else -> col.out }
                     Text((if (it.income) "+" else "−") + fmt.small(it.cents), style = num(15.sp, FontWeight.SemiBold, c), maxLines = 1, softWrap = false)
+                    LineIcon("chevron", p.muted, 14.dp)
                 }
             }
         }

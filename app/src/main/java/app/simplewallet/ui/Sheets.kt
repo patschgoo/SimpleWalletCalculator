@@ -402,7 +402,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val held = l.partnerHeld(a)
         if (held > 0) EvenText(maskAmounts(tr("Free %1\$s · %2\$s set aside %3\$s", fmt.big(l.free(a.id)), partnerName(vm), fmt.big(held)), d.settings.hideAmounts), color = p.muted, fontSize = 13.sp)
         // Everything booked in or out of this account, on its own page.
-        if (d.txs.any { it.accountId == a.id || it.toAccountId == a.id }) TextButtonSmall(tr("See entries")) { ui.showEntries(EntryFilter(a.name, accountId = a.id)) }
+        if (d.txs.any { it.accountId == a.id || it.toAccountId == a.id }) TextButtonSmall(tr("See entries")) { ui.showEntries(EntryFilter(tr("Entries"), accountId = a.id, free = true)) }
         if (code != null && d.settings.rates[code] == null) NoRateNote(vm, code, tr("left out of totals until it has one")) { rateFor = code }
         else if (code != null) Text(
             tr("≈ %1\$s at 1 %2\$s = %3\$s %4\$s. Totals and your budget count it like this.", fmt.big(bal), Money.currency.code, d.settings.rates[code]?.let { rateText(it) } ?: "?", code),

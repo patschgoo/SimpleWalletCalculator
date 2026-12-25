@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import app.simplewallet.WalletViewModel
-import app.simplewallet.core.HomeShows
 import app.simplewallet.core.FxStyle
 import app.simplewallet.core.WarnColor
 import app.simplewallet.core.Ops
@@ -74,7 +73,7 @@ import app.simplewallet.core.LookStyles
 import app.simplewallet.core.Views
 import app.simplewallet.core.applyStyle
 
-private fun WalletViewModel.setSettings(change: (Settings) -> Settings) = update { it.copy(settings = change(it.settings)) }
+internal fun WalletViewModel.setSettings(change: (Settings) -> Settings) = update { it.copy(settings = change(it.settings)) }
 
 /** For the single look settings: a picked style (Settings › Look › Style) becomes Custom once one of its settings changes. */
 private fun WalletViewModel.setLook(change: (Settings) -> Settings) = update { it.copy(settings = LookStyles.afterChange(change(it.settings))) }
@@ -810,9 +809,7 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         SectionLabel(tr("Home and lists"))
         Card {
-            TitleInfo(tr("Home shows")) { look = if (look == "home") null else "home" }
-            if (look == "home") LookDialog(vm, look) { look = null }
-            Segmented(listOf(HomeShows.BOTH to tr("Both"), HomeShows.TOTAL to tr("Total"), HomeShows.ACCOUNTS to tr("Accounts")), s.homeShows, { h -> set { it.copy(homeShows = h) } })
+            NavRow(tr("Arrange Home"), sub = tr("The order of its parts, and which ones you see")) { ui.openPage(Page.ARRANGE) }
             Gap(6.dp)
             EvenText(tr("Hide single accounts from Home in each account. They still count in the total."), color = p.muted, fontSize = 12.sp)
             ToggleRow(tr("Show money owed to you"), tr("Off: hidden on Home and Money. Still one tap away, and counted when it arrives."), s.showOwed, { set { it.copy(showOwed = !it.showOwed) }; ui.owedPeek = false })
@@ -867,7 +864,6 @@ private fun LookDialog(vm: WalletViewModel, which: String?, onClose: () -> Unit)
     fun set(change: (Settings) -> Settings) = vm.setLook(change)
     when (which) {
         "fx" -> LookPreviewDialog(tr("In lists, entries in another currency show"), listOf(FxStyle.BOTH to tr("Both amounts"), FxStyle.BADGE to tr("Small badge")), s.fxStyle, { v -> set { it.copy(fxStyle = v) } }, onClose) { DrawFxStyle(it) }
-        "home" -> LookPreviewDialog(tr("Home shows"), listOf(HomeShows.BOTH to tr("Both"), HomeShows.TOTAL to tr("Total"), HomeShows.ACCOUNTS to tr("Accounts")), s.homeShows, { v -> set { it.copy(homeShows = v) } }, onClose) { DrawHomeShows(it) }
         "coming" -> LookPreviewDialog(tr("Coming up on Home"), listOf(ComingStyle.TILES to tr("Tiles"), ComingStyle.COMPACT to tr("Compact"), ComingStyle.DATES to tr("Dates")), s.comingStyle, { v -> set { it.copy(comingStyle = v) } }, onClose) { DrawComing(it) }
         "rec" -> LookPreviewDialog(tr("Recurring total"), listOf(RecurringTotalStyle.TILES to tr("Tiles"), RecurringTotalStyle.SPLIT to tr("Split bar"), RecurringTotalStyle.DAYS30 to tr("30 days")), s.recurringTotalStyle, { v -> set { it.copy(recurringTotalStyle = v) } }, onClose) { DrawRecurringTotal(it) }
         "sum" -> LookPreviewDialog(tr("Money summary"), listOf(MoneySummaryStyle.TILES to tr("Free, set aside, stocks"), MoneySummaryStyle.SPLIT to tr("By account")), s.moneySummaryStyle, { v -> set { it.copy(moneySummaryStyle = v) } }, onClose) { DrawMoneySummary(it) }

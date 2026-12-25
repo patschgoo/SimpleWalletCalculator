@@ -33,18 +33,26 @@ import kotlinx.coroutines.withContext
 
 /** Payments from your bank app's notifications waiting on Home with Skip / Add (pick 11A). */
 @Composable
-fun BankNotifCard(vm: WalletViewModel, fmt: Fmt) {
+fun rememberBankList(vm: WalletViewModel): androidx.compose.runtime.MutableState<List<BankNotif.Pending>> {
     val ctx = LocalContext.current
-    val d = vm.data
-    if (!d.settings.bankNotifs) return
-    var list by remember { mutableStateOf<List<BankNotif.Pending>>(emptyList()) }
+    val list = remember { mutableStateOf<List<BankNotif.Pending>>(emptyList()) }
+    val on = vm.data.settings.bankNotifs
     // The listener writes the file in the background: look again every few seconds while Home is open.
-    LaunchedEffect(Unit) {
-        while (true) {
-            list = withContext(Dispatchers.IO) { BankNotifs.load(ctx) }
+    LaunchedEffect(on) {
+        while (on) {
+            list.value = withContext(Dispatchers.IO) { BankNotifs.load(ctx) }
             delay(4000)
         }
     }
+    return list
+}
+
+@Composable
+fun BankNotifCard(vm: WalletViewModel, fmt: Fmt, state: androidx.compose.runtime.MutableState<List<BankNotif.Pending>>) {
+    val ctx = LocalContext.current
+    val d = vm.data
+    if (!d.settings.bankNotifs) return
+    var list by state
     // Ones you already typed yourself drop out without asking.
     val shown = remember(d, list) { BankNotif.waiting(d, list) }
     if (shown.isEmpty()) return
