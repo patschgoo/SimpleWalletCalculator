@@ -1038,7 +1038,6 @@ internal val PT: Map<String, String> = hashMapOf(
     "What is the big number on Home?" to "O que é o número grande no Início?",
     "What you can still spend this month. With “Spend up to” it's your limit minus what you spent and minus recurring payments. With “Keep at least” it's your money minus what you keep and payments still due. Savings are never in it." to "O que ainda pode gastar este mês. Com “Gastar até” é o seu limite menos o que gastou e menos os pagamentos recorrentes. Com “Manter pelo menos” é o seu dinheiro menos o que mantém e os pagamentos ainda por fazer. As poupanças nunca entram.",
     "How do I add money I received?" to "Como adiciono dinheiro que recebi?",
-    "Tap +, pick “Received”, type the amount and pick the account. For a refund, switch to “Refund” and pick the category: it lowers what you spent there. A refund that comes later can get a later day: it waits in Money and lowers your spending when it arrives." to "Toque em +, escolha “Recebido”, escreva o valor e escolha a conta. Para um reembolso, mude para “Reembolso” e escolha a categoria: reduz o que gastou nela. Um reembolso que chega mais tarde pode ter um dia posterior: espera em Dinheiro e reduz os gastos quando chega.",
     "How do I change or delete an entry?" to "Como altero ou apago um movimento?",
     "Tap the entry, change it and save, or tap “Delete”. Right after, “Undo” brings it back." to "Toque no movimento, altere-o e guarde, ou toque em “Apagar”. Logo a seguir, “Anular” repõe-no.",
     "How do I change my budget?" to "Como altero o meu orçamento?",
@@ -1048,7 +1047,6 @@ internal val PT: Map<String, String> = hashMapOf(
     "Where is my data? Who can see it?" to "Onde estão os meus dados? Quem os pode ver?",
     "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”." to "Só nesta app no seu telemóvel. Pode bloquear a app com um PIN em Definições › “Privacidade”.",
     "What's the difference between planned and recurring?" to "Qual a diferença entre planeado e recorrente?",
-    "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Planeado é um pagamento único que ainda está para vir. Recorrente repete-se sozinho, como a renda ou a Netflix, e está em Dinheiro › “Recorrentes”.",
     "How does saving inside an account work?" to "Como funciona poupar dentro de uma conta?",
     "An everyday account can hold a saved part. It counts in your money but not in what you can spend. A savings account is saved as a whole." to "Uma conta do dia a dia pode ter uma parte poupada. Conta no seu dinheiro, mas não no que pode gastar. Uma conta poupança é poupada por inteiro.",
     "How do I use another currency?" to "Como uso outra moeda?",
@@ -2937,5 +2935,7 @@ internal val PT: Map<String, String> = hashMapOf(
     "Enter what you got" to "Escreve o que recebeste",
     "Not enough money in the depot" to "Dinheiro insuficiente na conta de títulos",
     "Enter the split" to "Escreve o split",
-    "The fee is more than you buy" to "A comissão é maior do que a compra"
+    "The fee is more than you buy" to "A comissão é maior do que a compra",
+    "Planned is a one-time payment that is still coming: tap + and pick a later day. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Planeado é um pagamento único que ainda está para vir: toque em + e escolha um dia mais tarde. Recorrente repete-se sozinho, como a renda ou a Netflix, e está em Dinheiro › “Recorrentes”.",
+    "Tap +, pick “Received”, type the amount and pick the account. For a refund, tap Change on the category line and pick one under “Money back”: it lowers what you spent there. Pick a later day, or “No date yet”, when the money is still on its way: it waits in “Coming up” until you tap Received." to "Toque em +, escolha “Recebido”, escreva o valor e escolha a conta. Para um reembolso, toque em “Mudar” na linha da categoria e escolha uma em “Dinheiro de volta”: reduz o que gastou nela. Se o dinheiro ainda vem a caminho, escolha um dia mais tarde ou “Ainda sem data”: espera em “Próximos” até tocar em “Recebido”."
 )

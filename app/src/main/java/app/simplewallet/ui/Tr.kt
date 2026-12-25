@@ -1111,7 +1111,6 @@ private val DE: Map<String, String> = hashMapOf(
     "What is the big number on Home?" to "Was bedeutet die große Zahl auf Start?",
     "What you can still spend this month. With “Spend up to” it's your limit minus what you spent and minus recurring payments. With “Keep at least” it's your money minus what you keep and payments still due. Savings are never in it." to "So viel kannst du diesen Monat noch ausgeben. Bei „Höchstens ausgeben“: dein Limit minus deine Ausgaben und minus wiederkehrende Zahlungen. Bei „Mindestens behalten“: dein Geld minus das, was bleiben soll, und noch fällige Zahlungen. Ersparnisse zählen nie mit.",
     "How do I add money I received?" to "Wie trage ich erhaltenes Geld ein?",
-    "Tap +, pick “Received”, type the amount and pick the account. For a refund, switch to “Refund” and pick the category: it lowers what you spent there. A refund that comes later can get a later day: it waits in Money and lowers your spending when it arrives." to "Tippe auf +, wähle „Erhalten“, gib den Betrag ein und wähle das Konto. Für eine Erstattung wechsle zu „Erstattung“ und wähle die Kategorie: Das senkt deine Ausgaben dort. Kommt eine Erstattung erst später, gib einen späteren Tag an: Sie wartet unter Geld und senkt deine Ausgaben, sobald sie da ist.",
     "How do I change or delete an entry?" to "Wie ändere oder lösche ich einen Eintrag?",
     "Tap the entry, change it and save, or tap “Delete”. Right after, “Undo” brings it back." to "Tippe den Eintrag an, ändere ihn und speichere, oder tippe auf „Löschen“. Direkt danach holt „Rückgängig“ ihn zurück.",
     "How do I change my budget?" to "Wie ändere ich mein Budget?",
@@ -1121,7 +1120,6 @@ private val DE: Map<String, String> = hashMapOf(
     "Where is my data? Who can see it?" to "Wo liegen meine Daten? Wer kann sie sehen?",
     "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”." to "Nur in dieser App auf deinem Handy. Unter Optionen › „Privatsphäre“ kannst du die App mit einer PIN sperren.",
     "What's the difference between planned and recurring?" to "Was ist der Unterschied zwischen geplant und wiederkehrend?",
-    "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Geplant ist eine einmalige Zahlung, die noch kommt. Wiederkehrendes wiederholt sich von selbst, wie Miete oder Netflix. Du findest es unter Geld › „Wiederkehrendes“.",
     "How does saving inside an account work?" to "Wie spare ich Geld auf einem normalen Konto?",
     "An everyday account can hold a saved part. It counts in your money but not in what you can spend. A savings account is saved as a whole." to "Ein Alltagskonto kann einen gesparten Teil haben. Er zählt zu deinem Geld, aber nicht zu dem, was du ausgeben kannst. Ein Sparkonto gilt komplett als gespart.",
     "How do I use another currency?" to "Wie nutze ich eine andere Währung?",
@@ -3021,5 +3019,7 @@ private val DE: Map<String, String> = hashMapOf(
     "Enter what you got" to "Eingeben, was du bekommen hast",
     "Not enough money in the depot" to "Nicht genug Geld im Depot",
     "Enter the split" to "Split eingeben",
-    "The fee is more than you buy" to "Die Gebühr ist höher als der Kauf"
+    "The fee is more than you buy" to "Die Gebühr ist höher als der Kauf",
+    "Planned is a one-time payment that is still coming: tap + and pick a later day. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Geplant ist eine einmalige Zahlung, die noch kommt: Tippe auf + und wähle einen späteren Tag. Wiederkehrendes wiederholt sich von selbst, wie Miete oder Netflix. Du findest es unter Geld › „Wiederkehrendes“.",
+    "Tap +, pick “Received”, type the amount and pick the account. For a refund, tap Change on the category line and pick one under “Money back”: it lowers what you spent there. Pick a later day, or “No date yet”, when the money is still on its way: it waits in “Coming up” until you tap Received." to "Tippe auf +, wähle „Erhalten“, gib den Betrag ein und wähle das Konto. Für eine Erstattung tippe in der Kategorie-Zeile auf „Ändern“ und wähle eine unter „Geld zurück“: Das senkt deine Ausgaben dort. Ist das Geld noch unterwegs, wähle einen späteren Tag oder „Noch kein Datum“: Es wartet unter „Demnächst“, bis du auf „Erhalten“ tippst."
 )

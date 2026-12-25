@@ -1038,7 +1038,6 @@ internal val ES: Map<String, String> = hashMapOf(
     "What is the big number on Home?" to "¿Qué es el número grande de Inicio?",
     "What you can still spend this month. With “Spend up to” it's your limit minus what you spent and minus recurring payments. With “Keep at least” it's your money minus what you keep and payments still due. Savings are never in it." to "Lo que aún puedes gastar este mes. Con “Gastar como máximo” es tu límite menos lo que gastaste y menos los pagos recurrentes. Con “Reservar al menos” es tu dinero menos lo que reservas y los pagos pendientes. Los ahorros nunca cuentan.",
     "How do I add money I received?" to "¿Cómo añado dinero que recibí?",
-    "Tap +, pick “Received”, type the amount and pick the account. For a refund, switch to “Refund” and pick the category: it lowers what you spent there. A refund that comes later can get a later day: it waits in Money and lowers your spending when it arrives." to "Toca +, elige “Recibido”, escribe el importe y elige la cuenta. Para un reembolso, cambia a “Reembolso” y elige la categoría: reduce lo que gastaste en ella. Un reembolso que llega después puede tener un día posterior: espera en Dinero y reduce tus gastos cuando llega.",
     "How do I change or delete an entry?" to "¿Cómo cambio o borro un movimiento?",
     "Tap the entry, change it and save, or tap “Delete”. Right after, “Undo” brings it back." to "Toca el movimiento, cámbialo y guarda, o toca “Borrar”. Justo después, “Deshacer” lo recupera.",
     "How do I change my budget?" to "¿Cómo cambio mi presupuesto?",
@@ -1048,7 +1047,6 @@ internal val ES: Map<String, String> = hashMapOf(
     "Where is my data? Who can see it?" to "¿Dónde están mis datos? ¿Quién puede verlos?",
     "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”." to "Solo en esta app de tu móvil. Puedes bloquear la app con un PIN en Ajustes › “Privacidad”.",
     "What's the difference between planned and recurring?" to "¿Qué diferencia hay entre previsto y recurrente?",
-    "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Previsto es un pago único que aún está por llegar. Recurrente se repite solo, como el alquiler o Netflix, y está en Dinero › “Recurrentes”.",
     "How does saving inside an account work?" to "¿Cómo funciona ahorrar dentro de una cuenta?",
     "An everyday account can hold a saved part. It counts in your money but not in what you can spend. A savings account is saved as a whole." to "Una cuenta diaria puede tener una parte ahorrada. Cuenta en tu dinero, pero no en lo que puedes gastar. Una cuenta de ahorro es ahorro entera.",
     "How do I use another currency?" to "¿Cómo uso otra moneda?",
@@ -2937,5 +2935,7 @@ internal val ES: Map<String, String> = hashMapOf(
     "Enter what you got" to "Escribe lo que recibiste",
     "Not enough money in the depot" to "No hay suficiente dinero en la cuenta de valores",
     "Enter the split" to "Escribe el split",
-    "The fee is more than you buy" to "La comisión supera la compra"
+    "The fee is more than you buy" to "La comisión supera la compra",
+    "Planned is a one-time payment that is still coming: tap + and pick a later day. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Previsto es un pago único que aún está por llegar: toca + y elige un día posterior. Recurrente se repite solo, como el alquiler o Netflix, y está en Dinero › “Recurrentes”.",
+    "Tap +, pick “Received”, type the amount and pick the account. For a refund, tap Change on the category line and pick one under “Money back”: it lowers what you spent there. Pick a later day, or “No date yet”, when the money is still on its way: it waits in “Coming up” until you tap Received." to "Toca +, elige “Recibido”, escribe el importe y elige la cuenta. Para un reembolso, toca “Cambiar” en la línea de categoría y elige una en “Devolución”: reduce lo que gastaste en ella. Si el dinero aún está en camino, elige un día posterior o “Aún sin fecha”: espera en “Próximo” hasta que toques “Recibido”."
 )

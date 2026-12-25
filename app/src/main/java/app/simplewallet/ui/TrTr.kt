@@ -1038,7 +1038,6 @@ internal val TR: Map<String, String> = hashMapOf(
     "What is the big number on Home?" to "Ana sayfadaki büyük sayı nedir?",
     "What you can still spend this month. With “Spend up to” it's your limit minus what you spent and minus recurring payments. With “Keep at least” it's your money minus what you keep and payments still due. Savings are never in it." to "Bu ay hâlâ harcayabileceğin para. “En fazla harca” ile limitinden harcadığın ve düzenli ödemeler çıkar. “En az koru” ile paranından koruduğun ve vadesi gelecek ödemeler çıkar. Birikimler asla içinde değildir.",
     "How do I add money I received?" to "Aldığım parayı nasıl eklerim?",
-    "Tap +, pick “Received”, type the amount and pick the account. For a refund, switch to “Refund” and pick the category: it lowers what you spent there. A refund that comes later can get a later day: it waits in Money and lowers your spending when it arrives." to "+ düğmesine dokun, “Gelen” seç, tutarı yaz ve hesabı seç. İade için “İade”ye geç ve kategoriyi seç: oradaki harcamanı azaltır. Sonra gelecek bir iadeye ileri bir gün verilebilir: Para'da bekler ve geldiğinde harcamanı azaltır.",
     "How do I change or delete an entry?" to "Bir kaydı nasıl değiştirir veya silerim?",
     "Tap the entry, change it and save, or tap “Delete”. Right after, “Undo” brings it back." to "Kayda dokun, değiştir ve kaydet ya da “Sil” düğmesine dokun. Hemen ardından “Geri al” onu geri getirir.",
     "How do I change my budget?" to "Bütçemi nasıl değiştiririm?",
@@ -1048,7 +1047,6 @@ internal val TR: Map<String, String> = hashMapOf(
     "Where is my data? Who can see it?" to "Verilerim nerede? Kim görebilir?",
     "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”." to "Yalnızca telefonundaki bu uygulamada. Uygulamayı Ayarlar › “Gizlilik” bölümünden bir PIN ile kilitleyebilirsin.",
     "What's the difference between planned and recurring?" to "Planlanan ile düzenli arasındaki fark ne?",
-    "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Planlanan, henüz gelecek tek seferlik bir ödemedir. Düzenli, kira veya Netflix gibi kendiliğinden tekrarlanır ve Para › “Düzenli” içindedir.",
     "How does saving inside an account work?" to "Hesap içinde birikim nasıl çalışır?",
     "An everyday account can hold a saved part. It counts in your money but not in what you can spend. A savings account is saved as a whole." to "Günlük bir hesap birikmiş bir kısım tutabilir. Bu, paranda sayılır ama harcayabileceğin parada sayılmaz. Birikim hesabının tamamı birikimdir.",
     "How do I use another currency?" to "Başka bir para birimini nasıl kullanırım?",
@@ -2937,5 +2935,7 @@ internal val TR: Map<String, String> = hashMapOf(
     "Enter what you got" to "Aldığın tutarı gir",
     "Not enough money in the depot" to "Yatırım hesabında yeterli para yok",
     "Enter the split" to "Bölünmeyi gir",
-    "The fee is more than you buy" to "Ücret aldığından fazla"
+    "The fee is more than you buy" to "Ücret aldığından fazla",
+    "Planned is a one-time payment that is still coming: tap + and pick a later day. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Planlanan, henüz gelecek tek seferlik bir ödemedir: + düğmesine dokun ve ileri bir gün seç. Düzenli, kira veya Netflix gibi kendiliğinden tekrarlanır ve Para › “Düzenli” içindedir.",
+    "Tap +, pick “Received”, type the amount and pick the account. For a refund, tap Change on the category line and pick one under “Money back”: it lowers what you spent there. Pick a later day, or “No date yet”, when the money is still on its way: it waits in “Coming up” until you tap Received." to "+ düğmesine dokun, “Gelen” seç, tutarı yaz ve hesabı seç. İade için kategori satırında “Değiştir”e dokun ve “Geri gelen para” altından birini seç: oradaki harcamanı azaltır. Para henüz yoldaysa ileri bir gün ya da “Henüz tarih yok” seç: “Gelen”e dokunana kadar “Yaklaşanlar”da bekler."
 )

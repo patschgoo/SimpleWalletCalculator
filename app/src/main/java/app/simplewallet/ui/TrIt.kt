@@ -1038,7 +1038,6 @@ internal val IT: Map<String, String> = hashMapOf(
     "What is the big number on Home?" to "Cos'è il numero grande in Home?",
     "What you can still spend this month. With “Spend up to” it's your limit minus what you spent and minus recurring payments. With “Keep at least” it's your money minus what you keep and payments still due. Savings are never in it." to "Ciò che puoi ancora spendere questo mese. Con «Spendi al massimo» è il limite meno ciò che hai speso e meno i pagamenti ricorrenti. Con «Tieni almeno» sono i tuoi soldi meno ciò che tieni e i pagamenti ancora dovuti. I risparmi non ci sono mai.",
     "How do I add money I received?" to "Come aggiungo soldi ricevuti?",
-    "Tap +, pick “Received”, type the amount and pick the account. For a refund, switch to “Refund” and pick the category: it lowers what you spent there. A refund that comes later can get a later day: it waits in Money and lowers your spending when it arrives." to "Tocca +, scegli «Ricevuto», scrivi l'importo e scegli il conto. Per un rimborso, passa a «Rimborso» e scegli la categoria: riduce ciò che hai speso lì. Un rimborso che arriva più tardi può avere un giorno successivo: attende in Soldi e riduce le spese quando arriva.",
     "How do I change or delete an entry?" to "Come cambio o elimino un movimento?",
     "Tap the entry, change it and save, or tap “Delete”. Right after, “Undo” brings it back." to "Tocca il movimento, cambialo e salva, oppure tocca «Elimina». Subito dopo, «Annulla» lo riporta.",
     "How do I change my budget?" to "Come cambio il mio budget?",
@@ -1048,7 +1047,6 @@ internal val IT: Map<String, String> = hashMapOf(
     "Where is my data? Who can see it?" to "Dove sono i miei dati? Chi può vederli?",
     "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”." to "Solo in questa app sul tuo telefono. Puoi bloccare l'app con un PIN in Impostazioni › «Privacy».",
     "What's the difference between planned and recurring?" to "Che differenza c'è tra pianificato e ricorrente?",
-    "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Pianificato è un pagamento singolo che deve ancora arrivare. Ricorrente si ripete da solo, come l'affitto o Netflix, ed è in Soldi › «Ricorrenti».",
     "How does saving inside an account work?" to "Come funziona risparmiare dentro un conto?",
     "An everyday account can hold a saved part. It counts in your money but not in what you can spend. A savings account is saved as a whole." to "Un conto corrente può contenere una parte risparmiata. Conta nei tuoi soldi ma non in ciò che puoi spendere. Un conto risparmio è risparmio per intero.",
     "How do I use another currency?" to "Come uso un'altra valuta?",
@@ -2937,5 +2935,7 @@ internal val IT: Map<String, String> = hashMapOf(
     "Enter what you got" to "Inserisci quanto hai ricevuto",
     "Not enough money in the depot" to "Non ci sono abbastanza soldi nel conto titoli",
     "Enter the split" to "Inserisci il frazionamento",
-    "The fee is more than you buy" to "La commissione supera l'acquisto"
+    "The fee is more than you buy" to "La commissione supera l'acquisto",
+    "Planned is a one-time payment that is still coming: tap + and pick a later day. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Pianificato è un pagamento singolo che deve ancora arrivare: tocca + e scegli un giorno futuro. Ricorrente si ripete da solo, come l'affitto o Netflix, ed è in Soldi › «Ricorrenti».",
+    "Tap +, pick “Received”, type the amount and pick the account. For a refund, tap Change on the category line and pick one under “Money back”: it lowers what you spent there. Pick a later day, or “No date yet”, when the money is still on its way: it waits in “Coming up” until you tap Received." to "Tocca +, scegli «Ricevuto», scrivi l'importo e scegli il conto. Per un rimborso, tocca «Cambia» nella riga della categoria e scegline una sotto «Rimborso»: riduce ciò che hai speso lì. Se i soldi devono ancora arrivare, scegli un giorno futuro o «Ancora nessuna data»: attendono in «In arrivo» finché non tocchi «Ricevuto»."
 )

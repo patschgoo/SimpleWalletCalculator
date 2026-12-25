@@ -1038,7 +1038,6 @@ internal val PL: Map<String, String> = hashMapOf(
     "What is the big number on Home?" to "Czym jest duża liczba na Start?",
     "What you can still spend this month. With “Spend up to” it's your limit minus what you spent and minus recurring payments. With “Keep at least” it's your money minus what you keep and payments still due. Savings are never in it." to "Tym, co możesz jeszcze wydać w tym miesiącu. Przy „Wydaj najwyżej” to limit minus wydatki i minus płatności cykliczne. Przy „Zostaw co najmniej” to twoje pieniądze minus to, co zostawiasz, i płatności jeszcze do zapłaty. Oszczędności nigdy się w niej nie liczą.",
     "How do I add money I received?" to "Jak dodać otrzymane pieniądze?",
-    "Tap +, pick “Received”, type the amount and pick the account. For a refund, switch to “Refund” and pick the category: it lowers what you spent there. A refund that comes later can get a later day: it waits in Money and lowers your spending when it arrives." to "Stuknij +, wybierz „Otrzymane”, wpisz kwotę i wybierz konto. Przy zwrocie przełącz na „Zwrot” i wybierz kategorię: zmniejsza to, co tam wydałeś. Zwrot, który przyjdzie później, może dostać późniejszy dzień: czeka w Pieniądzach i zmniejsza wydatki, gdy wpłynie.",
     "How do I change or delete an entry?" to "Jak zmienić lub usunąć wpis?",
     "Tap the entry, change it and save, or tap “Delete”. Right after, “Undo” brings it back." to "Stuknij wpis, zmień go i zapisz albo stuknij „Usuń”. Zaraz potem „Cofnij” go przywraca.",
     "How do I change my budget?" to "Jak zmienić budżet?",
@@ -1048,7 +1047,6 @@ internal val PL: Map<String, String> = hashMapOf(
     "Where is my data? Who can see it?" to "Gdzie są moje dane? Kto je widzi?",
     "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”." to "Tylko w tej aplikacji na twoim telefonie. Aplikację możesz zablokować PIN-em w Ustawienia › „Prywatność”.",
     "What's the difference between planned and recurring?" to "Czym różni się zaplanowane od cyklicznego?",
-    "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Zaplanowane to jednorazowa płatność, która dopiero nadchodzi. Cykliczne powtarza się samo, jak czynsz czy Netflix, i jest w Pieniądze › „Cykliczne”.",
     "How does saving inside an account work?" to "Jak działa oszczędzanie na koncie?",
     "An everyday account can hold a saved part. It counts in your money but not in what you can spend. A savings account is saved as a whole." to "Konto bieżące może mieć odłożoną część. Liczy się do twoich pieniędzy, ale nie do tego, co możesz wydać. Konto oszczędnościowe jest w całości oszczędnościami.",
     "How do I use another currency?" to "Jak użyć innej waluty?",
@@ -2937,5 +2935,7 @@ internal val PL: Map<String, String> = hashMapOf(
     "Enter what you got" to "Wpisz, ile dostałeś",
     "Not enough money in the depot" to "Za mało pieniędzy na rachunku maklerskim",
     "Enter the split" to "Wpisz split",
-    "The fee is more than you buy" to "Opłata jest wyższa niż zakup"
+    "The fee is more than you buy" to "Opłata jest wyższa niż zakup",
+    "Planned is a one-time payment that is still coming: tap + and pick a later day. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Zaplanowane to jednorazowa płatność, która dopiero nadchodzi: stuknij + i wybierz późniejszy dzień. Cykliczne powtarza się samo, jak czynsz czy Netflix, i jest w Pieniądze › „Cykliczne”.",
+    "Tap +, pick “Received”, type the amount and pick the account. For a refund, tap Change on the category line and pick one under “Money back”: it lowers what you spent there. Pick a later day, or “No date yet”, when the money is still on its way: it waits in “Coming up” until you tap Received." to "Stuknij +, wybierz „Otrzymane”, wpisz kwotę i wybierz konto. Przy zwrocie stuknij „Zmień” w wierszu kategorii i wybierz jedną pod „Zwrot”: zmniejsza to, co tam wydano. Jeśli pieniądze są jeszcze w drodze, wybierz późniejszy dzień albo „Nie ma jeszcze daty”: czekają w „Nadchodzące”, aż stukniesz „Otrzymane”."
 )

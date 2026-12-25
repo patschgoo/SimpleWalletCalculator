@@ -1038,7 +1038,6 @@ internal val FR: Map<String, String> = hashMapOf(
     "What is the big number on Home?" to "C'est quoi, le grand nombre sur l'Accueil ?",
     "What you can still spend this month. With “Spend up to” it's your limit minus what you spent and minus recurring payments. With “Keep at least” it's your money minus what you keep and payments still due. Savings are never in it." to "Ce que tu peux encore dépenser ce mois-ci. Avec « Dépenser au plus », c'est ta limite moins ce que tu as dépensé et moins les paiements récurrents. Avec « Garder au moins », c'est ton argent moins ce que tu gardes et les paiements encore dus. L'épargne n'y est jamais.",
     "How do I add money I received?" to "Comment ajouter de l'argent reçu ?",
-    "Tap +, pick “Received”, type the amount and pick the account. For a refund, switch to “Refund” and pick the category: it lowers what you spent there. A refund that comes later can get a later day: it waits in Money and lowers your spending when it arrives." to "Touche +, choisis « Reçu », tape le montant et choisis le compte. Pour un remboursement, passe sur « Remboursement » et choisis la catégorie : il réduit ce que tu y as dépensé. Un remboursement qui arrive plus tard peut avoir une date ultérieure : il attend dans Argent et réduit tes dépenses à son arrivée.",
     "How do I change or delete an entry?" to "Comment modifier ou supprimer une opération ?",
     "Tap the entry, change it and save, or tap “Delete”. Right after, “Undo” brings it back." to "Touche l'opération, modifie-la et enregistre, ou touche « Supprimer ». Juste après, « Annuler » la fait revenir.",
     "How do I change my budget?" to "Comment changer mon budget ?",
@@ -1048,7 +1047,6 @@ internal val FR: Map<String, String> = hashMapOf(
     "Where is my data? Who can see it?" to "Où sont mes données ? Qui peut les voir ?",
     "Only in this app on your phone. You can lock the app with a PIN in Settings › “Privacy”." to "Seulement dans cette appli sur ton téléphone. Tu peux verrouiller l'appli avec un PIN dans Réglages › « Confidentialité ».",
     "What's the difference between planned and recurring?" to "Quelle différence entre prévu et récurrent ?",
-    "Planned is a one-time payment that is still coming. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Prévu, c'est un paiement ponctuel encore à venir. Récurrent se répète tout seul, comme le loyer ou Netflix, et se trouve dans Argent › « Récurrent ».",
     "How does saving inside an account work?" to "Comment marche l'épargne dans un compte ?",
     "An everyday account can hold a saved part. It counts in your money but not in what you can spend. A savings account is saved as a whole." to "Un compte courant peut contenir une part épargnée. Elle compte dans ton argent mais pas dans ce que tu peux dépenser. Un compte épargne est épargné en entier.",
     "How do I use another currency?" to "Comment utiliser une autre devise ?",
@@ -2937,5 +2935,7 @@ internal val FR: Map<String, String> = hashMapOf(
     "Enter what you got" to "Saisis ce que tu as reçu",
     "Not enough money in the depot" to "Pas assez d'argent sur le compte-titres",
     "Enter the split" to "Saisis la division",
-    "The fee is more than you buy" to "Les frais dépassent l'achat"
+    "The fee is more than you buy" to "Les frais dépassent l'achat",
+    "Planned is a one-time payment that is still coming: tap + and pick a later day. Recurring repeats by itself, like rent or Netflix, and is in Money › “Recurring”." to "Prévu, c'est un paiement ponctuel encore à venir : touche + et choisis un jour plus tard. Récurrent se répète tout seul, comme le loyer ou Netflix, et se trouve dans Argent › « Récurrent ».",
+    "Tap +, pick “Received”, type the amount and pick the account. For a refund, tap Change on the category line and pick one under “Money back”: it lowers what you spent there. Pick a later day, or “No date yet”, when the money is still on its way: it waits in “Coming up” until you tap Received." to "Touche +, choisis « Reçu », tape le montant et choisis le compte. Pour un remboursement, touche « Changer » sur la ligne de catégorie et choisis-en une sous « Remboursement » : il réduit ce que tu y as dépensé. Si l'argent est encore en route, choisis un jour plus tard ou « Pas encore de date » : il attend dans « À venir » jusqu'à ce que tu touches « Reçu »."
 )
