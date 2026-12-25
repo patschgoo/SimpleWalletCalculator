@@ -169,11 +169,11 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val accts = d.accounts.filter { it.showOnHome && !it.archived }
             if (accts.isNotEmpty()) block {
                 Row(Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    accts.forEach { a ->
+                    accts.forEach { a -> AccountHold(vm, ui, fmt, a) { held ->
                         val bal = l.shown(a.id)
-                        // Tap: open the account. Hold: sort accounts.
+                        // Tap: open the account. Hold: what else can be done with it.
                         // Small icon beside the name, card a bit wider so long names fit (14 Dec "less space" pick 3A).
-                        Card(Modifier.width(160.dp).clip(RoundedCornerShape(20.dp)).combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = { ui.page = Page.ACCOUNTS }), padding = 14.dp) {
+                        Card(Modifier.width(160.dp).clip(RoundedCornerShape(20.dp)).combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = held), padding = 14.dp) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Chip(a.icon, p.surface2, p.text, 22.dp, 14.dp, 7.dp)
                                 Text(a.name, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -183,7 +183,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             FitLine(amt, num(fitSize(amt, 18.sp, 10), FontWeight.SemiBold, if (bal < 0) p.minus else p.text))
                             fmt.acctReal(l, a)?.let { Text(it, color = p.muted, fontSize = 12.sp, maxLines = 1, softWrap = false) }
                         }
-                    }
+                    } }
                 }
             }
     }
@@ -204,14 +204,14 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 )
             }
         }
-        // Once (audit 4 pick 22A): holding an entry selects several; until "Got it" or the first long press.
+        // Once (audit 4 pick 22A): what holding and swiping an entry does; until "Got it".
         if (shown.size >= 2 && ui.selTx.isEmpty()) item(key = "holdHint") {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val prefs = remember { ctx.getSharedPreferences("hints", android.content.Context.MODE_PRIVATE) }
             var seen by remember { mutableStateOf(prefs.getBoolean("hold", false)) }
             if (!seen) Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp).clip(RoundedCornerShape(14.dp)).background(p.accSoft).padding(start = 14.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                EvenText(tr("Hold an entry to select several"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                EvenText(tr("Hold an entry for more, or swipe it to the left"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 TextButtonSmall(tr("Got it")) { prefs.edit().putBoolean("hold", true).apply(); seen = true }
             }
         }
@@ -229,7 +229,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val newDay = i == 0 || shown[i - 1].date != t.date
                     if (newDay) DayHeader(dayLabel(t.date, today), l, l.dayEntries(t.date), fmt, i == 0)
                     else Divider()
-                    TxRowCompact(t, l, fmt, today, "t:${t.id}" in d.hidden, s.recentAccount, selected = t.id in ui.selTx, selecting = ui.selTx.isNotEmpty(), onLongClick = { selTap(vm, ui, t) }) { if (ui.selTx.isNotEmpty()) selTap(vm, ui, t) else if (t.kind != TxKind.GOAL) { ui.entry = Entry.Edit(t.id) } else { goalEntry = t } }
+                    EntryRow(vm, ui, fmt, t, s.recentAccount) { if (t.kind != TxKind.GOAL) { ui.entry = Entry.Edit(t.id) } else { goalEntry = t } }
                 }
             }
         }
@@ -270,13 +270,13 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     if (wide) {
         // Tablets and landscape: two columns side by side, each scrolling on its own.
         Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = pad) { have(parts.filter { it !in next }) }
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = pad) { parts.filter { it in next }.forEach { part(it) }; arrange() }
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), pageList(ui), contentPadding = pad) { have(parts.filter { it !in next }) }
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), pageList(ui), contentPadding = pad) { parts.filter { it in next }.forEach { part(it) }; arrange() }
         }
     } else {
         // Phones: one list.
         LazyColumn(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars), pageList(ui),
             contentPadding = pad
         ) {
             have(parts)

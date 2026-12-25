@@ -26,7 +26,9 @@ internal class News(val title: String, val sub: String, val go: (Ui) -> Unit) {
             News("Search by amount", "Recent › See all: names, amounts and filters together") { it.go(Tab.HOME); it.showEntries(EntryFilter(tr("All entries"), free = true)) },
             News("Arrange Home", "The order of its parts, and which ones you see") { it.go(Tab.HOME); it.page = Page.ARRANGE },
             News("Your order for categories", "Drag them, or let the most used come first") { it.go(Tab.SETTINGS); it.openPage(Page.CATEGORIES) },
-            News("Find a setting", "The search on top of Settings jumps right to it") { it.go(Tab.SETTINGS) }
+            News("Find a setting", "The search on top of Settings jumps right to it") { it.go(Tab.SETTINGS) },
+            News("Hold something for more", "Entries, accounts and planned things show a small menu. Swipe an entry to the left for Again and Delete.") { it.go(Tab.HOME) },
+            News("Swipe between pages and months", "Anywhere on a page for the next one, on the month line in Budget for another month") { it.go(Tab.BUDGET) }
         )
     }
 }

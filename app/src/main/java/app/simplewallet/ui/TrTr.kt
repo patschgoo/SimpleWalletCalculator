@@ -3450,5 +3450,18 @@ internal val TR: Map<String, String> = hashMapOf(
     "Pay app" to "Ödeme uygulaması",
     "Goals in this account" to "Bu hesaptaki hedefler",
     "label.aside" to "Ayrılan",
-    "add.link" to "+ Ekle"
+    "add.link" to "+ Ekle",
+    "Show again" to "Yeniden göster",
+    "Fill in" to "Doldur",
+    "Currency for new entries" to "Yeni kayıtların para birimi",
+    "Currency of this entry" to "Bu kaydın para birimi",
+    "Again" to "Yine",
+    "Sort accounts" to "Hesapları sırala",
+    "Select several" to "Birden fazla seç",
+    "Got money back" to "Para geri geldi",
+    "Hold an entry for more, or swipe it to the left" to "Daha fazlası için kayda basılı tutun ya da sola kaydırın",
+    "Hold something for more" to "Daha fazlası için basılı tutun",
+    "Entries, accounts and planned things show a small menu. Swipe an entry to the left for Again and Delete." to "Kayıtlar, hesaplar ve planlananlar küçük bir menü gösterir. Bir kaydı sola kaydırın: Yine ve Sil.",
+    "Swipe between pages and months" to "Sayfalar ve aylar arasında kaydırın",
+    "Anywhere on a page for the next one, on the month line in Budget for another month" to "Sonraki sayfa için sayfanın herhangi bir yerinde, başka bir ay için Bütçe'deki ay satırında"
 )

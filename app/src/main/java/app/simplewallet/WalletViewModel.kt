@@ -70,6 +70,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     var data: WalletData by mutableStateOf(load())
         private set
 
+    /** Goes up with each thing saved, paid or deleted: the phone buzzes once ([app.simplewallet.ui.Buzz]). */
+    var buzz by mutableStateOf(0)
+        private set
     var toast: Toast? by mutableStateOf(null)
         private set
 
@@ -751,6 +754,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         // An older undo would also throw away this change, so it is no longer offered.
         keepUndo(before, after)
         set(after)
+        if (message != null) buzz++
         askGuesses(before, after)
         // A guess checked or changed in the app: its "I guessed the bills" note goes from the shade (audit RED-106).
         try {

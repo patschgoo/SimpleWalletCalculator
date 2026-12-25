@@ -55,7 +55,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     if (startTripOpen) StartTripDialog(vm, fmt) { startTripOpen = false }
 
     Column(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(pageScroll(ui))
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -130,8 +130,6 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         var addAcct by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         if (addAcct) AddAccountSheet(vm, { addAcct = false }, more = true)
-        var cashPeek by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-        cashPeek?.let { id -> if (vm.data.accounts.firstOrNull { it.id == id }?.kind == AccountKind.DEPOT) DepotPeekDialog(vm, ui, fmt, id) { cashPeek = null } else CashPeekDialog(vm, ui, id) { cashPeek = null } }
         var loanOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         loanOpen?.let { LoanSheet(vm, ui, fmt, it) { loanOpen = null } }
         SectionLabel(tr("Accounts")) { Row { TextButtonSmall(tr("Manage"), p.muted) { ui.page = Page.ACCOUNTS }; AddLink { addAcct = true } } }
@@ -152,8 +150,8 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val bal = l.shown(a.id)
                     // What the card owes is already off the account it is paid from: shown grey (25 Dec pick 49 A).
                     val taken = a.kind == AccountKind.CARD && bal < 0 && l.account(a.payFromId) != null
-                    // Hold a cash row: its bills and coins in a small pop-up (19 Dec pick 5B).
-                    Row(Modifier.fillMaxWidth().combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = if (a.kind == AccountKind.CASH || (a.kind == AccountKind.DEPOT && a.stocks.isNotEmpty())) ({ cashPeek = a.id }) else null)
+                    // Hold a row: its bills and coins or stocks in a small pop-up (19 Dec pick 5B), and what else can be done with it.
+                    AccountHold(vm, ui, fmt, a) { held -> Row(Modifier.fillMaxWidth().combinedClickable(onClick = { ui.accountOpen = a.id }, onLongClick = held)
                         .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Chip(a.icon, p.surface2, p.text)
                         // Name and balance share the top line; the grey line under them gets the full width.
@@ -170,7 +168,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             fmt.acctReal(l, a)?.let { Text(tr("Holds %1\$s", it), color = p.muted, fontSize = 13.sp, maxLines = 1) }
                             Text(accountSub(l, a.id, fmt), color = p.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
                         }
-                    }
+                    } }
                 }
                 if (shown.none { it.notMine }) loans()
             }

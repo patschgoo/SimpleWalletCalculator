@@ -63,11 +63,15 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val inItems = l.moneyInItems(month)
 
     Column(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(pageScroll(ui))
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // A swipe on this line changes the month too (25 Dec pick 100 A); the arrows stay.
+        val monthEarlier: (() -> Unit)? = if (ui.budgetView == 1 && ui.calMode == 1) ({ ui.calMonth = (ui.calMonth ?: current).minusMonths(1); ui.calPicked = null }) else if (ui.budgetView != 1 && idx > 0) ({ ui.budgetMonth = months[idx - 1] }) else null
+        val monthLater: (() -> Unit)? = if (ui.budgetView == 1 && ui.calMode == 1) ({ ui.calMonth = (ui.calMonth ?: current).plusMonths(1); ui.calPicked = null }) else if (ui.budgetView != 1 && !isNow) ({ ui.budgetMonth = months[idx + 1] }) else null
+        val byMonth = ui.budgetView != 1 || ui.calMode == 1
+        Row(Modifier.fillMaxWidth().then(if (byMonth) Modifier.flick(monthLater, monthEarlier) else Modifier).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             // Back to today from anywhere in the calendar (25 Dec pick 85 A).
             val thisMonth = YearMonth.from(vm.today)
             val away = ui.budgetView == 1 && (ui.calendarDay(vm.today) != null || when (ui.calMode) {
@@ -83,10 +87,9 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (ui.budgetView == 1 && ui.calMode == 1) {
                 // The calendar's month sits in the same place; it can go further back and ahead.
                 val m = ui.calMonth ?: YearMonth.from(vm.today)
-                MonthPill(if (m.year == vm.today.year) monthName(m) else "${monthName(m)} ${m.year}", { ui.calMonth = m.minusMonths(1); ui.calPicked = null }, { ui.calMonth = m.plusMonths(1); ui.calPicked = null })
+                MonthPill(if (m.year == vm.today.year) monthName(m) else "${monthName(m)} ${m.year}", monthEarlier, monthLater)
             }
-            if (ui.budgetView != 1) MonthPill(if (month.year == current.year) monthName(month) else "${monthName(month)} ${month.year}",
-                if (idx > 0) ({ ui.budgetMonth = months[idx - 1] }) else null, if (!isNow) ({ ui.budgetMonth = months[idx + 1] }) else null)
+            if (ui.budgetView != 1) MonthPill(if (month.year == current.year) monthName(month) else "${monthName(month)} ${month.year}", monthEarlier, monthLater)
         }
 
         // List (the budget), Chart (spending donut) or Calendar (past and coming money by day, month and year).

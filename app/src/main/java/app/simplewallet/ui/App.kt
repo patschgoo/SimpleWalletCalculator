@@ -238,6 +238,15 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     var showHidden by mutableStateOf(false)
     var owedPeek by mutableStateOf(false)
 
+    /** The entry whose Again and Delete are uncovered. */
+    var swiped by mutableStateOf<Long?>(null)
+    /** Goes up with each tap on the tab you are on: its page scrolls to the top. */
+    var toTop by mutableStateOf(0)
+    /** The pages open now, the one shown last. */
+    val openPages get() = pageParents + listOfNotNull(pageState)
+    /** A tap in the bar: another page, or up to the top of this one. */
+    fun tapTab(t: Tab) { if (t == tab && page == null) toTop++ else go(t) }
+
     fun go(t: Tab) { settingQuery = ""; tab = t; pageParents = emptyList(); page = null }
 
     /**
@@ -349,6 +358,8 @@ fun WalletApp(vm: WalletViewModel) {
     MaterialTheme(colorScheme = scheme, typography = typography) {
         CompositionLocalProvider(LocalPalette provides pal, LocalCatIconStyle provides d.settings.catIconStyle) {
             val fmt = Fmt(d.settings)
+            // Where each page was scrolled to; kept here, so the app lock doesn't lose it.
+            val places = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
             // The wallet couldn't be opened: say so and offer the newest good copy, never setup over it.
             val rec = vm.recovery
             if (rec != null) {
@@ -404,6 +415,7 @@ fun WalletApp(vm: WalletViewModel) {
                     if (vm.saveFailed) SaveFailedBanner(vm)
                     Box(Modifier.weight(1f).then(if (vm.saveFailed) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
                         CappedWidth(wide) {
+                        SwipePages(ui.page == null && ui.selTx.isEmpty() && !sheetOpen, ui.tab, { ui.go(it) }) { places.SaveableStateProvider(ui.page?.name ?: ui.tab.name) {
                         when (ui.page) {
                             Page.RECURRING -> RecurringScreen(vm, ui, fmt)
                             Page.CATEGORIES -> CategoriesScreen(vm, ui, fmt)
@@ -432,6 +444,7 @@ fun WalletApp(vm: WalletViewModel) {
                                 Tab.SETTINGS -> SettingsScreen(vm, ui, fmt)
                             }
                         }
+                        } }
                         }
                     }
                     // While typing, the keyboard takes the nav's place. Wide screens have the side rail instead.
@@ -440,7 +453,12 @@ fun WalletApp(vm: WalletViewModel) {
                 }
                 }
                 // A new tab or page ends a selection.
-                androidx.compose.runtime.LaunchedEffect(ui.tab, ui.page) { ui.selTx = emptySet() }
+                androidx.compose.runtime.LaunchedEffect(ui.tab, ui.page) { ui.selTx = emptySet(); ui.swiped = null }
+                // A page that was closed starts on top the next time; the ones under it keep their place.
+                val open = ui.openPages
+                val before = remember { mutableSetOf<Page>() }
+                androidx.compose.runtime.LaunchedEffect(open) { (before - open.toSet()).forEach { places.removeState(it.name) }; before.clear(); before += open }
+                Buzz(vm)
                 if (ui.selTx.isNotEmpty()) BackHandler { ui.selTx = emptySet() }
                 else if (ui.page != null) BackHandler { ui.page = null }
                 else if (ui.tab != Tab.HOME) BackHandler { ui.tab = Tab.HOME }
@@ -559,13 +577,13 @@ private fun BottomNav(ui: Ui, vm: WalletViewModel) {
             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).heightIn(min = 64.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NavItem(tr("Home"), "nav_home", ui.tab == Tab.HOME && ui.page == null) { ui.go(Tab.HOME) }
-            NavItem(tr("Budget"), "nav_budget", ui.tab == Tab.BUDGET && ui.page == null) { ui.go(Tab.BUDGET) }
+            NavItem(tr("Home"), "nav_home", ui.tab == Tab.HOME && ui.page == null) { ui.tapTab(Tab.HOME) }
+            NavItem(tr("Budget"), "nav_budget", ui.tab == Tab.BUDGET && ui.page == null) { ui.tapTab(Tab.BUDGET) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 PlusButton(vm, ui, Modifier.offset(y = (-8).dp))
             }
-            NavItem(tr("Money"), "nav_money", ui.tab == Tab.MONEY && ui.page == null) { ui.go(Tab.MONEY) }
-            NavItem(trAs("tab.settings", "Settings"), "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.go(Tab.SETTINGS) }
+            NavItem(tr("Money"), "nav_money", ui.tab == Tab.MONEY && ui.page == null) { ui.tapTab(Tab.MONEY) }
+            NavItem(trAs("tab.settings", "Settings"), "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.tapTab(Tab.SETTINGS) }
         }
     }
 }
@@ -594,10 +612,10 @@ private fun SideRail(ui: Ui, vm: WalletViewModel) {
                 PlusButton(vm, ui, Modifier.padding(top = 8.dp, bottom = 8.dp))
             }
         ) {
-            RailItem(tr("Home"), "nav_home", ui.tab == Tab.HOME && ui.page == null) { ui.go(Tab.HOME) }
-            RailItem(tr("Budget"), "nav_budget", ui.tab == Tab.BUDGET && ui.page == null) { ui.go(Tab.BUDGET) }
-            RailItem(tr("Money"), "nav_money", ui.tab == Tab.MONEY && ui.page == null) { ui.go(Tab.MONEY) }
-            RailItem(trAs("tab.settings", "Settings"), "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.go(Tab.SETTINGS) }
+            RailItem(tr("Home"), "nav_home", ui.tab == Tab.HOME && ui.page == null) { ui.tapTab(Tab.HOME) }
+            RailItem(tr("Budget"), "nav_budget", ui.tab == Tab.BUDGET && ui.page == null) { ui.tapTab(Tab.BUDGET) }
+            RailItem(tr("Money"), "nav_money", ui.tab == Tab.MONEY && ui.page == null) { ui.tapTab(Tab.MONEY) }
+            RailItem(trAs("tab.settings", "Settings"), "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.tapTab(Tab.SETTINGS) }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(p.line))
     }
@@ -625,7 +643,8 @@ private fun androidx.compose.foundation.layout.RowScope.NavItem(label: String, i
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
     ) {
         LineIcon(icon, if (on) p.acc else p.muted, 22.dp)
-        Text(label, color = if (on) p.acc else p.muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        // Grows with large text only as far as the word still fits its fifth of the bar.
+        Text(label, color = if (on) p.acc else p.muted, fontSize = (12f * minOf(1f, 1.2f / androidx.compose.ui.platform.LocalDensity.current.fontScale)).sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 
