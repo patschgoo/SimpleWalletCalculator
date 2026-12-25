@@ -69,7 +69,18 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            EvenText(tr("Budget"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            // Back to today from anywhere in the calendar (25 Dec pick 85 A).
+            val thisMonth = YearMonth.from(vm.today)
+            val away = ui.budgetView == 1 && (ui.calendarDay(vm.today) != null || when (ui.calMode) {
+                1 -> ui.calMonth.let { it != null && it != thisMonth }
+                2 -> ui.calYear.let { it != null && it != vm.today.year }
+                3 -> ui.calWeek.let { it != null && (vm.today < it || vm.today > it.plusDays(6)) }
+                else -> false
+            })
+            if (!away) EvenText(tr("Budget"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            // Beside "Today" there is less room for the title.
+            else Box(Modifier.weight(1f)) { FitLine(tr("Budget"), num(24.sp, FontWeight.SemiBold, p.text)) }
+            if (away) Box(Modifier.padding(end = 8.dp)) { Pill(tr("Today"), true) { ui.calMonth = null; ui.calDay = null; ui.calWeek = null; ui.calYear = null; ui.calPicked = if (ui.calMode == 1) vm.today else null } }
             if (ui.budgetView == 1 && ui.calMode == 1) {
                 // The calendar's month sits in the same place; it can go further back and ahead.
                 val m = ui.calMonth ?: YearMonth.from(vm.today)

@@ -80,7 +80,9 @@ enum class Page {
     /** Money › Past trips (25 Dec pick 78 A). */
     TRIPS,
     /** Settings › Backup & about › Recently deleted (pick 109 B). */
-    TRASH
+    TRASH,
+    /** Home › Arrange (25 Dec pick 81 A). */
+    ARRANGE
 }
 
 /** What the entry sheet is doing. */
@@ -211,12 +213,15 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     var calYearChart: Boolean
         get() = calYearChartState
         set(v) { calYearChartState = v; mem?.set(YEAR_CHART, if (v) 1 else 0) }
-    var showAllRecent by mutableStateOf(false)
-    var query by mutableStateOf("")
-    /** Category chip picked above Recent's "See all" list (null = all). */
-    var recentCat by mutableStateOf<String?>(null)
-    /** Recent filtered by a tag (pick 6A). */
-    var recentTag by mutableStateOf<String?>(null)
+    /** Home's "4 things to look at" is open (25 Dec pick 79 A). */
+    var asksOpen by mutableStateOf(false)
+    /** The day looked at in the calendar: + and "+ Add here" start on it (25 Dec pick 85 A). */
+    fun calendarDay(today: java.time.LocalDate): java.time.LocalDate? = if (tab != Tab.BUDGET || page != null || budgetView != 1) null else when (calMode) {
+        0 -> calDay
+        1 -> calPicked?.takeIf { YearMonth.from(it) == (calMonth ?: YearMonth.from(today)) }
+        3 -> calPicked?.takeIf { p -> (calWeek ?: today.with(java.time.temporal.TemporalAdjusters.previousOrSame(app.simplewallet.core.Region.firstDay))).let { !p.isBefore(it) && !p.isAfter(it.plusDays(6)) } }
+        else -> null
+    }?.takeIf { it != today }
     /** Entries picked with a long press (pick 16A); the bottom bar turns into the selection bar. */
     var selTx by mutableStateOf<Set<Long>>(emptySet())
     fun toggleSel(id: Long) { selTx = if (id in selTx) selTx - id else selTx + id }
@@ -394,6 +399,7 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.CATEGORIES -> CategoriesScreen(vm, ui, fmt)
                             Page.ACCOUNTS -> AccountsScreen(vm, ui, fmt)
                             Page.TRIPS -> PastTripsScreen(vm, ui, fmt)
+                            Page.ARRANGE -> ArrangeHomeScreen(vm, ui)
                             Page.TRASH -> TrashScreen(vm, ui, fmt)
                             Page.RATES -> RatesScreen(vm, ui)
                             Page.CALC -> CalculatorScreen(vm, ui)
@@ -490,7 +496,7 @@ internal fun PlusButton(vm: WalletViewModel, ui: Ui, modifier: Modifier = Modifi
         Box(
             Modifier.size(56.dp).shadow(6.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = p.acc, spotColor = p.acc)
                 .clip(androidx.compose.foundation.shape.CircleShape).background(p.acc)
-                .combinedClickable(onClick = { ui.entry = Entry.New(fromPlus = true) }, onLongClick = { menu = true }, onLongClickLabel = tr("Other kinds"))
+                .combinedClickable(onClick = { ui.entry = Entry.New(fromPlus = true, day = ui.calendarDay(vm.today)) }, onLongClick = { menu = true }, onLongClickLabel = tr("Other kinds"))
                 .semanticsLabel(tr("Log spending")),
             contentAlignment = Alignment.Center
         ) { LineIcon("plus", p.accInk, 26.dp) }

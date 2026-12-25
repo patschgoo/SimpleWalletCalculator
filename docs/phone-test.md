@@ -102,3 +102,11 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Lend money with a note and a photo: both show under Money › Coming up and on the entry.
 - [ ] Delete one part of a split receipt: whole receipt or only this part. Delete a dinner a friend still owes for: it says so.
 - [ ] Settings › Backup & about › Recently deleted: bring one back; the balance is the same as before the delete.
+
+# Phone test of 25 Dec, numbers 79 to 85 (about 6 minutes)
+- [ ] Two or more questions on Home: one line "4 things to look at" under your number. Tap it: all cards open; tap again: they fold.
+- [ ] Recent › See all opens its own page. Back brings you to Home, not out of the app.
+- [ ] There: type 49,90, then 49, then the name of the account a move went to. All are found, with the sum on top.
+- [ ] Time › Last 3 months, plus an account, plus a category: only entries that fit all three, with their sum. ✕ on a filter clears it.
+- [ ] Home › Arrange (at the very bottom): drag ≡, switch a part off, go back: Home looks like that, also after closing the app.
+- [ ] Budget › Calendar: pick a day, tap an entry (it opens), "+ Add here" and the big + both start on that day, "Today" brings you back.
