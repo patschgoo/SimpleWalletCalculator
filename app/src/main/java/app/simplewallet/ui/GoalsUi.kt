@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -257,7 +258,7 @@ internal fun deleteGoalText(vm: WalletViewModel, g: app.simplewallet.core.Goal):
 /** New goal, or edit / delete one. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null, onCreated: (String) -> Unit = {}, onClose: () -> Unit) {
+internal fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null, onCreated: (String) -> Unit = {}, onClose: () -> Unit) {
     val p = P
     val d = vm.data
     var name by remember { mutableStateOf(g?.let { goalName(it) } ?: "") }
@@ -326,6 +327,13 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null,
                     Text(by?.let { shortDate(it, withYear = true) } ?: tr("By date"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     if (by != null) Box(Modifier.size(48.dp).clip(CircleShape).tap { by = null }.semanticsLabel(tr("Remove the date")), contentAlignment = Alignment.Center) { LineIcon("close", p.muted, 16.dp) }
                 }
+            }
+            // The payday amount misses the date: both ways out (25 Dec pick 74 A).
+            val payNow = Money.parse(pay) ?: 0L
+            val goalBy = by
+            if (mode != 2 && goalCur == null && goalBy != null && amount != null) Goals.late(d, amount - (g?.let { Goals.progress(vm.ledger, it.copy(targetCents = Long.MAX_VALUE)) } ?: 0L), payNow, goalBy, payIncome?.takeIf { id -> incomes.any { it.id == id } }, vm.today)?.let { x ->
+                Gap(10.dp)
+                LateGoal(x, payNow, goalBy, onMove = { by = x.doneOn }) { c -> pay = Money.toInput(c); more = true }
             }
             Gap(12.dp)
             EvenText(tr("How it fills"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -814,14 +822,27 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
 /** Something to buy: you bought it. Logged once as spending (marked as from the goal); the goal is done. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun GoalSpendDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, onClose: () -> Unit) {
+internal fun GoalSpendDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, onClose: () -> Unit) {
     val p = P
     val d = vm.data
     val held = Goals.held(vm.ledger, g)
+    var cost by remember { mutableStateOf(Money.toInput(held)) }
+    val cents = Money.parse(cost)
     val cats = d.categories.filter { !it.isIncome }
     var cat by remember { mutableStateOf(app.simplewallet.core.Recognition.guess(g.name, d.learned, cats.map { it.id }.toSet())?.categoryId ?: "shop".takeIf { id -> cats.any { it.id == id } } ?: cats.firstOrNull()?.id) }
     BottomForm(onClose) {
         SheetHeader(tr("Spent") + " · " + goalName(g), onClose = onClose)
+        Gap(14.dp)
+        // It rarely costs exactly what you saved (25 Dec pick 76 A).
+        EvenText(tr("What did it cost?"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Gap(8.dp)
+        AmountField(cost, { cost = it }, tr("Amount"))
+        Gap(8.dp)
+        Card {
+            SumLine(tr("Set aside"), fmt.main(held), p.text)
+            if (cents != null && cents < held) SumLine(tr("Left over, free again"), fmt.main(held - cents), p.pos)
+            if (cents != null && cents > held) SumLine(tr("The rest from %1\$s", vm.ledger.account(Goals.heldBy(d, g).keys.firstOrNull())?.name ?: tr("your account")), fmt.main(cents - held), p.text)
+        }
         Gap(14.dp)
         EvenText(tr("Category"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
         Gap(8.dp)
@@ -831,6 +852,8 @@ private fun GoalSpendDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, onClose: () 
         val src = Goals.heldBy(d, g).entries.singleOrNull()
         val payCash = src?.let { vm.ledger.account(it.key) }?.takeIf { it.kind == AccountKind.CASH && it.cashCounted }
         var paid by remember { mutableStateOf(payCash?.let { app.simplewallet.core.Cash.pick(it, it.cashSaved, src.value) } ?: emptyMap()) }
+        val need = if (src != null && cents != null) minOf(cents, src.value) else src?.value ?: 0L
+        LaunchedEffect(need) { if (payCash != null && need != src.value) app.simplewallet.core.Cash.pick(payCash, payCash.cashSaved, need)?.let { paid = it } }
         if (payCash != null) {
             val cc = app.simplewallet.core.Cash.currencyOf(payCash)
             Gap(12.dp)
@@ -845,16 +868,16 @@ private fun GoalSpendDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, onClose: () 
                     }
                 }
             }
-            val over = app.simplewallet.core.Cash.total(paid) - src.value
+            val over = app.simplewallet.core.Cash.total(paid) - need
             if (over > 0) { Gap(6.dp); EvenText(tr("%1\$s change goes to To spend.", Money.format(over, c = cc)), color = p.muted, fontSize = 12.sp) }
         }
         Gap(8.dp)
         EvenText(tr("Shows in your spending once, marked as from this goal. The goal moves to Done goals."), color = p.muted, fontSize = 12.sp)
         Gap(16.dp)
         FormFooter {
-            BigButton(tr("Spent %1\$s", fmt.main(held))) {
-                val ps = paid.takeIf { payCash != null && src != null && app.simplewallet.core.Cash.total(it) >= src.value }
-                vm.update(tr("%1\$s spent from %2\$s", fmt.main(held), goalName(g))) { Goals.spend(it, g.id, cat, vm.today, ps) }
+            BigButton(if (cents == null || cents <= 0) tr("Enter an amount") else tr("Spent %1\$s", fmt.main(cents)), cents != null && cents > 0) {
+                val ps = paid.takeIf { payCash != null && src != null && app.simplewallet.core.Cash.total(it) >= need }
+                vm.update(tr("%1\$s spent from %2\$s", fmt.main(cents!!), goalName(g))) { Goals.spendFor(it, g.id, cents, cat, vm.today, ps) }
                 onClose()
             }
         }

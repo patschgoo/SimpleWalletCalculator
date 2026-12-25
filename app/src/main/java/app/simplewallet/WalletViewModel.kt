@@ -484,7 +484,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         // A broken entry must never stop the app from opening.
         val before = data
         val booked = try { Ops.processCards(Ops.processRecurring(data, today), today) } catch (e: Exception) { data }
-        val (next, goalMsg) = protectGoals(booked)
+        val (next0, goalMsg) = protectGoals(booked)
+        // Last month's rest goes where you set it, by itself (25 Dec pick 75 B).
+        val next = try { app.simplewallet.core.MonthRest.auto(next0, today) } catch (e: Exception) { next0 }
         if (next != data) set(next)
         // Cash payments booked while you were away: a note on the phone says which bills the app guessed (pick 2B).
         if (next.settings.guessMode == app.simplewallet.core.GuessMode.ASK) try {

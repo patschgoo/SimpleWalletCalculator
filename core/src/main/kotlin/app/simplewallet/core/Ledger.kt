@@ -417,6 +417,21 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         return max(0, since.filter { it.kind == TxKind.OUT }.sumOf { it.myCents } - since.filter { isRefund(it) }.sumOf { it.amountCents })
     }
 
+    /** What the running trip cost by category, biggest first; money back lowers its category (25 Dec pick 78 A). */
+    fun tripParts(): List<Pair<String, Cents>> {
+        val start = data.settings.travelStartDate?.takeIf { data.settings.travelMode } ?: return emptyList()
+        val by = linkedMapOf<String, Cents>()
+        for (t in tripEntries(start)) {
+            val c = if (t.kind == TxKind.OUT) t.myCents else if (isRefund(t)) -t.amountCents else continue
+            val cat = (t.categoryId ?: "other").takeIf { category(it) != null } ?: "other"
+            by[cat] = (by[cat] ?: 0) + c
+        }
+        return by.filterValues { it > 0 }.toList().sortedByDescending { it.second }
+    }
+
+    /** The last day something was bought on the running trip. */
+    fun tripLastDay(): LocalDate? = data.settings.travelStartDate?.takeIf { data.settings.travelMode }?.let { s -> tripEntries(s).filter { it.kind == TxKind.OUT }.maxOfOrNull { it.date } }
+
     /** Your part of [t] in [code] (all of it unless others pay a part of it). */
     private fun myPartIn(t: Tx, code: String?): Cents = amountIn(t, code).let { if (t.shares.isEmpty() || t.amountCents == 0L) it else Math.round(it.toDouble() * t.myCents / t.amountCents) }
 

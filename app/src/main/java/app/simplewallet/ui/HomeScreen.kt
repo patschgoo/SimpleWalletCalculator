@@ -62,6 +62,7 @@ import app.simplewallet.core.LimitMode
 import app.simplewallet.core.Money
 import app.simplewallet.core.Ops
 import app.simplewallet.core.Currency
+import app.simplewallet.core.Trip
 import app.simplewallet.core.Tx
 import app.simplewallet.core.TxKind
 import java.time.YearMonth
@@ -149,7 +150,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         app.simplewallet.core.People.lateToShow(l, today).firstOrNull()?.let { o -> block { LateCard(vm, fmt, o) } }
         // Payments read from your bank app's notifications (pick 11A), waiting for Add / Skip.
         if (s.bankNotifs) item { BankNotifCard(vm, fmt) }
-        if (wrap != null) block { WrapUpCard(vm, wrap, fmt) }
+        if (Trip.asksBack(d, today)) block { BackHomeCard(vm, ui, fmt) }
+        if (wrap != null) block { WrapUpCard(vm, wrap, fmt) } else if (d.restDone != null) block { RestDoneCard(vm, fmt) }
         // Once, after the update that brought money-in categories: older received money was sorted by name.
         if (d.inSorted.isNotEmpty()) block { InSortedCard(vm, ui) }
         // A currency in use without a rate is counted 1:1 until one is set: say so.
@@ -334,37 +336,6 @@ private fun InSortedCard(vm: WalletViewModel, ui: Ui) {
     }
 }
 
-@Composable
-private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
-    val p = P
-    val acct = vm.ledger.account(vm.data.settings.defaultAccountId)
-    Card {
-        EvenText(tr("%1\$s is done", monthName(w.month)), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        // A payday month start: say which days the month ran (audit 4 pick 12B).
-        val per = vm.ledger.period
-        if (per.custom) EvenText(shortDate(per.start(w.month)) + " – " + shortDate(per.end(w.month)), color = p.muted, fontSize = 12.sp)
-        Gap(4.dp)
-        if (w.stats.limitCents > 0) LimitSum(w.stats, fmt) else SumLine(tr("Everyday spending"), fmt.small(w.stats.spentCents), p.text)
-        Gap(4.dp)
-        EvenText(tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
-        Gap(12.dp)
-        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (w.canPutAside > 0 && acct != null) {
-                // Equal buttons; the amount sits small under "Set aside".
-                Column(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(p.posSoft).tap {
-                    vm.update(tr("%1\$s set aside in %2\$s", fmt.plain(w.canPutAside), acct.name)) { d -> Ops.applyWrapUp(d, w, vm.today) }
-                }.padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    FitLabel(tr("Set aside"), p.pos, 14.sp, FontWeight.SemiBold, extra = 0.dp)
-                    Text(fmt.plain(w.canPutAside), color = p.pos, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                }
-            }
-            SoftButton(if (w.canPutAside > 0) tr("Not now") else tr("Got it"), Modifier.weight(1f)) {
-                vm.update { Ops.dismissWrapUp(it, vm.today) }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
@@ -412,7 +383,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EvenText(if (trip) (if (over) tr("Over trip budget") else tr("Left of trip budget")) else if (travel) tr("Travel mode") else if (l.period.custom) (if (over) tr("Over budget until %1\$s", shortDate(l.period.end(month))) else tr("Left until %1\$s", shortDate(l.period.end(month)))) else if (over) tr("Over budget in %1\$s", monthName(month)) else tr("Left to spend in %1\$s", monthName(month)),
                 color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            if (travel) Box(Modifier.touch48().heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap { askEndTrip(vm, fmt) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+            if (travel) Box(Modifier.touch48().heightIn(min = 40.dp).clip(CircleShape).background(TRAVEL).tap { askEndTrip(vm, ui, fmt) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                 EvenText(tr("Turn off"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             } else SmallIconButton("pencil", tr("Change the limit")) { ui.entry = Entry.Limit }
         }

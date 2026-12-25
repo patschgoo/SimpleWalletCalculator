@@ -226,6 +226,11 @@ fun SettingsBudgetPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             // Pick 2A: turning it on offers to raise the limit by the month's recurring payments.
                             if (turningOn) askRaiseLimit(vm)
                         })
+                    // Where a month's rest goes (25 Dec pick 75 B).
+                    var restOpen by remember { mutableStateOf(false) }
+                    if (restOpen) RestSheet(vm) { restOpen = false }
+                    Divider()
+                    NavRow(tr("What's left at the month's end"), restName(vm, s.restTo)) { restOpen = true }
                 }
             }
         }

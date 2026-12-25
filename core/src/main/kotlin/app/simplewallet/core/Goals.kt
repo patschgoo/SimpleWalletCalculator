@@ -432,6 +432,46 @@ object Goals {
     }
 
     /**
+     * Buy goal, bought for [cents] and not for what was in it (25 Dec pick 76 A): all of its money is free again and pays
+     * for it from the accounts it was in. What is left over stays free; what is missing comes from the first of them.
+     */
+    fun spendFor(d: WalletData, goalId: String, cents: Cents, categoryId: String?, date: LocalDate, pieces: Map<Int, Int>? = null): WalletData {
+        val g = d.goals.firstOrNull { it.id == goalId && !it.done }?.takeIf { isBuy(it) } ?: return d
+        val l = Ledger(d, date)
+        val all = held(l, g)
+        if (cents == all) return spend(d, goalId, categoryId, date, pieces)
+        if (cents <= 0) return d
+        val from = linkedMapOf<String, Cents>()
+        var left = cents
+        for ((acct, c) in heldBy(d, g)) { val x = min(left, c); if (x > 0) from[acct] = x; left -= x }
+        if (left > 0) (from.keys.firstOrNull() ?: d.accounts.filter { it.kind != AccountKind.CARD && l.curOf(it) == null }.maxByOrNull { l.savingsOf(it.id) }?.id)?.let { from[it] = (from[it] ?: 0) + left }
+        var out = useUp(d, goalId, all, date)
+        for ((acct, c) in from) {
+            out = Ops.addTx(out, Tx(0, TxKind.OUT, c, g.name, acct, date, categoryId = categoryId, sourceId = spendSource(g.id))).first
+            out = Cash.followPicked(out, acct, c, Cash.Pocket.SPEND, null, pieces)
+        }
+        return out.copy(goals = out.goals.map { if (it.id == goalId) it.copy(done = true, potCents = 0) else it })
+    }
+
+    /** A payday amount that misses the date: when it's done instead, and the amount that makes it (null: no payday before). */
+    data class Late(val doneOn: LocalDate, val enough: Cents?)
+
+    /** Whether [pay] on each payday is enough for [left] by [by] (25 Dec pick 74 A); null when it is, or can't be told. */
+    fun late(d: WalletData, left: Cents, pay: Cents, by: LocalDate, incomeId: String?, today: LocalDate): Late? {
+        if (left <= 0 || pay <= 0) return null
+        val n = ((left + pay - 1) / pay).takeIf { it <= 1200 }?.toInt() ?: return null
+        val incomes = d.recurring.filter { it.income && !Life.isOver(it) && (incomeId == null || it.id == incomeId) }
+        // Without a regular income: about once a month from now.
+        val days = (if (incomes.isEmpty()) (1..n).map { today.plusMonths(it.toLong()) } else incomes.flatMap { Life.dates(it).take(n).toList() }.sorted())
+        if (days.size < n) return null
+        val done = days[n - 1]
+        if (!done.isAfter(by)) return null
+        val k = days.count { !it.isAfter(by) }
+        // Rounded up to whole euros, so it's a number you would type.
+        return Late(done, if (k == 0) null else (left + k - 1).div(k).let { (it + 99) / 100 * 100 })
+    }
+
+    /**
      * Buy goal, typed on + (25 Dec pick 12A): [t] is what you bought, from any account and for any price. All of the goal's
      * money is free again and pays for it; what is left over stays free, what is missing comes from the account.
      */

@@ -85,3 +85,10 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] A stock with a ticker: the price line with a circle per purchase; 1 month, 1 year, 2 years. With live data off it only loads on a tap
 - [ ] A stock account: one bar with a part per stock, and the percent at each row
 - [ ] Buy or sell for an earlier day: the entry has that day, today's price stays. Also "Paid" › "It was on another day"
+
+## Goals and trips (25 Dec)
+- [ ] A goal with a date and a payday amount that is too small: "With 120 € it's done in May, not March", with a later date or a higher amount
+- [ ] A new month with something left: Home asks which goal gets it; "Always do this by itself" does it next month, with Undo. The setting is under Settings › Budget
+- [ ] A goal › Spent: type what it really cost; what is left over is free again
+- [ ] Start a trip with a name and a last day; on that day Home asks "Back from your trip?"
+- [ ] End a trip: Money › Past trips shows its days, cost per day and categories; rename and delete

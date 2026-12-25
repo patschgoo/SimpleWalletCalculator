@@ -501,6 +501,11 @@ data class Settings(
      * before this choice existed: all savings count, goal money stays (the old rule).
      */
     val tripUses: List<String>? = null,
+    /** The trip's last day, if you gave one (25 Dec pick 77 A): Home asks then whether you're back. And its name. */
+    val tripUntil: java.time.LocalDate? = null,
+    val tripName: String = "",
+    /** Where a month's rest goes by itself (pick 75 B): a goal's id, [MonthRest.SAVE], or null = ask. */
+    val restTo: String? = null,
     /** The last split of received money, offered again next time. */
     val lastSaveCents: Cents = 0,
     val lastSaveTo: String? = null,
@@ -753,7 +758,11 @@ data class WalletData(
     val bankRules: Map<String, BankRule> = emptyMap(),
     /** Money you pay back (25 Dec pick 66 A) and things you own (pick 70 A): in your net worth only. */
     val loans: List<Loan> = emptyList(),
-    val things: List<Thing> = emptyList()
+    val things: List<Thing> = emptyList(),
+    /** Trips that are over (25 Dec pick 78 A), newest first. */
+    val trips: List<PastTrip> = emptyList(),
+    /** What last month's rest was put into by itself, until you tap OK (pick 75 B). */
+    val restDone: RestDone? = null
 ) {
     companion object {
         fun fresh(today: LocalDate): WalletData = WalletData(

@@ -684,6 +684,8 @@ object Ops {
             // Favourite prices and the partner's shared-budget amounts follow too (audit LOGIC-120).
             loans = d.loans.map { it.copy(totalCents = conv(it.totalCents), openCents = conv(it.openCents)) },
             things = d.things.map { it.copy(valueCents = conv(it.valueCents)) },
+            trips = d.trips.map { x -> x.copy(cents = conv(x.cents), parts = x.parts.map { (c, a) -> c to conv(a) }) },
+            restDone = d.restDone?.let { it.copy(cents = conv(it.cents)) },
             favs = d.favs.map { f -> f.amountCents?.let { f.copy(amountCents = conv(it)) } ?: f },
             share = d.share?.let { st -> st.copy(budget = st.budget.map { it.copy(cents = conv(it.cents)) }, ahead = st.ahead.map { it.copy(cents = conv(it.cents)) }) },
             goals = d.goals.map { g -> if (g.accountId == null || Goals.holdsMoney(g)) g.copy(targetCents = conv(g.targetCents), potCents = conv(g.potCents), keptCents = conv(g.keptCents), payCents = conv(g.payCents), billPut = conv(g.billPut), partnerCents = conv(g.partnerCents)) else g },
