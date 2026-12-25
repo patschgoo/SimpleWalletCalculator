@@ -34,7 +34,7 @@ object Typed {
         if (text.isBlank()) return null
         val l = Ledger(d, today)
         return d.recurring.filter { r ->
-            r.income == income && r.stockId == null && !Life.isOver(r) && !Life.isOpenPause(r) && l.hasRate(r.currency) && BankMatch.sameName(r.name, text) && due(r, date) &&
+            r.income == income && r.stockId == null && !r.isMove && !Life.isOver(r) && !Life.isOpenPause(r) && l.hasRate(r.currency) && BankMatch.sameName(r.name, text) && due(r, date) &&
                 (cents <= 0 || l.mainAmount(r).let { u -> abs(u - cents) * 2 <= u })
         }.minWithOrNull(compareBy({ days(it.nextDate, date) }, { it.name }))
     }

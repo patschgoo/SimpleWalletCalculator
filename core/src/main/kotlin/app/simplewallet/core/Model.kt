@@ -324,8 +324,17 @@ data class Recurring(
     /** "Add new" on an ending one (pick 8A): the one it comes after; it counts per month only from its first month. */
     val follows: String? = null,
     /** Goal id -> amount, waiting until the one it follows has ended (see [Life.handOver]). */
-    val takeGoals: Map<String, Cents> = emptyMap()
-)
+    val takeGoals: Map<String, Cents> = emptyMap(),
+    /** "New amount later" (25 Dec pick 28B): from this day on it is [laterCents]; what was booked before stays as it was. */
+    val laterFrom: LocalDate? = null,
+    val laterCents: Cents = 0,
+    /** Free trial (pick 33A): free up to and including this day; [nextDate] is the first day that costs. */
+    val freeUntil: LocalDate? = null,
+    /** A standing move between your own accounts (pick 35A): goes to this account and is never spending. */
+    val moveTo: String? = null
+) {
+    val isMove: Boolean get() = moveTo != null
+}
 
 /** One person's part of a shared recurring payment. */
 data class Share(val name: String, val amountCents: Cents)
@@ -609,6 +618,10 @@ data class Settings(
     val remindOn: Boolean = true,
     val remindDays: Int = 1,
     val remindIncome: Boolean = false,
+    /** When the reminders come, in minutes after midnight (25 Dec pick 37A). */
+    val remindAt: Int = 540,
+    /** "Later" on the "an account won't cover a bill" card (pick 39A): "account|bill day|asks again on", newest last. */
+    val shortLater: List<String> = emptyList(),
     /** Money tab › "Pay & cards": Pay buttons that open your tap-to-pay apps, and your loyalty cards (off by default). */
     val payCards: Boolean = false,
     /** Money tab › Documents: passport / licence photos, encrypted and kept only on this phone (13 Dec picks). Off by default. */
@@ -675,7 +688,12 @@ data class Goal(
     /** Shared with the partner ("with Anna", audit 4 pick 6B): the id both phones know it by; null = only this phone. */
     val sid: String? = null,
     /** A shared goal: what the partner has put in on their phone (counts towards it, but is their money). */
-    val partnerCents: Cents = 0
+    val partnerCents: Cents = 0,
+    /** Puts money aside for this recurring bill (25 Dec pick 34A): a part every month, used when the bill is booked. */
+    val billId: String? = null,
+    /** The budget month ("2026-12") it last put something in, and how much that month. */
+    val billMonth: String? = null,
+    val billPut: Cents = 0
 )
 
 /**

@@ -58,10 +58,28 @@ object Life {
         return r.copy(nextDate = r.pauseUntil?.let { firstFrom(r, r.nextDate, it) } ?: r.nextDate, pausedNext = r.nextDate)
     }
 
+    /** [r] as it is on [day]: the new amount once it is due (25 Dec pick 28B). */
+    fun on(r: Recurring, day: LocalDate): Recurring = if (r.laterFrom == null || day.isBefore(r.laterFrom)) r else r.copy(amountCents = r.laterCents, laterFrom = null, laterCents = 0)
+
+    /** "New amount later": [cents] from [month]'s first day on (null = no change planned). */
+    fun setLater(d: WalletData, id: String, month: YearMonth?, cents: Cents): WalletData =
+        d.change(id) { if (month == null || cents <= 0) it.copy(laterFrom = null, laterCents = 0) else it.copy(laterFrom = month.atDay(1), laterCents = cents) }
+
+    /** Still free today (a trial, 25 Dec pick 33A). */
+    fun isFree(r: Recurring, today: LocalDate): Boolean = r.freeUntil != null && !today.isAfter(r.freeUntil) && !isOver(r)
+
+    /** Trials that start to cost within [TRIAL_DAYS]: the reminder asks whether to keep them. */
+    const val TRIAL_DAYS = 3L
+    fun trialsEnding(d: WalletData, today: LocalDate): List<Recurring> = d.recurring.filter { r ->
+        isFree(r, today) && !isPaused(r, today) && ChronoUnit.DAYS.between(today, r.freeUntil!!.plusDays(1)) <= TRIAL_DAYS
+    }
+
     /** [r] after its payment of [day] was booked: the next date, and a pause that is over is forgotten. */
     fun booked(r: Recurring, day: LocalDate): Recurring {
         val done = r.pausedNext != null || (r.pauseUntil != null && !day.isBefore(r.pauseUntil))
-        return settle((if (done) noPause(r) else r).copy(nextDate = Recur.after(r, day)))
+        val next = Recur.after(r, day)
+        // The new amount becomes the amount once it is next.
+        return settle(on((if (done) noPause(r) else r).copy(nextDate = next), next))
     }
 
     private fun firstFrom(r: Recurring, start: LocalDate, day: LocalDate): LocalDate {
@@ -158,12 +176,14 @@ object Life {
 
     /** Counts in "per month" today: not ended, not paused, and one that follows another only from its first month. */
     fun counts(r: Recurring, today: LocalDate): Boolean = !isOver(r) && !isPaused(r, today) &&
-        (r.follows == null || !YearMonth.from(r.startDate).isAfter(YearMonth.from(today)))
+        (r.follows == null || !YearMonth.from(r.startDate).isAfter(YearMonth.from(today))) &&
+        (r.freeUntil == null || !YearMonth.from(r.nextDate).isAfter(YearMonth.from(today)) || today.isAfter(r.freeUntil))
 
     /** Whether it still runs in a later month [m]. */
     fun countsIn(r: Recurring, m: YearMonth): Boolean {
         if (isOver(r) || (r.endDate != null && m.atDay(1).isAfter(r.endDate))) return false
         if (r.follows != null && YearMonth.from(r.startDate).isAfter(m)) return false
+        if (r.freeUntil != null && YearMonth.from(r.freeUntil.plusDays(1)).isAfter(m)) return false
         if (r.pausedNext == null && r.pauseFrom == null) return true
         if (r.pauseFrom != null && YearMonth.from(r.pauseFrom).isAfter(m)) return true
         val back = if (r.pauseFrom != null && r.pauseUntil == null) return false else if (r.pausedNext != null) r.nextDate else r.pauseUntil ?: return true
@@ -178,7 +198,9 @@ object Life {
         for (i in 1L..12L) {
             val m = YearMonth.from(today).plusMonths(i)
             val on = l.data.recurring.filter { countsIn(it, m) }
-            val c = Change(m, on.filter { it.income }.sumOf { l.perMonth(it) }, on.filter { !it.income }.sumOf { l.perMonth(it) })
+            // A price that changes later in the month counts from that month on.
+            fun per(r: Recurring) = l.perMonth(on(r, m.atEndOfMonth()))
+            val c = Change(m, on.filter { it.income }.sumOf(::per), on.filter { !it.income && !it.isMove }.sumOf(::per))
             if (c.inCents != l.incomePerMonth || c.outCents != l.recurringPerMonth) return c
         }
         return null

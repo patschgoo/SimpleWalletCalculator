@@ -18,8 +18,14 @@ data class CalItem(
     /** The entry, recurring payment, planned payment or owed entry it comes from. */
     val id: String = "",
     /** Money back for something bought: it lowers what was spent, like in the budget. */
-    val back: Boolean = false
-)
+    val back: Boolean = false,
+    /** What the bank takes for a shared payment; [cents] is your part of it (25 Dec pick 36A). 0 = the same. */
+    val fullCents: Cents = 0,
+    val accountId: String? = null
+) {
+    /** What leaves or reaches the account: the full price of a shared payment. */
+    val bankCents: Cents get() = if (fullCents > 0) fullCents else cents
+}
 
 /** Totals for one day, month or year. */
 data class CalSum(val spent: Cents = 0, val received: Cents = 0, val comingOut: Cents = 0, val comingIn: Cents = 0) {
@@ -48,27 +54,29 @@ class MoneyCalendar(private val l: Ledger) {
                 else -> continue
             }
             val title = t.title.ifBlank { l.category(t.categoryId)?.name ?: "" }
-            out += CalItem(t.date, title, t.amountCents, income, t.date.isAfter(today), t.categoryId, id = t.id.toString(), back = l.isRefund(t))
+            out += CalItem(t.date, title, t.myCents, income, t.date.isAfter(today), t.categoryId, id = t.id.toString(), back = l.isRefund(t), fullCents = t.amountCents, accountId = t.accountId)
         }
         // Recurring payments and income not booked yet: from their next date on, only after today.
         for (r in l.data.recurring) {
             // Waiting for "Ask me first": not booked yet, so it shows on today, like an overdue planned payment.
+            if (r.isMove) continue
             val waiting = AskFirst.isWaiting(r, today)
+            fun item(on: LocalDate, due: LocalDate) = Life.on(r, due).let { CalItem(on, r.name, if (r.income) l.mainAmount(it) else l.yourPart(it), r.income, true, r.categoryId, source = "recurring", id = r.id, fullCents = l.mainAmount(it), accountId = r.accountId) }
             for (d in Life.dates(r).takeWhile { !it.isAfter(to) }.take(2000)) {
-                if (d.isAfter(today) && inRange(d)) out += CalItem(d, r.name, l.mainAmount(r), r.income, true, r.categoryId, source = "recurring", id = r.id)
-                else if (waiting && !d.isAfter(today) && inRange(today)) out += CalItem(today, r.name, l.mainAmount(r), r.income, true, r.categoryId, source = "recurring", id = r.id)
+                if (d.isAfter(today) && inRange(d)) out += item(d, d)
+                else if (waiting && !d.isAfter(today) && inRange(today)) out += item(today, d)
             }
         }
         // Open planned payments and money you expect; an overdue one shows on today.
         for (p in l.openPlanned) {
             if (p.kind == TxKind.MOVE) continue
             val d = p.date?.let { maxOf(it, today) } ?: continue
-            if (inRange(d)) out += CalItem(d, p.name, p.amountCents, false, true, p.categoryId, "planned", p.id)
+            if (inRange(d)) out += CalItem(d, p.name, p.amountCents, false, true, p.categoryId, "planned", p.id, accountId = p.accountId)
         }
         for (o in l.data.owed) {
             val left = l.owedLeft(o)
             val d = o.expected?.let { maxOf(it, today) } ?: continue
-            if (left > 0 && inRange(d)) out += CalItem(d, o.name, left, true, true, o.refundCat, source = "owed", id = o.id)
+            if (left > 0 && inRange(d)) out += CalItem(d, o.name, left, true, true, o.refundCat, source = "owed", id = o.id, accountId = o.accountId)
         }
         return out.sortedWith(compareBy<CalItem>({ it.date }, { it.coming }, { it.income }))
     }
@@ -139,6 +147,10 @@ object Reminders {
         return MoneyCalendar(Ledger(l.data, today.minusDays(1))).items(today, day)
             .filter { it.coming && (!it.income || s.remindIncome) && !it.date.isBefore(today) && !it.date.isAfter(day) && !(it.date == today && it.source == "tx" && it.id !in fromRecurring) }
     }
+
+    /** Days with [GROUP] or more payments get one note together instead of one each (25 Dec pick 38A); biggest first. */
+    const val GROUP = 3
+    fun together(due: List<CalItem>): Map<LocalDate, List<CalItem>> = due.filter { !it.income }.groupBy { it.date }.filter { it.value.size >= GROUP }.mapValues { (_, v) -> v.sortedByDescending { it.bankCents } }
 
     /** Planned payments whose day has passed but that aren't marked paid yet. */
     fun overdue(l: Ledger, today: LocalDate = l.today): List<CalItem> {

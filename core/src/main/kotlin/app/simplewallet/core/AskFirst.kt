@@ -30,25 +30,38 @@ object AskFirst {
      * in the currency the payment is kept in (null = the usual one). Its next date then moves on, so it's
      * booked exactly once; nothing happens when it isn't waiting.
      */
-    fun confirm(d: WalletData, id: String, today: LocalDate, amount: Cents? = null): WalletData {
+    fun confirm(d: WalletData, id: String, today: LocalDate, amount: Cents? = null, forGood: Boolean = false): WalletData {
         val r = d.recurring.firstOrNull { it.id == id } ?: return d
         if (!isWaiting(r, today) || !Ledger(d, today).hasRate(r.currency)) return d
-        val use = if (amount != null && amount > 0) r.copy(amountCents = amount) else r
+        val use = if (amount != null && amount > 0) Life.on(r, r.nextDate).copy(amountCents = amount) else r
         val booked = Ops.bookRecurring(d, use, r.nextDate, today)
-        return booked.copy(recurring = booked.recurring.map { if (it.id == id) Life.booked(it, r.nextDate).copy(askAgain = null) else it })
+        val done = booked.copy(recurring = booked.recurring.map { if (it.id == id) Life.booked(it, r.nextDate).copy(askAgain = null) else it })
+        return if (forGood && amount != null) fromNowOn(done, id, amount) else done
     }
+
+    /** The price changed for good (25 Dec pick 28A): from the next one on it is [amount]; what is booked stays. */
+    fun fromNowOn(d: WalletData, id: String, amount: Cents): WalletData = if (amount <= 0) d else
+        d.copy(recurring = d.recurring.map { if (it.id == id) it.copy(amountCents = amount, laterFrom = null, laterCents = 0) else it })
+
+    /** "Didn't come this time" (25 Dec pick 29A): nothing is booked, the next one is asked for on its day. */
+    fun notThisTime(d: WalletData, id: String): WalletData =
+        d.copy(recurring = d.recurring.map { r -> if (r.id == id && !Life.isOver(r) && !Life.isOpenPause(r)) Life.booked(r, r.nextDate).copy(askAgain = null) else r })
 
     /**
      * The next payment of [id] happened on [date]: booked on that day with [amount] (in the currency it is kept in,
      * null = the usual one) and [accountId] (null = its own), also when it came before its day. The next date moves on,
      * so it's booked exactly once.
      */
-    fun arrived(d: WalletData, id: String, date: LocalDate, today: LocalDate, amount: Cents? = null, accountId: String? = null): WalletData {
+    fun arrived(d: WalletData, id: String, date: LocalDate, today: LocalDate, amount: Cents? = null, accountId: String? = null, forGood: Boolean = false): WalletData {
         val r = d.recurring.firstOrNull { it.id == id } ?: return d
         if (Life.isOver(r) || Life.isOpenPause(r) || !Ledger(d, today).hasRate(r.currency)) return d
-        val use = r.copy(amountCents = amount?.takeIf { it > 0 } ?: r.amountCents, accountId = accountId?.takeIf { a -> d.accounts.any { it.id == a } } ?: r.accountId)
+        // In effect on the day it was due, so paying a day early doesn't change the price.
+        val now = Life.on(r, r.nextDate)
+        // [use] has no change planned any more, so booking it on a later day can't swap the amount.
+        val use = now.copy(laterFrom = null, laterCents = 0, amountCents = amount?.takeIf { it > 0 } ?: now.amountCents, accountId = accountId?.takeIf { a -> d.accounts.any { it.id == a } } ?: r.accountId)
         val booked = Ops.bookRecurring(d, use, date, today)
-        return booked.copy(recurring = booked.recurring.map { if (it.id == id) Life.booked(it, r.nextDate).copy(askAgain = null) else it })
+        val done = booked.copy(recurring = booked.recurring.map { if (it.id == id) Life.booked(it, r.nextDate).copy(askAgain = null) else it })
+        return if (forGood && amount != null) fromNowOn(done, id, amount) else done
     }
 
     /** "Not yet": Home asks again tomorrow. Nothing is booked and nothing moves. */

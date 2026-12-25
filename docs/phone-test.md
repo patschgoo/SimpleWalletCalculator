@@ -39,3 +39,12 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Pause from a later month, and "Until I restart it"; Resume in the Paused group
 - [ ] Totals card: paused ones left out, "From April: …" line
 - [ ] Two weeks before the last one: Home card (Extend / Add new / OK) and one notification
+
+## Recurring and reminders (25 Dec)
+- [ ] Settings › Reminders & lock › What time: pick a time a few minutes ahead; the note comes about then, also with the phone asleep
+- [ ] A note opens exactly its payment; with the app lock on, after unlocking
+- [ ] "Received" on expected money books it once; "I've cancelled" on a contract note stops the warnings
+- [ ] Three payments due on one day: one note with the sum, a tap opens Coming up
+- [ ] An account that can't pay a bill in the next 7 days: Home card and "Move money" on the note open the move filled in
+- [ ] Recurring › + Add › Move, and a yearly bill with "Put aside … a month"
+- [ ] Free trial: "Free until", and the note 3 days before it costs

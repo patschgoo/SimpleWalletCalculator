@@ -95,7 +95,7 @@ fun EndsRow(end: YearMonth?, r: Recurring, fmt: Fmt, today: LocalDate, onPick: (
 }
 
 @Composable
-private fun MonthDialog(title: String, selected: YearMonth?, min: YearMonth, onClose: () -> Unit, onPick: (YearMonth) -> Unit) {
+internal fun MonthDialog(title: String, selected: YearMonth?, min: YearMonth, onClose: () -> Unit, onPick: (YearMonth) -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
         title = { EvenText(title) },

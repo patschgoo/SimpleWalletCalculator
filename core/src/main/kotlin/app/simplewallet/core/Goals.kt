@@ -502,6 +502,8 @@ object Goals {
         // A new job takes over the goals of the one that has just ended, from its own first pay on (22 Dec pick 8A).
         Life.handOver(out).let { h -> if (h !== out) { out = h; fillAll() } }
         if (filled > 0) msgs += "payday|${goalsFilled.size}|$filled"
+        // Money aside for yearly bills (25 Dec pick 34A).
+        if (out.goals.any { it.billId != null }) out = fillBills(out, today)
         // Reached savings account goals that finish by themselves.
         for (g in out.goals.filter { isAccount(it) && it.autoKeep && !it.done }) {
             if (reached(Ledger(out, today), g)) { out = finish(out, g.id); msgs += "autoFinish|${g.id}|${g.targetCents}" }
@@ -536,6 +538,75 @@ object Goals {
         var out = Ops.addTx(d, Tx(0, TxKind.GOAL, -a, if (spent) INTERNAL else g.name, accountId, date, sourceId = g.id)).first
         if (spent) out = Ops.addTx(out, Tx(0, TxKind.OUT, a, g.name, accountId, date, categoryId = categoryId, sourceId = spendSource(g.id))).first
         return out
+    }
+
+    // ---------- money aside for a yearly bill (25 Dec pick 34A) ----------
+
+    /** A bill worth spreading: it comes every 3 months or less often, and it isn't a savings plan or a move. */
+    fun canSpread(r: Recurring): Boolean = !r.income && !r.isMove && r.stockId == null && !Life.isOver(r) &&
+        (r.unit == RepeatUnit.YEAR || (r.unit == RepeatUnit.MONTH && r.every >= 3) || (r.unit == RepeatUnit.WEEK && r.every >= 12))
+
+    fun ofBill(d: WalletData, billId: String): Goal? = d.goals.firstOrNull { it.billId == billId && !it.done }
+
+    /** Starts putting money aside for the bill [r], beginning this month (as much as its account has free). */
+    fun spreadBill(d: WalletData, billId: String, today: LocalDate): WalletData {
+        val r = d.recurring.firstOrNull { it.id == billId }?.takeIf(::canSpread) ?: return d
+        if (ofBill(d, billId) != null) return d
+        val id = "g${d.nextId}"
+        val g = Goal(id, r.name, Ledger(d, today).mainAmount(Life.on(r, r.nextDate)), Life.dates(r).firstOrNull(), color = r.color, billId = r.id)
+        return fillBills(d.copy(nextId = d.nextId + 1, goals = d.goals + g), today)
+    }
+
+    /** Stops it: what is in it is free again. */
+    fun stopSpread(d: WalletData, billId: String, today: LocalDate): WalletData = ofBill(d, billId)?.let { delete(d, it.id, today) } ?: d
+
+    /** How much a month it needs from [today]'s month on, so the bill is covered on its day. */
+    fun billPerMonth(d: WalletData, g: Goal, today: LocalDate): Cents {
+        val r = d.recurring.firstOrNull { it.id == g.billId } ?: return 0
+        val l = Ledger(d, today)
+        val next = Life.dates(r).firstOrNull() ?: return 0
+        val month = MonthKey.budget(d, today)
+        val inIt = held(l, g) - (if (g.billMonth == month) min(g.billPut, held(l, g)) else 0)
+        return spread(l.mainAmount(Life.on(r, next)) - inIt, today, next)
+    }
+
+    /** The same before it is switched on. */
+    fun billPerMonth(l: Ledger, r: Recurring, today: LocalDate): Cents = Life.dates(r).firstOrNull()?.let { spread(l.mainAmount(Life.on(r, it)), today, it) } ?: 0
+
+    private fun spread(left: Cents, today: LocalDate, due: LocalDate): Cents {
+        val months = max(1L, ChronoUnit.MONTHS.between(YearMonth.from(today), YearMonth.from(due)))
+        return if (left <= 0) 0 else (left + months - 1) / months
+    }
+
+    /** Every month's part for each bill, from its own account; what isn't free yet follows as soon as it is. */
+    fun fillBills(d: WalletData, today: LocalDate): WalletData {
+        var out = d
+        for (g0 in d.goals.filter { it.billId != null && !it.done }) {
+            val r = out.recurring.firstOrNull { it.id == g0.billId }
+            // The bill is gone or has ended: it stays as a normal goal, so its money is yours to decide about.
+            if (r == null || Life.isOver(r)) { out = out.change(g0.id) { it.copy(billId = null) }; continue }
+            val next = Life.dates(r).firstOrNull() ?: continue
+            val want = Ledger(out, today).mainAmount(Life.on(r, next))
+            out = out.change(g0.id) { it.copy(targetCents = want, by = next, name = r.name) }
+            val g = out.goals.first { it.id == g0.id }
+            val month = MonthKey.budget(out, today)
+            val put = if (g.billMonth == month) g.billPut else 0L
+            val need = billPerMonth(out, g, today) - put
+            if (need <= 0) continue
+            val before = held(Ledger(out, today), g)
+            out = putIn(out, g.id, need, r.accountId, today)
+            val got = held(Ledger(out, today), out.goals.first { it.id == g.id }) - before
+            if (got > 0) out = out.change(g.id) { it.copy(billMonth = month, billPut = put + got) }
+        }
+        return out
+    }
+
+    private fun WalletData.change(id: String, f: (Goal) -> Goal): WalletData = copy(goals = goals.map { if (it.id == id) f(it) else it })
+
+    /** The bill [billId] was booked with [cents]: its money is free again and pays for it; saving for the next one starts anew. */
+    fun payBill(d: WalletData, billId: String, cents: Cents, date: LocalDate): WalletData {
+        val g = ofBill(d, billId) ?: return d
+        return useUp(d, g.id, min(cents, held(Ledger(d, date), g)), date).change(g.id) { it.copy(billMonth = null, billPut = 0) }
     }
 
     /** Puts a goal under Done goals (or back). */

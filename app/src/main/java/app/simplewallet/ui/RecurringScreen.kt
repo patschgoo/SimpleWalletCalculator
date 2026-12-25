@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import app.simplewallet.core.Goals
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.luminance
@@ -92,7 +93,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val incomeLine = @Composable {
             if (l.incomePerMonth > 0) Text(tr("Money in: +") + fmt.small(if (yearly) l.incomePerMonth * 12 else l.incomePerMonth) + (if (yearly) tr(" a year") else tr(" a month")), style = num(14.sp, FontWeight.SemiBold, p.moneyIn))
         }
-        val payments = d.recurring.filter { !it.income && Life.counts(it, vm.today) }
+        val payments = d.recurring.filter { !it.income && !it.isMove && Life.counts(it, vm.today) }
         when (d.settings.recurringTotalStyle) {
             RecurringTotalStyle.TILES -> Card {
                 // The switch has its own row, so the total gets the full width and never wraps.
@@ -132,10 +133,10 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 val end = today.plusDays(29)
                 val hits = HashMap<Int, Recurring>()
                 var due = 0L
-                d.recurring.filter { !it.income }.forEach { r ->
+                d.recurring.filter { !it.income && !it.isMove }.forEach { r ->
                     for (x in Life.dates(r).takeWhile { !it.isAfter(end) }.take(40)) {
                         val i = l.daysUntil(x, today).toInt()
-                        if (i >= 0) { hits.putIfAbsent(i, r); due += l.mainAmount(r) }
+                        if (i >= 0) { hits.putIfAbsent(i, r); due += l.yourPart(Life.on(r, x)) }
                     }
                 }
                 EvenText(tr("Next 30 days"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -164,7 +165,14 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Pill(tr("Price"), byPrice) { sortView = 1 }
         }
         val today = vm.today
-        list.filter { !Life.isOver(it) && !Life.isPaused(it, today) }.forEach { r -> RecCard(vm, ui, fmt, r) }
+        val running = list.filter { !Life.isOver(it) && !Life.isPaused(it, today) }
+        running.filter { !it.isMove }.forEach { r -> RecCard(vm, ui, fmt, r) }
+        // Money that only changes accounts stands apart: it isn't in the totals (25 Dec pick 35A).
+        val moves = running.filter { it.isMove }
+        if (moves.isNotEmpty()) {
+            SectionLabel(tr("Moves between your accounts"))
+            moves.forEach { r -> RecCard(vm, ui, fmt, r) }
+        }
         // Paused and ended ones have their own groups at the bottom (22 Dec picks 5B and 3A).
         val paused = list.filter { Life.isPaused(it, today) }
         if (paused.isNotEmpty()) {
@@ -182,7 +190,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, p.dash, RoundedCornerShape(14.dp))
                 .tap { ui.recurringForm = RecurringForm.new(d.settings.defaultAccountId, vm.today) }.padding(12.dp),
             contentAlignment = Alignment.Center
-        ) { EvenText(tr("+ Add a payment or money in"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+        ) { EvenText(tr("+ Add a payment, money in or a move"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
     }
 }
 
@@ -206,15 +214,17 @@ private fun RecCard(vm: WalletViewModel, ui: Ui, fmt: Fmt, r: Recurring, quiet: 
         Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(box)
             .then(p.edgeFor(box)?.let { Modifier.border(1.dp, it, RoundedCornerShape(13.dp)) } ?: Modifier), contentAlignment = Alignment.Center) {
             if (cat != null) LineIcon(catIcon(cat), if (quiet != null) p.muted else inkOn(box), 22.dp)
+            else if (r.isMove) LineIcon("move", if (quiet != null) p.muted else inkOn(box), 22.dp)
             else Text(r.name.take(1).uppercase(), color = if (quiet != null) p.muted else inkOn(box), fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f)) {
             Text(r.name, color = if (quiet != null) p.muted else p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(quiet ?: (if (r.shares.isNotEmpty()) tr("Shared with %1\$s · you pay %2\$s", r.shares.size, fmt.small(l.yourPart(r))) + " · " else "") + (planText(d, r)?.let { "$it · " } ?: cat?.let { it.name + " · " } ?: if (r.income) tr("Money in · ") else "") + shortEvery(r.every, r.unit) + " · " + (l.account(r.accountId)?.name ?: ""), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A shared one shows your part on the right, like every total, and the full price here (25 Dec pick 36A).
+            Text(quiet ?: if (r.isMove) moveText(l, r) + " · " + shortEvery(r.every, r.unit) else (if (r.shares.isNotEmpty()) tr("Your part of %1\$s", recAmount(r, fmt)) + " · " else "") + (planText(d, r)?.let { "$it · " } ?: cat?.let { it.name + " · " } ?: if (r.income) tr("Money in · ") else "") + shortEvery(r.every, r.unit) + " · " + (l.account(r.accountId)?.name ?: ""), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (quiet == null) RecBadges(d, r, vm.today, fmt)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text((if (r.income) "+" else "−") + recAmount(r, fmt), style = num(17.sp, FontWeight.SemiBold, if (quiet != null) p.muted else if (r.income) p.moneyIn else p.moneyOut))
+            Text((if (r.income) "+" else if (r.isMove) "" else "−") + if (r.shares.isEmpty()) recAmount(r, fmt) else fmt.small(l.yourPart(r)), style = num(17.sp, FontWeight.SemiBold, if (quiet != null || r.isMove) p.muted else if (r.income) p.moneyIn else p.moneyOut))
             if (action != null) Box(Modifier.touch48().clip(RoundedCornerShape(10.dp)).tap(onAction).padding(horizontal = 4.dp, vertical = 6.dp)) {
                 Text(action, color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             } else Box(Modifier.clip(CircleShape).background(p.text.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 2.dp)) {
@@ -245,7 +255,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 IconButtonBox("close", tr("Close"), bg = ink.copy(alpha = 0.14f), tint = ink) { ui.recurringOpen = null }
             }
             Text(recAmount(r, fmt), style = num(34.sp, FontWeight.Medium, ink))
-            Text(everyText(r.every, r.unit).replaceFirstChar { it.uppercase() } + " · " + fmt.small(l.perMonth(r)) + tr(" a month"), color = ink.copy(alpha = 0.8f), fontSize = 13.sp)
+            Text(everyText(r.every, r.unit).replaceFirstChar { it.uppercase() } + " · " + fmt.small(l.perMonth(r)) + tr(" a month") + (if (r.shares.isNotEmpty()) " · " + tr("your part") else ""), color = ink.copy(alpha = 0.8f), fontSize = 13.sp)
         }
         val over = Life.isOver(r)
         val paused = Life.isPaused(r, vm.today)
@@ -276,19 +286,22 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 listOfNotNull(
-                    if (over || Life.isOpenPause(r)) null else (if (r.income) tr("Next income") else tr("Next payment")) to (
+                    r.freeUntil?.takeIf { Life.isFree(r, vm.today) }?.let { tr("Free trial") to tr("Until %1\$s", dateText(it, vm.today)) },
+                    if (over || Life.isOpenPause(r)) null else (if (r.income) tr("Next income") else if (r.isMove) tr("Next move") else tr("Next payment")) to (
                         // Due with Ask me first: not booked yet, waiting for your yes on Home.
                         if (AskFirst.isWaiting(r, vm.today)) tr("Waiting · %1\$s", if (r.nextDate == vm.today) tr("today") else dateText(r.nextDate, vm.today))
                         else inDays(l.daysUntil(r.nextDate, vm.today)).replaceFirstChar { it.uppercase() } + " (" + dateText(r.nextDate, vm.today) + ")"),
                     r.endDate?.takeIf { !over }?.let { e -> tr("Ends") to tr("After %1\$s", monthYear(java.time.YearMonth.from(e))) },
-                    (if (r.income) tr("Paid into") else tr("Paid from")) to (l.account(r.accountId)?.name ?: ""),
+                    r.laterFrom?.takeIf { !over }?.let { tr("New amount") to tr("%1\$s from %2\$s", recAmount(r.copy(amountCents = r.laterCents), fmt), monthYear(java.time.YearMonth.from(it))) },
+                    (if (r.income) tr("Paid into") else if (r.isMove) tr("From") else tr("Paid from")) to (l.account(r.accountId)?.name ?: ""),
+                    if (r.isMove) tr("To") to (l.account(r.moveTo)?.name ?: "") else null,
                     if (r.shares.isNotEmpty()) tr("Shared with") to r.shares.joinToString(", ") { it.name + " " + fmt.small(it.amountCents) } + tr(" · you pay %1\$s", fmt.small(l.yourPart(r))) else null,
                     if (r.income && r.saveCents > 0) tr("To savings each time") to fmt.small(r.saveCents) + " → " + (l.account(r.saveTo)?.name ?: "") else null,
                     Contracts.status(r, vm.today)?.let { tr("Contract ends") to dateText(it.end, vm.today) },
                     Contracts.status(r, vm.today)?.let { tr("Cancel by") to dateText(it.cancelBy, vm.today) },
                     Contracts.priceRise(d, r, vm.today)?.let { tr("Price up") to "+" + fmt.small(it) },
                     // 19 Dec pick 5A: the total moved to the Payments list below; it stays here only before the first one.
-                    if (l.payments(r).isEmpty()) (if (r.income) tr("Received so far") else tr("Paid so far")) to fmt.small(l.paidSoFar(r)) + tr(" since ") + dateText(r.startDate, vm.today) else null,
+                    if (l.payments(r).isEmpty() && !r.startDate.isAfter(vm.today)) (if (r.income) tr("Received so far") else if (r.isMove) tr("Moved so far") else tr("Paid so far")) to fmt.small(l.paidSoFar(r)) + tr(" since ") + dateText(r.startDate, vm.today) else null,
                     r.note.takeIf { it.isNotBlank() }?.let { tr("Note") to it }
                 ).forEachIndexed { i, (k, v) ->
                     if (i > 0) Divider()
@@ -303,6 +316,13 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
+        // Cancelled already (25 Dec pick 32A): it ends with its term and the warnings stop.
+        if (!over) Contracts.status(r, vm.today)?.let { st ->
+            SoftButton(tr("I've cancelled"), Modifier.fillMaxWidth()) {
+                vm.update(tr("%1\$s ends on %2\$s · no more reminders to cancel", r.name, dateText(st.end, vm.today))) { Contracts.cancelled(it, r.id, vm.today) }
+            }
+        }
+        if (Goals.canSpread(r) && (!paused || Goals.ofBill(d, r.id) != null)) BillPotCard(vm, fmt, r)
         RecurringPayments(vm, ui, fmt, r)
         // What comes after it: a new job, a new contract (22 Dec pick 8A).
         if (r.endDate != null && d.recurring.none { it.follows == r.id }) SoftButton(tr("Add what comes next"), Modifier.fillMaxWidth()) {
@@ -325,6 +345,10 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 })
             }
         }
+        // It came before its day, or was paid already (25 Dec pick 29A).
+        var early by remember(r.id) { mutableStateOf(false) }
+        if (!paused) RecButton(if (r.income) tr("It's here already") else if (r.isMove) tr("Moved already") else tr("Paid already"), Modifier.fillMaxWidth()) { early = true }
+        if (early) HowMuchDialog(vm, r, fmt, vm.today) { early = false }
         // Skip next · Pause; End and Edit underneath (End was the same as Delete, so there is one button).
         var pausing by remember(r.id) { mutableStateOf(false) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -396,7 +420,13 @@ data class RecurringForm(
     /** The last month it runs in (22 Dec pick 1C); null = no end. */
     val end: java.time.YearMonth? = null,
     /** "Add new" on an ending one: the one this comes after (pick 8A). */
-    val follows: String? = null
+    val follows: String? = null,
+    /** A standing move (25 Dec pick 35A): the account it goes to; null = a payment or money in. */
+    val moveTo: String? = null,
+    /** "New amount later" (pick 28B): from this month, as typed; null = no change planned. */
+    val later: Pair<java.time.YearMonth, String>? = null,
+    /** Free trial (pick 33A): free up to this day; [first] is the day after it. */
+    val freeUntil: LocalDate? = null
 ) {
     companion object {
         fun new(acct: String, today: LocalDate) = RecurringForm(null, "", "", 1, RepeatUnit.MONTH, today, REC_COLORS[2], acct, "")
@@ -406,7 +436,8 @@ data class RecurringForm(
             plan = r.depotId?.let { dp -> r.stockId?.let { dp to it } },
             contractEnd = r.contractEnd, notice = if (r.contractEnd != null) r.notice to r.noticeUnit else 1 to RepeatUnit.MONTH, renew = r.renewMonths,
             planFee = if (r.planFeeCents > 0) Money.toInput(r.planFeeCents) else "",
-            end = r.endDate?.let { java.time.YearMonth.from(it) }, follows = r.follows)
+            end = r.endDate?.let { java.time.YearMonth.from(it) }, follows = r.follows, moveTo = r.moveTo,
+            later = r.laterFrom?.let { java.time.YearMonth.from(it) to Money.toInput(r.laterCents) }, freeUntil = r.freeUntil)
     }
 }
 
@@ -419,20 +450,26 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (f == null) return@Sheet
         val p = P
         val d = vm.data
-        SheetHeader(if (f.editId == null) (if (f.income) tr("New money in") else tr("New payment")) else tr("Edit %1\$s", f.name), onClose = { ui.recurringForm = null })
+        val move = f.moveTo != null
+        SheetHeader(if (f.editId == null) (if (f.income) tr("New money in") else if (move) tr("New move") else tr("New payment")) else tr("Edit %1\$s", f.name), onClose = { ui.recurringForm = null })
         // Added from an ending one: say what it follows.
         if (f.editId == null) d.recurring.firstOrNull { it.id == f.follows }?.let { o ->
             EvenText(Life.last(o)?.let { tr("Follows %1\$s, which ends on %2\$s.", o.name, dateText(it, vm.today)) } ?: tr("Follows %1\$s, which has ended.", o.name), color = p.acc, fontSize = 13.sp)
         }
-        Segmented(listOf(false to tr("Payment"), true to tr("Money in")), f.income, { ui.recurringForm = f.copy(income = it, category = null, color = if (it && f.color == REC_COLORS[2]) REC_COLORS[5] else f.color) })
+        // A move needs a second account to go to.
+        val others = payAccounts(vm, f.moveTo).filter { it.id != f.acct }
+        Segmented(listOfNotNull(0 to tr("Payment"), 1 to tr("Money in"), if (move || others.isNotEmpty()) 2 to tr("Move") else null), if (f.income) 1 else if (move) 2 else 0, { k ->
+            ui.recurringForm = f.copy(income = k == 1, moveTo = if (k == 2) f.moveTo ?: (others.firstOrNull { it.savings != SavingsMode.NONE } ?: others.firstOrNull())?.id else null, category = null, plan = f.plan.takeIf { k == 0 },
+                freeUntil = f.freeUntil.takeIf { k == 0 }, color = if (k == 1 && f.color == REC_COLORS[2]) REC_COLORS[5] else f.color)
+        })
         if (f.editId == null && !f.income && f.follows == null) Segmented(listOf(false to tr("Recurring"), true to tr("One time")), false, { one ->
             // One time: the same + sheet as every planned payment (25 Dec pick 7A), with what was typed so far.
             if (one) {
                 ui.recurringForm = null
-                ui.entry = Entry.New(app.simplewallet.core.TxKind.OUT, f.acct, amountCents = Money.parse(f.amount)?.takeIf { it > 0 }, currency = f.currency, name = f.name.trim(), later = true)
+                ui.entry = Entry.New(if (move) app.simplewallet.core.TxKind.MOVE else app.simplewallet.core.TxKind.OUT, f.acct, f.moveTo, amountCents = Money.parse(f.amount)?.takeIf { it > 0 }, currency = f.currency, name = f.name.trim(), later = true)
             }
         })
-        InputField(f.name, { ui.recurringForm = f.copy(name = it) }, if (f.income) tr("Name, e.g. Main job") else tr("Name, e.g. Netflix"), icon = "pencil")
+        InputField(f.name, { ui.recurringForm = f.copy(name = it) }, if (f.income) tr("Name, e.g. Main job") else if (move) tr("Name, e.g. Savings") else tr("Name, e.g. Netflix"), icon = "pencil")
         // Billed or paid out in another currency (25 Dec pick 27A: money in too).
         val fcur = f.currency?.takeIf { it != Money.currency.code }
         AmountField(f.amount, { v -> ui.recurringForm = f.copy(amount = v) }, tr("Amount"), cur = app.simplewallet.core.Currency.of(fcur ?: Money.currency.code),
@@ -450,6 +487,7 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             )
             if (r == null) NoRateNote(vm, fcur) { rateFor = fcur }
         }
+        if (f.editId != null) LaterAmountRow(f, fmt, vm.today) { ui.recurringForm = it }
         // In the main currency: what goes to savings and what others pay are kept in it.
         val mainAmt = (Money.parse(f.amount) ?: 0L).let { a -> if (fcur == null) a else d.settings.rates[fcur]?.let { Math.round(a / it) } ?: 0L }
         run {
@@ -461,11 +499,37 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
             Segmented(listOf(RepeatUnit.WEEK to (if (f.every == 1) tr("Week") else tr("Weeks")), RepeatUnit.MONTH to (if (f.every == 1) tr("Month") else tr("Months")), RepeatUnit.YEAR to (if (f.every == 1) tr("Year") else tr("Years"))), f.unit, { ui.recurringForm = f.copy(unit = it) })
         }
-        WhereWhen(vm, if (f.income) tr("To") else tr("From"), payAccounts(vm, f.acct), f.acct, { ui.recurringForm = f.copy(acct = it) },
-            f.first, { ui.recurringForm = f.copy(first = it) }, dayLabel = if (f.editId == null && !f.income) tr("Started") else tr("Next"))
+        // A free trial that still runs: its last free day is picked, and the first payment is the day after.
+        val trial = f.freeUntil != null && !f.freeUntil.isBefore(vm.today)
+        WhereWhen(vm, if (f.income) tr("To") else tr("From"), payAccounts(vm, f.acct), f.acct, { a -> ui.recurringForm = f.copy(acct = a, moveTo = if (move && a == f.moveTo) f.acct else f.moveTo) },
+            if (trial) f.freeUntil else f.first, { ui.recurringForm = if (trial) f.copy(freeUntil = maxOf(it, vm.today), first = maxOf(it, vm.today).plusDays(1)) else f.copy(first = it) },
+            dayLabel = if (trial) tr("Free until") else if (f.editId == null && !f.income && !move) tr("Started") else tr("Next"),
+            to = f.moveTo, toAccounts = others, onTo = if (move) ({ ui.recurringForm = f.copy(moveTo = it) }) else null)
+        if (move) EvenText(tr("Only changes accounts: never counted as spending."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        // Not for one still waiting for your yes (Ask me first): that one is booked when you confirm it.
+        val waitingHere = f.editId != null && d.recurring.firstOrNull { it.id == f.editId }?.let { AskFirst.isWaiting(it, vm.today) && it.nextDate == f.first } == true
+        // Today counts as due, so it is booked right away: say it before you save (25 Dec pick 31A).
+        if (f.editId == null && f.first == vm.today && !(f.ask ?: f.income) && mainAmt > 0) {
+            val from = d.accounts.firstOrNull { it.id == f.acct }?.name ?: ""
+            EvenText((if (f.income) tr("Booked now: +%1\$s into %2\$s. Already got it this month? Pick the next date.", Money.format(mainAmt), from)
+                else if (move) tr("Booked now: %1\$s from %2\$s. Already moved this month? Pick the next date.", Money.format(mainAmt), from)
+                else tr("Booked now: −%1\$s from %2\$s. Already paid this month? Pick the next date.", Money.format(mainAmt), from)), color = p.text, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        if (f.first.isBefore(vm.today) && !waitingHere) {
+            EvenText(tr("Payments before today aren't booked again: your balance already includes them."), color = p.muted, fontSize = 12.sp)
+        }
+        // Free trial (25 Dec pick 33A).
+        if (!f.income && !move && f.plan == null && (f.editId == null || trial)) {
+            val start = f.freeUntil?.plusDays(1)
+            val note = start?.minusDays(Life.TRIAL_DAYS)
+            ToggleRow(tr("Free trial"), if (!trial || start == null) tr("Free at first, then it costs.")
+                else if (d.settings.remindOn && note != null && !note.isBefore(vm.today)) tr("Costs from %1\$s. Reminder on %2\$s.", dateText(start, vm.today), dateText(note, vm.today)) else tr("Costs from %1\$s.", dateText(start, vm.today)), trial, {
+                ui.recurringForm = if (trial) f.copy(freeUntil = null, first = vm.today) else vm.today.plusDays(30).let { f.copy(freeUntil = it, first = it.plusDays(1)) }
+            })
+        }
         // Savings plan (Sparplan, pick 10B): each time the money moves to the depot and buys the stock.
         val planStocks = d.accounts.filter { it.kind == AccountKind.DEPOT && !it.archived }.flatMap { a -> a.stocks.map { a to it } }
-        if (!f.income && planStocks.isNotEmpty()) {
+        if (!f.income && !move && planStocks.isNotEmpty()) {
             Text(if (planStocks.any { it.second.coin }) tr("Savings plan: buys a stock or coin") else tr("Savings plan: buys a stock"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill(tr("No"), f.plan == null) { ui.recurringForm = f.copy(plan = null) }
@@ -526,13 +590,13 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        val recCat = recurringCategory(d, f.income, f.name, f.category)
-        RecurringCategoryRow(d, f.income, f.name, f.category) { ui.recurringForm = f.copy(category = it) }
+        val recCat = if (move) null else recurringCategory(d, f.income, f.name, f.category)
+        if (!move) RecurringCategoryRow(d, f.income, f.name, f.category) { ui.recurringForm = f.copy(category = it) }
         // Decision 2 B (13 Dec): shared with, colour, note and Ask me first fold under More options, so Save is in reach.
         var more by remember(f.editId) { mutableStateOf(f.shares.isNotEmpty() || f.note.isNotBlank() || f.contractEnd != null || f.end != null) }
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).tap { more = !more }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr("More options"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(if (f.income) tr("end, colour, note, ask first") else tr("end, contract, shared, colour, note"), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(if (f.income || move) tr("end, colour, note, ask first") else tr("end, contract, shared, colour, note"), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             LineIcon(if (more) "down" else "chevron", p.muted, 16.dp)
         }
         if (more) {
@@ -542,9 +606,9 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val from = if (f.first.isBefore(vm.today) && d.recurring.none { it.id == f.editId && AskFirst.isWaiting(it, vm.today) }) Recur.after(typed, vm.today.minusDays(1)) else f.first
             EndsRow(f.end, typed.copy(nextDate = from), fmt, vm.today) { ui.recurringForm = f.copy(end = it) }
         }
-        if (!f.income) ContractFields(f, vm.today) { ui.recurringForm = it }
+        if (!f.income && !move) ContractFields(f, vm.today) { ui.recurringForm = it }
         // ---- shared with others (Spotify Family): their part is money they owe you each time ----
-        if (!f.income) {
+        if (!f.income && !move) {
             EvenText(tr("Shared with") + if (fcur != null) " (${Money.currency.symbol})" else "", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             f.shares.forEachIndexed { i, (n, a) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -588,17 +652,18 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val amt = Money.parse(f.amount)
         // Income can stay unnamed: it becomes Income 1, Income 2…
         val autoIncome = tr("Income %1\$s", d.recurring.count { it.income && it.id != f.editId } + 1)
-        val nm = f.name.trim().ifBlank { if (f.income) autoIncome else "" }
+        val nm = f.name.trim().ifBlank { if (f.income) autoIncome else if (move) d.accounts.firstOrNull { it.id == f.moveTo }?.name ?: "" else "" }
         // Billed in another currency: needs a rate first.
         val ok = nm.isNotBlank() && amt != null && amt > 0 && (f.currency == null || f.currency == Money.currency.code || d.settings.rates[f.currency] != null)
         FormFooter {
-            SaveButton(if (amt == null || amt <= 0) tr("Enter an amount") else if (nm.isBlank()) tr("Enter a name") else if (!ok) tr("Needs a rate first") else if (f.editId != null) tr("Save") else if (f.income) tr("Add recurring money in") else tr("Add recurring payment"), ok) {
+            SaveButton(if (amt == null || amt <= 0) tr("Enter an amount") else if (nm.isBlank()) tr("Enter a name") else if (!ok) tr("Needs a rate first") else if (f.editId != null) tr("Save") else if (f.income) tr("Add recurring money in") else if (move) tr("Add recurring move") else tr("Add recurring payment"), ok) {
                 val cents = amt ?: return@SaveButton
                 val saveTo0 = if (f.income) app.simplewallet.core.Ops.saveTargetFor(d, f.acct, f.saveTo) else null
                 val saveCents = if (f.income && saveTo0 != null) (Money.parse(f.save) ?: 0L).coerceIn(0, mainAmt) else 0L
                 val saveTo = if (saveCents > 0) saveTo0 else null
                 when {
-                    f.editId == null -> vm.update(tr("Added %1\$s", nm)) { data0 ->
+                    // Dated today and not asked first: it is booked at once, so the message says so (25 Dec pick 31A).
+                    f.editId == null -> vm.update(if (f.first == vm.today && !(f.ask ?: f.income)) tr("%1\$s added · %2\$s booked today", nm, Money.format(mainAmt)) else tr("Added %1\$s", nm)) { data0 ->
                         // Following a salary that still runs: the goals stay with the old one until its last pay (Life.handOver).
                         val old = data0.recurring.firstOrNull { it.id == f.follows }
                         val data = if (f.income && old == null) applyGoalPay(data0, "r${data0.nextId}", f.goalPay) else data0
@@ -607,8 +672,8 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             currency = f.currency?.takeIf { it != Money.currency.code }, categoryId = recCat, shares = shareList(f), ask = f.ask ?: f.income,
                             depotId = f.plan?.first?.takeIf { !f.income }, stockId = f.plan?.second?.takeIf { !f.income },
                             planFeeCents = if (f.plan != null && !f.income) Money.parse(f.planFee)?.coerceAtLeast(0) ?: 0L else 0L,
-                            contractEnd = f.contractEnd.takeIf { !f.income }, notice = f.notice.first, noticeUnit = f.notice.second, renewMonths = f.renew,
-                            follows = old?.id, takeGoals = if (old != null && f.income) goalCents(f.goalPay) else emptyMap())
+                            contractEnd = f.contractEnd.takeIf { !f.income && f.moveTo == null }, notice = f.notice.first, noticeUnit = f.notice.second, renewMonths = f.renew,
+                            follows = old?.id, takeGoals = if (old != null && f.income) goalCents(f.goalPay) else emptyMap(), moveTo = f.moveTo, freeUntil = f.freeUntil)
                         val next = if (f.first.isBefore(vm.today)) Recur.after(r0, vm.today.minusDays(1)) else f.first
                         Ops.processRecurring(Ops.addRecurring(data, withEnd(r0.copy(nextDate = next), f.end)), vm.today)
                     }
@@ -625,9 +690,13 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             categoryId = recCat, shares = shareList(f), ask = f.ask ?: old.ask, askAgain = if ((f.ask ?: old.ask) && !scheduleChanged) old.askAgain else null,
                             depotId = f.plan?.first?.takeIf { !f.income }, stockId = f.plan?.second?.takeIf { !f.income },
                             planFeeCents = if (f.plan != null && !f.income) Money.parse(f.planFee)?.coerceAtLeast(0) ?: 0L else 0L,
-                            contractEnd = f.contractEnd.takeIf { !f.income }, notice = f.notice.first, noticeUnit = f.notice.second, renewMonths = f.renew,
-                            takeGoals = if (waits && f.goalPay != null) goalCents(f.goalPay) else old.takeGoals
+                            contractEnd = f.contractEnd.takeIf { !f.income && f.moveTo == null }, notice = f.notice.first, noticeUnit = f.notice.second, renewMonths = f.renew,
+                            takeGoals = if (waits && f.goalPay != null) goalCents(f.goalPay) else old.takeGoals, moveTo = f.moveTo, freeUntil = f.freeUntil,
+                            laterFrom = laterOf(f)?.first, laterCents = laterOf(f)?.second ?: 0
                         ).let { u ->
+                            // A change that already counts for the next one is its amount now.
+                            Life.on(u, u.nextDate)
+                        }.let { u ->
                             // A new next date picked while paused starts it again; a pause still ahead stays.
                             if (scheduleChanged && old.pausedNext != null) Life.noPause(u) else Life.settle(u)
                         }.let { u -> withEnd(u, f.end) }
@@ -639,12 +708,8 @@ fun RecurringFormSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                 }
                 ui.recurringForm = null
+                if (f.editId == null && !f.income && !move) offerBillPot(vm, fmt, nm)
             }
-        }
-        // Not for one still waiting for your yes (Ask me first): that one is booked when you confirm it.
-        val waitingHere = f.editId != null && d.recurring.firstOrNull { it.id == f.editId }?.let { AskFirst.isWaiting(it, vm.today) && it.nextDate == f.first } == true
-        if (f.first.isBefore(vm.today) && !waitingHere) {
-            EvenText(tr("Payments before today aren't booked again: your balance already includes them."), color = p.muted, fontSize = 12.sp)
         }
     }
     rateFor?.let { rc -> RateDialog(vm, rc) { rateFor = null } }
@@ -680,9 +745,35 @@ private fun RecButton(text: String, modifier: Modifier, onClick: () -> Unit) {
 }
 
 
+/** "New amount later" as typed: the first day it counts and the amount; null = none. */
+private fun laterOf(f: RecurringForm): Pair<LocalDate, Long>? = f.later?.let { (m, a) -> Money.parse(a)?.takeIf { it > 0 }?.let { m.atDay(1) to it } }
+
+/** "New amount later" (25 Dec pick 28B): the price from a month on; what was booked before keeps its amount. */
+@Composable
+private fun LaterAmountRow(f: RecurringForm, fmt: Fmt, today: LocalDate, set: (RecurringForm) -> Unit) {
+    val p = P
+    var picking by remember { mutableStateOf(false) }
+    val first = java.time.YearMonth.from(maxOf(f.first, today)).plusMonths(1)
+    val on = f.later
+    if (on == null) { TextButtonSmall(tr("+ New amount later")) { set(f.copy(later = first to "")) }; return }
+    EvenText(tr("New amount later"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InputField(on.second, { v -> set(f.copy(later = on.first to v.filter { it.isDigit() || it == ',' || it == '.' })) }, tr("New amount"), Modifier.weight(1f), numeric = true)
+        Pill(tr("from %1\$s", monthYear(on.first)) + " ▾", true, "calendar") { picking = true }
+        IconButtonBox("close", tr("Remove"), bg = p.surface2, size = 40.dp) { set(f.copy(later = null)) }
+    }
+    val now = Money.parse(f.amount); val then = Money.parse(on.second)
+    if (now != null && then != null && then > 0) {
+        val cur = f.currency?.takeIf { it != Money.currency.code }
+        fun say(c: Long) = if (cur != null) fmt.inCur(c, cur) else fmt.small(c)
+        EvenText(tr("%1\$s until %2\$s, %3\$s from %4\$s.", say(now), monthYear(on.first.minusMonths(1)), say(then), monthYear(on.first)), color = p.muted, fontSize = 12.sp)
+    }
+    if (picking) MonthDialog(tr("New amount from"), on.first, first.minusMonths(1), { picking = false }) { set(f.copy(later = it to on.second)) }
+}
+
 /** The form's people as shares: named ones with a part above 0 (kept in the main currency). */
 private fun shareList(f: RecurringForm): List<app.simplewallet.core.Share> =
-    if (f.income) emptyList()
+    if (f.income || f.moveTo != null) emptyList()
     else f.shares.mapNotNull { (n, a) -> Money.parse(a)?.takeIf { it > 0 && n.isNotBlank() }?.let { app.simplewallet.core.Share(n.trim(), it) } }
 
 /** "Savings plan · Apple · ≈ 0,4612 shares" for a recurring payment that buys a stock (pick 10B). */
@@ -702,14 +793,14 @@ private fun RecurringPayments(vm: WalletViewModel, ui: Ui, fmt: Fmt, r: app.simp
     val list = l.payments(r)
     if (list.isEmpty()) return
     var all by remember(r.id) { mutableStateOf(false) }
-    HistoryCard(if (r.income) tr("Money in so far") else tr("Payments"), tr("%1\$s so far", fmt.small(l.paidSoFar(r)))) {
+    HistoryCard(if (r.income) tr("Money in so far") else if (r.isMove) tr("Moves") else tr("Payments"), tr("%1\$s so far", fmt.small(l.paidSoFar(r)))) {
         list.take(if (all) list.size else 4).forEachIndexed { i, t ->
             if (i > 0) Divider()
             // A one-off: different from the usual amount and from the payments either side (a price rise isn't one).
             val near = listOfNotNull(list.getOrNull(i - 1)?.amountCents, list.getOrNull(i + 1)?.amountCents, r.amountCents)
             val odd = r.currency == null && list.size > 1 && near.none { it == t.amountCents }
             HistoryRow(rowDate(t.date, vm.today), l.account(t.accountId)?.name ?: "", if (odd) tr("not the usual amount") else null,
-                (if (r.income) "+" else "−") + fmt.small(t.amountCents), if (r.income) p.pos else p.text, onTap = { ui.entry = Entry.Edit(t.id) })
+                (if (r.income) "+" else if (r.isMove) "" else "−") + fmt.small(t.amountCents), if (r.income) p.pos else p.text, onTap = { ui.entry = Entry.Edit(t.id) })
         }
         HistoryMore(if (all || list.size <= 4) tr("Tap one to change just that time") else tr("See all %1\$s · tap one to change just that time", list.size)) { if (list.size > 4) all = !all }
     }
@@ -724,8 +815,12 @@ private fun RecBadges(d: app.simplewallet.core.WalletData, r: Recurring, today: 
     val rise = Contracts.priceRise(d, r, today)
     val last = Life.last(r)
     val pause = Life.plannedPause(r, today)
-    if (cancel == null && rise == null && last == null && pause == null) return
+    val free = r.freeUntil?.takeIf { Life.isFree(r, today) }
+    val later = r.laterFrom
+    if (cancel == null && rise == null && last == null && pause == null && free == null && later == null) return
     androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (free != null) RecBadge(tr("Free until %1\$s", dateText(free, today)), p.pos, p.posSoft)
+        if (later != null) RecBadge(tr("%1\$s from %2\$s", recAmount(r.copy(amountCents = r.laterCents), fmt), monthYear(java.time.YearMonth.from(later))), p.text, p.surface2)
         if (last != null) RecBadge(tr("Last on %1\$s", dateText(last, today)), p.warn, p.warnSoft)
         if (pause != null) RecBadge(tr("Pauses from %1\$s", dateText(pause, today)), p.text, p.surface2)
         if (cancel != null) RecBadge(if (cancel.daysLeft == 0L) tr("Cancel by today") else tr("Cancel by %1\$s", shortDate(cancel.cancelBy)), p.warn, p.warnSoft)
@@ -771,5 +866,41 @@ private fun ContractFields(f: RecurringForm, today: LocalDate, set: (RecurringFo
     val r = Recurring("", "", 0, 1, RepeatUnit.MONTH, today, "", 0, contractEnd = end, notice = f.notice.first, noticeUnit = f.notice.second, renewMonths = f.renew)
     Contracts.status(r, today)?.let { s ->
         EvenText(tr("Cancel by %1\$s. A reminder comes 2 weeks before (with payment reminders on).", dateText(s.cancelBy, today)), color = p.muted, fontSize = 12.sp)
+    }
+}
+
+/** "Konto 1 → Konto 2" for a standing move between your own accounts (25 Dec pick 35A). */
+internal fun moveText(l: app.simplewallet.core.Ledger, r: Recurring): String = (l.account(r.accountId)?.name ?: "") + " → " + (l.account(r.moveTo)?.name ?: "")
+
+/** Money aside for a yearly bill (25 Dec pick 34A): a part every month from its account, used when the bill is booked. */
+@Composable
+private fun BillPotCard(vm: WalletViewModel, fmt: Fmt, r: Recurring) {
+    val p = P
+    val l = vm.ledger
+    val pot = Goals.ofBill(vm.data, r.id)
+    val need = if (pot != null) Goals.billPerMonth(vm.data, pot, vm.today) else Goals.billPerMonth(l, r, vm.today)
+    Card {
+        ToggleRow(if (need > 0) tr("Put aside %1\$s a month", fmt.small(need)) else tr("Put aside for this bill"), tr("Then it's there when the bill comes."), pot != null, {
+            if (pot != null) vm.update(tr("Stopped · the money is free again")) { Goals.stopSpread(it, r.id, vm.today) }
+            else vm.update(tr("Putting money aside for %1\$s", r.name)) { Goals.spreadBill(it, r.id, vm.today) }
+        })
+        if (pot != null) {
+            val held = Goals.held(l, pot)
+            Gap(6.dp)
+            ProgressBar(if (pot.targetCents > 0) (held.toFloat() / pot.targetCents).coerceIn(0f, 1f) else 0f, p.acc, p.surface2, Modifier.fillMaxWidth(), 8.dp)
+            Gap(6.dp)
+            EvenText(tr("%1\$s of %2\$s", fmt.small(held), fmt.small(pot.targetCents)), color = p.muted, fontSize = 13.sp)
+        }
+    }
+}
+
+/** Offered once, right after a bill like that is added. */
+private fun offerBillPot(vm: WalletViewModel, fmt: Fmt, name: String) {
+    val r = vm.data.recurring.lastOrNull { it.name == name } ?: return
+    if (!Goals.canSpread(r) || Goals.ofBill(vm.data, r.id) != null) return
+    val need = Goals.billPerMonth(vm.ledger, r, vm.today)
+    if (need <= 0) return
+    vm.choose(tr("Put aside %1\$s a month for %2\$s?", fmt.small(need), name), tr("Then it's there when the bill comes. You can switch it off in the payment."), tr("Put aside"), tr("Not now"), {}) {
+        vm.update(tr("Putting money aside for %1\$s", name)) { Goals.spreadBill(it, r.id, vm.today) }
     }
 }

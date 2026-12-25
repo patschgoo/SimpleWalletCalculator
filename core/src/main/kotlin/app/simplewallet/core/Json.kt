@@ -57,6 +57,7 @@ object WalletJson {
                 .apply { r.contractEnd?.let { put("cEnd", it.toString()).put("notice", r.notice).put("noticeUnit", r.noticeUnit.name).put("renew", r.renewMonths) } }
                 .putOpt("end", r.endDate?.toString()).putOpt("endSeen", r.endSeen?.toString()).putOpt("pauseFrom", r.pauseFrom?.toString()).putOpt("pauseUntil", r.pauseUntil?.toString())
                 .putOpt("follows", r.follows).putOpt("takeGoals", r.takeGoals.takeIf { it.isNotEmpty() }?.let { m -> JSONObject().apply { m.forEach { (k, v) -> put(k, v) } } })
+                .apply { r.laterFrom?.let { put("laterFrom", it.toString()).put("laterAmt", r.laterCents) } }.putOpt("free", r.freeUntil?.toString()).putOpt("moveTo", r.moveTo)
         }))
         o.put("planned", JSONArray(d.planned.map { p ->
             JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
@@ -66,7 +67,7 @@ object WalletJson {
         }))
         o.put("goals", JSONArray(d.goals.map { g ->
             JSONObject().put("id", g.id).put("name", g.name).put("target", g.targetCents).putOpt("by", g.by?.toString())
-                .putOpt("acct", g.accountId).put("pot", g.potCents).put("color", g.color).put("monthly", g.monthly).put("protect", g.protect).putOpt("protectedMonth", g.protectedMonth).put("kept", g.keptCents).putOpt("keptMonth", g.keptMonth).put("done", g.done).put("pay", g.payCents).putOpt("payFrom", g.payFrom).putOpt("payIncome", g.payIncome).put("paySince", g.paySince).put("autoKeep", g.autoKeep).putOpt("sid", g.sid).put("partnerHave", g.partnerCents)
+                .putOpt("acct", g.accountId).put("pot", g.potCents).put("color", g.color).put("monthly", g.monthly).put("protect", g.protect).putOpt("protectedMonth", g.protectedMonth).put("kept", g.keptCents).putOpt("keptMonth", g.keptMonth).put("done", g.done).put("pay", g.payCents).putOpt("payFrom", g.payFrom).putOpt("payIncome", g.payIncome).put("paySince", g.paySince).put("autoKeep", g.autoKeep).putOpt("bill", g.billId).putOpt("billMonth", g.billMonth).put("billPut", g.billPut).putOpt("sid", g.sid).put("partnerHave", g.partnerCents)
         }))
         o.put("cards", JSONArray(d.cards.map { k ->
             JSONObject().put("id", k.id).put("name", k.name).put("number", k.number).put("format", k.format).put("color", k.color)
@@ -101,7 +102,7 @@ object WalletJson {
             .put("ratesTyped", JSONObject(s.ratesTyped as Map<*, *>)).put("pinnedRates", JSONArray(s.pinnedRates.sorted())).put("rateOldMonths", s.rateOldMonths)
             .put("quickCurrencies", JSONArray(s.quickCurrencies.sorted())).put("overColor", s.overColor.name).put("minusColor", s.minusColor.name)
             .putOpt("showIn", s.showIn).put("plusFollowsShown", s.plusFollowsShown).put("plusMoreOpen", s.plusMoreOpen).put("tourSeen", s.tourSeen).putOpt("dateStyle", s.dateStyle).putOpt("country", s.country).putOpt("numStyle", s.numStyle).putOpt("weekStart", s.weekStart).putOpt("clock24", s.clock24).put("calcTravel", s.calcTravel).put("calcHome", s.calcHome).put("calcList", s.calcList).putOpt("calcFrom", s.calcFrom).putOpt("calcTo", s.calcTo)
-            .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("payCards", s.payCards).put("documents", s.documents).put("moneyIn", true).put("moneyIn2", true).put("cats3", true)
+            .put("remindOn", s.remindOn).put("remindDays", s.remindDays).put("remindIncome", s.remindIncome).put("remindAt", s.remindAt).put("shortLater", JSONArray(s.shortLater)).put("payCards", s.payCards).put("documents", s.documents).put("moneyIn", true).put("moneyIn2", true).put("cats3", true)
             .put("payApps", JSONArray(s.payApps)).put("look", s.lookStyle.name)
             .put("warnOn", s.budgetWarnOn).put("warnAt", s.budgetWarnAt).put("warnCats", s.budgetWarnCats)
             .put("abOn", s.autoBackupOn).putOpt("abUri", s.autoBackupUri).putOpt("abName", s.autoBackupFolder).put("healthNot", JSONArray(s.healthIgnored.sorted())))
@@ -225,7 +226,9 @@ object WalletJson {
                 renewMonths = r.optInt("renew", 12).coerceIn(1, 60),
                 endDate = optDay(r.str("end")), endSeen = optDay(r.str("endSeen")), pauseFrom = optDay(r.str("pauseFrom")), pauseUntil = optDay(r.str("pauseUntil")),
                 follows = r.str("follows"),
-                takeGoals = r.optJSONObject("takeGoals")?.let { m -> m.keys().asSequence().associateWith { m.optLong(it).coerceAtLeast(0) } } ?: emptyMap()
+                takeGoals = r.optJSONObject("takeGoals")?.let { m -> m.keys().asSequence().associateWith { m.optLong(it).coerceAtLeast(0) } } ?: emptyMap(),
+                laterFrom = optDay(r.str("laterFrom")).takeIf { r.optLong("laterAmt") > 0 }, laterCents = r.optLong("laterAmt").coerceAtLeast(0),
+                freeUntil = optDay(r.str("free")), moveTo = r.str("moveTo")
             )
         }
         // Saved before payments kept their own shares: they get today's once, which is what every month showed until now.
@@ -239,7 +242,8 @@ object WalletJson {
         }
         val goals = o.optJSONArray("goals").list(c) { g ->
             Goal(g.getString("id"), g.getString("name"), g.getLong("target").coerceAtLeast(0), g.str("by")?.let { day(it) }, g.str("acct"),
-                g.optLong("pot").coerceAtLeast(0), g.optLong("color", 0xFFF472B6), g.optBoolean("monthly"), g.optBoolean("protect"), g.str("protectedMonth"), g.optLong("kept").coerceAtLeast(0), g.str("keptMonth"), g.optBoolean("done"), g.optLong("pay").coerceAtLeast(0), g.str("payFrom"), g.str("payIncome"), g.optLong("paySince"), g.optBoolean("autoKeep"), g.str("sid"), g.optLong("partnerHave").coerceAtLeast(0))
+                g.optLong("pot").coerceAtLeast(0), g.optLong("color", 0xFFF472B6), g.optBoolean("monthly"), g.optBoolean("protect"), g.str("protectedMonth"), g.optLong("kept").coerceAtLeast(0), g.str("keptMonth"), g.optBoolean("done"), g.optLong("pay").coerceAtLeast(0), g.str("payFrom"), g.str("payIncome"), g.optLong("paySince"), g.optBoolean("autoKeep"), g.str("sid"), g.optLong("partnerHave").coerceAtLeast(0),
+                billId = g.str("bill"), billMonth = g.str("billMonth"), billPut = g.optLong("billPut").coerceAtLeast(0))
         }
         val owed = o.optJSONArray("owed").list(c) { w ->
             Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),
@@ -299,7 +303,8 @@ object WalletJson {
             overColor = enumOr(so.str("overColor"), def.overColor), minusColor = enumOr(so.str("minusColor"), def.minusColor),
             showIn = so.str("showIn")?.takeIf { Currency.known(it) }, plusFollowsShown = so.optBoolean("plusFollowsShown", true), plusMoreOpen = so.optBoolean("plusMoreOpen", false), tourSeen = so.optBoolean("tourSeen", true), dateStyle = so.str("dateStyle")?.takeIf { it in listOf("dmy", "mdy", "name") }, country = so.str("country")?.uppercase()?.takeIf { it.length == 2 }, numStyle = so.str("numStyle")?.takeIf { it in Region.STYLES }, weekStart = so.str("weekStart")?.takeIf { it == "mon" || it == "sun" }, clock24 = if (so.has("clock24") && !so.isNull("clock24")) so.optBoolean("clock24") else null, calcTravel = so.optBoolean("calcTravel", false), calcHome = so.optBoolean("calcHome", false), calcList = so.optBoolean("calcList", false),
             calcFrom = so.str("calcFrom")?.takeIf { Currency.known(it) }, calcTo = so.str("calcTo")?.takeIf { Currency.known(it) },
-            remindOn = so.optBoolean("remindOn", true), remindDays = so.optInt("remindDays", 1).takeIf { it in listOf(0, 1, 3) } ?: 1, remindIncome = so.optBoolean("remindIncome", false), payCards = so.optBoolean("payCards", false), documents = so.optBoolean("documents", false),
+            remindOn = so.optBoolean("remindOn", true), remindDays = so.optInt("remindDays", 1).takeIf { it in listOf(0, 1, 3) } ?: 1, remindIncome = so.optBoolean("remindIncome", false), remindAt = so.optInt("remindAt", 540).coerceIn(0, 1439),
+            shortLater = so.optJSONArray("shortLater")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(), payCards = so.optBoolean("payCards", false), documents = so.optBoolean("documents", false),
             payApps = so.optJSONArray("payApps")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.distinct() } ?: emptyList(),
             budgetWarnOn = so.optBoolean("warnOn", true), budgetWarnAt = so.optInt("warnAt", 0).takeIf { it in listOf(0, 80, 100) } ?: 0, budgetWarnCats = so.optBoolean("warnCats", false),
             autoBackupOn = so.optBoolean("abOn", false), autoBackupUri = so.str("abUri"), autoBackupFolder = so.str("abName"),

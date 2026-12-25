@@ -196,7 +196,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Text(r.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text((cat?.let { it.name + " · " } ?: "") + shortEvery(r.every, r.unit) + " · " + if (app.simplewallet.core.Life.isPaused(r, today)) tr("Paused") else dateText(r.nextDate, today), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text("+" + fmt.small(r.amountCents), style = num(16.sp, FontWeight.SemiBold, p.moneyIn))
+                        Text("+" + recAmount(r, fmt), style = num(16.sp, FontWeight.SemiBold, p.moneyIn))
                     }
                     Divider()
                 }

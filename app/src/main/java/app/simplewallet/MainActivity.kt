@@ -133,8 +133,29 @@ class MainActivity : FragmentActivity() {
     private var pendingPay: String? = null
 
     private fun payNow(id: String) {
+        // "Received" and "I've cancelled" carry what they are about in front of the id.
+        if (id.startsWith(PaymentReminders.RECEIVED)) { received(id.removePrefix(PaymentReminders.RECEIVED)); return }
+        if (id.startsWith(PaymentReminders.CANCELLED)) {
+            val r = vm.data.recurring.firstOrNull { it.id == id.removePrefix(PaymentReminders.CANCELLED) } ?: return
+            if (app.simplewallet.core.Contracts.status(r, vm.today) != null) vm.update(tr("%1\$s is cancelled · no more reminders", r.name)) { app.simplewallet.core.Contracts.cancelled(it, r.id, vm.today) }
+            return
+        }
         val p = vm.data.planned.firstOrNull { it.id == id && !it.done } ?: return
         vm.update(tr("Marked paid: %1\$s", p.name)) { Ops.payPlanned(it, id, vm.today) }
+    }
+
+    /** "Received" on a reminder (25 Dec pick 40A): books expected money, or money in that asks first, once. */
+    private fun received(what: String) {
+        val id = what.substringAfter(':')
+        if (what.startsWith("owed:")) {
+            val o = vm.data.owed.firstOrNull { it.id == id && !it.done } ?: return
+            vm.update(tr("%1\$s booked", o.name)) { Ops.settleOwed(it, id, vm.today) }
+        } else {
+            val r = vm.data.recurring.firstOrNull { it.id == id } ?: return
+            // Said yes on Home already, or tapped on an old note: its next one is still ahead, so nothing is booked twice.
+            if (r.nextDate.isAfter(vm.today.plusDays(3))) { vm.showToast(tr("%1\$s is booked already", r.name)); return }
+            vm.update(tr("%1\$s booked", r.name)) { app.simplewallet.core.AskFirst.arrived(it, id, minOf(vm.today, r.nextDate), vm.today) }
+        }
     }
 
     override fun onResume() {
@@ -151,7 +172,7 @@ class MainActivity : FragmentActivity() {
     fun reminders() {
         val on = vm.data.settings.remindOn
         // The daily check also makes the weekly "Back up by itself" file.
-        PaymentReminders.schedule(this, on || vm.data.settings.autoBackupOn)
+        PaymentReminders.schedule(this, on || vm.data.settings.autoBackupOn, vm.data.settings.remindAt)
         StockPrices.schedule(this, app.simplewallet.core.StockQuotes.autoSymbols(vm.data).isNotEmpty())
         // Not during first setup: the question comes once the app is set up.
         if (on && vm.data.settings.setupDone && Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) {
@@ -175,7 +196,7 @@ class MainActivity : FragmentActivity() {
 
     /** Settings turned reminders on: ask again even if asked before (Android decides whether to show it). */
     fun askNotifyNow() {
-        PaymentReminders.schedule(this, vm.data.settings.remindOn || vm.data.settings.autoBackupOn)
+        PaymentReminders.schedule(this, vm.data.settings.remindOn || vm.data.settings.autoBackupOn, vm.data.settings.remindAt)
         if (Build.VERSION.SDK_INT >= 33 && !PaymentReminders.canNotify(this)) { vm.lock.openingOwnScreen(); askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
 }

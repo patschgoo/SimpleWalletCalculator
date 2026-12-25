@@ -61,7 +61,7 @@ fun Ledger.upcoming(until: LocalDate, owed: Boolean = data.settings.showOwed, sh
         // Always its next day (a yearly one may be far off), then every further one up to [until]. None once ended or paused.
         for ((n, d) in Life.dates(r).withIndex()) {
             if ((n > 0 && d.isAfter(until)) || n >= 400) break
-            out += Upcoming(UpcomingKind.RECURRING, r.id, r.name, d, mainAmount(r), r.income, r.accountId, r.categoryId)
+            out += Upcoming(UpcomingKind.RECURRING, r.id, r.name, d, mainAmount(Life.on(r, d)), r.income, r.accountId, r.categoryId, TxKind.MOVE.takeIf { r.isMove })
         }
     }
     for (p in openPlanned) {

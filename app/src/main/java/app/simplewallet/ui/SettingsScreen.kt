@@ -556,7 +556,7 @@ fun SettingsPrivacyPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     SettingsPage(tr("Reminders & lock"), ui) {
         SectionLabel(tr("Reminders"))
         Card {
-            ToggleRow(tr("Payment reminders"), if (s.remindOn) tr("A note before each planned or recurring payment, around 9:00.") else tr("Off: no notes about payments."), s.remindOn, {
+            ToggleRow(tr("Payment reminders"), if (s.remindOn) tr("A note before each planned or recurring payment, around %1\$s.", clockText(s.remindAt)) else tr("Off: no notes about payments."), s.remindOn, {
                 set { it.copy(remindOn = !it.remindOn) }
                 (ctx as? app.simplewallet.MainActivity)?.let { a -> if (vm.data.settings.remindOn) a.askNotifyNow() else app.simplewallet.PaymentReminders.schedule(a, vm.data.settings.autoBackupOn) }
             })
@@ -566,6 +566,11 @@ fun SettingsPrivacyPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 EvenText(tr("How early"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(8.dp)
                 Segmented(listOf(0 to trAs("remind.same", "Same day"), 1 to trAs("remind.1", "1 day before"), 3 to trAs("remind.3", "3 days before")), s.remindDays, { v -> set { it.copy(remindDays = v) } }, fitLabels = true)
+                Gap(10.dp)
+                RemindTime(s.remindAt) { v ->
+                    set { it.copy(remindAt = v) }
+                    (ctx as? app.simplewallet.MainActivity)?.reminders()
+                }
                 Gap(4.dp)
                 ToggleRow(tr("Also money you expect"), tr("E.g. your paycheck or a tax refund."), s.remindIncome, { set { it.copy(remindIncome = !it.remindIncome) } })
             }
@@ -1315,4 +1320,28 @@ private fun MiniChip(icon: String, name: String, iconColor: Color) {
     }
 }
 
+/** "9:00", the way the app's language writes it. */
+internal fun clockText(minutes: Int): String =
+    java.time.LocalTime.of(minutes / 60, minutes % 60).format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(appLocale()))
 
+/** What time the reminders come (25 Dec pick 37A): three usual times, or any other. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun RemindTime(at: Int, onPick: (Int) -> Unit) {
+    val p = P
+    var picking by remember { mutableStateOf(false) }
+    val usual = listOf(540, 720, 1080)
+    EvenText(tr("What time"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    Gap(8.dp)
+    Segmented(usual.map { it to clockText(it) } + (-1 to if (at in usual) trAs("remind.other", "Other") else clockText(at)), if (at in usual) at else -1, { if (it < 0) picking = true else onPick(it) }, fitLabels = true)
+    if (!picking) return
+    val st = androidx.compose.material3.rememberTimePickerState(at / 60, at % 60, android.text.format.DateFormat.is24HourFormat(LocalContext.current))
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { picking = false },
+        title = { EvenText(tr("When should reminders come?")) },
+        text = { androidx.compose.material3.TimePicker(st) },
+        confirmButton = { TextButtonSmall(tr("Save"), p.acc) { onPick(st.hour * 60 + st.minute); picking = false } },
+        dismissButton = { TextButtonSmall(tr("Cancel"), p.muted) { picking = false } },
+        containerColor = p.surface
+    )
+}
