@@ -75,7 +75,9 @@ enum class Page {
     /** Settings' own pages: the six rows of the Settings tab, and Look › Customise. */
     SET_BUDGET, SET_ACCOUNTS, SET_CATEGORIES, SET_PRIVACY, SET_LOOK, SET_CUSTOMISE, SET_BACKUP,
     /** Settings › Share with a partner (pick 12). */
-    SET_SHARE
+    SET_SHARE,
+    /** Money › Past trips (25 Dec pick 78 A). */
+    TRIPS
 }
 
 /** What the entry sheet is doing. */
@@ -366,6 +368,7 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.RECURRING -> RecurringScreen(vm, ui, fmt)
                             Page.CATEGORIES -> CategoriesScreen(vm, ui, fmt)
                             Page.ACCOUNTS -> AccountsScreen(vm, ui, fmt)
+                            Page.TRIPS -> PastTripsScreen(vm, ui, fmt)
                             Page.RATES -> RatesScreen(vm, ui)
                             Page.CALC -> CalculatorScreen(vm, ui)
                             Page.ENTRIES -> EntriesScreen(vm, ui, fmt)

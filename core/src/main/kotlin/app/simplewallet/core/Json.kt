@@ -89,6 +89,11 @@ object WalletJson {
         if (d.things.isNotEmpty()) o.put("things", JSONArray(d.things.map { x ->
             JSONObject().put("id", x.id).put("name", x.name).put("value", x.valueCents).put("on", x.valuedOn.toString()).put("icon", x.icon)
         }))
+        if (d.trips.isNotEmpty()) o.put("trips", JSONArray(d.trips.map { x ->
+            JSONObject().put("id", x.id).put("name", x.name).put("from", x.from.toString()).put("to", x.to.toString()).put("cents", x.cents)
+                .put("parts", JSONArray(x.parts.map { (c, a) -> JSONObject().put("cat", c).put("cents", a) }))
+        }))
+        d.restDone?.let { r -> o.put("restDone", JSONObject().put("month", r.month).put("cents", r.cents).put("to", r.to).put("txs", JSONArray(r.txIds))) }
         o.put("favs", JSONArray(d.favs.map { v ->
             JSONObject().put("name", v.name).putOpt("cat", v.categoryId).putOpt("acct", v.accountId).putOpt("amt", v.amountCents)
         }))
@@ -105,7 +110,7 @@ object WalletJson {
             .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
             .put("plusRemembers2", s.plusRemembers).put("cashBillsCard", s.cashBillsCard).put("guessMode", s.guessMode.name).put("plusFollowsPage", s.plusFollowsPage).put("recurringInBudget", s.recurringInBudget)
             .put("views", JSONObject().put("remember", s.views.remember).put("pins", JSONArray(s.views.pins.sorted())).put("defaults", JSONObject(s.views.defaults))).put("lastKind", s.lastKind.name)
-            .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("tripBudget", s.travelBudgetCents).put("tripBudgetOn", s.tripBudgetOn).putOpt("tripStart", s.travelStartDate?.toString()).putOpt("tripUses", s.tripUses?.let { JSONArray(it) }).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
+            .put("travel", s.travelMode).put("travelStart", s.travelSavingsStart).put("tripBudget", s.travelBudgetCents).put("tripBudgetOn", s.tripBudgetOn).putOpt("tripStart", s.travelStartDate?.toString()).putOpt("tripUntil", s.tripUntil?.toString()).put("tripName", s.tripName).putOpt("restTo", s.restTo).putOpt("tripUses", s.tripUses?.let { JSONArray(it) }).put("lastSave", s.lastSaveCents).putOpt("lastSaveTo", s.lastSaveTo)
             .put("goal", s.savingsGoalCents).put("defaultAcct", s.defaultAccountId)
             .put("monthStart", s.monthStart).put("monthStartPay", s.monthStartPay).put("black", s.blackTheme).put("bankNotifs", s.bankNotifs)
             .put("comingStyle", s.comingStyle.name).put("recTotal", s.recurringTotalStyle.name).put("moneySummary", s.moneySummaryStyle.name)
@@ -330,6 +335,7 @@ object WalletJson {
             currencies = so.optJSONArray("currencies")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet() } ?: emptySet(),
             travelMode = so.optBoolean("travel", false), travelSavingsStart = so.optLong("travelStart"),
             travelBudgetCents = so.optLong("tripBudget").coerceAtLeast(0), tripBudgetOn = so.optBoolean("tripBudgetOn", so.optLong("tripBudget") > 0), travelStartDate = so.str("tripStart")?.let { runCatching { day(it) }.getOrNull() },
+            tripUntil = so.str("tripUntil")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }, tripName = so.optString("tripName"), restTo = so.str("restTo"),
             tripUses = so.optJSONArray("tripUses")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } } },
             lastSaveCents = so.optLong("lastSave"), lastSaveTo = so.str("lastSaveTo"), savingsGoalCents = so.optLong("goal", def.savingsGoalCents),
             defaultAccountId = so.optString("defaultAcct", def.defaultAccountId).takeIf { id -> accounts.any { it.id == id } } ?: accounts.first().id
@@ -352,9 +358,13 @@ object WalletJson {
         val things = o.optJSONArray("things").list(c) { x ->
             Thing(x.getString("id"), x.optString("name"), x.getLong("value").coerceAtLeast(0), day(x.getString("on")), x.optString("icon", "tag"))
         }.distinctBy { it.id }
+        val trips = o.optJSONArray("trips").list(c) { x ->
+            PastTrip(x.getString("id"), x.optString("name"), day(x.getString("from")), day(x.getString("to")), x.getLong("cents").coerceAtLeast(0),
+                x.optJSONArray("parts").list(c) { p -> p.getString("cat") to p.getLong("cents") })
+        }.distinctBy { it.id }
         val numbers = uniqueTxs.map { it.id } +
             (owed.map { it.id } + planned.map { it.id } + goals.map { it.id } + cards.map { it.id } + recurring.map { it.id } + accounts.map { it.id } +
-                categories.map { it.id } + loans.map { it.id } + things.map { it.id } + accounts.flatMap { a -> a.stocks.map { it.id } })
+                categories.map { it.id } + loans.map { it.id } + things.map { it.id } + trips.map { it.id } + accounts.flatMap { a -> a.stocks.map { it.id } })
                 .mapNotNull { it.drop(1).toLongOrNull() }
         val maxId = (numbers + 0L).max()
         val data = WalletData(
@@ -364,7 +374,8 @@ object WalletJson {
             goals = goals,
             cards = cards,
             favs = favs,
-            loans = loans, things = things,
+            loans = loans, things = things, trips = trips,
+            restDone = o.optJSONObject("restDone")?.let { r -> RestDone(r.optString("month"), r.optLong("cents"), r.optString("to"), r.optJSONArray("txs")?.let { a -> (0 until a.length()).map { a.optLong(it) } } ?: emptyList()) },
             bankRules = o.optJSONObject("bankRules")?.let { m -> m.keys().asSequence().mapNotNull { k -> m.optJSONObject(k)?.let { r -> k to BankRule(r.optString("name"), r.str("cat"), r.str("move")) } }.toMap() } ?: emptyMap(),
             oldLimits = o.optJSONArray("oldLimits").list(c) { l ->
                 OldLimits(java.time.YearMonth.parse(l.getString("until")), l.optLong("limit").coerceAtLeast(0),

@@ -12,6 +12,25 @@ import kotlin.math.min
  * Trips started before this choice ([Settings.tripUses] null) keep the old rule: all savings, no goal money.
  */
 object Trip {
+    /** On the trip's last day and after it: Home asks whether you're back (25 Dec pick 77 A). */
+    fun asksBack(d: WalletData, today: LocalDate): Boolean = d.settings.travelMode && d.settings.tripUntil?.let { !today.isBefore(it) } == true
+
+    /** What the ending trip leaves behind; null when nothing was spent. */
+    private fun record(d: WalletData, today: LocalDate): PastTrip? {
+        val s = d.settings
+        val from = s.travelStartDate?.takeIf { s.travelMode } ?: return null
+        val l = Ledger(d, today)
+        if (l.tripSpent <= 0) return null
+        // Ended days later: the trip went until its last day, unless something was bought after it.
+        val to = s.tripUntil?.takeIf { it.isBefore(today) && !it.isBefore(from) }?.let { maxOf(it, l.tripLastDay() ?: it) } ?: today
+        val name = s.tripName.ifBlank { used(l).mapNotNull { it.goal }.singleOrNull()?.name ?: "" }
+        return PastTrip("t${d.nextId}", name, from, maxOf(from, to), l.tripSpent, l.tripParts())
+    }
+
+    fun rename(d: WalletData, id: String, name: String): WalletData = d.copy(trips = d.trips.map { if (it.id == id) it.copy(name = name.trim()) else it })
+
+    fun delete(d: WalletData, id: String): WalletData = d.copy(trips = d.trips.filter { it.id != id })
+
     /** Key of "Set aside, not in a goal". A goal's key is "goal:<id>". */
     const val PLAIN = "plain"
 
@@ -73,12 +92,12 @@ object Trip {
      * Starts a trip that uses the set-aside money in [keys]. Trip spending starts at 0. When the ticked money is
      * more than 0 it becomes the trip budget (in the trip currency) and the trip budget switch turns on.
      */
-    fun start(d: WalletData, keys: Set<String>, today: LocalDate): WalletData {
+    fun start(d: WalletData, keys: Set<String>, today: LocalDate, until: LocalDate? = null, name: String = ""): WalletData {
         val l = Ledger(d, today)
         val picked = sources(l).filter { it.key in keys }
         val sum = picked.sumOf { it.cents }
         val on = Ops.setTravel(d, true, today).first
-        val s = on.settings
+        val s = on.settings.copy(tripUntil = until?.takeIf { !it.isBefore(today) }, tripName = name.trim())
         return on.copy(settings = if (sum > 0) s.copy(tripUses = picked.map { it.key }, travelBudgetCents = l.fromMain(sum, l.tripCur), tripBudgetOn = true)
             else s.copy(tripUses = picked.map { it.key }))
     }
@@ -108,6 +127,15 @@ object Trip {
      * A trip from before the choice ends as it used to ([Ops.setTravel]).
      */
     fun end(d: WalletData, today: LocalDate): Pair<WalletData, Cents> {
+        // Every trip is kept (25 Dec pick 78 A).
+        val past = record(d, today)
+        val (out, used) = close(d, today)
+        val clean = out.copy(settings = out.settings.copy(tripUntil = null, tripName = ""))
+        if (past == null) return clean to used
+        return clean.copy(trips = listOf(past.copy(id = "t${clean.nextId}")) + clean.trips, nextId = clean.nextId + 1) to used
+    }
+
+    private fun close(d: WalletData, today: LocalDate): Pair<WalletData, Cents> {
         if (d.settings.tripUses == null || !d.settings.travelMode) return Ops.setTravel(d, false, today)
         val l = Ledger(d, today)
         var left = l.tripSpent
@@ -134,4 +162,10 @@ object Trip {
         val used = l.tripSpent - left
         return out.copy(settings = out.settings.copy(travelMode = false, tripUses = null)) to used
     }
+}
+
+/** A trip that is over (25 Dec pick 78 A): its days and what it cost, by category ([parts]: category id to money). */
+data class PastTrip(val id: String, val name: String, val from: LocalDate, val to: LocalDate, val cents: Cents, val parts: List<Pair<String, Cents>>) {
+    val days: Int get() = (java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1).toInt().coerceAtLeast(1)
+    val perDay: Cents get() = cents / days
 }

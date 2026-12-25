@@ -211,6 +211,16 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
+        if (d.trips.isNotEmpty()) Card(onClick = { ui.page = Page.TRIPS }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Chip("plane", p.surface2, p.text)
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Past trips"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tripTitle(d.trips.first()) + " · " + fmt.big(d.trips.first().cents), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                LineIcon("chevron", p.muted, 16.dp)
+            }
+        }
         Card(onClick = { openRecurring(ui, vm.data.settings) }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip("repeat", p.surface2, p.text)
@@ -286,6 +296,10 @@ private fun StartTripDialog(vm: WalletViewModel, fmt: Fmt, onClose: () -> Unit) 
     val l = vm.ledger
     val sources = Trip.sources(l)
     var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(sources.filter { Trip.defaultOn(it) }.map { it.key }.toSet()) }
+    var name by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var until by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<java.time.LocalDate?>(null) }
+    var pickDay by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (pickDay) DatePickDialog(until ?: vm.today.plusDays(7), { until = maxOf(it, vm.today); pickDay = false }) { pickDay = false }
     val chosen = sources.filter { it.key in picked }
     val sum = chosen.sumOf { it.cents }
     fun label(s: Trip.Source): String = s.goal?.let { goalName(it) } ?: tr("Set aside, not in a goal")
@@ -294,6 +308,11 @@ private fun StartTripDialog(vm: WalletViewModel, fmt: Fmt, onClose: () -> Unit) 
         title = { EvenText(tr("Start a trip?")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                InputField(name, { name = it.take(40) }, tr("Name, e.g. Rome"), icon = "plane", bg = p.surface2)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Pill(until?.let { tr("Until %1\$s", dateText(it, vm.today)) } ?: tr("Last day (optional)"), until != null, "calendar") { pickDay = true }
+                    if (until != null) Pill("✕", false) { until = null }
+                }
                 EvenText(if (sources.isEmpty()) tr("Trip spending starts at 0. Your free money counts as usual.") else tr("Trip spending starts at 0. Use money set aside for:"), color = p.muted, fontSize = 14.sp, lineHeight = 20.sp)
                 sources.forEach { s ->
                     val on = s.key in picked
@@ -320,9 +339,9 @@ private fun StartTripDialog(vm: WalletViewModel, fmt: Fmt, onClose: () -> Unit) 
         },
         confirmButton = {
             TextButtonSmall(tr("Start trip"), p.acc) {
-                val keys = picked
+                val keys = picked; val last = until; val called = name
                 onClose()
-                vm.update(if (sum > 0) tr("Travel mode on · trip budget %1\$s", fmt.main(sum)) else tr("Travel mode on")) { Trip.start(it, keys, vm.today) }
+                vm.update(if (sum > 0) tr("Travel mode on · trip budget %1\$s", fmt.main(sum)) else tr("Travel mode on")) { Trip.start(it, keys, vm.today, last, called) }
             }
         },
         dismissButton = { TextButtonSmall(tr("Cancel"), p.muted) { onClose() } },
@@ -348,7 +367,7 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
     }
     // Only the top row switches travel mode, so a tap near the trip budget field can't turn it off.
     Card {
-        Row(Modifier.clip(RoundedCornerShape(14.dp)).tap { askEndTrip(vm, Fmt(vm.data.settings)) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.clip(RoundedCornerShape(14.dp)).tap { askEndTrip(vm, ui, Fmt(vm.data.settings)) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip("plane", if (on) TRAVEL.copy(alpha = 0.18f) else p.surface2, if (on) TRAVEL else p.muted)
             Column(Modifier.weight(1f)) {
                 EvenText(tr("Travel mode"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -380,6 +399,11 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
                     vm.update(if (cents > 0) tr("Trip budget %1\$s", tf(cents)) else tr("Trip budget removed")) { Ops.setTripBudget(it, cents) }
                 }
             }
+            // The last day, if you like: Home asks then whether you're back (25 Dec pick 77 A).
+            var pickDay by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            val last = vm.data.settings.tripUntil
+            if (pickDay) DatePickDialog(last ?: vm.today.plusDays(7), { x -> pickDay = false; vm.update(tr("Saved")) { it.copy(settings = it.settings.copy(tripUntil = maxOf(x, vm.today))) } }) { pickDay = false }
+            NavRow(tr("Last day"), last?.let { dateText(it, vm.today) } ?: tr("Not set"), sub = tr("Home asks then if you're back")) { pickDay = true }
             // Trip currency: + opens in it while travel mode is on, and the trip shows in it too.
             val s = vm.data.settings
             val trip = s.tripCurrency?.takeIf { it != s.currency }
@@ -483,7 +507,7 @@ internal fun DialogChoice(label: String, modifier: Modifier, bg: androidx.compos
 }
 
 /** Ending a trip asks first (like starting one), with what the trip used. */
-internal fun askEndTrip(vm: WalletViewModel, fmt: Fmt) {
+internal fun askEndTrip(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val l0 = Ledger(vm.data, vm.today)
     val spent = l0.tripSpent
     val used = Trip.end(vm.data, vm.today).second
@@ -495,7 +519,8 @@ internal fun askEndTrip(vm: WalletViewModel, fmt: Fmt) {
             (if (picked) tr("Set-aside money is protected again afterwards.") else tr("Savings are locked again afterwards.")),
         tr("End trip")) {
         val (next, u) = Trip.end(vm.data, vm.today)
-        vm.update(tr("Travel mode off · trip spending %1\$s", fmt.plain(spent)) + (if (u > 0) (if (picked) tr(" · %1\$s from %2\$s", fmt.plain(u), names) else tr(" · used %1\$s of savings", fmt.plain(u))) else if (picked) "" else tr(" · savings locked again"))) { next }
+        vm.update(tr("Travel mode off · trip spending %1\$s", fmt.plain(spent)) + (if (u > 0) (if (picked) tr(" · %1\$s from %2\$s", fmt.plain(u), names) else tr(" · used %1\$s of savings", fmt.plain(u))) else if (picked) "" else tr(" · savings locked again")),
+            action = if (next.trips.size > vm.data.trips.size) tr("See it") to { ui.page = Page.TRIPS } else null) { next }
     }
 }
 
