@@ -1206,7 +1206,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                     Pill(app.simplewallet.ui.pct(pct), got > 0 && saveAmt == v && v > 0) { f.save = if (v > 0) Money.toInput(v) else "" }
                 }
                 val last = d.settings.lastSaveCents
-                if (last > 0) Pill(tr("Last: %1\$s", Money.format(last)), saveAmt == last) { f.save = Money.toInput(last); d.settings.lastSaveTo?.let { f.saveTo = it } }
+                if (last > 0) Pill(maskAmounts(tr("Last: %1\$s", Money.format(last)), d.settings.hideAmounts), saveAmt == last) { f.save = Money.toInput(last); d.settings.lastSaveTo?.let { f.saveTo = it } }
             }
             InputField(f.save, { f.save = it }, tr("Or type an amount"), numeric = true, bg = p.surface2)
             if (saveAmt > 0) AccountPills(tr("Into"), targets.map { it.id to (if (it.id == f.acct) tr("Savings in %1\$s", it.name) else it.name) }, saveTo) { f.saveTo = it }

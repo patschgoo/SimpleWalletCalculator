@@ -137,3 +137,13 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Budget: swipe on the line with the month; in the month review swipe forth and back.
 - [ ] Scroll down in Budget, open a category, go back: same place. Tap Budget in the bar again: it scrolls up.
 - [ ] Save, pay and delete something: one short buzz each. With touch vibration off in the phone's settings: none.
+
+# Phone test of 25 Dec, numbers 111 to 117 (about 10 minutes)
+- [ ] Tap the eye on Money, then on Budget: every amount is dots on all pages; on + the favourites say "Bakery ••". Tap again: back.
+- [ ] App lock on: the Quick log widget shows no prices.
+- [ ] Settings › Backup & about › Delete all data: ticks for entries, documents and cards, partner and PIN; safety copies are not ticked. Try it only after a backup: untick entries and tick "Documents and cards", only those go.
+- [ ] Rename or delete the folder of the weekly backup and wait for the next one: Home shows since when and why; Fix it picks a folder and backs up at once.
+- [ ] Settings › Backup & about › Moving to a new phone: green and orange fit what you use. "Make the backup now" makes a file.
+- [ ] On another phone restore that file: Home lists what is left to do; set a PIN, the line goes. "Your backups were locked" shows only if they were.
+- [ ] Move with Android's own transfer (cable): receipt photos are there too.
+- [ ] Export to Excel: "Original amount" has the foreign amount like on the card statement, "Your part" your share of a split payment.

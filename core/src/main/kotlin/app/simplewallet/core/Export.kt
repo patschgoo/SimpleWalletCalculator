@@ -16,7 +16,8 @@ object Export {
     class Names(val tr: (String) -> String, val category: (Category) -> String, val german: Boolean, /** Titles the app made up ("Balance corrected"), in the app's language. */ val title: (String) -> String = { it })
 
     data class Row(val date: LocalDate, val title: String, val category: String, val account: String, val cents: Cents, val type: String, val note: String, val tags: String, val categoryId: String?, val kind: TxKind,
-        /** Your part of a shared payment (25 Dec pick 36A): what the totals count. */ val mine: Cents = cents)
+        /** Your part of a shared payment (25 Dec pick 36A): what the totals count. */ val mine: Cents = cents,
+        /** What was paid in another currency, signed like [cents], to compare with the card statement (25 Dec pick 117 A). */ val original: Pair<Cents, String>? = null)
 
     /** Entries from [from] to [to] (whole months; null = everything), oldest first. Set-asides are left out (no money moves). */
     fun rows(d: WalletData, from: YearMonth?, to: YearMonth?, includeHidden: Boolean, n: Names): List<Row> {
@@ -44,7 +45,8 @@ object Export {
                     t.date, n.title(t.title), cat?.let { n.category(it) } ?: "",
                     if (t.kind == TxKind.MOVE) acct + " → " + (l.account(t.toAccountId)?.name ?: "") else acct,
                     if (t.kind == TxKind.MOVE) t.amountCents else cents,
-                    n.tr(typeName(t.kind)), t.memo, t.tags.joinToString(", "), cat?.id, t.kind, if (t.kind == TxKind.BILL || t.kind == TxKind.OUT) -t.myCents else cents
+                    n.tr(typeName(t.kind)), t.memo, t.tags.joinToString(", "), cat?.id, t.kind, if (t.kind == TxKind.BILL || t.kind == TxKind.OUT) -t.myCents else cents,
+                    t.fx?.let { (if (cents < 0) -Math.abs(it.cents) else Math.abs(it.cents)) to it.code }
                 )
             }.toList()
     }
@@ -62,7 +64,7 @@ object Export {
         else -> k.name
     }
 
-    private fun headers(n: Names) = listOf("Date", "What for", "Category", "Account", "Amount", "Currency", "Type", "Note", "Tags").map(n.tr)
+    private fun headers(n: Names) = listOf("Date", "What for", "Category", "Account", "Amount", "Currency", "Original amount", "Your part", "Type", "Note", "Tags").map(n.tr)
 
     private fun dateText(d: LocalDate, n: Names) = d.format(DateTimeFormatter.ofPattern(if (n.german) "dd.MM.yyyy" else "yyyy-MM-dd"))
     private fun amountText(c: Cents, n: Names): String {
@@ -70,13 +72,15 @@ object Export {
         return s
     }
 
+    private fun original(r: Row, n: Names) = r.original?.let { (c, code) -> amountText(c, n) + " " + code } ?: ""
+
     /** CSV with a BOM so Excel reads ä/ö/ü; German uses ";" and a decimal comma like German Excel expects. */
     fun csv(rows: List<Row>, currency: String, n: Names): ByteArray {
         val sep = if (n.german) ';' else ','
         fun cell(s: String) = if (s.any { it == sep || it == '"' || it == '\n' || it == '\r' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
         val sb = StringBuilder("﻿")
         sb.append(headers(n).joinToString(sep.toString()) { cell(it) }).append("\r\n")
-        for (r in rows) sb.append(listOf(dateText(r.date, n), safe(r.title), safe(r.category), safe(r.account), amountText(r.cents, n), currency, safe(r.type), safe(r.note), safe(r.tags)).joinToString(sep.toString()) { cell(it) }).append("\r\n")
+        for (r in rows) sb.append(listOf(dateText(r.date, n), safe(r.title), safe(r.category), safe(r.account), amountText(r.cents, n), currency, original(r, n), if (r.kind == TxKind.MOVE) "" else amountText(r.mine, n), safe(r.type), safe(r.note), safe(r.tags)).joinToString(sep.toString()) { cell(it) }).append("\r\n")
         return sb.toString().toByteArray(Charsets.UTF_8)
     }
 
@@ -107,9 +111,9 @@ object Export {
             val entries = StringBuilder()
             entries.append(rowXml(1, headers(n).map { Cell.Text(it, 3) }))
             rows.forEachIndexed { i, r ->
-                entries.append(rowXml(i + 2, listOf(Cell.Date(r.date), Cell.Text(r.title), Cell.Text(r.category), Cell.Text(r.account), Cell.Num(r.cents), Cell.Text(currency), Cell.Text(r.type), Cell.Text(r.note), Cell.Text(r.tags))))
+                entries.append(rowXml(i + 2, listOf(Cell.Date(r.date), Cell.Text(r.title), Cell.Text(r.category), Cell.Text(r.account), Cell.Num(r.cents), Cell.Text(currency), Cell.Text(original(r, n)), if (r.kind == TxKind.MOVE) Cell.Text("") else Cell.Num(r.mine), Cell.Text(r.type), Cell.Text(r.note), Cell.Text(r.tags))))
             }
-            put("xl/worksheets/sheet1.xml", sheet(entries.toString(), listOf(12, 28, 18, 16, 12, 9, 18, 24, 18)))
+            put("xl/worksheets/sheet1.xml", sheet(entries.toString(), listOf(12, 28, 18, 16, 12, 9, 15, 12, 18, 24, 18)))
             val tot = StringBuilder()
             tot.append(rowXml(1, listOf("Month", "Category", "Money out", "Money in").map { Cell.Text(n.tr(it), 3) }))
             totals(rows, n).forEachIndexed { i, t ->

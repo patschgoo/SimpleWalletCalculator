@@ -103,6 +103,11 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
     // Everything the app wants to know or tell, in one list under your number (25 Dec pick 79 A): the name for the line, how many, the card.
     val asks = buildList<Ask> {
+        // The weekly backup can't be written (25 Dec pick 114 A), and what a new phone still needs (picks 115 A, 116 A).
+        val moving = app.simplewallet.core.NewPhone.todo(s)
+        if (s.autoBackupOn && s.autoBackupUri != null && vm.autoBackup.failed && vm.autoBackup.quietUntil?.isAfter(today) != true && app.simplewallet.core.NewPhone.FOLDER !in moving) add(Ask(listOf(tr("your backup"))) { BackupFailedCard(vm, ui) })
+        if (app.simplewallet.core.NewPhone.BACKUPS in s.toMove) add(Ask(listOf(tr("your backup"))) { BackupsLockedCard(vm) })
+        if (moving.isNotEmpty()) add(Ask(listOf(tr("New phone"))) { NewPhoneCard(vm, ui, moving) })
         // "Did Lohn arrive?": recurring payments with Ask me first that are due wait here until you say yes.
         app.simplewallet.core.AskFirst.toAsk(d, today).takeIf { it.isNotEmpty() }?.let { w -> add(Ask(w.map { it.rec.name }) { AskFirstCards(vm, fmt) }) }
         // Two weeks before the last salary or payment (22 Dec pick 7A).
@@ -154,9 +159,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         }
                     }
                 }
-                IconButtonBox(if (s.hideAmounts) "eyeOff" else "eye", tr("Hide or show amounts"), tint = p.muted) {
-                    vm.update { it.copy(settings = it.settings.copy(hideAmounts = !it.settings.hideAmounts)) }
-                }
+                EyeButton(vm)
             }
         }
     }
