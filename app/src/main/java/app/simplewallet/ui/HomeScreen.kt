@@ -115,7 +115,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (s.homeShows != HomeShows.ACCOUNTS) {
                         EvenText(tr("Total balance"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        fmt.big(l.total).let { t -> FitLine(t, num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text)) }
+                        fmt.big(l.total).let { t -> Box(Modifier.tap { ui.sum = SumAsk(app.simplewallet.core.Sums.Of.TOTAL) }) { FitLine(t, num(fitSize(t, 30.sp, 15), FontWeight.Medium, p.text)) } }
                         if (fmt.showing) Text("= " + fmt.main(l.total), color = p.muted, fontSize = 13.sp, maxLines = 1)
                         // Goal money is set aside inside its accounts, so it is already in the total (no extra line).
                     } else {
@@ -252,8 +252,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             ) {
                 Column {
                     val newDay = i == 0 || shown[i - 1].date != t.date
-                    if (newDay) Text(dayLabel(t.date, today), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = if (i == 0) 12.dp else 10.dp, bottom = 2.dp))
+                    // The whole day's sum, unless the list is filtered or cut off in the middle of it.
+                    if (newDay) DayHeader(dayLabel(t.date, today), l, if (ui.query.isBlank() && ui.recentCat == null && ui.recentTag == null) l.dayEntries(t.date) else shown.filter { it.date == t.date }, fmt, i == 0)
                     else Divider()
                     TxRowCompact(t, l, fmt, today, "t:${t.id}" in d.hidden, s.recentAccount, selected = t.id in ui.selTx, selecting = ui.selTx.isNotEmpty(), onLongClick = { selTap(vm, ui, t) }) { if (ui.selTx.isNotEmpty()) selTap(vm, ui, t) else if (t.kind != TxKind.GOAL) { ui.entry = Entry.Edit(t.id) } else { goalEntry = t } }
                 }
@@ -418,7 +418,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Gap(4.dp)
         FlowRow(verticalArrangement = Arrangement.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text((if (over) "−" else "") + big.removePrefix("−"), style = num(size, FontWeight.SemiBold, if (over) p.over else p.text), maxLines = 1,
-                modifier = Modifier.alignByBaseline())
+                modifier = Modifier.alignByBaseline().tap { ui.sum = SumAsk(app.simplewallet.core.Sums.Of.LEFT, trip = trip) })
             if (limitSet) Text(tr("of %1\$s", if (tripC != null) fmt.inCur(vm.data.settings.travelBudgetCents, tripC) else fmt.plain(base)), style = num(15.sp, FontWeight.Normal, p.muted), modifier = Modifier.alignByBaseline())
         }
         // Travelling with a trip currency: what's left, in it.
@@ -457,7 +457,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (!trip && !travel && vm.data.settings.limitMode == LimitMode.SPEND) {
             val fab = l.freeAfterBills()
             Gap(6.dp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(Modifier.tap { ui.sum = SumAsk(app.simplewallet.core.Sums.Of.FREE_BILLS) }.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr("Free after bills still due:"), color = p.muted, fontSize = 12.sp)
                 Text(fmt.plain(fab), style = num(12.sp, FontWeight.SemiBold, if (fab < 0) p.over else p.text))
             }
@@ -503,9 +503,9 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     sign + fmt.small(u.cents), tone) { u.id.toLongOrNull()?.let { ui.entry = Entry.Edit(it) } }.on(u.date, acct))
             }
             UpcomingKind.RECURRING -> d.recurring.firstOrNull { it.id == u.id }?.let { r ->
-                val c = Color(r.color)
+                val c = recBase(d, r, p)
                 val day = u.date ?: r.nextDate
-                rows.add(Row3(r.name, inDays(l.daysUntil(day, today)).replaceFirstChar { it.uppercase() } + " · " + acct, null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else if (r.isMove) "" else "−") + recAmount(app.simplewallet.core.Life.on(r, day), fmt), if (r.isMove) p.muted else if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(day, acct).copy(tile = c))
+                rows.add(Row3(r.name, inDays(l.daysUntil(day, today)).replaceFirstChar { it.uppercase() } + " · " + acct, recCategory(d, r)?.let { catIcon(it) } ?: if (r.isMove) "move" else null, if (recCategory(d, r) == null && !r.isMove) r.name.take(1).uppercase() else null, if (recCategory(d, r) != null) c.copy(alpha = 0.15f) else if (r.isMove) p.surface2 else c, if (recCategory(d, r) != null) c else if (r.isMove) p.muted else inkOn(c), (if (r.income) "+" else if (r.isMove) "" else "−") + recAmount(app.simplewallet.core.Life.on(r, day), fmt), if (r.isMove) p.muted else if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(day, acct).copy(tile = c))
             }
             UpcomingKind.PLANNED -> d.planned.firstOrNull { it.id == u.id }?.let { pl ->
                 rows.add(Row3(pl.name, whenText(pl.date, tr("No date yet")) + " · " + acct, "gift", null, p.surface2, p.muted, (if (pl.kind == TxKind.MOVE) "" else "−") + fmt.small(pl.amountCents), if (pl.kind == TxKind.MOVE) p.muted else p.moneyOut) { ui.entry = Entry.Later(pl.id) }.on(pl.date, acct))
@@ -655,7 +655,7 @@ private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (recs.isNotEmpty()) {
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-                recs.take(8).forEach { r -> Box(Modifier.width(22.dp).height(22.dp).clip(CircleShape).background(p.surface).padding(2.dp).clip(CircleShape).background(Color(r.color)).border(1.dp, p.line, CircleShape)) }
+                recs.take(8).forEach { r -> Box(Modifier.width(22.dp).height(22.dp).clip(CircleShape).background(p.surface).padding(2.dp).clip(CircleShape).background(recBase(vm.data, r, p)).border(1.dp, p.line, CircleShape)) }
             }
         }
     }

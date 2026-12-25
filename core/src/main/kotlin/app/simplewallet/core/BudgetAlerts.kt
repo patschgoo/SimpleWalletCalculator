@@ -67,7 +67,12 @@ object BudgetAlerts {
         else if (st.everydayLimitCents > 0) check(null, null, st.spentCents, st.everydayLimitCents, bills)
         // The bills alone use up the limit: any everyday spending is over it.
         else if (st.spentCents > 0 && st.limitCents > 0) check(null, null, st.countedCents, st.limitCents)
-        if (s.budgetWarnCats) st.byCategory.forEach { c -> check(c.category.id, c.category.name, c.spentCents, c.category.limitCents) }
+        if (s.budgetWarnCats) st.byCategory.forEach { c -> 
+            // Like the monthly limit: the category's bills are set aside, the note looks at what you decide about.
+            val own = c.limitCents - c.billsCents
+            if (c.billsCents <= 0 || own <= 0 && c.spentCents > 0) check(c.category.id, c.category.name, c.countedCents, c.limitCents)
+            else check(c.category.id, c.category.name, c.spentCents, own)
+        }
         return Result(alerts, marks)
     }
 }

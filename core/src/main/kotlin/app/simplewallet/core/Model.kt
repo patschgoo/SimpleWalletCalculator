@@ -170,7 +170,9 @@ data class Category(
     /** Shown on + when spending. Off only hides it there: old entries, Budget and Chart keep it. */
     val onSpent: Boolean = true,
     /** Shown on + when receiving. */
-    val onReceived: Boolean = true
+    val onReceived: Boolean = true,
+    /** "Keep what's left for next month" (25 Dec pick 55 A): on since this budget month (yyyy-MM); null = off. */
+    val keepSince: String? = null
 )
 
 /**
@@ -733,7 +735,9 @@ data class WalletData(
     /** Sharing with a partner's phone (pick 12); null = not paired. */
     val share: ShareState? = null,
     /** The last sharing that was removed: pairing again with the same partner reconnects to it (audit 4 pick 2A). */
-    val pastShare: ShareState? = null
+    val pastShare: ShareState? = null,
+    /** Limits of earlier months, kept when one was changed (25 Dec pick 54 A), see [Limits]. */
+    val oldLimits: List<OldLimits> = emptyList()
 ) {
     companion object {
         fun fresh(today: LocalDate): WalletData = WalletData(

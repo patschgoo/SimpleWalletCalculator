@@ -258,6 +258,12 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         else -> balance(a.id) - goalIn(a.id) - partnerHeld(a)
     }
 
+    /** [spendablePart] for one account's line in "How this number is made" (25 Dec pick 48 A). */
+    fun spendableIn(a: Account): Cents = spendablePart(a)
+
+    /** Paying back money you borrowed: neither spending nor a bill of yours. */
+    fun isLoanBack(t: Tx): Boolean = t.kind == TxKind.BILL && t.sourceId in borrowedIds
+
     /** Money you can spend: unlocked accounts without their saved parts, minus what all cards owe. */
     val spendable: Cents get() = data.accounts.sumOf { spendablePart(it) } + cardsTotal
 
@@ -431,7 +437,15 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     // ---------- months ----------
 
-    data class CatSpend(val category: Category, val spentCents: Cents)
+    /**
+     * A category in a month. [limitCents] is the limit it had then, with what it brought along ([carriedCents], pick
+     * 55 A); [billsCents] are its recurring payments when they count in the limit (pick 53 A), [billsDueCents] of them still to come.
+     */
+    data class CatSpend(val category: Category, val spentCents: Cents, val limitCents: Cents = category.limitCents,
+        val billsCents: Cents = 0, val billsDueCents: Cents = 0, val carriedCents: Cents = 0) {
+        val countedCents: Cents get() = spentCents + billsCents
+        val leftCents: Cents get() = limitCents - countedCents
+    }
 
     data class MonthStats(
         val month: YearMonth,
@@ -484,9 +498,13 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
      * The spending that stands behind a category's sum in month [m], newest first: its entries, money back, and the
      * fees and taxes of trades (as "Fee"/"Tax" lines that carry the trade's id).
      */
-    fun costEntries(m: YearMonth, categoryId: String): List<Tx> =
-        Stocks.costsAsSpending(this, booked.filter { inMonth(it, m) && countsHere(it) }).filter { it.categoryId == categoryId }
+    fun costEntries(m: YearMonth, categoryId: String): List<Tx> {
+        val txs = booked.filter { inMonth(it, m) && countsHere(it) }
+        fun home(t: Tx) = t.categoryId?.takeIf { id -> data.categories.any { it.id == id && !it.isIncome } } ?: "other"
+        return (txs.filter { (it.kind == TxKind.OUT && home(it) == categoryId) || (isRefund(it) && it.categoryId == categoryId) } +
+            Stocks.costsAsSpending(this, txs).filter { it.categoryId == categoryId })
             .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
+    }
 
     /** Later payments of [r] within [m] (after today, from its next date; none while paused, once ended or for past months). */
     private fun comingIn(r: Recurring, m: YearMonth): List<LocalDate> {
@@ -533,6 +551,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val coming = data.recurring.filter { !it.income && !it.isMove }.flatMap { r -> comingIn(r, m).map { x -> Life.on(r, x).let { MonthItem(r.name, r.categoryId, yourPart(it), x, false, r.id, mainAmount(it)) } } }
         return done.sortedBy { it.date } + coming.sortedBy { it.date }
     }
+
+    /** What was booked on [day] and counts in this budget (25 Dec pick 51 A). */
+    fun dayEntries(day: LocalDate): List<Tx> = booked.filter { it.date == day && countsHere(it) }
 
     /** Received money of a month (refunds left out): booked first, then recurring income and dated entries still to come. */
     fun moneyInItems(m: YearMonth): List<MonthItem> {
@@ -598,10 +619,13 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         // Received money that isn't a refund: income (Salary, Benefits) or other money in (Tax back, Gift…).
         val moneyIn = txs.filter { it.kind == TxKind.IN && !isRefund(it) }
         val rec = recurringOut(m)
+        val bills = if (Limits.billsInCategories(data, m)) rec.groupBy { it.categoryId } else emptyMap()
         val byCat = data.categories.filter { !it.isIncome }.map { c ->
             val spent = out.filter { (it.categoryId ?: "other") == c.id }.sumOf { it.myCents }
             // A refund lowers the month it arrives in (audit 4 pick 15A): a row can go below 0, so rows add up to Spent.
-            CatSpend(c, spent - refunds.filter { it.categoryId == c.id }.sumOf { it.amountCents })
+            val carried = Limits.carried(this, c, m)
+            CatSpend(c, spent - refunds.filter { it.categoryId == c.id }.sumOf { it.amountCents }, Limits.category(data, c, m) + carried,
+                bills[c.id].orEmpty().sumOf { it.amountCents }, bills[c.id].orEmpty().filter { !it.done }.sumOf { it.amountCents }, carried)
         }
         // Entries whose category was removed (or is unknown) count as "Other"; entries without one already do.
         val uncategorised = out.filter { t -> t.categoryId != null && t.categoryId != "other" && data.categories.none { it.id == t.categoryId && !it.isIncome } }.sumOf { it.myCents }
@@ -622,7 +646,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             recurringCents = rec.filter { it.done }.sumOf { it.amountCents },
             recurringDueCents = rec.filter { !it.done }.sumOf { it.amountCents },
             otherBillsCents = txs.filter { it.kind == TxKind.BILL && it.sourceId in plannedIds && it.sourceId !in borrowedIds }.sumOf { it.amountCents },
-            countsRecurring = data.settings.limitCountsRecurring && data.settings.limitMode == LimitMode.SPEND && !(data.settings.travelMode && m >= curMonth)
+            countsRecurring = Limits.countsRecurring(data, m) && Limits.mode(data, m) == LimitMode.SPEND && !(data.settings.travelMode && m >= curMonth)
         )
     }
 
@@ -634,9 +658,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val s = data.settings
         val now = curMonth
         if (s.travelMode && m >= now) return max(0, spent + keepRoomSigned())
-        if (s.limitMode == LimitMode.SPEND) return s.monthlyLimitCents
+        if (Limits.mode(data, m) == LimitMode.SPEND) return Limits.monthly(data, m)
         // Going below the amount you keep shows as being over the limit.
-        return max(0, spent + if (m < now) spendableOn(period.end(m)) - s.keepCents else keepRoomSigned())
+        return max(0, spent + if (m < now) spendableOn(period.end(m)) - Limits.keepAtLeast(data, m) else keepRoomSigned())
     }
 
     /** Money put aside plus money moved into a savings account, minus the reverse. */

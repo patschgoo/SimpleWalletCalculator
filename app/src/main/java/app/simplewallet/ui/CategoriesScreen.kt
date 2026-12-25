@@ -145,6 +145,15 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     IconButtonBox("minus", tr("Lower limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = maxOf(0, c.limitCents - 1_000))) } }
                     IconButtonBox("plus", tr("Raise limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = c.limitCents + 1_000)) } }
                 }
+                // Off at first (25 Dec pick 55 A).
+                if (!moneyIn && c.limitCents > 0) {
+                    val l = vm.ledger
+                    val left = maxOf(0L, l.monthStats(l.curMonth).byCategory.firstOrNull { it.category.id == c.id }?.leftCents ?: 0L)
+                    Gap(6.dp)
+                    ToggleRow(tr("Keep what's left for next month"), tr("%1\$s left in %2\$s: %3\$s starts with %4\$s.", fmt.small(left), monthName(l.curMonth), monthName(l.curMonth.plusMonths(1)), fmt.small(c.limitCents + left)), c.keepSince != null, onFlip = {
+                        vm.update { app.simplewallet.core.Limits.keepLeft(it, c.id, c.keepSince == null, l.curMonth) }
+                    })
+                }
                 if (c.id != "other" && c.id != app.simplewallet.core.MoneyIn.SALARY) {
                     Gap(12.dp)
                     SoftButton(tr("Delete category"), Modifier.fillMaxWidth(), fg = p.warn) {

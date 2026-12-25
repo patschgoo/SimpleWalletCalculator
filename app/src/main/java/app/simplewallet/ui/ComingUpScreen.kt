@@ -248,12 +248,7 @@ internal fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt, /**
                 tick -> Box(Modifier.size(48.dp).clip(CircleShape).tap { settle?.invoke() }.semanticsLabel("$settleLabel: $name"), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(26.dp).clip(CircleShape).border(2.dp, if (p.dark) p.dash else Color(0xFF9AA1AD), CircleShape))
                 }
-                rec != null -> {
-                    val c = p.tone(Color(rec.color))
-                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c).border(1.dp, p.line, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                        Text(rec.name.take(1).uppercase(), color = inkOn(c), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                rec != null -> RecPicture(d, rec, 36.dp)
                 u.kind == UpcomingKind.ENTRY && cat != null -> p.cat(cat.color).let { col -> Chip(catIcon(cat), col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp) }
                 u.kind == UpcomingKind.ENTRY -> Chip("calendar", p.surface2, p.muted, 36.dp, 18.dp)
                 u.kind == UpcomingKind.PLANNED -> Chip(when (planned?.kind) { TxKind.MOVE -> "move"; TxKind.LEND -> "user"; else -> "gift" }, p.surface2, p.muted, 36.dp, 18.dp)

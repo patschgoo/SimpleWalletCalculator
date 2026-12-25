@@ -56,3 +56,12 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Lent with "Back by": Home card and one note the day after, "Copy a text" works from both
 - [ ] An open loan › "Won't come back": gift, other spending, or don't count
 - [ ] Two phones: rent of a shared account shows on the other phone, but can't be changed there
+
+## Understand your numbers (25 Dec)
+- [ ] Money: the net worth bar has three names that add up to the total; a tap on each shows how it is made
+- [ ] Home: tap "Left to spend", "Free after bills still due" and the total: the sum line by line
+- [ ] Recent: minus only for spent, plus only for new money; lent, moved and set-aside money is grey with a note; each day shows its sum
+- [ ] Budget: a category with a bill shows "37,50 € + 90 € ↻"; opened, it lists the bill and has "12 months"
+- [ ] Change the limit: last month still shows the limit it had
+- [ ] Categories › a category with a limit › "Keep what's left for next month"
+- [ ] Settings › Budget › My month starts › A day: tap a day up to the 31st
