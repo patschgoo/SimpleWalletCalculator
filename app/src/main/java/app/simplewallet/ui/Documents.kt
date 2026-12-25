@@ -125,6 +125,7 @@ fun DocumentsSection(vm: WalletViewModel, ui: Ui) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             LineIcon("lock", p.muted, 13.dp)
             Text(tr("Only on this phone"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            AddLink { ui.docForm = DocForm() }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -152,7 +153,6 @@ fun DocumentsSection(vm: WalletViewModel, ui: Ui) {
                 }
             }
         }
-        SlimAdd(tr("+ Add document")) { ui.docForm = DocForm() }
     }
 }
 
@@ -355,7 +355,7 @@ fun DocShowScreen(vm: WalletViewModel, ui: Ui) {
             listOf(false to tr("Front"), true to trAs("doc.back", "Back")).forEach { (b, label) ->
                 val on = showBack == b
                 Box(
-                    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(9.dp)).background(if (on) acc.copy(alpha = 0.16f) else Color.Transparent)
+                    Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(9.dp)).background(if (on) acc.copy(alpha = 0.16f) else Color.Transparent)
                         .semantics { role = Role.Tab }.tap { showBack = b },
                     contentAlignment = Alignment.Center
                 ) { Text(label, color = if (on) acc else grey, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }

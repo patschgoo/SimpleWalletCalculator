@@ -507,14 +507,12 @@ fun TradeEditSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 ui.tradeEdit = null
             }
         }
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap {
+        DeleteLine(if (buy) tr("Delete this buy") else tr("Delete this sale")) {
             if (Stocks.blocksDelete(vm.data, t)) vm.showToast(if (s.coin) tr("These coins left since. Delete that entry first.") else tr("These shares were sold since. Delete the sale first."))
             else vm.ask(tr("Delete this entry?"), if (s.coin) tr("The coins and the money go back to how they were before it.") else tr("The shares and the cash go back to how they were before it."), tr("Delete")) {
                 vm.delete(deletedText(t)) { Ops.deleteTx(it, t.id) }
                 ui.tradeEdit = null
             }
-        }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-            EvenText(if (buy) tr("Delete this buy") else tr("Delete this sale"), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

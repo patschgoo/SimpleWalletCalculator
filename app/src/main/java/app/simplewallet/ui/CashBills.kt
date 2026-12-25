@@ -207,8 +207,8 @@ internal fun UnsureRow(vm: WalletViewModel, t: Tx, onPick: (Long) -> Unit) {
             BillChips(b, a, dir, Modifier.padding(top = 4.dp))
             Gap(8.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DialogChoice(tr("Looks right"), Modifier.weight(1f), p.accSoft, p.acc) { vm.update(tr("Bills checked")) { Ops.setBills(it, t.id, b.copy(mark = BillsMark.OK)) } }
                 DialogChoice(tr("Change"), Modifier.weight(1f), p.surface2, p.text) { onPick(t.id) }
+                DialogChoice(tr("Looks right"), Modifier.weight(1f), p.acc, p.accInk) { vm.update(tr("Bills checked")) { Ops.setBills(it, t.id, b.copy(mark = BillsMark.OK)) } }
             }
         }
     }

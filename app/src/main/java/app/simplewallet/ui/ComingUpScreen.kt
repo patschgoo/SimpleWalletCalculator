@@ -71,7 +71,7 @@ fun ComingUpAdd(vm: WalletViewModel, ui: Ui) {
     val p = P
     var open by remember { mutableStateOf(false) }
     Box {
-        Pill(tr("+ Add"), true) { open = true }
+        AddLink { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(p.surface2)) {
             val acct = vm.data.settings.defaultAccountId
             val choices = listOf<Triple<String, String, () -> Unit>>(
@@ -284,7 +284,7 @@ internal fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt, /**
         val tone = if (!u.counts) p.muted else if (u.income) p.moneyIn else p.moneyOut
         Text(sign + amount, style = num(15.sp, FontWeight.SemiBold, tone), maxLines = 1, softWrap = false, modifier = Modifier.alpha(if (hidden) 0.55f else 1f))
         if (settle != null && !tick) {
-            Box(Modifier.touch48().height(36.dp).clip(CircleShape).background(p.accSoft).tap(settle).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.touch48().heightIn(min = 36.dp).clip(CircleShape).background(p.accSoft).tap(settle).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                 Text(settleLabel, color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }

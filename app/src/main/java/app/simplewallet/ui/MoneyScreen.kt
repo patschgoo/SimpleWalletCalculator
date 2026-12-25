@@ -134,19 +134,21 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         cashPeek?.let { id -> if (vm.data.accounts.firstOrNull { it.id == id }?.kind == AccountKind.DEPOT) DepotPeekDialog(vm, ui, fmt, id) { cashPeek = null } else CashPeekDialog(vm, ui, id) { cashPeek = null } }
         var loanOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         loanOpen?.let { LoanSheet(vm, ui, fmt, it) { loanOpen = null } }
-        SectionLabel(tr("Accounts")) { TextButtonSmall(tr("Manage")) { ui.page = Page.ACCOUNTS } }
+        SectionLabel(tr("Accounts")) { Row { TextButtonSmall(tr("Manage"), p.muted) { ui.page = Page.ACCOUNTS }; AddLink { addAcct = true } } }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 // Accounts that aren't your money stand last, under "Not counted" (25 Dec pick 68 A).
                 val shown = d.accounts.filter { !it.archived }.sortedBy { it.notMine }
                 @Composable fun loans() = d.loans.forEach { x ->
                     val open = app.simplewallet.core.Loans.state(l, x).left
+                    if (x != d.loans.first() || shown.any { !it.notMine }) Divider()
                     MoneyRow(x.icon, x.name, (if (open > 0) "−" else "") + fmt.big(open), loanSub(vm, x), if (open > 0) p.minus else p.muted) { loanOpen = x.id }
-                    Divider()
                 }
                 shown.forEachIndexed { i, a ->
-                    if (i > 0) Divider()
-                    if (a.notMine && shown.getOrNull(i - 1)?.notMine != true) { loans(); EvenText(tr("Not counted"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp)) }
+                    val firstOther = a.notMine && shown.getOrNull(i - 1)?.notMine != true
+                    if (firstOther) loans()
+                    if (i > 0 || (firstOther && d.loans.isNotEmpty())) Divider()
+                    if (firstOther) { EvenText(tr("Not counted"), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp)) }
                     val bal = l.shown(a.id)
                     // What the card owes is already off the account it is paid from: shown grey (25 Dec pick 49 A).
                     val taken = a.kind == AccountKind.CARD && bal < 0 && l.account(a.payFromId) != null
@@ -170,11 +172,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         }
                     }
                 }
-                Divider()
                 if (shown.none { it.notMine }) loans()
-                Row(Modifier.fillMaxWidth().tap { addAcct = true }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    EvenText(tr("+ Add account"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                }
             }
         }
 
@@ -187,11 +185,16 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         // ---- money in: each job or source on its own (salary, Kindergeld, rent you get…) ----
         val incomes = d.recurring.filter { it.income && !app.simplewallet.core.Life.isOver(it) }.sortedBy { it.nextDate }
-        SectionLabel(tr("Money in")) { if (incomes.isNotEmpty()) Text("+" + fmt.small(l.incomePerMonth) + tr(" a month"), style = num(13.sp, FontWeight.SemiBold, p.moneyIn)) }
+        val addIncome = { ui.recurringForm = RecurringForm.new(d.settings.defaultAccountId, today).copy(income = true, color = REC_COLORS[5]) }
+        SectionLabel(tr("Money in")) { Row(verticalAlignment = Alignment.CenterVertically) {
+            if (incomes.isNotEmpty()) Text("+" + fmt.small(l.incomePerMonth) + tr(" a month"), style = num(13.sp, FontWeight.SemiBold, p.moneyIn))
+            AddLink(addIncome)
+        } }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 if (incomes.isEmpty()) EvenText(tr("Add your paycheck and any other money that comes regularly, like child benefit. Home asks you on its day."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 14.dp))
-                incomes.forEach { r ->
+                incomes.forEachIndexed { i, r ->
+                    if (i > 0) Divider()
                     Row(Modifier.fillMaxWidth().tap { ui.recurringOpen = r.id }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val cat = recCategory(d, r)
                         if (cat != null) p.cat(cat.color).let { col -> Chip(catIcon(cat), col.copy(alpha = if (p.dark) 0.18f else 0.12f), col) } else Chip("arrowIn", p.posSoft, p.pos)
@@ -201,12 +204,6 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         }
                         Text("+" + recAmount(r, fmt), style = num(16.sp, FontWeight.SemiBold, p.moneyIn))
                     }
-                    Divider()
-                }
-                Box(Modifier.fillMaxWidth().tap {
-                    ui.recurringForm = RecurringForm.new(d.settings.defaultAccountId, today).copy(income = true, color = REC_COLORS[5])
-                }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                    EvenText(if (incomes.isEmpty()) tr("+ Add money in") else tr("+ Add more money in"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
@@ -455,7 +452,7 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
                     })
             }
             typeRate?.let { rc -> RateDialog(vm, rc) { r -> typeRate = null; if (r != null) applyTrip(rc) } }
-            if (s.calcTravel) Row(Modifier.fillMaxWidth().padding(top = 12.dp).height(48.dp).clip(RoundedCornerShape(12.dp)).background(TRAVEL.copy(alpha = 0.14f)).tap { ui.page = Page.CALC },
+            if (s.calcTravel) Row(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(TRAVEL.copy(alpha = 0.14f)).tap { ui.page = Page.CALC },
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                 LineIcon("calc", TRAVEL, 18.dp)
                 Text(tr("Currency calculator"), color = TRAVEL, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -502,7 +499,7 @@ private fun NoRateDialog(cur: String, budget: String?, onClose: () -> Unit, onLa
 @Composable
 internal fun DialogChoice(label: String, modifier: Modifier, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(bg).tap(onClick).padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 15.sp)
+        WholeWordText(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 15.sp)
     }
 }
 

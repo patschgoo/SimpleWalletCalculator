@@ -149,8 +149,8 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt, ui: Ui? = 
                         DialogChoice(tr("Released from %1\$s", goalName(g)), Modifier.fillMaxWidth(), p.surface2, p.text) { settle(g, false) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        DialogChoice(tr("Counted wrong"), Modifier.weight(1f), p.accSoft, p.acc) { askShort = null }
                         DialogChoice(tr("Go back"), Modifier.weight(1f), p.surface2, p.text) { askShort = null }
+                        DialogChoice(tr("Counted wrong"), Modifier.weight(1f), p.acc, p.accInk) { askShort = null }
                     }
                     EvenText(tr("Counted wrong takes you back to the count. Goals never lose money without you saying so."), color = p.muted, fontSize = 12.sp)
                 }
@@ -177,9 +177,9 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt, ui: Ui? = 
                     if (d < 0) CatPills(dd, app.simplewallet.core.Cats.spent(dd, cat), app.simplewallet.core.Cats.spentOff(dd, cat), cat, { cat = it })
                     else CatPills(dd, app.simplewallet.core.Cats.received(dd, cat), app.simplewallet.core.Cats.receivedOff(dd, cat), cat, { cat = it })
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        DialogChoice(if (d < 0) tr("Spent it") else tr("Received it"), Modifier.weight(1f), p.acc, p.accInk) { save(true) }
-                        DialogChoice(tr("Counted wrong"), Modifier.weight(1f), p.accSoft, p.acc) { save(false) }
                         DialogChoice(tr("Go back"), Modifier.weight(1f), p.surface2, p.text) { askDiff = null }
+                        DialogChoice(tr("Counted wrong"), Modifier.weight(1f), p.accSoft, p.acc) { save(false) }
+                        DialogChoice(if (d < 0) tr("Spent it") else tr("Received it"), Modifier.weight(1f), p.acc, p.accInk) { save(true) }
                     }
                     EvenText(if (d < 0) tr("Spent it adds it as spending in the category you picked, so your budget sees it. Counted wrong only corrects your cash.")
                         else tr("Received it adds it as money in. Counted wrong only corrects your cash."), color = p.muted, fontSize = 12.sp)
@@ -498,7 +498,7 @@ internal fun PocketChips(m: Map<Int, Int>, cc: app.simplewallet.core.CurrencyInf
             val rest = all.filter { it !in shown }
             if (rest.isNotEmpty()) Box {
                 var open by remember { mutableStateOf(false) }
-                Box(Modifier.height(38.dp).clip(RoundedCornerShape(8.dp)).background(p.surface2).tap { open = true }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(8.dp)).background(p.surface2).tap { open = true }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                     Text(tr("+ Add"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(p.surface2)) {

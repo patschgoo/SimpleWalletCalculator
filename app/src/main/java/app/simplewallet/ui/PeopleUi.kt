@@ -121,7 +121,7 @@ internal fun PeopleCard(vm: WalletViewModel, ui: Ui, fmt: Fmt, people: List<Peop
                         EvenText(personLine(vm, x, fmt), color = p.muted, fontSize = 12.sp, lineHeight = 15.sp)
                     }
                     Text((if (x.net > 0) "+" else if (x.net < 0) "−" else "") + fmt.small(kotlin.math.abs(x.net)), style = num(15.sp, FontWeight.SemiBold, if (x.net >= 0) p.moneyIn else p.moneyOut), maxLines = 1, softWrap = false)
-                    Box(Modifier.touch48().height(36.dp).clip(CircleShape).background(p.accSoft).tap { settle(vm, x) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.touch48().heightIn(min = 36.dp).clip(CircleShape).background(p.accSoft).tap { settle(vm, x) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                         Text(if (x.net > 0) trAs("btn.gotit", "Got it") else if (x.net < 0) tr("Paid") else tr("Done"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                     }
                 }
@@ -194,7 +194,7 @@ internal fun PartnerAheadCard(vm: WalletViewModel, fmt: Fmt, filter: UpcomingFil
                     Text((if (a.income) "+" else "−") + fmt.small(a.cents), style = num(15.sp, FontWeight.SemiBold, if (a.income) p.moneyIn else p.moneyOut), maxLines = 1, softWrap = false)
                 }
             }
-            if (!all && rows.size > 4) TextButtonSmall(tr("%1\$s more", rows.size - 4)) { all = true }
+            if (rows.size > 4) SeeAll(rows.size, all) { all = !all }
             EvenText(tr("From %1\$s's phone. Only %1\$s can change them.", partnerName(vm)), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
@@ -247,8 +247,8 @@ internal fun LateCard(vm: WalletViewModel, fmt: Fmt, o: Owed) {
         }
         Gap(12.dp)
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftButton(tr("Later"), Modifier.weight(1f)) { vm.remember { People.lateSeen(it, o.id) } }
-            SoftButton(tr("Copy a text"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
+            SoftButton(tr("Skip"), Modifier.weight(1f)) { vm.remember { People.lateSeen(it, o.id) } }
+            SoftButton(tr("Copy a text"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) {
                 copyText(ctx, paybackText(o.name, Money.format(left), shortDate(o.since)))
                 vm.remember { People.lateSeen(it, o.id) }
                 vm.showToast(tr("Copied. Paste it into a message."))

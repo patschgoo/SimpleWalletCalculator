@@ -57,7 +57,7 @@ fun PasswordField(value: String, onChange: (String) -> Unit, placeholder: String
     val p = P
     var show by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(p.bg).padding(start = 14.dp),
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(p.bg).padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {

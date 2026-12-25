@@ -232,7 +232,7 @@ internal fun RecAskSheet(vm: WalletViewModel, ui: Ui) {
         if (days) DayList(vm, tr("Next"), next, { x -> if (x.isAfter(t.date)) picked = x; days = false }, null) { days = false }
         FormFooter {
             ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SoftButton(tr("Not now"), Modifier.weight(1f), height = 52.dp, onClick = close)
+                SoftButton(tr("Later"), Modifier.weight(1f), height = 52.dp, onClick = close)
                 SoftButton(tr("Add it"), Modifier.weight(1f), bg = p.acc, fg = p.accInk, height = 52.dp) {
                     vm.update(tr("%1\$s added to Recurring · next %2\$s", t.title, dateText(next, vm.today))) { Typed.toRecurring(it, t, unit, picked, REC_COLORS[2], vm.today) }
                     close()
@@ -275,13 +275,13 @@ internal fun LooksRecurringCard(vm: WalletViewModel, fmt: Fmt) {
             }
             Gap(8.dp)
             ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SoftButton(tr("No"), Modifier.weight(1f), height = 40.dp) { vm.update(tr("I won't ask for %1\$s again", x.name)) { Typed.neverAsk(it, x.name) } }
-                SoftButton(tr("Add"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc, height = 40.dp) {
+                SoftButton(tr("Skip"), Modifier.weight(1f), height = 40.dp) { vm.update(tr("I won't ask for %1\$s again", x.name)) { Typed.neverAsk(it, x.name) } }
+                SoftButton(tr("Add"), Modifier.weight(1f), bg = p.acc, fg = p.accInk, height = 40.dp) {
                     val next = Typed.nextAfter(x.last, RepeatUnit.MONTH, vm.today)
                     vm.update(tr("%1\$s added to Recurring · next %2\$s", x.name, dateText(next, vm.today))) { Typed.toRecurring(it, x.last, RepeatUnit.MONTH, null, if (x.income) REC_COLORS[5] else REC_COLORS[2], vm.today) }
                 }
             }
         }
-        if (!all && found.size > 3) { Gap(6.dp); TextButtonSmall(tr("%1\$s more", found.size - 3)) { all = true } }
+        if (found.size > 3) { Gap(6.dp); SeeAll(found.size, all) { all = !all } }
     }
 }

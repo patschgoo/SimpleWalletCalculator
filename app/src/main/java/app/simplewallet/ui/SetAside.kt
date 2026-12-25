@@ -85,7 +85,7 @@ fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
                     if (owed > 0) EvenText(tr("after %1\$s for %2\$s", own(owed), owing.joinToString(", ") { it.name }), color = p.muted, fontSize = 12.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    EvenText(tr("Set aside"), color = p.muted, fontSize = 13.sp)
+                    EvenText(trAs("label.aside", "Set aside"), color = p.muted, fontSize = 13.sp)
                     Text(own(aside), style = num(20.sp, color = p.pos))
                 }
             }
@@ -135,14 +135,14 @@ fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
         }
         if (canGoal) {
             if (parts || goals.isNotEmpty()) Divider()
-            Box(Modifier.fillMaxWidth().tap { newGoal = true }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                EvenText(tr("+ New goal in this account"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                EvenText(tr("Goals in this account"), color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                AddLink { newGoal = true }
             }
         }
         if (parts && !savings) {
             Gap(4.dp)
             ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SoftButton(tr("Set aside"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { ui.entry = Entry.Aside(a.id, false) }
                 SoftButton(tr("Release"), Modifier.weight(1f)) {
                     // Release here frees the set-aside money not in a goal. When all of it is in goals, say where it
                     // is: one goal opens its sheet (Release is there), several ask you to pick one.
@@ -152,6 +152,7 @@ fun SetAsidePart(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account) {
                     else if (withMoney.size == 1) { openGoal = withMoney[0].id }
                     else { vm.showToast(tr("All set-aside money here is in goals: tap a goal to release it.")) }
                 }
+                SoftButton(tr("Set aside"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { ui.entry = Entry.Aside(a.id, false) }
             }
         }
     }

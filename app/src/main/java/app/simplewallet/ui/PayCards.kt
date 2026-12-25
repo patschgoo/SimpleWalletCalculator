@@ -1,5 +1,8 @@
 package app.simplewallet.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -89,7 +92,10 @@ fun PayCardsSection(vm: WalletViewModel, ui: Ui) {
     val cards = vm.data.cards
     val hasApps = vm.data.settings.payApps.isNotEmpty()
     SectionLabel(tr("Pay & cards")) {
-        if (hasApps) TextButtonSmall(if (ui.payEdit) tr("Done") else tr("Edit")) { ui.payEdit = !ui.payEdit }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (hasApps) { if (ui.payEdit) TextButtonSmall(tr("Done")) { ui.payEdit = false } else SmallIconButton("pencil", tr("Edit")) { ui.payEdit = true } }
+            if (hasApps || cards.isNotEmpty()) PayAdd(ui)
+        }
     }
     if (!hasApps && cards.isEmpty()) {
         Card {
@@ -108,19 +114,22 @@ fun PayCardsSection(vm: WalletViewModel, ui: Ui) {
         PayButtons(vm, ui)
         Gap(4.dp)
         if (cards.isNotEmpty()) CardStack(cards) { ui.cardShow = it }
-        SlimAdd(if (cards.isEmpty()) tr("+ Add loyalty card") else tr("+ Add card")) { ui.cardForm = CardForm() }
     }
 }
 
-/** A dashed bar with one line of accent text, for adding something. */
+/** "+ Add": a pay app or a loyalty card. */
 @Composable
-fun SlimAdd(text: String, onClick: () -> Unit) {
+private fun PayAdd(ui: Ui) {
     val p = P
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).dashedBorder(p.dash, 14.dp)
-            .semantics(mergeDescendants = true) { role = Role.Button }.tap(onClick).padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
-    ) { Text(text, color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    var open by remember { mutableStateOf(false) }
+    Box {
+        AddLink { open = true }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(p.surface2)) {
+            listOf<Pair<String, () -> Unit>>(tr("Loyalty card") to { ui.cardForm = CardForm() }, tr("Pay app") to { ui.payEdit = false; ui.payAdd = 1 }).forEach { (label, go) ->
+                androidx.compose.material3.DropdownMenuItem(text = { Text(label, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1) }, onClick = { open = false; go() })
+            }
+        }
+    }
 }
 
 /** Loyalty cards overlapping like in a wallet: a 46dp strip of each, the last one shown whole. Tap one to show it. */
@@ -179,6 +188,10 @@ fun CardShowScreen(vm: WalletViewModel, ui: Ui) {
             .padding(vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // The pencil on top changes the card you see, like everywhere.
+        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.CenterEnd) {
+            IconButtonBox("pencil", tr("Edit"), bg = Color(0xFFEEEEE9), tint = ink) { cards.getOrNull(pager.currentPage)?.let { c -> ui.cardShow = null; ui.cardForm = CardForm.of(c) } }
+        }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { cards.getOrNull(it)?.id ?: it }) { i ->
             val card = cards.getOrNull(i) ?: return@HorizontalPager
             Column(
@@ -216,12 +229,7 @@ fun CardShowScreen(vm: WalletViewModel, ui: Ui) {
         }
         Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
-                Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, Color(0xFFE6E5E0), RoundedCornerShape(16.dp))
-                    .tap { cards.getOrNull(pager.currentPage)?.let { c -> ui.cardShow = null; ui.cardForm = CardForm.of(c) } },
-                contentAlignment = Alignment.Center
-            ) { Text(tr("Edit"), color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
-            Box(
-                Modifier.weight(2f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFEEEEE9)).tap { ui.cardShow = null },
+                Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFEEEEE9)).tap { ui.cardShow = null },
                 contentAlignment = Alignment.Center
             ) { Text(tr("Done"), color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
         }
@@ -335,7 +343,7 @@ fun CardFormSheet(vm: WalletViewModel, ui: Ui) {
                 SoftButton(tr("Move up"), Modifier.weight(1f), fg = if (i > 0) p.text else p.muted) { if (i > 0) vm.remember { Cards.move(it, id, -1) } }
                 SoftButton(tr("Move down"), Modifier.weight(1f), fg = if (i < vm.data.cards.size - 1) p.text else p.muted) { if (i < vm.data.cards.size - 1) vm.remember { Cards.move(it, id, 1) } }
             }
-            SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) {
+            DeleteLine {
                 vm.ask(tr("Delete %1\$s?", f.name), null, tr("Delete")) {
                     vm.update(tr("%1\$s deleted", f.name)) { Cards.delete(it, id) }
                     ui.cardForm = null

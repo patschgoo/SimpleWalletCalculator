@@ -76,17 +76,16 @@ private fun AskCard(vm: WalletViewModel, w: AskFirst.Waiting, fmt: Fmt, onOther:
             }
         }
         Gap(12.dp)
-        BigButton(tr("Yes, %1\$s", recAmount(due, fmt)), bg = p.pos, fg = inkOn(p.pos)) {
-            vm.update(tr("%1\$s booked", r.name)) { AskFirst.arrived(it, r.id, day, vm.today) }
-        }
-        Gap(8.dp)
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftButton(tr("Different amount"), Modifier.weight(1f), onClick = onOther)
-            SoftButton(tr("Not yet"), Modifier.weight(1f)) {
+            SoftButton(tr("Later"), Modifier.weight(1f)) {
                 vm.update(tr("I'll ask again tomorrow")) { AskFirst.notYet(it, r.id, vm.today) }
+            }
+            SoftButton(tr("Yes, %1\$s", recAmount(due, fmt)), Modifier.weight(1f), bg = p.acc, fg = p.accInk) {
+                vm.update(tr("%1\$s booked", r.name)) { AskFirst.arrived(it, r.id, day, vm.today) }
             }
         }
         Gap(4.dp)
+        AskLink(tr("Different amount"), p.acc, onOther)
         Row(verticalAlignment = Alignment.CenterVertically) {
             AskLink((if (r.income) tr("Came on %1\$s", dateText(day, vm.today)) else tr("Paid on %1\$s", dateText(day, vm.today))) + " ▾", p.acc) { picking = true }
             Box(Modifier.weight(1f))

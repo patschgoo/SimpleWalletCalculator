@@ -108,6 +108,29 @@ internal fun AddAccountSheet(vm: WalletViewModel, onClose: () -> Unit, more: Boo
     }
 }
 
+/** The pencil on an account (25 Dec pick 93 A): its name, whether new entries use it, and Delete (or Close) as the last line. */
+@Composable
+internal fun AccountEditSheet(vm: WalletViewModel, fmt: Fmt, a: Account, onClose: () -> Unit, onGone: () -> Unit) {
+    val d = vm.data
+    var name by remember(a.id) { mutableStateOf(a.name) }
+    val isDefault = a.id == d.settings.defaultAccountId
+    var usual by remember(a.id) { mutableStateOf(isDefault) }
+    var closing by remember(a.id) { mutableStateOf(false) }
+    if (closing) { CloseAccountSheet(vm, fmt, a, { closing = false }, onGone); return }
+    BottomPanel(a.name, guarded(vm, name, usual, onClose = onClose)) {
+        InputField(name, { name = it }, tr("Account name"), icon = "pencil")
+        // The one in use stays on: another account takes over by being switched on itself.
+        if (!isDefault) Card(padding = 0.dp) { Box(Modifier.padding(horizontal = 16.dp)) { ToggleRow(tr("Use for new entries"), null, usual, { usual = !usual }) } }
+        if (Ops.canDeleteAccount(d, a.id)) DeleteLine(tr("Delete account")) {
+            vm.ask(tr("Delete %1\$s?", a.name), null, tr("Delete")) { vm.update(tr("%1\$s deleted", a.name)) { Ops.deleteAccount(it, a.id) }; onGone() }
+        } else if (d.accounts.count { !it.archived } > 1) DeleteLine(tr("Close account")) { closing = true }
+        BigButton(tr("Save"), name.isNotBlank()) {
+            vm.update(trAs("toast.saved", "Saved")) { x -> Ops.updateAccount(x, a.copy(name = name.trim())).let { if (usual && !isDefault) it.copy(settings = it.settings.copy(defaultAccountId = a.id)) else it } }
+            onClose()
+        }
+    }
+}
+
 /** "Close Konto 1": what is still attached, where it goes, and one button (25 Dec pick 59 A). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

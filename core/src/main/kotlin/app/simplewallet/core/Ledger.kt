@@ -504,7 +504,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** A recurring payment or received money in a month: booked ([done]) or still to come. */
     data class MonthItem(val name: String, val categoryId: String?, val amountCents: Cents, val date: LocalDate, val done: Boolean, val sourceId: String?,
         /** A shared payment: the whole price; [amountCents] is your part. */
-        val fullCents: Cents = amountCents
+        val fullCents: Cents = amountCents,
+        /** The booked entry behind it. */
+        val txId: Long? = null
     )
 
     private val plannedIds: Set<String> by lazy { data.planned.map { it.id }.toSet() }
@@ -565,7 +567,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val done = booked.filter { t ->
             inMonth(t, m) && countsHere(t) &&
                 ((t.kind == TxKind.BILL && t.sourceId !in plannedIds && !Loans.isExtra(t)) || (t.kind == TxKind.MOVE && recs[t.sourceId]?.stockId != null))
-        }.map { MonthItem(it.title, it.categoryId ?: recs[it.sourceId]?.categoryId, it.myCents, it.date, true, it.sourceId, it.amountCents) }
+        }.map { MonthItem(it.title, it.categoryId ?: recs[it.sourceId]?.categoryId, it.myCents, it.date, true, it.sourceId, it.amountCents, it.id) }
         val coming = data.recurring.filter { !it.income && !it.isMove && !outside(it) }.flatMap { r -> comingIn(r, m).map { x -> Life.on(r, x).let { MonthItem(r.name, r.categoryId, yourPart(it), x, false, r.id, mainAmount(it)) } } }
         return done.sortedBy { it.date } + coming.sortedBy { it.date }
     }
@@ -577,10 +579,10 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     fun moneyInItems(m: YearMonth): List<MonthItem> {
         val recs = data.recurring.associateBy { it.id }
         val done = booked.filter { it.kind == TxKind.IN && !isRefund(it) && inMonth(it, m) && !outside(it) }
-            .map { MonthItem(it.title, it.categoryId ?: recs[it.sourceId]?.categoryId, it.amountCents, it.date, true, it.sourceId) }
+            .map { MonthItem(it.title, it.categoryId ?: recs[it.sourceId]?.categoryId, it.amountCents, it.date, true, it.sourceId, txId = it.id) }
         val coming = data.recurring.filter { it.income && !outside(it) }.flatMap { r -> comingIn(r, m).map { MonthItem(r.name, r.categoryId, mainAmount(Life.on(r, it)), it, false, r.id) } } +
             scheduled.filter { it.kind == TxKind.IN && !isRefund(it) && inMonth(it, m) && !outside(it) && it.sourceId !in recs }
-                .map { MonthItem(it.title, it.categoryId, it.amountCents, it.date, false, it.sourceId) }
+                .map { MonthItem(it.title, it.categoryId, it.amountCents, it.date, false, it.sourceId, txId = it.id) }
         return done.sortedBy { it.date } + coming.sortedBy { it.date }
     }
 
