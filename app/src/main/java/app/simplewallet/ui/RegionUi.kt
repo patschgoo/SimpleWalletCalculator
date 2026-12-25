@@ -37,7 +37,7 @@ fun CountryRow(s: Settings, onPick: (String) -> Unit) {
     val code = Region.country(s)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1f)) {
-            EvenText(tr("Country"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Country"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Country")))
             EvenText(if (s.country == null) tr("From your phone · for tax helpers") else tr("For tax helpers"), color = p.muted, fontSize = 12.sp)
         }
         Pill(if (code.isBlank()) tr("Choose…") else countryLabel(code), true) { open = true }
@@ -81,15 +81,15 @@ fun CountryListDialog(selected: String, onPick: (String) -> Unit, onClose: () ->
 @Composable
 fun RegionFormats(s: Settings, set: ((Settings) -> Settings) -> Unit) {
     val p = P
-    EvenText(tr("Numbers"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    EvenText(tr("Numbers"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Numbers")))
     Gap(10.dp)
     Segmented(listOf("de" to "1.240,50", "en" to "1,240.50", "space" to "1 240,50"), Region.numStyle(s), { v -> set { it.copy(numStyle = v) } })
     Gap(14.dp)
-    EvenText(tr("Week starts on"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    EvenText(tr("Week starts on"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Week starts on")))
     Gap(10.dp)
     Segmented(listOf(java.time.DayOfWeek.MONDAY to tr("Monday"), java.time.DayOfWeek.SUNDAY to tr("Sunday")), Region.weekStart(s), { v -> set { it.copy(weekStart = if (v == java.time.DayOfWeek.SUNDAY) "sun" else "mon") } })
     Gap(14.dp)
-    EvenText(tr("Clock"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    EvenText(tr("Clock"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Clock")))
     Gap(10.dp)
     Segmented(listOf(true to "15:40", false to "3:40 PM"), Region.clock24(s), { v -> set { it.copy(clock24 = v) } })
     Gap(6.dp)

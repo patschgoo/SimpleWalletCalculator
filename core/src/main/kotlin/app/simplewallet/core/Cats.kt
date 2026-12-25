@@ -12,23 +12,60 @@ object Cats {
     /** Can be used for received money: money-in ones and spending ones that aren't spend-only. */
     fun canReceive(c: Category) = c.isIncome || !c.spendOnly
 
+    /** How often each category was used in the last few hundred entries. */
+    private fun uses(d: WalletData): Map<String?, Int> = d.txs.takeLast(400).filter { it.kind == TxKind.OUT || it.kind == TxKind.IN }.groupingBy { it.categoryId }.eachCount()
+
+    /**
+     * [list] as it is shown: your order, or with "Most used first" (25 Dec pick 86 B) by use. Ones you dragged to a
+     * place, and Other, stay where they are.
+     */
+    fun order(d: WalletData, list: List<Category>): List<Category> {
+        if (!d.settings.catsByUse) return list
+        val n = uses(d)
+        fun stays(c: Category) = c.id == "other" || c.id in d.settings.catsFixed
+        val rest = list.filterNot(::stays).sortedByDescending { n[it.id] ?: 0 }.iterator()
+        return list.map { if (stays(it)) it else rest.next() }
+    }
+
+    /** The categories of one page (spending or money in) in the order they are shown. */
+    fun page(d: WalletData, moneyIn: Boolean): List<Category> = order(d, d.categories.filter { it.isIncome == moneyIn })
+
+    /** Drags a category of [page] from one place to another; the order counts everywhere (pick 86 A). */
+    fun move(d: WalletData, moneyIn: Boolean, from: Int, to: Int): WalletData {
+        val shown = page(d, moneyIn).toMutableList()
+        if (from !in shown.indices) return d
+        val c = shown.removeAt(from)
+        shown.add(to.coerceIn(0, shown.size), c)
+        val next = shown.iterator()
+        return d.copy(categories = d.categories.map { if (it.isIncome == moneyIn) next.next() else it }, settings = d.settings.copy(catsFixed = d.settings.catsFixed + c.id))
+    }
+
+    /** Where the entries of a deleted category could go: the most used other ones, then Other (money in: Salary). */
+    fun near(d: WalletData, id: String, n: Int = 2): List<Category> {
+        val c = d.categories.firstOrNull { it.id == id } ?: return emptyList()
+        val all = d.categories.filter { it.isIncome == c.isIncome && it.id != id }
+        val rest = if (c.isIncome) MoneyIn.SALARY else "other"
+        val use = uses(d)
+        return all.filter { it.id != rest }.sortedByDescending { use[it.id] ?: 0 }.take(n) + listOfNotNull(all.firstOrNull { it.id == rest })
+    }
+
     /** Spending categories shown on + ([keep]: the one picked now, shown even when off). */
     fun spent(d: WalletData, keep: String? = null): List<Category> =
-        d.categories.filter { canSpend(it) && (it.onSpent || it.id == keep) }
+        order(d, d.categories.filter { canSpend(it) && (it.onSpent || it.id == keep) })
 
     /** Spending categories switched off (for "More…"). */
     fun spentOff(d: WalletData, keep: String? = null): List<Category> =
-        d.categories.filter { canSpend(it) && !it.onSpent && it.id != keep }
+        order(d, d.categories.filter { canSpend(it) && !it.onSpent && it.id != keep })
 
     /** Categories shown for received money: money-in first, then spending ones (money back), Other last. */
     fun received(d: WalletData, keep: String? = null): List<Category> {
-        val on = d.categories.filter { canReceive(it) && (it.onReceived || it.id == keep) }
+        val on = order(d, d.categories.filter { canReceive(it) && (it.onReceived || it.id == keep) })
         return on.filter { it.isIncome } + on.filter { !it.isIncome && it.id != "other" } + on.filter { it.id == "other" }
     }
 
     /** Received categories switched off (for "More…"). */
     fun receivedOff(d: WalletData, keep: String? = null): List<Category> {
-        val off = d.categories.filter { canReceive(it) && !it.onReceived && it.id != keep }
+        val off = order(d, d.categories.filter { canReceive(it) && !it.onReceived && it.id != keep })
         return off.filter { it.isIncome } + off.filter { !it.isIncome }
     }
 

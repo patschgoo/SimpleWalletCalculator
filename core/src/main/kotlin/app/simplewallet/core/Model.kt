@@ -461,6 +461,9 @@ data class Settings(
     val hideAmounts: Boolean = false,
     val recognise: Boolean = true,
     val homeShows: HomeShows = HomeShows.BOTH,
+    /** Categories: most used first on + and in pickers (25 Dec pick 86 B); [catsFixed] = the ones dragged to a place, they stay there. */
+    val catsByUse: Boolean = false,
+    val catsFixed: Set<String> = emptySet(),
     /** The parts of Home in your order, and the ones switched off; empty and null = as built in ([HomeParts]). */
     val homeOrder: List<String> = emptyList(),
     val homeOff: Set<String>? = null,

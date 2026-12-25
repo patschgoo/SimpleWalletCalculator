@@ -96,7 +96,7 @@ fun HealthSettingsCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip("shield", p.accSoft, p.acc, 36.dp, 18.dp, 10.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    EvenText(tr("Check my data"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    EvenText(tr("Check my data"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Check my data")))
                     EvenText(when (issues.size) {
                         0 -> tr("Checked just now · nothing looks off")
                         1 -> tr("Checked just now · 1 thing found")

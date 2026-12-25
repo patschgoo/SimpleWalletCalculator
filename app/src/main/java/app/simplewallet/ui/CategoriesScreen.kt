@@ -1,6 +1,5 @@
 package app.simplewallet.ui
 
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -57,115 +56,33 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     // Spending or money in (Salary, Tax back, Gift…): the same page for both. "On +" switches them on and off.
     var tab by remember { mutableStateOf(0) }
     val moneyIn = tab == 1
-    val cats = d.categories.filter { it.isIncome == moneyIn }
-    var sel by remember(moneyIn) { mutableStateOf(cats.firstOrNull()?.id) }
-    val c = cats.firstOrNull { it.id == sel } ?: cats.firstOrNull()
+    val cats = app.simplewallet.core.Cats.page(d, moneyIn)
+    // The category open in the small sheet ("" = a new one), and the one to delete.
+    var edit by remember { mutableStateOf<String?>(null) }
+    var gone by remember { mutableStateOf<String?>(null) }
+    var sort by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PageHeader(tr("Categories")) { ui.page = null }
-        Segmented(listOf(0 to tr("Spending"), 1 to tr("Money in"), 2 to tr("On +")), tab, { tab = it })
+        PageHeader(tr("Categories"), trailing = if (tab == 2) null else ({ TextButtonSmall(if (sort) tr("Done") else tr("Sort")) { sort = !sort } })) { if (sort) sort = false else ui.page = null }
+        Segmented(listOf(0 to tr("Spending"), 1 to tr("Money in"), 2 to tr("On +")), tab, { tab = it; sort = false })
         if (tab == 2) { CategorySwitches(vm); return@Column }
+        if (sort) {
+            // Your order, everywhere (25 Dec pick 86 A), and "Most used first" (B, off at first).
+            Card(padding = 0.dp) { Column(Modifier.padding(horizontal = 16.dp)) {
+                ToggleRow(tr("Most used first"), tr("By itself, on + and in pickers. Ones you drag stay where you put them."), d.settings.catsByUse, { vm.setSettings { it.copy(catsByUse = !it.catsByUse) } })
+            } }
+            DragRows(cats, { it.id }, { it.name }, { a, b -> vm.update { app.simplewallet.core.Cats.move(it, moneyIn, a, b) } }) { c ->
+                val col = p.cat(c.color)
+                Chip(catIcon(c), col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 36.dp, 19.dp, 11.dp)
+                Text(c.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
+            return@Column
+        }
         EvenText(if (moneyIn) tr("For money you receive. Income ones count as income; the others (tax back, gifts, things sold) are other money in. Received money can also use a spending category: then it's money back.")
             else tr("Tap a category to change it. Limits per category are optional; the pencil on Home or Budget changes the monthly limit."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
-        if (c != null) {
-            val col = p.cat(c.color)
-            Card {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Chip(catIcon(c), col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 48.dp, 24.dp, 14.dp)
-                    Box(Modifier.weight(1f)) {
-                        // Saved a moment after typing stops (not on every letter); an empty name is never saved.
-                        var name by remember(c.id) { mutableStateOf(c.name) }
-                        LaunchedEffect(c.id, name) {
-                            kotlinx.coroutines.delay(700)
-                            val t = name.trim()
-                            if (t.isNotEmpty() && t != c.name) vm.update { d -> d.categories.firstOrNull { it.id == c.id }?.let { Ops.updateCategory(d, it.copy(name = t)) } ?: d }
-                        }
-                        InputField(name, { name = it }, tr("Name"), bg = p.surface2)
-                    }
-                }
-                Gap(14.dp)
-                EvenText(tr("Picture"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Gap(6.dp)
-                Ic.categoryChoices.chunked(6).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                        row.forEach { icon ->
-                            val on = icon == c.icon
-                            Box(
-                                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) col.copy(alpha = 0.18f) else p.surface2)
-                                    .tap { vm.update { Ops.updateCategory(it, c.copy(icon = icon)) } },
-                                contentAlignment = Alignment.Center
-                            ) { LineIcon(CatArt.choiceKey(c, icon), if (on) col else p.muted, 20.dp) }
-                        }
-                    }
-                }
-                Gap(8.dp)
-                EvenText(tr("Colour"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Gap(6.dp)
-                // Eleven colours plus "your own" (a shade + brightness picker), six per row across the full width.
-                var ownPicker by remember(c.id) { mutableStateOf(false) }
-                val own = c.color !in CAT_COLORS
-                (CAT_COLORS.map { it as Long? } + listOf(null)).chunked(6).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                        row.forEach { cc ->
-                            val on = if (cc == null) own else cc == c.color
-                            val fill = if (cc == null) {
-                                if (own) Modifier.background(p.cat(c.color)) else Modifier.background(androidx.compose.ui.graphics.Brush.sweepGradient(RAINBOW))
-                            } else Modifier.background(p.cat(cc))
-                            Box(Modifier.size(40.dp).clip(CircleShape).then(fill).border(if (on) 3.dp else 0.dp, if (on) p.text else Color.Transparent, CircleShape)
-                                .tap { if (cc == null) ownPicker = true else vm.update { Ops.updateCategory(it, c.copy(color = cc)) } }
-                                .semanticsLabel(if (cc == null) tr("Your colour") else tr("Colour")),
-                                contentAlignment = Alignment.Center
-                            ) { if (cc == null && !own) LineIcon("plus", Color.White, 18.dp) }
-                        }
-                    }
-                }
-                if (ownPicker) {
-                    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(c.color.toInt(), it) }
-                    AccentPicker(if (own) hsv[0] else 140f, if (own) (hsv[2] - 0.45f).coerceIn(0f, 1f) * 2f else 0.5f, { h, b ->
-                        val argb = Color.hsl(h.coerceIn(0f, 359.9f), 0.72f, 0.32f + 0.2f * b).toArgb().toLong() and 0xFFFFFFFFL
-                        vm.update { Ops.updateCategory(it, c.copy(color = argb)) }
-                    }) { ownPicker = false }
-                }
-                Gap(14.dp)
-                DirectionCards(vm, c)
-                Gap(14.dp)
-                if (moneyIn) {
-                    EvenText(tr("Counts as"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Gap(6.dp)
-                    Segmented(listOf(true to tr("Income"), false to tr("Other money in")), c.asIncome, { v -> vm.update { Ops.updateCategory(it, c.copy(asIncome = v)) } })
-                } else
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f).tap { ui.entry = Entry.CategoryLimit(c.id) }) {
-                        EvenText(tr("Monthly limit · tap to type"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text(if (c.limitCents > 0) fmt.plain(c.limitCents) else tr("No limit"), style = num(18.sp, color = p.acc))
-                    }
-                    IconButtonBox("minus", tr("Lower limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = maxOf(0, c.limitCents - 1_000))) } }
-                    IconButtonBox("plus", tr("Raise limit"), bg = p.surface2, size = 40.dp) { vm.update { Ops.updateCategory(it, c.copy(limitCents = c.limitCents + 1_000)) } }
-                }
-                // Off at first (25 Dec pick 55 A).
-                if (!moneyIn && c.limitCents > 0) {
-                    val l = vm.ledger
-                    val left = maxOf(0L, l.monthStats(l.curMonth).byCategory.firstOrNull { it.category.id == c.id }?.leftCents ?: 0L)
-                    Gap(6.dp)
-                    ToggleRow(tr("Keep what's left for next month"), tr("%1\$s left in %2\$s: %3\$s starts with %4\$s.", fmt.small(left), monthName(l.curMonth), monthName(l.curMonth.plusMonths(1)), fmt.small(c.limitCents + left)), c.keepSince != null, onFlip = {
-                        vm.update { app.simplewallet.core.Limits.keepLeft(it, c.id, c.keepSince == null, l.curMonth) }
-                    })
-                }
-                if (c.id != "other" && c.id != app.simplewallet.core.MoneyIn.SALARY) {
-                    Gap(12.dp)
-                    SoftButton(tr("Delete category"), Modifier.fillMaxWidth(), fg = p.warn) {
-                        val into = if (moneyIn) tr("Income") else tr("Other")
-                        vm.ask(tr("Delete %1\$s?", c.name), tr("Its entries move to %1\$s.", into), tr("Delete")) {
-                            vm.update(tr("Deleted %1\$s · its entries moved to %2\$s", c.name, into)) { Ops.deleteCategory(it, c.id) }
-                            sel = null
-                        }
-                    }
-                }
-            }
-        }
         (cats.map { it.id } + "__new").chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { id ->
@@ -173,7 +90,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     if (cat == null) {
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).border(1.5.dp, p.dash, RoundedCornerShape(18.dp))
-                                .tap { vm.update { dd -> val (d2, nid) = Ops.addCategory(dd, tr("New category"), 0xFF0284C7, "gift", moneyIn = moneyIn); sel = nid; d2 } }.padding(12.dp),
+                                .tap { edit = "" }.padding(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Chip("plus", p.surface2, p.muted, 36.dp, 18.dp, 11.dp)
@@ -182,12 +99,11 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         }
                     } else {
                         val col = p.cat(cat.color)
-                        val on = c?.id == cat.id
                         val shown = if (moneyIn) cat.onReceived else cat.onSpent
                         Column(
-                            Modifier.weight(1f).alpha(if (shown || on) 1f else 0.5f).clip(RoundedCornerShape(18.dp)).background(p.surface)
-                                .then(if (on) Modifier.border(1.5.dp, col, RoundedCornerShape(18.dp)) else if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(18.dp)) else Modifier)
-                                .tap { sel = cat.id }.padding(12.dp),
+                            Modifier.weight(1f).alpha(if (shown) 1f else 0.5f).clip(RoundedCornerShape(18.dp)).background(p.surface)
+                                .then(if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(18.dp)) else Modifier)
+                                .tap { edit = cat.id }.padding(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Chip(catIcon(cat), col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 36.dp, 19.dp, 11.dp)
@@ -199,8 +115,153 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 repeat(3 - row.size) { Box(Modifier.weight(1f)) }
             }
         }
-
     }
+    edit?.let { id -> CategorySheet(vm, fmt, id, moneyIn, onDelete = { gone = id }) { edit = null } }
+    gone?.let { id -> d.categories.firstOrNull { it.id == id }?.let { c -> DeleteCategoryDialog(vm, c, { gone = null }) { edit = null; gone = null } } }
+}
+
+/** One category in a small sheet with Save; the tiles behind it stay where they are (25 Dec pick 87 A). [id] "" = a new one. */
+@Composable
+private fun CategorySheet(vm: WalletViewModel, fmt: Fmt, id: String, moneyIn: Boolean, onDelete: () -> Unit, onClose: () -> Unit) {
+    val p = P
+    val was = vm.data.categories.firstOrNull { it.id == id }
+    val first = remember { was ?: app.simplewallet.core.Category("", "", 0xFF0284C7, "gift", isIncome = moneyIn) }
+    var c by remember { mutableStateOf(first) }
+    var limit by remember { mutableStateOf(if (first.limitCents > 0) Money.toInput(first.limitCents) else "") }
+    var keep by remember { mutableStateOf(first.keepSince != null) }
+    var allPics by remember { mutableStateOf(false) }
+    val col = p.cat(c.color)
+    val cents = if (limit.isBlank()) 0L else Money.parse(limit)
+    val leave = guarded(vm, c, limit, keep, onClose = onClose)
+    val taken = vm.data.categories.any { it.id != id && it.isIncome == moneyIn && it.name.equals(c.name.trim(), true) }
+    BottomForm(leave, footer = {
+        SaveButton(if (c.name.isBlank()) tr("Enter a name") else if (taken) tr("You already have one with this name") else if (cents == null) tr("Check the limit") else if (was == null) tr("Add") else tr("Save"),
+            c.name.isNotBlank() && !taken && cents != null) {
+            val done = c.copy(name = c.name.trim(), limitCents = cents ?: 0L)
+            vm.update(if (was == null) tr("%1\$s added", done.name) else null) { d0 ->
+                val (d1, cid) = if (was == null) Ops.addCategory(d0, done.name, done.color, done.icon, moneyIn = moneyIn) else d0 to id
+                val d2 = Ops.updateCategory(d1, done.copy(id = cid, keepSince = d1.categories.first { it.id == cid }.keepSince))
+                val on = keep && done.limitCents > 0
+                if (on == (d2.categories.first { it.id == cid }.keepSince != null)) d2 else app.simplewallet.core.Limits.keepLeft(d2, cid, on, vm.ledger.curMonth)
+            }
+            onClose()
+        }
+    }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Chip(catIcon(c), col.copy(alpha = if (p.dark) 0.2f else 0.13f), col, 48.dp, 24.dp, 14.dp)
+            EvenText(was?.name ?: tr("New category"), Modifier.weight(1f), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            IconButtonBox("close", tr("Close"), onClick = leave)
+        }
+        Gap(12.dp)
+        InputField(c.name, { c = c.copy(name = it) }, tr("Name"), icon = "pencil")
+        if (!moneyIn) {
+            Gap(14.dp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                EvenText(tr("Monthly limit"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                InputField(limit, { limit = it }, tr("No limit"), Modifier.weight(1f), numeric = true)
+            }
+            // Off at first (25 Dec pick 55 A).
+            if (was != null && (cents ?: 0L) > 0) {
+                val l = vm.ledger
+                val left = maxOf(0L, l.monthStats(l.curMonth).byCategory.firstOrNull { it.category.id == id }?.leftCents ?: 0L)
+                Gap(6.dp)
+                ToggleRow(tr("Keep what's left for next month"), tr("%1\$s left in %2\$s: %3\$s starts with %4\$s.", fmt.small(left), monthName(l.curMonth), monthName(l.curMonth.plusMonths(1)), fmt.small((cents ?: 0L) + left)), keep, onFlip = { keep = !keep })
+            }
+        }
+        Gap(14.dp)
+        EvenText(tr("Colour"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Gap(6.dp)
+        // Eleven colours plus "your own" (a shade + brightness picker), six per row across the full width.
+        var ownPicker by remember { mutableStateOf(false) }
+        val own = c.color !in CAT_COLORS
+        (CAT_COLORS.map { it as Long? } + listOf(null)).chunked(6).forEach { row ->
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                row.forEach { cc ->
+                    val on = if (cc == null) own else cc == c.color
+                    val fill = if (cc == null) {
+                        if (own) Modifier.background(p.cat(c.color)) else Modifier.background(androidx.compose.ui.graphics.Brush.sweepGradient(RAINBOW))
+                    } else Modifier.background(p.cat(cc))
+                    Box(Modifier.size(40.dp).clip(CircleShape).then(fill).border(if (on) 3.dp else 0.dp, if (on) p.text else Color.Transparent, CircleShape)
+                        .tap { if (cc == null) ownPicker = true else c = c.copy(color = cc) }
+                        .semanticsLabel(if (cc == null) tr("Your colour") else tr("Colour")),
+                        contentAlignment = Alignment.Center
+                    ) { if (cc == null && !own) LineIcon("plus", Color.White, 18.dp) }
+                }
+            }
+        }
+        if (ownPicker) {
+            val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(c.color.toInt(), it) }
+            AccentPicker(if (own) hsv[0] else 140f, if (own) (hsv[2] - 0.45f).coerceIn(0f, 1f) * 2f else 0.5f, { h, b ->
+                val argb = Color.hsl(h.coerceIn(0f, 359.9f), 0.72f, 0.32f + 0.2f * b).toArgb().toLong() and 0xFFFFFFFFL
+                c = c.copy(color = argb)
+            }) { ownPicker = false }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            EvenText(tr("Picture"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            TextButtonSmall(if (allPics) tr("Show less") else tr("Show all")) { allPics = !allPics }
+        }
+        (if (allPics) Ic.categoryChoices else (listOf(first.icon) + Ic.categoryChoices).distinct().take(12)).chunked(6).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                row.forEach { icon ->
+                    val on = icon == c.icon
+                    Box(
+                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) col.copy(alpha = 0.18f) else p.surface2)
+                            .tap { c = c.copy(icon = icon) },
+                        contentAlignment = Alignment.Center
+                    ) { LineIcon(CatArt.choiceKey(c, icon), if (on) col else p.muted, 20.dp) }
+                }
+            }
+        }
+        Gap(8.dp)
+        DirectionCards(c) { c = it }
+        if (moneyIn) {
+            Gap(14.dp)
+            EvenText(tr("Counts as"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Gap(6.dp)
+            Segmented(listOf(true to tr("Income"), false to tr("Other money in")), c.asIncome, { v -> c = c.copy(asIncome = v) })
+        }
+        if (was != null && id != "other" && id != app.simplewallet.core.MoneyIn.SALARY) {
+            Gap(8.dp)
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButtonSmall(tr("Delete category"), p.warn, onDelete) }
+        }
+    }
+}
+
+/** "Where should its 23 entries go?" (25 Dec pick 88 A): the words it learned go along. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun DeleteCategoryDialog(vm: WalletViewModel, c: app.simplewallet.core.Category, onClose: () -> Unit, onDone: () -> Unit) {
+    val p = P
+    val d = vm.data
+    val n = Ops.categoryUses(d, c.id)
+    val near = remember { app.simplewallet.core.Cats.near(d, c.id) }
+    var into by remember { mutableStateOf(near.lastOrNull()?.id ?: "other") }
+    var more by remember { mutableStateOf(false) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { EvenText(tr("Delete %1\$s?", c.name)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (n == 0) EvenText(tr("Nothing uses it yet."), color = p.muted, fontSize = 14.sp)
+                else {
+                    EvenText(if (n == 1) tr("Where should its entry go?") else tr("Where should its %1\$s entries go?", n), color = p.muted, fontSize = 14.sp)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (near + d.categories.filter { it.id == into && it !in near }).forEach { x -> Pill(x.name, x.id == into, catIcon(x), p.cat(x.color)) { into = x.id } }
+                        Pill(tr("More…"), false) { more = true }
+                    }
+                    if (d.learned.any { it.value == c.id }) EvenText(tr("The words it learned go along."), color = p.muted, fontSize = 13.sp)
+                }
+            }
+        },
+        confirmButton = { TextButtonSmall(tr("Delete"), p.warn) {
+            val to = d.categories.firstOrNull { it.id == into }?.name ?: tr("Other")
+            vm.update(if (n == 0) tr("%1\$s deleted", c.name) else tr("Deleted %1\$s · its entries moved to %2\$s", c.name, to)) { Ops.deleteCategory(it, c.id, into) }
+            onDone()
+        } },
+        dismissButton = { TextButtonSmall(tr("Cancel"), p.muted, onClose) },
+        containerColor = p.surface
+    )
+    if (more) CategoryPicker(app.simplewallet.core.Cats.page(d, c.isIncome).filter { it.id != c.id }, into, onPick = { into = it; more = false }) { more = false }
 }
 
 /**
@@ -244,7 +305,7 @@ private fun CategorySwitches(vm: WalletViewModel) {
     val other = d.categories.filter { it.id == "other" && !it.isIncome }
     if (!receive) {
         Label("↑ " + tr("Spending"), p.moneyOut)
-        Group(d.categories.filter { !it.isIncome && app.simplewallet.core.Cats.canSpend(it) && it.id != "other" }, false)
+        Group(app.simplewallet.core.Cats.page(d, false).filter { it.id != "other" }, false)
         val only = d.categories.filter { !it.isIncome && it.spendOnly }
         if (only.isNotEmpty()) EvenText(tr("%1\$s are only for spending.", only.joinToString(", ") { it.name }), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
         if (other.isNotEmpty()) { Label("⇅ " + tr("Both ways"), p.acc); Group(other, false) }
@@ -264,7 +325,7 @@ private fun CategorySwitches(vm: WalletViewModel) {
  * Edit sheet cards (pick 2A): which ways a category is used on +. Lit up = shown there.
  */
 @Composable
-private fun DirectionCards(vm: WalletViewModel, c: app.simplewallet.core.Category) {
+private fun DirectionCards(c: app.simplewallet.core.Category, set: (app.simplewallet.core.Category) -> Unit) {
     val p = P
     @Composable fun RowScope.DirCard(arrow: String, col: Color, title: String, sub: String, on: Boolean, can: Boolean, flip: () -> Unit) {
         Column(
@@ -283,15 +344,15 @@ private fun DirectionCards(vm: WalletViewModel, c: app.simplewallet.core.Categor
         if (c.isIncome) {
             DirCard("↑", p.moneyOut, tr("Spent"), tr("Money in can't be spent"), false, false) {}
             DirCard("↓", p.pos, tr("Received"), tr("Shows when money comes in"), c.onReceived, true) {
-                vm.update { app.simplewallet.core.Cats.setOn(it, c.id, received = true, on = !c.onReceived) }
+                set(c.copy(onReceived = !c.onReceived))
             }
         } else {
             val fixed = c.id == "other"
             DirCard("↑", p.moneyOut, tr("Spent"), if (fixed) tr("Always shows when you pay") else tr("Shows when you pay"), c.onSpent || fixed, true) {
-                if (!fixed) vm.update { app.simplewallet.core.Cats.setOn(it, c.id, received = false, on = !c.onSpent) }
+                if (!fixed) set(c.copy(onSpent = !c.onSpent))
             }
             DirCard("↩", p.pos, tr("Refunds"), if (c.spendOnly) tr("Only for spending") else tr("Money back lowers %1\$s", c.name), c.onReceived, app.simplewallet.core.Cats.canReceive(c)) {
-                vm.update { app.simplewallet.core.Cats.setOn(it, c.id, received = true, on = !c.onReceived) }
+                set(c.copy(onReceived = !c.onReceived))
             }
         }
     }

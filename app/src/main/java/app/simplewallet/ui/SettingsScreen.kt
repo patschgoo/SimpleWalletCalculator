@@ -103,6 +103,10 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
+        val query = ui.settingQuery
+        InputField(query, { ui.settingQuery = it }, tr("Find a setting"), icon = "search")
+        if (query.isNotBlank()) { SettingHits(ui, query, SETTINGS_ICONS); return@Column }
+
         val budgetSum = if (s.limitMode == LimitMode.KEEP) tr("Keep at least %1\$s", fmt.plain(s.keepCents))
             else tr("%1\$s a month", fmt.plain(s.monthlyLimitCents))
         val missing = if (s.multiCurrency || d.accounts.any { it.currency != null } || d.recurring.any { it.currency != null }) Ops.missingRates(d) else emptyList()
@@ -163,7 +167,10 @@ private fun GroupRow(icon: String, title: String, summary: String, onClick: () -
 /** A Settings page: Back and the title on top, then its cards. Back (and the system back) returns to where it was opened. */
 @Composable
 internal fun SettingsPage(title: String, ui: Ui, content: @Composable ColumnScope.() -> Unit) {
-    androidx.compose.runtime.CompositionLocalProvider(LocalRowIcons provides SETTINGS_ICONS) {
+    // Looked for from the search or from Help: lights up once, then it is a normal page.
+    val find = remember { ui.findSetting }
+    androidx.compose.runtime.LaunchedEffect(find) { ui.findSetting = null }
+    androidx.compose.runtime.CompositionLocalProvider(LocalRowIcons provides SETTINGS_ICONS, LocalFind provides find?.let { tr(it) }) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
@@ -252,20 +259,6 @@ fun SettingsBudgetPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (mode == 2 && !per.custom) EvenText(tr("Add your salary as recurring money in (monthly) first. Until then the month starts on the 1st."), color = p.warn, fontSize = 12.sp)
             else EvenText(if (mode == 0) tr("Budget, Home and widgets count the calendar month.") else tr("This month: %1\$s – %2\$s. Budget, Home and widgets count from that day.", shortDate(per.start(cur)), shortDate(per.end(cur))), color = p.muted, fontSize = 12.sp)
         }
-        SectionLabel(tr("Rounding"))
-        Card {
-            EvenText(tr("Everyday amounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Gap(10.dp)
-            Segmented(listOf(Rounding.EXACT to Money.format(1249), Rounding.EURO to Money.format(1200)), s.roundSmall, { r -> vm.setSettings { it.copy(roundSmall = r) } })
-            Gap(6.dp)
-            EvenText(tr("Spending, lists and budgets"), color = p.muted, fontSize = 12.sp)
-            Gap(16.dp)
-            EvenText(tr("Balances and totals"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Gap(10.dp)
-            Segmented(listOf(Rounding.EXACT to tr("Exact"), Rounding.EURO to Money.format(100), Rounding.TEN to Money.format(1000), Rounding.HUNDRED to Money.format(10000)), s.roundBig, { r -> vm.setSettings { it.copy(roundBig = r) } })
-            Gap(6.dp)
-            EvenText(tr("%1\$s shows as %2\$s · %3\$s as %4\$s", Money.format(3_328_456), Money.format(3_328_456, s.roundBig), Money.format(1249), Money.format(1249, s.roundSmall)), color = p.muted, fontSize = 12.sp)
-        }
     }
 }
 
@@ -350,6 +343,28 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
 
         // From your bank (audit 4 pick 23A): import a bank's CSV and read bank app notifications, next to the accounts.
+        // Were under Categories, where nobody looked for them (25 Dec pick 89 A).
+        SectionLabel(tr("Cash"))
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                // Pick 7 note: the Home card about cash bills can be switched off (the cash account still shows them).
+                ToggleRow(tr("Cash bills on Home"), if (s.cashBillsCard) tr("On: Home shows cash entries that still need their bills.") else tr("Off: you see them only in the cash account."), s.cashBillsCard, { set { it.copy(cashBillsCard = !it.cashBillsCard) } })
+                Divider()
+                // 13 Dec pick 4A: how much the app asks when it guesses the bills of a cash entry.
+                Gap(10.dp)
+                EvenText(tr("When the app guesses bills"), color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("When the app guesses bills")))
+                Gap(6.dp)
+                Segmented(listOf(app.simplewallet.core.GuessMode.ASK to tr("Ask me"), app.simplewallet.core.GuessMode.HOME to tr("Only Home"), app.simplewallet.core.GuessMode.TRUST to tr("Trust it")), s.guessMode, { v -> set { it.copy(guessMode = v) } }, fitLabels = true)
+                Gap(4.dp)
+                EvenText(when (s.guessMode) {
+                    app.simplewallet.core.GuessMode.ASK -> tr("A short pop-up right away, and a note on your phone for payments booked while you were away.")
+                    app.simplewallet.core.GuessMode.HOME -> tr("No pop-up. Guessed bills wait on Home and in the cash account.")
+                    app.simplewallet.core.GuessMode.TRUST -> tr("The guess counts as right. You can still change an entry's bills.")
+                }, color = P.muted, fontSize = 12.sp)
+                Gap(10.dp)
+            }
+        }
+
         SectionLabel(tr("From your bank"))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
@@ -402,7 +417,7 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (missingNow.isNotEmpty()) EvenText("⚠ " + tr("No rate yet: %1\$s", missingNow.joinToString(", ")), color = p.warn, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                EvenText(tr("Main currency"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                EvenText(tr("Main currency"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).found(tr("Main currency")))
                 TextButtonSmall(tr("Edit")) { curDialog = "quick" }
             }
             Gap(10.dp)
@@ -413,7 +428,7 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             EvenText(tr("Your main currency: totals, budget and number style follow it. Switching converts at the saved rate; accounts keep what they really hold."), color = p.muted, fontSize = 12.sp)
             Gap(14.dp)
             // Display only: amounts shown in another currency at the saved rate; accounts keep what they hold.
-            EvenText(tr("Show amounts in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Show amounts in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Show amounts in")))
             Gap(8.dp)
             val showRow = (listOf(s.currency) + s.quickCurrencies + s.currencies + listOfNotNull(s.showIn, s.tripCurrency)).filter { it != s.currency }.distinct().sorted().let { listOf(s.currency) + it }
             val shownNow = s.showIn?.takeIf { it != s.currency && s.rates[it] != null } ?: s.currency
@@ -438,7 +453,7 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap { startOpen = true }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    EvenText(tr("New entries start in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    EvenText(tr("New entries start in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).found(tr("New entries start in")))
                     Text("$startLabel ▾", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 if (startOpen) {
@@ -459,7 +474,7 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             })
             if (s.multiCurrency) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    EvenText(tr("On +"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    EvenText(tr("On +"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).found(tr("On +")))
                     TextButtonSmall(tr("Edit")) { curDialog = "fav" }
                 }
                 EvenText(tr("The currencies you can pick when you add something."), color = p.muted, fontSize = 12.sp)
@@ -480,7 +495,7 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     sub = (if (missing.isNotEmpty()) tr("No rate yet: %1\$s", missing.joinToString(", ")) + "\n" else "") + tr("See, type and keep rates · last fetched %1\$s", fetchedText(s.ratesFetched)),
                     valueColor = p.warn) { ui.openPage(Page.RATES) }
                 Gap(8.dp)
-                EvenText(tr("Ask when my rate is older than"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Ask when my rate is older than"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Ask when my rate is older than")))
                 Gap(6.dp)
                 Segmented(listOf(1 to tr("1 month"), 3 to tr("3 months"), 0 to tr("Never")), s.rateOldMonths, { v -> set { it.copy(rateOldMonths = v) } })
                 Gap(4.dp)
@@ -517,22 +532,6 @@ fun SettingsCategoriesPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 Divider()
                 ToggleRow(tr("+ opens on the type you used last"), if (s.plusRemembers) tr("On: starts on Received if you last added income, Spent if you last spent.") else tr("Off: always starts on Spent."), s.plusRemembers, { set { it.copy(plusRemembers = !it.plusRemembers) } })
-                Divider()
-                // Pick 7 note: the Home card about cash bills can be switched off (the cash account still shows them).
-                ToggleRow(tr("Cash bills on Home"), if (s.cashBillsCard) tr("On: Home shows cash entries that still need their bills.") else tr("Off: you see them only in the cash account."), s.cashBillsCard, { set { it.copy(cashBillsCard = !it.cashBillsCard) } })
-                Divider()
-                // 13 Dec pick 4A: how much the app asks when it guesses the bills of a cash entry.
-                Gap(10.dp)
-                EvenText(tr("When the app guesses bills"), color = P.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Gap(6.dp)
-                Segmented(listOf(app.simplewallet.core.GuessMode.ASK to tr("Ask me"), app.simplewallet.core.GuessMode.HOME to tr("Only Home"), app.simplewallet.core.GuessMode.TRUST to tr("Trust it")), s.guessMode, { v -> set { it.copy(guessMode = v) } }, fitLabels = true)
-                Gap(4.dp)
-                EvenText(when (s.guessMode) {
-                    app.simplewallet.core.GuessMode.ASK -> tr("A short pop-up right away, and a note on your phone for payments booked while you were away.")
-                    app.simplewallet.core.GuessMode.HOME -> tr("No pop-up. Guessed bills wait on Home and in the cash account.")
-                    app.simplewallet.core.GuessMode.TRUST -> tr("The guess counts as right. You can still change an entry's bills.")
-                }, color = P.muted, fontSize = 12.sp)
-                Gap(10.dp)
             }
         }
     }
@@ -564,7 +563,7 @@ fun SettingsPrivacyPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (s.remindOn) {
                 if (!app.simplewallet.PaymentReminders.canNotify(ctx)) NotifyOff { act?.openNotifySettings() }
                 Gap(6.dp)
-                EvenText(tr("How early"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("How early"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("How early")))
                 Gap(8.dp)
                 Segmented(listOf(0 to trAs("remind.same", "Same day"), 1 to trAs("remind.1", "1 day before"), 3 to trAs("remind.3", "3 days before")), s.remindDays, { v -> set { it.copy(remindDays = v) } }, fitLabels = true)
                 Gap(10.dp)
@@ -583,7 +582,7 @@ fun SettingsPrivacyPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (s.budgetWarnOn) {
                 if (!s.remindOn && !app.simplewallet.PaymentReminders.canNotify(ctx)) NotifyOff { act?.openNotifySettings() }
                 Gap(6.dp)
-                EvenText(tr("Warn me at"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Warn me at"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Warn me at")))
                 Gap(8.dp)
                 Segmented(listOf(80 to "80\u00A0%", 100 to "100\u00A0%", 0 to tr("Both")), s.budgetWarnAt, { v -> set { it.copy(budgetWarnAt = v) } })
                 Gap(4.dp)
@@ -600,7 +599,7 @@ fun SettingsPrivacyPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (lock.on) {
                 if (act?.canUseBiometric() == true) ToggleRow(tr("Fingerprint or face"), tr("The PIN still works when it doesn't."), lock.useBio, { lock.changeBio(!lock.useBio) })
                 Gap(6.dp)
-                EvenText(tr("Lock after"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Lock after"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Lock after")))
                 Gap(8.dp)
                 Segmented(listOf(0 to tr("Right away"), 60 to tr("1 min"), 300 to tr("5 min")), lock.afterSec, { v -> if (v > lock.afterSec) pinCheck = { lock.changeAfter(v) } else lock.changeAfter(v) })
                 Gap(6.dp)
@@ -613,12 +612,6 @@ fun SettingsPrivacyPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
-        Card(padding = 0.dp) {
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                val hiddenCount = d.hidden.size
-                ToggleRow(tr("Show hidden items"), if (hiddenCount == 0) tr("Nothing is hidden. Hide single entries, planned payments or people from their row.") else tr("%1\$s hidden. They always count in your totals.", hiddenCount), ui.showHidden, { ui.showHidden = !ui.showHidden })
-            }
-        }
     }
 }
 
@@ -632,7 +625,7 @@ fun SettingsLookPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     if (accentPick) AccentPicker(s.accentHue, s.accentBright, onUse = { h, b -> set { it.copy(accent = "custom", accentHue = h, accentBright = b) } }, onClose = { accentPick = false })
     SettingsPage(tr("Look"), ui) {
         Card {
-            EvenText(tr("Theme"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Theme"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Theme")))
             Gap(10.dp)
             Segmented(listOf(ThemeMode.SYSTEM to tr("System"), ThemeMode.LIGHT to tr("Light"), ThemeMode.DARK to tr("Dark")), s.theme, { t -> set { it.copy(theme = t) } })
             Gap(6.dp)
@@ -640,7 +633,7 @@ fun SettingsLookPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             // Pick 17A: pure black instead of dark grey (saves battery on OLED screens).
             if (s.theme != ThemeMode.LIGHT) ToggleRow(tr("Pure black"), tr("Black background in dark mode. Deeper, and saves battery on OLED screens."), s.blackTheme, { set { it.copy(blackTheme = !it.blackTheme) } })
             Gap(14.dp)
-            EvenText(tr("Language"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Language"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Language")))
             Gap(10.dp)
             LangPicker(s.language) { l -> if (l != s.language) vm.update { withCategoryLanguage(it.copy(settings = it.settings.copy(language = l)), l) } }
             // Country, numbers, week and clock (15 Dec "work outside Germany" picks 1A, 5C, 7B).
@@ -651,6 +644,21 @@ fun SettingsLookPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
 
         // Three ready-made styles, drawn small; picking one sets all its look settings at once.
+        SectionLabel(tr("Rounding"))
+        Card {
+            EvenText(tr("Everyday amounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Everyday amounts")))
+            Gap(10.dp)
+            Segmented(listOf(Rounding.EXACT to Money.format(1249), Rounding.EURO to Money.format(1200)), s.roundSmall, { r -> vm.setSettings { it.copy(roundSmall = r) } })
+            Gap(6.dp)
+            EvenText(tr("Spending, lists and budgets"), color = p.muted, fontSize = 12.sp)
+            Gap(16.dp)
+            EvenText(tr("Balances and totals"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Balances and totals")))
+            Gap(10.dp)
+            Segmented(listOf(Rounding.EXACT to tr("Exact"), Rounding.EURO to Money.format(100), Rounding.TEN to Money.format(1000), Rounding.HUNDRED to Money.format(10000)), s.roundBig, { r -> vm.setSettings { it.copy(roundBig = r) } })
+            Gap(6.dp)
+            EvenText(tr("%1\$s shows as %2\$s · %3\$s as %4\$s", Money.format(3_328_456), Money.format(3_328_456, s.roundBig), Money.format(1249), Money.format(1249, s.roundSmall)), color = p.muted, fontSize = 12.sp)
+        }
+
         SectionLabel(tr("Style"))
         val current = LookStyles.current(s)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -671,7 +679,7 @@ fun SettingsLookPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (current == LookStyle.CUSTOM) EvenText(tr("Custom: your own mix from Customise. Pick a style to start from it again."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
 
         Card {
-            EvenText(tr("Accent colour"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Accent colour"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Accent colour")))
             Gap(8.dp)
             // Pick 18A: Android 12+ can take the colour from your wallpaper (Material You).
             val wall = s.accent == "wallpaper"
@@ -722,7 +730,7 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         SectionLabel(tr("Colours"))
         Card {
-            EvenText(tr("Money in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Money in"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Money in")))
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 InColor.entries.forEach { v ->
@@ -731,7 +739,7 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(16.dp)
-            EvenText(tr("Money out"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Money out"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Money out")))
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutColor.entries.forEach { v ->
@@ -740,7 +748,7 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(16.dp)
-            EvenText(tr("Goal amounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Goal amounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Goal amounts")))
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // White, grey, or a colour: golden by default, or your own pick (user ask 13 Dec).
@@ -765,7 +773,7 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
             Gap(16.dp)
             // The Budget bar when recurring payments count in the limit (14 Dec pick 1B, with the user's note: colours to pick).
-            EvenText(tr("Budget bar"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Budget bar"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Budget bar")))
             EvenText(tr("When recurring payments count in your limit, the bar shows them apart from everyday spending."), color = p.muted, fontSize = 12.sp)
             Gap(10.dp)
             SplitBar(BAR_SAMPLE, s, 0.4f)
@@ -774,7 +782,7 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(8.dp)
             BarColourRow(tr("Everyday"), listOf(0L) + BAR_COLORS, s.barSpentColor) { c -> set { it.copy(barSpentColor = c) } }
             Gap(16.dp)
-            EvenText(tr("Over budget"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Over budget"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Over budget")))
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WarnColor.entries.forEach { v ->
@@ -782,7 +790,7 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             Gap(16.dp)
-            EvenText(tr("Minus and card debt"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Minus and card debt"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Minus and card debt")))
             Gap(10.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WarnColor.entries.forEach { v ->
@@ -839,13 +847,15 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Gap(6.dp)
             EvenText(tr("In a planned payment or money owed to you."), color = p.muted, fontSize = 13.sp)
             Gap(16.dp)
-            EvenText(tr("Dates"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Dates"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Dates")))
             Gap(10.dp)
             val sample = java.time.LocalDate.of(vm.today.year, 12, 8)
             Segmented(listOf("dmy", "mdy", "name").map { it to shortDate(sample, style = it) }, Dates.of(s), { v -> set { it.copy(dateStyle = v) } })
             Gap(6.dp)
             EvenText(tr("Used in lists, Coming up, the calendar and reminders."), color = p.muted, fontSize = 13.sp)
             Gap(4.dp)
+            val hiddenCount = d.hidden.size
+            ToggleRow(tr("Show hidden items"), if (hiddenCount == 0) tr("Nothing is hidden. Hide single entries, planned payments or people from their row.") else tr("%1\$s hidden. They always count in your totals.", hiddenCount), ui.showHidden, { ui.showHidden = !ui.showHidden })
             ToggleRow(tr("Show account in Recent"), tr("Under each amount, e.g. “Account 1”"), s.recentAccount, { set { it.copy(recentAccount = !it.recentAccount) } })
         }
 
@@ -952,7 +962,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
         Card {
-            EvenText(tr("Backups include"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Backups include"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Backups include")))
             Gap(8.dp)
             Segmented(listOf(0 to tr("Everything"), 1 to tr("This month"), 2 to tr("Balances")), scope, { v -> set { it.copy(backupHistory = v == 0, backupMonth = v != 2) } }, fitLabels = true)
             Gap(6.dp)
@@ -996,7 +1006,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             EvenText(lastDay?.let { ld -> java.time.temporal.ChronoUnit.DAYS.between(ld, vm.today).let { n -> if (n <= 0) tr("Last backup: today") else if (n == 1L) tr("Last backup: yesterday") else tr("Last backup: %1\$s days ago", n) } } ?: tr("Last backup: none yet"),
                 color = p.muted, fontSize = 13.sp)
             Gap(16.dp)
-            EvenText(tr("Remind me to back up"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            EvenText(tr("Remind me to back up"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Remind me to back up")))
             Gap(8.dp)
             Segmented(listOf(0 to tr("Off"), 7 to tr("Weekly"), 30 to tr("Monthly")), s.backupRemind, { v -> set { it.copy(backupRemind = v) } }, fitLabels = true)
         }
@@ -1012,15 +1022,15 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Card {
             ToggleRow(tr("Safety copies on this phone"), tr("Made by themselves, kept inside the app. Delete all data never removes them."), s.safetyOn, { set { it.copy(safetyOn = !it.safetyOn) } })
             if (s.safetyOn) {
-                EvenText(tr("How often"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("How often"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("How often")))
                 Gap(8.dp)
                 Segmented(listOf(1 to tr("Daily"), 7 to tr("Weekly"), 30 to tr("Monthly")), s.safetyEvery, { v -> set { it.copy(safetyEvery = v) } }, fitLabels = true)
                 Gap(12.dp)
-                EvenText(tr("Keep"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("Keep"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("Keep")))
                 Gap(8.dp)
                 Segmented(listOf(3, 7, 14, 30).map { it to it.toString() }, s.safetyKeep, { v -> set { it.copy(safetyKeep = v) } })
                 Gap(12.dp)
-                EvenText(tr("What"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                EvenText(tr("What"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("What")))
                 Gap(8.dp)
                 Segmented(listOf(0 to tr("Everything"), 1 to tr("This month"), 2 to tr("Balances")), s.safetyScope, { v -> set { it.copy(safetyScope = v) } }, fitLabels = true)
                 Gap(4.dp)
@@ -1297,7 +1307,7 @@ private fun UpdateRow(vm: WalletViewModel, version: String) {
 @Composable
 private fun UpdLine(title: String, sub: String?, button: String?, filled: Boolean = false, onClick: () -> Unit = {}) {
     val p = P
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.found(title).fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             EvenText(title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             if (sub != null) EvenText(sub, color = p.muted, fontSize = 12.sp)
@@ -1332,7 +1342,7 @@ private fun RemindTime(at: Int, onPick: (Int) -> Unit) {
     val p = P
     var picking by remember { mutableStateOf(false) }
     val usual = listOf(540, 720, 1080)
-    EvenText(tr("What time"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    EvenText(tr("What time"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.found(tr("What time")))
     Gap(8.dp)
     Segmented(usual.map { it to clockText(it) } + (-1 to if (at in usual) trAs("remind.other", "Other") else clockText(at)), if (at in usual) at else -1, { if (it < 0) picking = true else onPick(it) }, fitLabels = true)
     if (!picking) return

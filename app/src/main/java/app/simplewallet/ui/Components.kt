@@ -72,6 +72,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -122,7 +124,7 @@ fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, onClick: (() -> Uni
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     // No extra space on top: the title sits on its card (14 Dec "less space" pick 9A).
-    Row(modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().found(text).padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
         trailing?.invoke()
     }
@@ -223,15 +225,36 @@ fun Switch(on: Boolean) {
 val LocalRowIcons = androidx.compose.runtime.staticCompositionLocalOf<Map<String, String>> { emptyMap() }
 
 @Composable
-private fun RowIcon(label: String) {
+internal fun RowIcon(label: String) {
     val icon = LocalRowIcons.current[label] ?: return
     Chip(icon, P.surface2, P.text, 36.dp, 18.dp, 10.dp)
+}
+
+/** The setting looked for ("Open this setting", the search on Settings): it scrolls into view and lights up for a moment. */
+internal val LocalFind = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun Modifier.found(label: String): Modifier {
+    if (LocalFind.current != label) return this
+    val view = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val glow = remember { androidx.compose.animation.core.Animatable(1f) }
+    androidx.compose.runtime.LaunchedEffect(label) {
+        kotlinx.coroutines.delay(150)
+        view.bringIntoView()
+        kotlinx.coroutines.delay(900)
+        glow.animateTo(0f, androidx.compose.animation.core.tween(900))
+    }
+    val c = P.acc
+    return this.bringIntoViewRequester(view).drawBehind {
+        if (glow.value > 0f) drawRoundRect(c.copy(alpha = 0.28f * glow.value), androidx.compose.ui.geometry.Offset(-8.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(size.width + 16.dp.toPx(), size.height), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+    }
 }
 
 @Composable
 fun ToggleRow(label: String, sub: String?, on: Boolean, onFlip: () -> Unit, modifier: Modifier = Modifier) {
     // Read out as one switch with its state ("on" / "off") by TalkBack.
-    Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Switch; toggleableState = ToggleableState(on) }.tap(onFlip).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(modifier.fillMaxWidth().found(label).semantics(mergeDescendants = true) { role = Role.Switch; toggleableState = ToggleableState(on) }.tap(onFlip).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RowIcon(label)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             EvenText(label, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -243,7 +266,7 @@ fun ToggleRow(label: String, sub: String?, on: Boolean, onFlip: () -> Unit, modi
 
 @Composable
 fun NavRow(label: String, value: String = "", sub: String? = null, valueColor: Color = P.muted, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().tap(onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().found(label).tap(onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RowIcon(label)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             EvenText(label, color = P.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)

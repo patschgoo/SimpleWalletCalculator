@@ -109,7 +109,7 @@ object WalletJson {
         }))
         val s = d.settings
         o.put("settings", JSONObject().put("theme", s.theme.name).put("accent", s.accent).put("accentHue", s.accentHue.toDouble()).put("accentBright", s.accentBright.toDouble()).put("hide", s.hideAmounts)
-            .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("homeOrder", JSONArray(s.homeOrder)).put("homeOff", s.homeOff?.let { JSONArray(it.sorted()) }).put("showOwed", s.showOwed).put("homeGoals", s.homeGoals).put("goalAmts", s.goalAmounts == GoalAmtColor.COLOR).put("goalAmts2", s.goalAmounts.name).put("goalAmtColor", s.goalAmtColor)
+            .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("catsByUse", s.catsByUse).put("catsFixed", JSONArray(s.catsFixed.sorted())).put("homeOrder", JSONArray(s.homeOrder)).put("homeOff", s.homeOff?.let { JSONArray(it.sorted()) }).put("showOwed", s.showOwed).put("homeGoals", s.homeGoals).put("goalAmts", s.goalAmounts == GoalAmtColor.COLOR).put("goalAmts2", s.goalAmounts.name).put("goalAmtColor", s.goalAmtColor)
             .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents).put("limitRec", s.limitCountsRecurring).put("limitRec2", s.limitCountsRecurring).put("lockWas", s.lockWas).put("laterAuto", s.laterAuto).put("noRecAsk", JSONArray(s.noRecAsk.toList())).put("limitRecAsk", s.limitRecAsk).put("barRec", s.barRecColor).put("barSpent", s.barSpentColor)
             .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
             .put("plusRemembers2", s.plusRemembers).put("cashBillsCard", s.cashBillsCard).put("guessMode", s.guessMode.name).put("plusFollowsPage", s.plusFollowsPage).put("recurringInBudget", s.recurringInBudget)
@@ -296,6 +296,7 @@ object WalletJson {
             monthStart = so.optInt("monthStart", 1).coerceIn(1, 31), monthStartPay = so.optBoolean("monthStartPay", false),
             blackTheme = so.optBoolean("black", false), bankNotifs = so.optBoolean("bankNotifs", false),
             homeShows = enumOr(so.str("homeShows"), def.homeShows), homeOrder = so.optJSONArray("homeOrder")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            catsByUse = so.optBoolean("catsByUse", false), catsFixed = so.optJSONArray("catsFixed")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
             homeOff = so.optJSONArray("homeOff")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }, showOwed = so.optBoolean("showOwed", def.showOwed), homeGoals = so.optBoolean("homeGoals", def.homeGoals), goalAmounts = so.str("goalAmts2")?.let { enumOr(it, def.goalAmounts) } ?: (if (so.optBoolean("goalAmts", false)) GoalAmtColor.COLOR else def.goalAmounts), goalAmtColor = if (so.has("goalAmts2")) so.optLong("goalAmtColor", def.goalAmtColor) else if (so.optBoolean("goalAmts", false)) 0L else def.goalAmtColor,
             roundSmall = enumOr(so.str("roundSmall"), def.roundSmall), roundBig = enumOr(so.str("roundBig"), def.roundBig),
             monthlyLimitCents = so.optLong("limit", def.monthlyLimitCents), // Files from before 14 Dec (no "limitRec2"): counting is turned on once; if it was off, Budget asks about the limit.
