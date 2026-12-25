@@ -75,7 +75,9 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
     var photoOpen by remember { mutableStateOf(false) }
     var viewPhoto by remember { mutableStateOf(false) }
     val spend = f.kind == TxKind.OUT
-    val canSplit = spend && e !is Entry.Edit && f.foreign == null && !f.noBudget
+    // Also for an entry already there, e.g. an imported one (25 Dec pick 25A); a part of a split stays as it is.
+    val old = (e as? Entry.Edit)?.let { ed -> d.txs.firstOrNull { it.id == ed.txId } }
+    val canSplit = spend && f.foreign == null && !f.noBudget && (e !is Entry.Edit || (old?.kind == TxKind.OUT && old.group == null))
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val file = Receipts.cameraFile(ctx)
@@ -91,6 +93,15 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
             if (name == null) vm.showToast(tr("Couldn't read that picture.")) else f.photo = name
         }
     }
+
+    // Hold + › Photo of a receipt: the camera opens right away (25 Dec pick 21A).
+    fun takePhoto() {
+        vm.lock.openingOwnScreen()
+        try { val file = Receipts.cameraFile(ctx).also { it.delete() }; camera.launch(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)) }
+        catch (ex: Exception) { vm.showToast(tr("Couldn't open the camera.")) }
+    }
+    var snapped by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(e) { if (e is Entry.New && e.snap && !snapped) { snapped = true; takePhoto() } }
 
     // ---- the Lent tab: I lent / I borrowed (pick 8A) ----
     if (f.kind == TxKind.LEND && e is Entry.New && !e.later) Segmented(listOf(false to tr("I lent"), true to tr("I borrowed")), f.borrow, { f.borrow = it }, height = 40.dp, fontSize = 13.sp, onSheet = true)
@@ -174,9 +185,7 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
         EvenText(tr("Kept only in the app, never in your Gallery. Backup files take it along."), color = p.muted, fontSize = 13.sp)
         SoftButton(tr("Take a photo"), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc) {
             photoOpen = false
-            vm.lock.openingOwnScreen()
-            try { val file = Receipts.cameraFile(ctx).also { it.delete() }; camera.launch(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)) }
-            catch (ex: Exception) { vm.showToast(tr("Couldn't open the camera.")) }
+            takePhoto()
         }
         SoftButton(tr("Pick from Gallery"), Modifier.fillMaxWidth(), bg = p.surface) {
             photoOpen = false

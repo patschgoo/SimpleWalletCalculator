@@ -1,5 +1,7 @@
 package app.simplewallet.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -85,7 +87,10 @@ sealed class Entry {
         /** From the Quick log widget: a favourite without a price, filled in (audit 4 pick 27A). */ val fav: String? = null,
         /** A refund for this purchase, filled in from it (14 Dec pick 5A). */ val refundOf: Long? = null,
         /** What for, already typed in another form. */ val name: String? = null,
-        /** Opened to plan something: starts without a day, and always waits under Coming up (25 Dec pick 7A). */ val later: Boolean = false) : Entry()
+        /** Opened to plan something: starts without a day, and always waits under Coming up (25 Dec pick 7A). */ val later: Boolean = false,
+        /** "Add another" (25 Dec pick 19A): the day kept from the one before; [turn] makes each one a new request. */ val day: java.time.LocalDate? = null, val noDay: Boolean = false, val turn: Int = 0,
+        /** "Add again today" (pick 20A): the entry to copy. */ val like: Long? = null,
+        /** A receipt photo already kept in the app (shared into it, pick 23A), or opened to take one ([snap], pick 21A). */ val photo: String? = null, val snap: Boolean = false) : Entry()
     /** A planned payment, move or loan, or expected money, opened from Coming up in the same form as + ([Later]). */
     data class Later(val id: String) : Entry()
     data class Edit(val txId: Long) : Entry()
@@ -349,7 +354,7 @@ fun WalletApp(vm: WalletViewModel) {
                 val sheetOpen = ui.entry != null || ui.recAsk != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null || ui.stockPage != null || ui.trade != null || ui.cardForm != null || ui.goalSheet != null || ui.tradeEdit != null || ui.payAdd != 0 || ui.docForm != null
                 // Behind an open sheet nothing is read out, so a screen reader stays inside the sheet.
                 Row(Modifier.fillMaxSize().then(if (sheetOpen) Modifier.clearAndSetSemantics { } else Modifier)) {
-                if (wide) SideRail(ui)
+                if (wide) SideRail(ui, vm)
                 Column(Modifier.weight(1f).fillMaxHeight().then(if (ui.entry == null) Modifier.imePadding() else Modifier)) {
                     // The last change couldn't be saved: a banner on top (it takes the status bar space from the page).
                     if (vm.saveFailed) SaveFailedBanner(vm)
@@ -403,6 +408,7 @@ fun WalletApp(vm: WalletViewModel) {
                 StockFormSheet(vm, ui)
                 EntrySheet(vm, ui, fmt)
                 RecAskSheet(vm, ui)
+                SharedFileHost(vm, ui, fmt)
                 ui.goalSheet?.let { id -> GoalSheet(vm, fmt, id) { ui.goalSheet = null } }
                 CardFormSheet(vm, ui)
                 PayAppSheet(vm, ui)
@@ -429,9 +435,59 @@ fun WalletApp(vm: WalletViewModel) {
     }
 }
 
-/** + always logs spending, on every tab and page (pages add their own things with their own "+ Add"). */
-private fun plus(ui: Ui) {
-    ui.entry = Entry.New(fromPlus = true)
+/**
+ * + always logs spending, on every tab and page (pages add their own things with their own "+ Add").
+ * Holding it opens the other kinds right above the thumb (25 Dec pick 21A).
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun PlusButton(vm: WalletViewModel, ui: Ui, modifier: Modifier = Modifier, menuAtStart: Boolean = false) {
+    val p = P
+    var menu by remember { mutableStateOf(menuAtStart) }
+    Box(modifier) {
+        Box(
+            Modifier.size(56.dp).shadow(6.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = p.acc, spotColor = p.acc)
+                .clip(androidx.compose.foundation.shape.CircleShape).background(p.acc)
+                .combinedClickable(onClick = { ui.entry = Entry.New(fromPlus = true) }, onLongClick = { menu = true }, onLongClickLabel = tr("Other kinds"))
+                .semanticsLabel(tr("Log spending")),
+            contentAlignment = Alignment.Center
+        ) { LineIcon("plus", p.accInk, 26.dp) }
+        if (menu) PlusMenu(vm, ui) { menu = false }
+    }
+}
+
+@Composable
+private fun PlusMenu(vm: WalletViewModel, ui: Ui, onClose: () -> Unit) {
+    val p = P
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
+    val place = remember(gap) { object : androidx.compose.ui.window.PopupPositionProvider {
+        // Above the button and centred on it; beside or under it where there is no room.
+        override fun calculatePosition(anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize, layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize): androidx.compose.ui.unit.IntOffset {
+            val x = (anchorBounds.center.x - popupContentSize.width / 2).coerceIn(gap, maxOf(gap, windowSize.width - popupContentSize.width - gap))
+            val y = anchorBounds.top - popupContentSize.height - gap
+            return androidx.compose.ui.unit.IntOffset(x, if (y >= gap) y else minOf(anchorBounds.bottom + gap, windowSize.height - popupContentSize.height - gap).coerceAtLeast(gap))
+        }
+    } }
+    val cash = app.simplewallet.core.HomeWidget.cashAccountId(vm.data)
+    val kinds = listOfNotNull(
+        Triple("arrowIn", tr("Received"), Entry.New(TxKind.IN)),
+        cash?.let { Triple("cash", tr("Spent in cash"), Entry.New(TxKind.OUT, accountId = it)) },
+        Triple("move", tr("Move"), Entry.New(TxKind.MOVE)),
+        Triple("user", tr("Lent"), Entry.New(TxKind.LEND)),
+        Triple("camera", tr("Photo of a receipt"), Entry.New(TxKind.OUT, snap = true))
+    )
+    androidx.compose.ui.window.Popup(place, onDismissRequest = onClose, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
+        Column(Modifier.shadow(12.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(p.surface)
+            .then(if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(18.dp)) else Modifier).padding(vertical = 6.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max)) {
+            kinds.forEach { (icon, label, open) ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).tap { onClose(); ui.entry = open }.padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    LineIcon(icon, p.acc, 20.dp)
+                    Text(label, color = p.text, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -446,12 +502,7 @@ private fun BottomNav(ui: Ui, vm: WalletViewModel) {
             NavItem(tr("Home"), "nav_home", ui.tab == Tab.HOME && ui.page == null) { ui.go(Tab.HOME) }
             NavItem(tr("Budget"), "nav_budget", ui.tab == Tab.BUDGET && ui.page == null) { ui.go(Tab.BUDGET) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.offset(y = (-8).dp).size(56.dp).shadow(6.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = p.acc, spotColor = p.acc)
-                        .clip(androidx.compose.foundation.shape.CircleShape).background(p.acc).tap { plus(ui) }
-                        .semanticsLabel(tr("Log spending")),
-                    contentAlignment = Alignment.Center
-                ) { LineIcon("plus", p.accInk, 26.dp) }
+                PlusButton(vm, ui, Modifier.offset(y = (-8).dp))
             }
             NavItem(tr("Money"), "nav_money", ui.tab == Tab.MONEY && ui.page == null) { ui.go(Tab.MONEY) }
             NavItem(trAs("tab.settings", "Settings"), "nav_settings", ui.tab == Tab.SETTINGS && ui.page == null) { ui.go(Tab.SETTINGS) }
@@ -474,18 +525,13 @@ private fun CappedWidth(wide: Boolean, content: @Composable () -> Unit) {
 
 /** The bottom menu as a rail on the left for wide screens: the round + on top, then the same four tabs. */
 @Composable
-private fun SideRail(ui: Ui) {
+private fun SideRail(ui: Ui, vm: WalletViewModel) {
     val p = P
     Row(Modifier.fillMaxHeight()) {
         androidx.compose.material3.NavigationRail(
             containerColor = p.bg,
             header = {
-                Box(
-                    Modifier.padding(top = 8.dp, bottom = 8.dp).size(56.dp).shadow(6.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = p.acc, spotColor = p.acc)
-                        .clip(androidx.compose.foundation.shape.CircleShape).background(p.acc).tap { plus(ui) }
-                        .semanticsLabel(tr("Log spending")),
-                    contentAlignment = Alignment.Center
-                ) { LineIcon("plus", p.accInk, 26.dp) }
+                PlusButton(vm, ui, Modifier.padding(top = 8.dp, bottom = 8.dp))
             }
         ) {
             RailItem(tr("Home"), "nav_home", ui.tab == Tab.HOME && ui.page == null) { ui.go(Tab.HOME) }

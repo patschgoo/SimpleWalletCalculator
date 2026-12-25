@@ -133,6 +133,8 @@ internal class Form {
     /** Move into cash: the ATM's fee (pick 8A), folded until "+ ATM fee" is tapped. */
     var atmFee by mutableStateOf("")
     var atmOpen by mutableStateOf(false)
+    /** The fee of a move is taken off what arrives, instead of coming on top (25 Dec pick 24A). */
+    var feeOff by mutableStateOf(false)
     var note by mutableStateOf("")
     var cat by mutableStateOf("groc")
     var catTouched by mutableStateOf(false)
@@ -242,6 +244,13 @@ internal fun Form.fillRefund(l: Ledger, t: Tx) {
     save = ""; payback = false
 }
 
+/** Links an entry already booked to its purchase: only the link and the category it lowers change (25 Dec pick 25A). */
+internal fun Form.linkRefund(l: Ledger, t: Tx) {
+    refundOf = t.id
+    setInCat(l.data, refundCat(l.data, t)); inCatTouched = false; guess = null
+    save = ""; payback = false
+}
+
 /** Whether this entry can be typed in another currency (tap the currency sign by the amount). */
 private fun Form.fxAllowed(e: Entry, d: WalletData): Boolean {
     if (e !is Entry.New && e !is Entry.Edit && e !is Entry.Later) return false
@@ -329,7 +338,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (e == null) return@LaunchedEffect
         vm.refreshDay()
         val def = d.settings.defaultAccountId
-        f.amount = ""; f.atmFee = ""; f.atmOpen = false; f.note = ""; f.refund = false; f.catTouched = false; f.guess = null; f.date = vm.today
+        f.amount = ""; f.atmFee = ""; f.atmOpen = false; f.feeOff = false; f.note = ""; f.refund = false; f.catTouched = false; f.guess = null; f.date = vm.today
         // Received starts on Income until the name says otherwise.
         f.setInCat(d, MoneyIn.SALARY); f.inCatTouched = false
         f.cat = d.categories.firstOrNull { it.id == "other" && !it.isIncome }?.id ?: d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
@@ -337,10 +346,10 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.stock = null; f.refundOf = null; f.auto = null; f.dayTouched = false; f.noBudget = false; f.payFrom = null
         f.hintOff = emptySet(); f.depFrom = ""; f.depBack = null; f.depKept = false; f.ownNo = null
         // A saved entry, or a planned one, in the form.
-        fun fill(t: Tx) {
+        fun fill(t: Tx, copy: Boolean = false) {
             // Corrections and savings changes can be negative: keep the sign.
             f.kind = t.kind; f.amount = Money.toInput(t.amountCents, signed = t.kind == TxKind.ADJ || t.kind == TxKind.SAVE)
-            f.note = if (t.kind == TxKind.LEND && e is Entry.Edit) lentName(t.title) else sysTitle(t.title); f.acct = t.accountId; f.to = t.toAccountId ?: f.to; f.date = t.date
+            f.note = if (t.kind == TxKind.LEND && (e is Entry.Edit || copy)) lentName(t.title) else sysTitle(t.title); f.acct = t.accountId; f.to = t.toAccountId ?: f.to; f.date = t.date
             // Paid in another currency: open it in that currency with its rate, so either can be changed.
             t.fx?.takeIf { it.code != d.settings.currency }?.let { fx ->
                 f.foreign = fx.code; f.rate = rateText(fx.rate)
@@ -348,8 +357,9 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (Math.round(fx.cents / fx.rate) + fx.feeCents != t.amountCents && t.kind != TxKind.ADJ && t.kind != TxKind.SAVE) f.bank = Money.toInput(t.amountCents)
             }
             if (t.kind == TxKind.IN) { f.setInCat(d, MoneyIn.validReceived(d, t.categoryId) ?: MoneyIn.SALARY); f.inCatTouched = true; f.refundOf = t.refundOf }
-            if (t.kind == TxKind.OUT) {
+            if (t.kind == TxKind.OUT || t.kind == TxKind.BILL) {
                 f.cat = t.categoryId ?: "other"; f.catTouched = true
+                if (t.kind == TxKind.BILL && e is Entry.Edit && t.categoryId == null) f.noBudget = true
             }
             f.memo = t.memo; f.memoOpen = t.memo.isNotBlank(); f.tags = t.tags; f.photo = t.photo
             // Planned without a category: a bill that isn't counted in the budget.
@@ -373,7 +383,21 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 e.amountCents?.let { f.amount = Money.toInput(it) }
                 e.categoryId?.takeIf { id -> d.categories.any { it.id == id } }?.let { f.cat = it; f.catTouched = true }
                 e.fav?.let { n -> app.simplewallet.core.Favs.all(d).firstOrNull { it.name.equals(n, true) }?.let { f.fillFav(d, it) } }
-                if (e.later) f.noDate = true
+                if (e.later || e.noDay) f.noDate = true
+                e.day?.let { f.date = it }
+                e.photo?.let { f.photo = it }
+                // Add again today: everything filled in, the day is today and nothing is linked or kept from the old one.
+                e.like?.let { id -> d.txs.firstOrNull { it.id == id } }?.let { t0 ->
+                    val all = app.simplewallet.core.Tags.groupOf(d, t0)
+                    val t = all.first()
+                    fill(t.copy(amountCents = all.sumOf { it.amountCents }, date = vm.today, refundOf = null, photo = null), copy = true)
+                    f.kind = if (t.kind == TxKind.BILL) TxKind.OUT else t.kind
+                    if (t.kind == TxKind.BILL) { f.cat = t.categoryId?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } } ?: "other"; f.catTouched = true }
+                    if (all.size > 1) f.split = all.drop(1).map { (it.categoryId ?: "other") to Money.toInput(it.amountCents) }
+                    // Today's rate; what the bank took then doesn't count now.
+                    f.bank = ""; f.foreign?.let { c -> d.settings.rates[c]?.let { f.rate = rateText(it) } }
+                    f.manual = true; f.payOff = false; f.payback = false
+                }
                 // Typed elsewhere: guess its category like while typing here.
                 e.name?.takeIf { it.isNotBlank() }?.let { n ->
                     f.note = n
@@ -847,7 +871,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     if (e !is Entry.Later && isNewOrEdit && f.kind == TxKind.IN) LaunchedEffect(Unit) { if (f.note.isNotBlank()) guessReceived(d, f, f.note) }
 
     // ---- what for: the name comes first, with the number pad still open ----
-    val catShown = isNewOrEdit && f.kind == TxKind.OUT
+    // A booked bill has its category line too (25 Dec pick 26A).
+    val billCat = editTx?.kind == TxKind.BILL && f.kind == TxKind.BILL
+    val catShown = isNewOrEdit && (f.kind == TxKind.OUT || billCat)
     // Nothing matched (or nothing typed yet): the entry goes to Other until a category is picked.
     val otherId = validCats.firstOrNull { it.id == "other" }?.id ?: validCats.firstOrNull()?.id ?: "other"
     // A move has one note, under the accounts; an old move that carries one in its name still shows it.
@@ -857,7 +883,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             { v ->
                 f.note = v
                 if (f.kind == TxKind.IN && isNewOrEdit) guessReceived(d, f, v)
-                else if (catShown && !f.catTouched) {
+                else if (catShown && !f.catTouched && !billCat) {
                     val g = if (d.settings.recognise) Recognition.guess(v, d.learned, app.simplewallet.core.Cats.guessIds(d, received = false), Recognition.peopleOf(d)) else null
                     f.guess = g
                     f.cat = g?.categoryId ?: otherId
@@ -877,6 +903,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             val col = p.cat(c.color)
             val g = f.guess
             val hint = when {
+                billCat && d.recurring.any { it.id == editTx?.sourceId } -> tr("For this one, or all from now on")
                 f.noBudget && later -> tr("Doesn't count in the budget")
                 later -> tr("Counts in the budget once paid")
                 f.catTouched || known != null -> null
@@ -925,12 +952,14 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         var purchasePick by remember { mutableStateOf(false) }
         var inPick by remember { mutableStateOf(false) }
         val linked = f.refundOf?.takeIf { f.refund }?.let { id -> d.txs.firstOrNull { it.id == id && (it.kind == TxKind.OUT || it.kind == TxKind.BILL) } }
-        val back = if (e is Entry.New && linked == null && !purchasePick && (f.refund || !MoneyIn.countsAsIncome(d, f.inCat))) remember(d, f.note, amt, f.date) { Typed.purchase(l, f.note, amt ?: 0L, f.date) } else null
+        // Linking later works too, e.g. for an imported refund (25 Dec pick 25A).
+        val editIn = editTx != null && editTx.kind == TxKind.IN && editTx.sourceId == null && editTx.trade == null
+        val back = if ((e is Entry.New || editIn) && linked == null && !purchasePick && (editIn || f.refund || !MoneyIn.countsAsIncome(d, f.inCat))) remember(d, f.note, amt, f.date) { Typed.purchase(l, f.note, amt ?: 0L, f.date) } else null
         if (linked != null) RefundLink(vm.ledger, linked, f, (e as? Entry.Edit)?.txId, fmt, onPick = { purchasePick = true }, onUnlink = { f.refundOf = null })
         // 25 Dec pick 13A: the app suggests the purchase; nothing is linked without a yes.
-        else if (back != null) RefundFound(vm, back, amt ?: 0L, fmt, onOther = { purchasePick = true }) { f.fillRefund(vm.ledger, back) }
+        else if (back != null) RefundFound(vm, back, amt ?: 0L, fmt, onOther = { purchasePick = true }) { if (editIn) f.linkRefund(vm.ledger, back) else f.fillRefund(vm.ledger, back) }
         // Only when the money isn't income (audit 4 pick 24A): a salary is never a refund.
-        else if (e is Entry.New && hint0 == null && vm.ledger.refundable().isNotEmpty() && (f.refund || !app.simplewallet.core.MoneyIn.countsAsIncome(d, f.inCat))) {
+        else if ((e is Entry.New || editIn) && hint0 == null && vm.ledger.refundable().isNotEmpty() && (f.refund || !app.simplewallet.core.MoneyIn.countsAsIncome(d, f.inCat))) {
             // Pick 3A: a refund can start from the purchase it came back for.
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.accSoft).tap { purchasePick = true }
@@ -942,7 +971,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 LineIcon("chevron", p.acc, 16.dp)
             }
         }
-        if (purchasePick) PurchasePicker(vm.ledger, fmt, (e as? Entry.Edit)?.txId, onClose = { purchasePick = false }) { t -> f.fillRefund(vm.ledger, t); purchasePick = false }
+        if (purchasePick) PurchasePicker(vm.ledger, fmt, (e as? Entry.Edit)?.txId, onClose = { purchasePick = false }) { t -> if (editIn) f.linkRefund(vm.ledger, t) else f.fillRefund(vm.ledger, t); purchasePick = false }
         if (f.refund && c != null && linked == null && hint1 !is TypedHint.Back) {
             val col = p.cat(c.color)
             Row(
@@ -1052,17 +1081,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         if (later) LaterCard(vm, e, f, plan)
         if (f.kind == TxKind.MOVE) {
             EvenText(tr("Moving money between your accounts never counts as spending."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 2.dp))
-            // Taking money out at an ATM (pick 8A): its fee comes off the bank too, as spending in Fees & bank.
-            if (atmMove(vm, e, f)) {
-                Text(if (f.atmOpen) tr("Hide fee") else tr("+ ATM fee"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).tap { f.atmOpen = !f.atmOpen }.padding(horizontal = 4.dp, vertical = 8.dp))
-                if (f.atmOpen) {
-                    InputField(f.atmFee, { v -> f.atmFee = v.filter { c -> c.isDigit() || c == ',' || c == '.' } }, tr("ATM fee, e.g. 2,00"), icon = "percent", numeric = true)
-                    val fee = Money.parse(f.atmFee) ?: 0L
-                    if (fee > 0) EvenText(tr("%1\$s −%2\$s · %3\$s to Fees & bank", l.account(f.acct)?.name ?: "", Money.format((amt ?: 0L) + fee), Money.format(fee)),
-                        color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 2.dp))
-                }
-            }
+            // What the move costs (25 Dec pick 24A; at an ATM since pick 8A): spending in Fees & bank, on top or taken off.
+            if (canFee(vm, e, f) && !asks) FeeRow(vm, f, atm = atmMove(vm, e, f), cur = foreignCur, sent = amt)
         }
     }
 
@@ -1180,6 +1200,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 Text(tr("Got money back · add refund"), color = p.pos, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        // 25 Dec pick 20A: the same thing again, today.
+        if (editTx.kind in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE, TxKind.LEND, TxKind.BILL) && editTx.trade == null)
+            SoftButton("↻  " + tr("Add again today"), Modifier.fillMaxWidth(), bg = p.surface, fg = p.acc) { ui.entry = Entry.New(editTx.kind.let { if (it == TxKind.BILL) TxKind.OUT else it }, like = editTx.id) }
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(if (key in d.hidden) tr("Unhide") else tr("Hide from lists"), Modifier.weight(1f), bg = p.surface) {
                 vm.update(if (key in d.hidden) tr("Showing it again") else tr("Hidden · still counted")) { Ops.toggleHidden(it, key) }
@@ -1217,7 +1240,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             !(f.kind == TxKind.MOVE && f.acct == f.to) &&
             !(f.kind == TxKind.LEND && f.note.isBlank()) &&
             // Split parts that use up the whole payment would be dropped (audit LOGIC-119): Save waits.
-            !(f.kind == TxKind.OUT && fresh && f.split.mapNotNull { (_, a) -> Money.parse(a)?.takeIf { it > 0 } }.let { ps -> ps.isNotEmpty() && ps.sum() >= amt })
+            !(f.kind == TxKind.OUT && isNewOrEdit && f.split.mapNotNull { (_, a) -> Money.parse(a)?.takeIf { it > 0 } }.let { ps -> ps.isNotEmpty() && ps.sum() >= amt })
     }
     // Typed in the shown currency: the button says that amount (the main one goes underneath).
     val typedAbs = Money.parse(f.amount)?.let { kotlin.math.abs(it) }
@@ -1236,7 +1259,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         amt == null || amt <= 0 -> tr("Enter an amount")
         f.kind == TxKind.LEND && f.borrow -> if (f.note.isBlank()) tr("Type who you borrowed from") else tr("Borrow %1\$s", shownAmt(amt))
         f.kind == TxKind.LEND -> if (f.note.isBlank()) tr("Type who you lent it to") else tr("Lend %1\$s", shownAmt(amt))
-        f.kind == TxKind.MOVE -> if (f.acct == f.to) tr("Pick two different accounts") else tr("Move %1\$s", shownAmt(amt))
+        f.kind == TxKind.MOVE -> if (f.acct == f.to) tr("Pick two different accounts") else tr("Move %1\$s", shownAmt(amt)) + (feeTyped(vm, e, f)?.takeIf { !asks }?.let { " · " + tr("fee %1\$s", Money.format(it, c = foreignCur ?: Money.currency)) } ?: "")
         f.kind == TxKind.IN && f.refund -> tr("Add refund +%1\$s", shownAmt(amt)) + (validCats.firstOrNull { it.id == f.inCat }?.let { " · " + it.name } ?: "")
         f.kind == TxKind.IN -> tr("Add +%1\$s", shownAmt(amt))
         else -> tr("Add −%1\$s", shownAmt(amt))
@@ -1287,16 +1310,30 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     // 25 Dec picks 17B, 18A: typed twice, or a slipped comma. It only says so, saving stays one tap.
     val doubt = if (e is Entry.New && !later && hint1 == null && amt != null && amt > 0) remember(d, f.kind, f.note, amt, f.date) { doubtText(vm, f, amt) } else null
     if (doubt != null) EvenText(doubt, color = p.warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-    BigButton(label, ok, sub = if (asks) approx else if (hint1 != null && ok && amt != null && hintLabel(hint1, amt) != null) (if (f.kind == TxKind.IN) "+" else "−") + Money.format(amt) else (gapSub ?: labelSub)) {
-        if (billsAsk != null) asking = true else save(vm, ui, e, f, editTx, amt ?: 0)
+    // 25 Dec pick 19A: saves, and the sheet stays open for the next one with the same day and account.
+    var again by remember(e) { mutableStateOf(false) }
+    val done = { b: CashBills?, was: Boolean ->
+        save(vm, ui, e, f, editTx, amt ?: 0, b, asked = was)
+        if (again && e is Entry.New && ui.entry == null) ui.entry = Entry.New(f.kind, f.acct, f.to.takeIf { f.kind == TxKind.MOVE }, currency = (f.foreign ?: d.settings.currency).takeIf { f.manual && f.kind == TxKind.OUT },
+            later = e.later, day = f.date, noDay = f.noDate, turn = e.turn + 1)
+        again = false
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (e is Entry.New) SoftButton(tr("Add another"), Modifier.weight(0.38f), bg = p.surface, fg = if (ok) p.acc else p.muted, height = 56.dp) {
+        if (ok) { again = true; if (billsAsk != null) asking = true else done(null, false) } else vm.showToast(label)
+    }
+    BigButton(label, ok, Modifier.weight(0.62f), sub = if (asks) approx else if (hint1 != null && ok && amt != null && hintLabel(hint1, amt) != null) (if (f.kind == TxKind.IN) "+" else "−") + Money.format(amt) else (gapSub ?: labelSub)) {
+        again = false
+        if (billsAsk != null) asking = true else done(null, false)
+    }
     }
     if (asking && billsAsk != null) {
         val (ca, native, dir) = billsAsk
         val sub = (if (dir > 0) tr("%1\$s into %2\$s", Money.format(native, c = app.simplewallet.core.Cash.currencyOf(ca)), ca.name) else tr("%1\$s from %2\$s", Money.format(native, c = app.simplewallet.core.Cash.currencyOf(ca)), ca.name)) +
             (f.note.trim().takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "")
         CashBillsDialog(ca, native, dir, f.kind, sub, label, editTx?.bills,
-            onDone = { b -> asking = false; save(vm, ui, e, f, editTx, amt ?: 0, b, asked = true) },
-            onSkip = { asking = false; save(vm, ui, e, f, editTx, amt ?: 0, if (ca.cashCounted) CashBills(mark = BillsMark.NONE) else null, asked = true) },
+            onDone = { b -> asking = false; done(b, true) },
+            onSkip = { asking = false; done(if (ca.cashCounted) CashBills(mark = BillsMark.NONE) else null, true) },
             onCount = { asking = false; save(vm, ui, e, f, editTx, amt ?: 0, null, asked = true); ui.accountOpen = ca.id },
             onClose = { asking = false },
             same = if (editTx?.bills != null) null else app.simplewallet.core.Cash.lastSame(vm.data, ca, f.note, native, dir, editTx?.id ?: -1))
@@ -1314,9 +1351,12 @@ private fun cashBillsAsk(vm: WalletViewModel, e: Entry, f: Form, editTx: Tx?, am
     if (editTx != null && editTx.kind == f.kind && editTx.amountCents == amt && editTx.accountId == f.acct && (f.kind != TxKind.MOVE || editTx.toAccountId == f.to)) return null
     val probe = Tx(0, f.kind, amt, "", f.acct, f.date, toAccountId = if (f.kind == TxKind.MOVE) f.to else null)
     val (a, dir) = app.simplewallet.core.Cash.sideOf(d, probe) ?: return null
+    // A fee taken off a move: that much less arrives as cash.
+    val off = if (f.feeOff) feeTyped(vm, e, f) ?: 0L else 0L
     // In the cash's own currency: what was typed when the sheet is in it, else converted.
     val code = vm.ledger.curOf(a)
-    val native = if (code == null) amt else f.foreignCur(e, d)?.takeIf { it.code == code }?.let { Money.parse(f.amount) } ?: vm.ledger.fromMain(amt, code)
+    val offMain = if (off > 0 && f.foreignCur(e, d) != null && f.effRate() != null) Math.round(off / f.effRate()!!) else off
+    val native = if (code == null) amt - offMain else f.foreignCur(e, d)?.takeIf { it.code == code }?.let { Money.parse(f.amount)?.minus(off) } ?: vm.ledger.fromMain(amt - offMain, code)
     return if (native > 0) Triple(a, native, dir) else null
 }
 
@@ -1397,7 +1437,9 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     }
                     val changed = editTx.copy(
                         kind = f.kind, amountCents = amt, title = storedTitle, accountId = f.acct, date = f.date, fx = fx,
-                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> f.inCat; else -> editTx.categoryId?.takeIf { f.kind == editTx.kind } },
+                        categoryId = when (f.kind) { TxKind.OUT -> f.cat; TxKind.IN -> f.inCat
+                            TxKind.BILL -> if (f.noBudget) null else f.cat
+                            else -> editTx.categoryId?.takeIf { f.kind == editTx.kind } },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null,
                         trade = editTx.trade?.takeIf { f.kind == TxKind.IN && f.acct == editTx.accountId },
                         refundOf = f.refundOf?.takeIf { f.kind == TxKind.IN && f.refund },
@@ -1407,6 +1449,9 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         memo = f.memo.trim(), tags = f.tags, photo = f.photo
                     )
                     d1 = Ops.updateTx(d1, changed)
+                    // Split later (25 Dec pick 25A): the first category keeps what is left.
+                    val parts = f.split.mapNotNull { (c, a) -> Money.parse(a)?.takeIf { it > 0 }?.let { c to it } }
+                    if (f.kind == TxKind.OUT && fx == null && parts.isNotEmpty()) d1 = app.simplewallet.core.Tags.splitTx(d1, changed.id, parts)
                     // Received money's savings part follows the edit (amount, account, date), or goes when it's no longer income.
                     if (editTx.kind == TxKind.IN) d1 = Ops.followReceivedPart(d1, editTx.id, f.kind == TxKind.IN && !f.refund, amt, f.acct, f.date)
                     // Keep a lend and its "owes you" entry in step.
@@ -1416,6 +1461,14 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     if (f.kind == TxKind.OUT && f.note.isNotBlank() && f.catTouched) d1 = Ops.learn(d1, f.note.trim(), f.cat)
                     if (f.kind == TxKind.IN && f.note.isNotBlank() && f.inCatTouched) d1 = Ops.learn(d1, f.note.trim(), f.inCat)
                     d1
+                }.also {
+                    // Another category on a booked bill (pick 26A): only this one, or the next ones too.
+                    val r = vm.data.recurring.firstOrNull { it.id == editTx.sourceId }
+                    val c = vm.data.categories.firstOrNull { it.id == f.cat }
+                    if (f.kind == TxKind.BILL && !f.noBudget && f.cat != editTx.categoryId && c != null && r != null && r.categoryId != f.cat && !app.simplewallet.core.Life.isOver(r))
+                        vm.choose(tr("%1\$s from now on too?", c.name), tr("%1\$s: this payment is in %2\$s now. The next ones can go there by themselves.", r.name, c.name), tr("All from now on"), tr("Only this one"), {}) {
+                            vm.update(tr("%1\$s saved", r.name)) { d0 -> d0.copy(recurring = d0.recurring.map { if (it.id == r.id) it.copy(categoryId = c.id) else it }) }
+                        }
                 }
                 else -> {
                     val tx = Tx(
@@ -1432,7 +1485,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     val laterNote = if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else ""
                     val msg = when (f.kind) {
                         TxKind.IN -> tr("Added +%1\$s", Money.format(amt))
-                        TxKind.MOVE -> tr("Moved %1\$s", Money.format(amt)) + (atmFeeOf(vm, e, f)?.let { " · " + tr("fee %1\$s", Money.format(it)) } ?: "")
+                        TxKind.MOVE -> tr("Moved %1\$s", Money.format(amt)) + (feeTyped(vm, e, f)?.let { " · " + tr("fee %1\$s", Money.format(it, c = fc ?: Money.currency)) } ?: "")
                         else -> tr("Added −%1\$s", Money.format(amt)) + (title.takeIf { it.isNotEmpty() }?.let { " · ${it}" } ?: "")
                     } + laterNote
                     val saveTargetOk = f.kind == TxKind.IN && !f.refund && e is Entry.New
@@ -1464,8 +1517,8 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         val parts = f.split.mapNotNull { (c, a) -> Money.parse(a)?.takeIf { it > 0 }?.let { c to it } }
                         var d1 = if (f.kind == TxKind.IN && e !is Entry.Edit) received(d0, 0, null)
                             else if (tx.kind == TxKind.OUT && e !is Entry.Edit && parts.isNotEmpty() && fx == null) app.simplewallet.core.Tags.addSplit(d0, tx, parts)
-                            else Ops.addTx(d0, tx).first
-                        atmFeeOf(vm, e, f)?.let { fee -> d1 = app.simplewallet.core.Cash.atmFee(d1, f.acct, fee, f.date, tr("ATM fee")) }
+                            else feeTyped(vm, e, f)?.let { fee -> app.simplewallet.core.Cash.moveWithFee(d0, tx, fee, f.feeOff, if (atmMove(vm, e, f)) tr("ATM fee") else tr("Transfer fee")) }
+                            ?: Ops.addTx(d0, tx).first
                         if (f.kind == TxKind.OUT && f.note.isNotBlank() && f.catTouched) d1 = Ops.learn(d1, f.note.trim(), f.cat)
                         if (f.kind == TxKind.IN && f.note.isNotBlank() && f.inCatTouched) d1 = Ops.learn(d1, f.note.trim(), f.inCat)
                         d1
@@ -1681,6 +1734,55 @@ private fun atmMove(vm: WalletViewModel, e: Entry, f: Form): Boolean {
     return to.kind == AccountKind.CASH && from.kind != AccountKind.CASH && from.kind != AccountKind.DEPOT && vm.ledger.curOf(from) == null
 }
 
-/** The ATM fee to book with this move, or null. */
-private fun atmFeeOf(vm: WalletViewModel, e: Entry, f: Form): Long? =
-    if (f.atmOpen && atmMove(vm, e, f)) Money.parse(f.atmFee)?.takeIf { it > 0 } else null
+/** A new move out of an account that can pay a fee (cash and a depot's cash can't). */
+private fun canFee(vm: WalletViewModel, e: Entry, f: Form): Boolean =
+    e is Entry.New && f.kind == TxKind.MOVE && f.acct != f.to && vm.data.accounts.firstOrNull { it.id == f.acct }?.let { it.kind != AccountKind.DEPOT && it.kind != AccountKind.CASH } == true
+
+/** The typed fee, in the currency the move is typed in; null when there is none (or it eats up the whole move). */
+private fun feeTyped(vm: WalletViewModel, e: Entry, f: Form): Long? =
+    if (!f.atmOpen || !canFee(vm, e, f)) null else Money.parse(f.atmFee)?.takeIf { it > 0 && !(f.feeOff && it >= (Money.parse(f.amount) ?: 0L)) }
+
+/** "+ Fee" under the accounts of a move, then one line with the fee and how it counts. */
+@Composable
+private fun FeeRow(vm: WalletViewModel, f: Form, atm: Boolean, cur: app.simplewallet.core.CurrencyInfo?, sent: Long?) {
+    val p = P
+    var open by remember { mutableStateOf(false) }
+    val c = cur ?: Money.currency
+    val fee = Money.parse(f.atmFee)?.takeIf { it > 0 && f.atmOpen }
+    if (fee == null) Text(if (atm) tr("+ ATM fee") else tr("+ Fee"), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).tap { open = true }.padding(horizontal = 4.dp, vertical = 8.dp))
+    else Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Tap the line: on top or taken off.
+        Row(Modifier.weight(1f).heightIn(min = 52.dp).tap { f.feeOff = !f.feeOff }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LineIcon("percent", p.muted, 18.dp)
+            Column {
+                Row {
+                    Text(tr("Fee %1\$s", Money.format(fee, c = c)) + " · ", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (f.feeOff) tr("taken off") else tr("on top"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                val typed = Money.parse(f.amount) ?: 0L
+                val toCur = Ledger(vm.data).let { l -> l.curOf(l.account(f.to)) }
+                val name = { id: String -> vm.data.accounts.firstOrNull { it.id == id }?.name ?: "" }
+                if (typed > 0 && sent != null) EvenText(
+                    if (f.feeOff) (if (toCur == null || toCur == c.code) tr("%1\$s arrive in %2\$s", Money.format((typed - fee).coerceAtLeast(0), c = c), name(f.to)) else tr("Less arrives in %1\$s", name(f.to)))
+                    else tr("%1\$s leave %2\$s", Money.format(typed + fee, c = c), name(f.acct)),
+                    color = p.muted, fontSize = 12.sp)
+            }
+        }
+        TextButtonSmall(tr("Change")) { open = true }
+    }
+    if (open) BottomPanel(if (atm) tr("ATM fee") else tr("Fee"), onClose = { open = false }) {
+        var typed by remember { mutableStateOf(if (f.atmOpen) f.atmFee else "") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+            Text(if (typed.isEmpty()) "0" else inputDisplay(PadSum.total(typed)), style = num(40.sp, FontWeight.SemiBold, p.text), modifier = Modifier.alignByBaseline())
+            Text(c.symbol, style = num(20.sp, FontWeight.Medium, p.muted), modifier = Modifier.alignByBaseline())
+        }
+        Segmented(listOf(false to tr("On top"), true to tr("Taken off")), f.feeOff, { f.feeOff = it }, height = 40.dp, fontSize = 14.sp, onSheet = true)
+        EvenText(if (f.feeOff) tr("Less arrives. The fee counts as spending in Fees & bank.") else tr("The whole amount arrives. The fee counts as spending in Fees & bank."), color = p.muted, fontSize = 13.sp)
+        BigPad(padHeight(), c.cents, c.decimal) { k -> typed = PadSum.press(typed, k); f.atmFee = PadSum.total(typed); f.atmOpen = f.atmFee.isNotEmpty() }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (f.atmOpen) SoftButton(tr("No fee"), Modifier.weight(1f), bg = p.surface) { f.atmFee = ""; f.atmOpen = false; open = false }
+            SoftButton(tr("Done"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { open = false }
+        }
+    }
+}

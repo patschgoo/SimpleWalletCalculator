@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import app.simplewallet.core.TxKind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -143,7 +144,14 @@ fun CalculatorScreen(vm: WalletViewModel, ui: Ui) {
                 }
             }
         }
-        if (input.isNotEmpty()) SoftButton(tr("Clear"), Modifier.fillMaxWidth()) { input = "" }
+        // 25 Dec pick 22A: checked a price and bought it: + opens with it already typed.
+        if (input.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SoftButton(tr("Clear"), Modifier.weight(if (cents > 0) 1f else 3f)) { input = "" }
+            if (cents > 0) SoftButton(tr("Log %1\$s as spent", if (to == s.currency && result != null) Money.format(result, c = toC) else Money.format(cents, c = fromC)),
+                Modifier.weight(2f), bg = p.acc, fg = p.accInk) {
+                ui.entry = Entry.New(TxKind.OUT, amountCents = cents, currency = from)
+            }
+        }
         Spacer(Modifier.height(8.dp))
     }
 
