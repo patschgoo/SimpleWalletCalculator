@@ -79,13 +79,13 @@ object WalletJson {
         o.put("owed", JSONArray(d.owed.map { w ->
             JSONObject().put("id", w.id).put("name", w.name).put("amt", w.amountCents).put("acct", w.accountId)
                 .put("lent", w.lent).put("note", w.note).put("since", w.since.toString()).put("done", w.done)
-                .putOpt("expected", w.expected?.toString()).putOpt("refundCat", w.refundCat).putOpt("tx", w.txId).putOpt("refundOf", w.refundOf).putOpt("draft", w.draft?.let { txJson(it) })
+                .putOpt("expected", w.expected?.toString()).putOpt("refundCat", w.refundCat).putOpt("tx", w.txId).putOpt("refundOf", w.refundOf).putOpt("deposit", if (w.deposit) true else null).putOpt("draft", w.draft?.let { txJson(it) })
                 .putOpt("fx", w.fx?.takeIf { it.rate > 0 && it.rate.isFinite() }?.let { JSONObject().put("code", it.code).put("amt", it.cents).put("rate", it.rate) })
         }))
         val s = d.settings
         o.put("settings", JSONObject().put("theme", s.theme.name).put("accent", s.accent).put("accentHue", s.accentHue.toDouble()).put("accentBright", s.accentBright.toDouble()).put("hide", s.hideAmounts)
             .put("recognise", s.recognise).put("homeShows", s.homeShows.name).put("showOwed", s.showOwed).put("homeGoals", s.homeGoals).put("goalAmts", s.goalAmounts == GoalAmtColor.COLOR).put("goalAmts2", s.goalAmounts.name).put("goalAmtColor", s.goalAmtColor)
-            .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents).put("limitRec", s.limitCountsRecurring).put("limitRec2", s.limitCountsRecurring).put("lockWas", s.lockWas).put("laterAuto", s.laterAuto).put("limitRecAsk", s.limitRecAsk).put("barRec", s.barRecColor).put("barSpent", s.barSpentColor)
+            .put("roundSmall", s.roundSmall.name).put("roundBig", s.roundBig.name).put("limit", s.monthlyLimitCents).put("limitRec", s.limitCountsRecurring).put("limitRec2", s.limitCountsRecurring).put("lockWas", s.lockWas).put("laterAuto", s.laterAuto).put("noRecAsk", JSONArray(s.noRecAsk.toList())).put("limitRecAsk", s.limitRecAsk).put("barRec", s.barRecColor).put("barSpent", s.barSpentColor)
             .put("limitMode", s.limitMode.name).put("keep", s.keepCents).put("setupDone", s.setupDone)
             .put("plusRemembers2", s.plusRemembers).put("cashBillsCard", s.cashBillsCard).put("guessMode", s.guessMode.name).put("plusFollowsPage", s.plusFollowsPage).put("recurringInBudget", s.recurringInBudget)
             .put("views", JSONObject().put("remember", s.views.remember).put("pins", JSONArray(s.views.pins.sorted())).put("defaults", JSONObject(s.views.defaults))).put("lastKind", s.lastKind.name)
@@ -244,7 +244,7 @@ object WalletJson {
         val owed = o.optJSONArray("owed").list(c) { w ->
             Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),
                 w.str("since")?.let { day(it) } ?: today, w.optBoolean("done"), w.str("expected")?.let { day(it) }, w.str("refundCat"),
-                txId = if (w.has("tx")) w.optLong("tx") else null, fx = fxOf(w.optJSONObject("fx")), refundOf = if (w.has("refundOf")) w.optLong("refundOf") else null, draft = draftOf(w.optJSONObject("draft")))
+                txId = if (w.has("tx")) w.optLong("tx") else null, fx = fxOf(w.optJSONObject("fx")), refundOf = if (w.has("refundOf")) w.optLong("refundOf") else null, draft = draftOf(w.optJSONObject("draft")), deposit = w.optBoolean("deposit"))
         }
         val cards = o.optJSONArray("cards").list(c) { k ->
             val number = k.getString("number").trim()
@@ -267,7 +267,7 @@ object WalletJson {
             homeShows = enumOr(so.str("homeShows"), def.homeShows), showOwed = so.optBoolean("showOwed", def.showOwed), homeGoals = so.optBoolean("homeGoals", def.homeGoals), goalAmounts = so.str("goalAmts2")?.let { enumOr(it, def.goalAmounts) } ?: (if (so.optBoolean("goalAmts", false)) GoalAmtColor.COLOR else def.goalAmounts), goalAmtColor = if (so.has("goalAmts2")) so.optLong("goalAmtColor", def.goalAmtColor) else if (so.optBoolean("goalAmts", false)) 0L else def.goalAmtColor,
             roundSmall = enumOr(so.str("roundSmall"), def.roundSmall), roundBig = enumOr(so.str("roundBig"), def.roundBig),
             monthlyLimitCents = so.optLong("limit", def.monthlyLimitCents), // Files from before 14 Dec (no "limitRec2"): counting is turned on once; if it was off, Budget asks about the limit.
-            lockWas = so.optBoolean("lockWas", false), laterAuto = so.optBoolean("laterAuto", false),
+            lockWas = so.optBoolean("lockWas", false), laterAuto = so.optBoolean("laterAuto", false), noRecAsk = so.optJSONArray("noRecAsk").let { a -> if (a == null) emptySet() else (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.toSet() },
             limitCountsRecurring = if (so.has("limitRec2")) so.optBoolean("limitRec2", def.limitCountsRecurring) else true,
             limitRecAsk = if (so.has("limitRec2")) so.optBoolean("limitRecAsk", false) else so.has("limitRec") && !so.optBoolean("limitRec", false),
             barRecColor = so.optLong("barRec", def.barRecColor), barSpentColor = so.optLong("barSpent", def.barSpentColor),

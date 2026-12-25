@@ -376,7 +376,9 @@ data class Owed(
     /** An expected refund: the purchase it is for. */
     val refundOf: Long? = null,
     /** Expected money typed on +: its note, tags and receipt, kept for the entry it becomes ([Planned.draft]). */
-    val draft: Tx? = null
+    val draft: Tx? = null,
+    /** A deposit you paid and get back (25 Dec pick 14A); [note] says who has it. Always [lent] too. */
+    val deposit: Boolean = false
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -579,6 +581,8 @@ data class Settings(
     val plusFollowsShown: Boolean = true,
     /** An entry for a later day books itself on that day; false: the app asks first (25 Dec pick 8A, remembers the last choice). */
     val laterAuto: Boolean = false,
+    /** Names never to suggest for Recurring ("Never ask for Netflix", 25 Dec pick 9A+B), see [Typed]. */
+    val noRecAsk: Set<String> = emptySet(),
     /** + sheet: the "More" row (currency, note, date, accounts, split) stays open once opened. */
     val plusMoreOpen: Boolean = false,
     /** The three-card tour after setup was shown (or skipped). Existing wallets without it count as seen. */

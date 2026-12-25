@@ -86,6 +86,7 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val yearly = totalView == 1
     val byPrice = sortView == 1
     val list = if (byPrice) d.recurring.sortedByDescending { l.perMonth(it) } else d.recurring.sortedBy { it.nextDate }
+    LooksRecurringCard(vm, fmt)
     run {
         val perMonth = l.recurringPerMonth
         val incomeLine = @Composable {

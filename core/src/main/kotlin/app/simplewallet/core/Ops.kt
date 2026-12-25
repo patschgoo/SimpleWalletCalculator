@@ -178,6 +178,10 @@ object Ops {
         return d2.copy(owed = d2.owed + Owed(owedId, name, amount, accountId, lent = true, since = date, fx = given))
     }
 
+    /** How the entry of money lent is called: "Lent to Hans", but a deposit keeps its own name. */
+    fun lendTitle(d: WalletData, owedId: String?, name: String): String =
+        if (d.owed.any { it.id == owedId && it.deposit }) name.trim() else "Lent to ${name.trim()}"
+
     fun addOwed(d: WalletData, name: String, amount: Cents, accountId: String, note: String, date: LocalDate, expected: LocalDate? = null, refundCat: String? = null, refundOf: Long? = null): WalletData {
         val (id, d1) = d.takeId()
         return d1.copy(owed = d1.owed + Owed("o$id", name.trim(), amount, accountId, lent = false, note = note, since = date, expected = expected, refundCat = refundCat, refundOf = refundOf))

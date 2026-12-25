@@ -432,6 +432,17 @@ object Goals {
     }
 
     /**
+     * Buy goal, typed on + (25 Dec pick 12A): [t] is what you bought, from any account and for any price. All of the goal's
+     * money is free again and pays for it; what is left over stays free, what is missing comes from the account.
+     */
+    fun buy(d: WalletData, goalId: String, t: Tx): WalletData {
+        val g = d.goals.firstOrNull { it.id == goalId && !it.done }?.takeIf { isBuy(it) } ?: return Ops.addTx(d, t).first
+        val free = useUp(d, goalId, held(Ledger(d, t.date), g), t.date)
+        val out = Ops.addTx(free, t.copy(kind = TxKind.OUT, sourceId = spendSource(goalId))).first
+        return out.copy(goals = out.goals.map { if (it.id == goalId) it.copy(done = true, potCents = 0) else it })
+    }
+
+    /**
      * Payday filling: sets how much a goal gets whenever [incomeId] (null = any income) arrives, taken from [fromId]
      * (null = the account the income arrives in). Only income booked from now on counts.
      */
