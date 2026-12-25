@@ -5,6 +5,7 @@
     <string name="shortcut_spend">Log spending</string>
     <string name="shortcut_cash">Log cash</string>
     <string name="shortcut_received">Received money</string>
+    <string name="shortcut_cards">My cards</string>
     <string name="widget_description">Left to spend this month, with a + button</string>
     <string name="widget_ring_description">Left to spend in a ring, with Spend and +</string>
     <string name="widget_ring_name">SimpleWallet ring</string>
@@ -36,4 +37,6 @@
     <string name="widget_calc_description">Currency calculator: type a price and see it in your currency; ✓ logs it</string>
     <string name="widget_quicklog_name">SimpleWallet quick log</string>
     <string name="widget_quicklog_description">Your most used categories: one tap starts an entry</string>
+    <string name="widget_cards_name">SimpleWallet my cards</string>
+    <string name="widget_cards_description">Up to four loyalty cards: one tap shows the barcode</string>
 </resources>

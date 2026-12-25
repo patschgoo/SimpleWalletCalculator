@@ -40,7 +40,7 @@ object Ops {
         // Planned or expected from now on: kept with the item.
         if (fresh.isEmpty()) return after
         val on = fresh.firstOrNull { it.kind != TxKind.SAVE && it.memo.isBlank() && it.photo == null } ?: return after
-        return after.copy(txs = after.txs.map { if (it.id == on.id) it.copy(memo = t.memo, tags = t.tags, photo = t.photo) else it })
+        return after.copy(txs = after.txs.map { if (it.id == on.id) it.copy(memo = t.memo, tags = t.tags, photo = t.photo, care = t.care) else it })
     }
 
     fun updateTx(d: WalletData, t: Tx): WalletData {
@@ -236,7 +236,7 @@ object Ops {
             // An expected refund stays linked to its purchase.
             refundOf = o.refundOf?.takeIf { id -> d.txs.any { it.id == id } },
             fx = o.draft?.fx?.takeIf { o.amountCents > 0 }?.let { x -> x.copy(cents = Math.round(x.cents.toDouble() * pay / o.amountCents)) }?.takeIf { it.cents > 0 },
-            memo = o.draft?.memo ?: "", tags = o.draft?.tags ?: emptyList(), photo = o.draft?.photo, trade = o.draft?.trade?.takeIf { t -> Stocks.stock(d, o.accountId, t.stockId) != null })
+            memo = o.draft?.memo ?: "", tags = o.draft?.tags ?: emptyList(), photo = o.draft?.photo, care = o.draft?.care, trade = o.draft?.trade?.takeIf { t -> Stocks.stock(d, o.accountId, t.stockId) != null })
         // Into cash: the bills picked on +, else the app's guess to check on Home.
         val d2 = if (pay <= 0) d else if (bills != null) addTx(d, tx.copy(bills = bills)).first else guessNew(d, addTx(d, tx).first)
         return if (part) d2 else d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
@@ -773,7 +773,7 @@ object Ops {
      */
     fun finishSetup(
         d: WalletData, accounts: List<SetupAccount>, mode: LimitMode, amountCents: Cents,
-        monthly: List<SetupMonthly> = emptyList(), today: LocalDate? = null
+        monthly: List<SetupMonthly> = emptyList(), today: LocalDate? = null, spentCents: Cents = 0, spentName: String = "Already spent"
     ): WalletData {
         var out = d
         val made = ArrayList<Account>()
@@ -798,8 +798,19 @@ object Ops {
         )
         out = out.copy(accounts = made, settings = s)
         if (today != null) for (m in monthly) out = addSetupMonthly(out, m, idOf[m.accountIndex], everyday.id, today)
+        if (today != null && spentCents > 0) {
+            val (id, d1) = out.takeId()
+            out = d1.copy(txs = d1.txs + Tx(id, TxKind.OUT, spentCents, spentName, everyday.id, today.withDayOfMonth(1), categoryId = "other", sourceId = BEFORE))
+        }
         return out
     }
+
+    /** [Tx.sourceId] of what was already spent this month when the app was set up: it counts in the month, never in a balance. */
+    const val BEFORE = "before"
+
+    /** The step-3 payments whose day has already come this month ([SetupMonthly.day] past the month's end = its last day). */
+    fun setupPassed(monthly: List<SetupMonthly>, today: LocalDate): List<SetupMonthly> =
+        monthly.filter { !it.income && it.amountCents > 0 && minOf(it.day, today.lengthOfMonth()) <= today.dayOfMonth }
 
     /**
      * Setup step 3 (optional): pay, rent and subscriptions as "every month on day [day]".

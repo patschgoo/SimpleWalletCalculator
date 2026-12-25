@@ -81,7 +81,7 @@ object Later {
             TxKind.LEND -> {
                 val who = t.title.removePrefix("Lent to ").ifBlank { p.name }
                 Ops.lend(d, who, cents, t.accountId, date, fx).let { x ->
-                    x.copy(txs = x.txs.mapIndexed { i, y -> if (i == x.txs.lastIndex) y.copy(memo = t.memo, tags = t.tags, photo = t.photo) else y })
+                    x.copy(txs = x.txs.mapIndexed { i, y -> if (i == x.txs.lastIndex) y.copy(memo = t.memo, tags = t.tags, photo = t.photo, care = t.care) else y })
                 }
             }
             TxKind.MOVE -> Ops.addTx(d, t).first

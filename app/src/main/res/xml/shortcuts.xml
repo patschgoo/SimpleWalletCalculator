@@ -40,4 +40,17 @@
             <extra android:name="quickAdd" android:value="received" />
         </intent>
     </shortcut>
+    <shortcut
+        android:shortcutId="cards"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_cards"
+        android:shortcutShortLabel="@string/shortcut_cards"
+        android:shortcutLongLabel="@string/shortcut_cards">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.simplewallet"
+            android:targetClass="app.simplewallet.MainActivity">
+            <extra android:name="quickAdd" android:value="cards" />
+        </intent>
+    </shortcut>
 </shortcuts>

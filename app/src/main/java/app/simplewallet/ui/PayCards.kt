@@ -181,6 +181,12 @@ fun CardShowScreen(vm: WalletViewModel, ui: Ui) {
     val grey = Color(0xFF61656D)
     // Swipe left or right to the other cards; the dots show where you are.
     val pager = rememberPagerState(initialPage = start) { cards.size }
+    // Looked at, not only swiped past: the app icon's "My cards" opens this one next time (25 Dec pick 118).
+    val ctx = LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(pager.currentPage) {
+        kotlinx.coroutines.delay(1500)
+        cards.getOrNull(pager.currentPage)?.let { app.simplewallet.CardUse.shown(ctx, it.id) }
+    }
     Column(
         Modifier.fillMaxSize().background(Color.White)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }

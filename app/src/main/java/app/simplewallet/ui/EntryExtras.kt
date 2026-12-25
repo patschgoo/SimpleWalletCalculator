@@ -115,6 +115,8 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
         if (f.kind == TxKind.OUT || f.kind == TxKind.IN) Pill(if (f.photo == null) tr("Receipt") else tr("Receipt ✓"), f.photo != null, "camera") {
             if (f.photo == null) photoOpen = true else viewPhoto = true
         }
+        // How long it can go back, and the warranty, are set on the receipt (25 Dec pick 120 A).
+        if (f.photo != null) Pill(f.care()?.let { careShort(it, vm.today) } ?: tr("Remind me"), f.care() != null, "bell") { viewPhoto = true }
     }
     // Second row (audit 4 pick 24A): Favourite and Split, so the chips take two short rows, also in German.
     val favOn = spend && f.favOn(d)
@@ -216,7 +218,8 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
         }
     }
     if (viewPhoto) f.photo?.let { name ->
-        ReceiptViewer(name, onClose = { viewPhoto = false }, onRemove = { f.photo = null; viewPhoto = false })
+        ReceiptViewer(vm, f, name, (listOf(f.note.trim()) + listOfNotNull(amt?.takeIf { it > 0 }?.let { a -> f.foreign?.let { Money.format(a, c = app.simplewallet.core.Currency.of(it)) } ?: Money.format(a) })).filter { it.isNotEmpty() }.joinToString(" · "),
+            onClose = { viewPhoto = false }, onRemove = { f.photo = null; f.setCare(null); viewPhoto = false })
     }
 }
 
@@ -226,20 +229,49 @@ private fun CatDot(c: app.simplewallet.core.Category) {
     Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(col.copy(alpha = if (P.dark) 0.2f else 0.13f)), contentAlignment = Alignment.Center) { LineIcon(catIcon(c), col, 14.dp) }
 }
 
-/** A receipt photo full size, with Remove when [onRemove] is given. */
+/** What is set on a receipt, for its chip: the first day that comes. */
+private fun careShort(c: app.simplewallet.core.Care, today: java.time.LocalDate): String {
+    val first = listOfNotNull(c.returnBy, c.warrantyBy, c.remindBy).let { l -> l.filter { !it.isBefore(today) }.minOrNull() ?: l.max() }
+    return when (first) {
+        c.returnBy -> tr("Return by %1\$s", dateText(first, today))
+        c.warrantyBy -> tr("Warranty until %1\$s", dateText(first, today))
+        else -> tr("Reminder %1\$s", dateText(first, today))
+    }
+}
+
+/** A receipt photo with what it belongs to and "Remind me": how long it can go back, the warranty, or a day of your own (25 Dec pick 120 A). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ReceiptViewer(name: String, onClose: () -> Unit, onRemove: (() -> Unit)? = null) {
+private fun ReceiptViewer(vm: WalletViewModel, f: Form, name: String, about: String, onClose: () -> Unit, onRemove: () -> Unit) {
     val p = P
     val ctx = LocalContext.current
     val bmp = remember(name) { try { Receipts.bitmap(ctx, name) } catch (e: Exception) { null } }
+    var picking by remember { mutableStateOf(false) }
     BottomPanel(tr("Receipt"), onClose = onClose) {
-        if (bmp != null) Image(bmp.asImageBitmap(), tr("Receipt"), Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.FillWidth)
+        if (about.isNotEmpty()) EvenText(about, color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        if (bmp != null) Image(bmp.asImageBitmap(), tr("Receipt"), Modifier.fillMaxWidth().heightIn(max = 360.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
         else EvenText(tr("The photo is missing on this phone."), color = p.muted, fontSize = 14.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (onRemove != null) SoftButton(tr("Remove photo"), Modifier.weight(1f), bg = p.surface, fg = p.warn) { onRemove() }
-            SoftButton(tr("Done"), Modifier.weight(1f), bg = p.surface) { onClose() }
+        val today = vm.today
+        val back = app.simplewallet.core.Care.returnBy(f.date)
+        val until = app.simplewallet.core.Care.warrantyBy(f.date)
+        EvenText(tr("Remind me"), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Too late to bring it back: not offered.
+            if (f.kind == TxKind.OUT && (f.careReturn || !back.isBefore(today))) Pill(tr("Return: %1\$s days", app.simplewallet.core.Care.RETURN_DAYS), f.careReturn) { f.careReturn = !f.careReturn }
+            if (f.kind == TxKind.OUT && (f.careWarranty || !until.isBefore(today))) Pill(tr("Warranty: %1\$s years", app.simplewallet.core.Care.WARRANTY_YEARS), f.careWarranty) { f.careWarranty = !f.careWarranty }
+            Pill(f.careDay?.let { dateText(it, today) + "  ×" } ?: tr("Other day"), f.careDay != null, "calendar") { if (f.careDay != null) f.careDay = null else picking = true }
         }
+        fun said(what: app.simplewallet.core.Care.What, last: java.time.LocalDate) = maxOf(app.simplewallet.core.Care.from(what, last), today)
+        if (f.careReturn) EvenText(tr("Return by %1\$s, reminder on %2\$s.", dateText(back, today), dateText(said(app.simplewallet.core.Care.What.RETURN, back), today)), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        if (f.careWarranty) EvenText(tr("Warranty until %1\$s, reminder on %2\$s.", dateText(until, today), dateText(said(app.simplewallet.core.Care.What.WARRANTY, until), today)), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        if (f.care() != null) {
+            if (!vm.data.settings.remindOn) EvenText(tr("Payment reminders are off, so nothing comes. Settings › “Reminders & lock” turns them on."), color = p.warn, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+            else EvenText(tr("Kept with the entry when you save it."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        BigButton(tr("Done")) { onClose() }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButtonSmall(tr("Remove photo"), p.warn) { onRemove() } }
     }
+    if (picking) DatePickDialog(vm.today.plusMonths(1), { f.careDay = maxOf(it, vm.today); picking = false }) { picking = false }
 }
 
 /**

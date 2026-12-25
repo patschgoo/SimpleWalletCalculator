@@ -147,3 +147,13 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] On another phone restore that file: Home lists what is left to do; set a PIN, the line goes. "Your backups were locked" shows only if they were.
 - [ ] Move with Android's own transfer (cable): receipt photos are there too.
 - [ ] Export to Excel: "Original amount" has the foreign amount like on the card statement, "Your part" your share of a split payment.
+
+# Phone test of 25 Dec, numbers 118 to 124 (about 10 minutes)
+- [ ] Hold the app's icon: "My cards" is there. It opens the card used last, bright; swiping shows the others. With app lock on, the PIN comes first.
+- [ ] Add the widget "SimpleWallet my cards": up to four cards in their colours, a tap shows that barcode. Make it smaller and bigger; try it with 1, 2, 3 and 4 cards.
+- [ ] Documents: type an expiry like 16.12.2026 (past) and one two months ahead: the list says so in orange. The next reminder time brings one note for the second one, only once.
+- [ ] Open a document › pencil: the form is filled in. Changing only the date asks for no fingerprint again; a new photo does.
+- [ ] + › Receipt photo › Remind me: Return, Warranty, Other day. Save, open the entry again: still set. A note comes 3 days before the return day.
+- [ ] A first start (second phone or test profile) in the middle of a month: "Already spent in …?" follows the bills typed above. After Start the limit is lower by it and the balances are as typed. Deleting that entry leaves the balance alone.
+- [ ] First start, step 2: "Decide later" goes on without a limit; Home says "no limit set" and a tap there sets one.
+- [ ] First start, step 1: every account has its own ✕, "+ Another account" adds one.

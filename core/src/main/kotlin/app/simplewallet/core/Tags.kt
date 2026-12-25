@@ -44,7 +44,7 @@ object Tags {
         val (d1, first) = Ops.addTx(d, tx.copy(amountCents = rest, fx = null))
         var out = d1.copy(txs = d1.txs.map { if (it.id == first.id) it.copy(group = first.id) else it })
         parts.forEach { (cat, cents) ->
-            out = Ops.addTx(out, tx.copy(amountCents = cents, categoryId = cat, fx = null, bills = null, photo = null, group = first.id)).first
+            out = Ops.addTx(out, tx.copy(amountCents = cents, categoryId = cat, fx = null, bills = null, photo = null, care = null, group = first.id)).first
         }
         return out
     }
@@ -60,7 +60,7 @@ object Tags {
         // Straight on the list: the payment as a whole stays the same, so debts and cash don't move.
         var out = d.copy(txs = d.txs.map { if (it.id == id) it.copy(amountCents = rest, group = id) else it })
         parts.forEach { (cat, cents) ->
-            out = Ops.addTx(out, t.copy(amountCents = cents, categoryId = cat, bills = null, photo = null, group = id, sid = null)).first
+            out = Ops.addTx(out, t.copy(amountCents = cents, categoryId = cat, bills = null, photo = null, care = null, group = id, sid = null)).first
         }
         return out
     }

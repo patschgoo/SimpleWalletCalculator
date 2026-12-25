@@ -42,6 +42,10 @@ object QuickAdd {
     const val COMING = "coming"
     /** A move between accounts (accounts widget). */
     const val MOVE = "move"
+    /** The loyalty card used last, at full brightness (app icon › My cards, 25 Dec pick 118 A). */
+    const val CARDS = "cards"
+    /** That card (cards widget, 118 B). */
+    fun card(id: String) = "card:$id"
     /** A goal's sheet (goals widget, Set aside). */
     fun goal(id: String) = "goal:$id"
     /** An entry, opened to edit (recent entries widget). */
@@ -109,9 +113,15 @@ object QuickAdd {
             HOME -> ui.go(Tab.HOME)
             MONEY -> ui.go(Tab.MONEY)
             CALC -> { ui.go(Tab.MONEY); ui.openPage(Page.CALC) }
+            CARDS -> {
+                val last = CardUse.last(vm.getApplication(), vm.data.cards)
+                if (last != null) ui.cardShow = last.id
+                else { ui.go(Tab.MONEY); vm.showToast(tr("No cards yet. Settings › “Accounts & currency” › “Pay & cards” shows them in Money.")) }
+            }
             COMING -> { ui.go(Tab.HOME); ui.openPage(Page.COMING) }
             else -> when {
                 action.startsWith("goal:") -> action.removePrefix("goal:").takeIf { id -> vm.data.goals.any { it.id == id } }?.let { ui.goalSheet = it }
+                action.startsWith("card:") -> action.removePrefix("card:").takeIf { id -> vm.data.cards.any { it.id == id } }?.let { ui.cardShow = it }
                 action.startsWith("edit:") -> action.removePrefix("edit:").toLongOrNull()?.takeIf { id -> vm.data.txs.any { it.id == id } }?.let { ui.entry = Entry.Edit(it) }
                 action.startsWith("item:") -> action.split(':', limit = 3).takeIf { it.size == 3 }?.let { (_, source, id) -> openItem(source, id, ui, vm) }
                 action.startsWith("fill:") -> action.split(':').takeIf { it.size == 4 }?.let { (_, c, from, to) ->

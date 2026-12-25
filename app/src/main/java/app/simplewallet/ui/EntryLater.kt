@@ -105,7 +105,7 @@ internal fun saveLater(vm: WalletViewModel, e: Entry, f: Form, editTx: Tx?, amt:
         categoryId = when (f.kind) { TxKind.OUT -> if (bill) null else f.cat; TxKind.IN -> f.inCat; else -> null },
         toAccountId = if (f.kind == TxKind.MOVE) f.to else null, fx = fx,
         trade = f.stock?.takeIf { f.kind == TxKind.IN && f.inCat == Stocks.DIVIDEND_CAT && Stocks.stock(d, f.acct, it) != null }?.let { Trade(it) },
-        memo = f.memo.trim(), tags = f.tags, photo = f.photo, refundOf = f.refundOf?.takeIf { f.kind == TxKind.IN && f.refund }
+        memo = f.memo.trim(), tags = f.tags, photo = f.photo, care = f.care(), refundOf = f.refundOf?.takeIf { f.kind == TxKind.IN && f.refund }
     )
     val name = when (f.kind) {
         TxKind.MOVE -> title.ifBlank { tr("Move to %1\$s", d.accounts.firstOrNull { it.id == f.to }?.name ?: "") }

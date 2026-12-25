@@ -58,7 +58,7 @@ object Typed {
         val mine = done.txs.lastOrNull { x -> x.id >= d.nextId && x.sourceId == id && (x.kind == TxKind.BILL || x.kind == TxKind.IN) } ?: return Ops.addTx(d, t).first
         // What was typed counts: the amount the bank took, the note, the tags, the receipt.
         val fx = t.fx ?: mine.fx?.let { f -> if (r.income || t.amountCents <= 0) f else f.copy(rate = f.cents.toDouble() / t.amountCents, feeCents = 0) }
-        val typed = mine.copy(amountCents = t.amountCents, fx = fx, memo = t.memo, tags = t.tags, photo = t.photo, categoryId = cat ?: mine.categoryId)
+        val typed = mine.copy(amountCents = t.amountCents, fx = fx, memo = t.memo, tags = t.tags, photo = t.photo, care = t.care, categoryId = cat ?: mine.categoryId)
         val out = Ops.updateTx(done, typed)
         return if (t.bills != null) Ops.setBills(out, mine.id, t.bills) else out
     }
@@ -80,7 +80,7 @@ object Typed {
         val done = Ops.payPlanned(d, id, t.date, t.amountCents, t.accountId)
         val mine = done.txs.filter { x -> x.id >= d.nextId && x.sourceId == id }
         val x = mine.singleOrNull() ?: return done
-        val out = Ops.updateTx(done, x.copy(amountCents = t.amountCents, fx = t.fx ?: x.fx, memo = t.memo.ifBlank { x.memo }, tags = t.tags.ifEmpty { x.tags }, photo = t.photo ?: x.photo, kind = if (cat != null) TxKind.OUT else x.kind, categoryId = cat ?: x.categoryId))
+        val out = Ops.updateTx(done, x.copy(amountCents = t.amountCents, fx = t.fx ?: x.fx, memo = t.memo.ifBlank { x.memo }, tags = t.tags.ifEmpty { x.tags }, photo = t.photo ?: x.photo, care = t.care ?: x.care, kind = if (cat != null) TxKind.OUT else x.kind, categoryId = cat ?: x.categoryId))
         return if (t.bills != null) Ops.setBills(out, x.id, t.bills) else out
     }
 
@@ -125,7 +125,7 @@ object Typed {
         val o = d1.owed.last()
         return d1.copy(
             owed = d1.owed.map { if (it.id == o.id) it.copy(deposit = true, note = from.trim(), expected = back) else it },
-            txs = d1.txs.map { if (it.sourceId == o.id && it.kind == TxKind.LEND) it.copy(title = name, memo = t.memo, tags = t.tags, photo = t.photo) else it }
+            txs = d1.txs.map { if (it.sourceId == o.id && it.kind == TxKind.LEND) it.copy(title = name, memo = t.memo, tags = t.tags, photo = t.photo, care = t.care) else it }
         )
     }
 
@@ -146,7 +146,7 @@ object Typed {
         val o = d.owed.firstOrNull { it.id == id } ?: return Ops.receive(d, t, 0, null)
         val rest = Ledger(d, t.date).owedLeft(o) - t.amountCents
         val d1 = Ops.receivePayback(d, id, t).let { x ->
-            x.copy(txs = x.txs.map { if (it.id >= d.nextId && it.sourceId == id) it.copy(memo = t.memo, tags = t.tags, photo = t.photo) else it })
+            x.copy(txs = x.txs.map { if (it.id >= d.nextId && it.sourceId == id) it.copy(memo = t.memo, tags = t.tags, photo = t.photo, care = t.care) else it })
         }
         if (!kept || rest <= 0) return d1
         // Nothing moves on the account: the rest left it when the deposit was paid. Only now it is spent.
