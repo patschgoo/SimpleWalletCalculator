@@ -57,6 +57,11 @@ object QuickAdd {
     /** Count my cash of that account (cash widgets, Count). */
     fun count(id: String) = "count:$id"
 
+    /** Exactly the thing a reminder is about (25 Dec pick 40A): "recurring", "planned" or "owed", else an entry. */
+    fun item(source: String, id: String) = "item:$source:$id"
+    /** A move filled in, for an account that is short (pick 39): in the currency both accounts are kept in. */
+    fun fill(from: String, to: String, cents: Long) = "fill:$cents:$from:$to"
+
     /** What the app opens next time it is shown unlocked. */
     var pending by mutableStateOf<String?>(null)
 
@@ -83,7 +88,7 @@ object QuickAdd {
         // A half-typed entry that came back after Android closed the app is kept, not replaced.
         val draftOpen = (ui.entry as? Entry.New)?.draft == true
         // Say why the tap didn't open a new entry (audit UX-018).
-        val opensEntry = action in setOf(SPEND, CASH, RECEIVED, PLUS, MOVE) || action.startsWith("edit:") || action.startsWith("log:") || action.startsWith("cat:") || action.startsWith("fav")
+        val opensEntry = action in setOf(SPEND, CASH, RECEIVED, PLUS, MOVE) || action.startsWith("edit:") || action.startsWith("log:") || action.startsWith("cat:") || action.startsWith("fav") || action.startsWith("fill:")
         if (draftOpen && opensEntry) vm.showToast(tr("Finish or close the half-typed entry first"))
         when (action) {
             SPEND -> if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT)
@@ -100,6 +105,11 @@ object QuickAdd {
             else -> when {
                 action.startsWith("goal:") -> action.removePrefix("goal:").takeIf { id -> vm.data.goals.any { it.id == id } }?.let { ui.goalSheet = it }
                 action.startsWith("edit:") -> action.removePrefix("edit:").toLongOrNull()?.takeIf { id -> vm.data.txs.any { it.id == id } }?.let { if (!draftOpen) ui.entry = Entry.Edit(it) }
+                action.startsWith("item:") -> action.split(':', limit = 3).takeIf { it.size == 3 }?.let { (_, source, id) -> if (!draftOpen) openItem(source, id, ui, vm) }
+                action.startsWith("fill:") -> action.split(':').takeIf { it.size == 4 }?.let { (_, c, from, to) ->
+                    val ids = vm.data.accounts.map { it.id }
+                    if (!draftOpen && from in ids && to in ids) ui.entry = Entry.New(kind = TxKind.MOVE, accountId = from, toAccountId = to, amountCents = c.toLongOrNull()?.takeIf { it > 0 })
+                }
                 action.startsWith("log:") -> action.split(':').takeIf { it.size == 3 }?.let { (_, c, code) ->
                     if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT, amountCents = c.toLongOrNull()?.takeIf { it > 0 }, currency = code)
                 }
@@ -118,6 +128,18 @@ object QuickAdd {
                 action.startsWith("count:") -> action.removePrefix("count:").takeIf { id -> vm.data.accounts.any { it.id == id } }?.let { ui.countCash = it; ui.accountOpen = it }
                 action.startsWith("account:") -> action.removePrefix("account:").takeIf { id -> vm.data.accounts.any { it.id == id } }?.let { ui.accountOpen = it }
             }
+        }
+    }
+
+    /** Paid, deleted or booked since the note came: Coming up, where it was, opens instead. */
+    private fun openItem(source: String, id: String, ui: Ui, vm: WalletViewModel) {
+        val d = vm.data
+        when {
+            source == "recurring" && d.recurring.any { it.id == id } -> ui.recurringOpen = id
+            source == "planned" && d.planned.any { it.id == id && !it.done } -> ui.entry = Entry.Later(id)
+            source == "owed" && d.owed.any { it.id == id && !it.done } -> d.owed.first { it.id == id }.let { if (it.lent) ui.itemForm = app.simplewallet.ui.ItemForm.edit(it) else ui.entry = Entry.Later(id) }
+            source != "recurring" && source != "planned" && source != "owed" && d.txs.any { it.id == id.toLongOrNull() } -> ui.entry = Entry.Edit(id.toLong())
+            else -> { ui.go(Tab.HOME); ui.openPage(Page.COMING) }
         }
     }
 

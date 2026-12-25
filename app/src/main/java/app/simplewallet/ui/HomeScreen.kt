@@ -142,6 +142,9 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (app.simplewallet.core.AskFirst.toAsk(d, today).isNotEmpty()) block { AskFirstCards(vm, fmt) }
         // Two weeks before the last salary or payment (22 Dec pick 7A).
         if (app.simplewallet.core.Life.headsUp(d, today).isNotEmpty()) block { EndingCards(vm, ui, fmt) }
+        // One account won't cover a bill in the next days (25 Dec pick 39A).
+        val short = app.simplewallet.core.Shortage.toShow(l, today)
+        if (short.isNotEmpty()) block { ShortageCard(vm, ui, fmt, short.first()) }
         // Payments read from your bank app's notifications (pick 11A), waiting for Add / Skip.
         if (s.bankNotifs) item { BankNotifCard(vm, fmt) }
         if (wrap != null) block { WrapUpCard(vm, wrap, fmt) }
@@ -500,7 +503,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             UpcomingKind.RECURRING -> d.recurring.firstOrNull { it.id == u.id }?.let { r ->
                 val c = Color(r.color)
                 val day = u.date ?: r.nextDate
-                rows.add(Row3(r.name, inDays(l.daysUntil(day, today)).replaceFirstChar { it.uppercase() } + " · " + acct, null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else "−") + recAmount(r, fmt), if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(day, acct).copy(tile = c))
+                rows.add(Row3(r.name, inDays(l.daysUntil(day, today)).replaceFirstChar { it.uppercase() } + " · " + acct, null, r.name.take(1).uppercase(), c, inkOn(c), (if (r.income) "+" else if (r.isMove) "" else "−") + recAmount(app.simplewallet.core.Life.on(r, day), fmt), if (r.isMove) p.muted else if (r.income) p.moneyIn else p.moneyOut) { ui.recurringOpen = r.id }.on(day, acct).copy(tile = c))
             }
             UpcomingKind.PLANNED -> d.planned.firstOrNull { it.id == u.id }?.let { pl ->
                 rows.add(Row3(pl.name, whenText(pl.date, tr("No date yet")) + " · " + acct, "gift", null, p.surface2, p.muted, (if (pl.kind == TxKind.MOVE) "" else "−") + fmt.small(pl.amountCents), if (pl.kind == TxKind.MOVE) p.muted else p.moneyOut) { ui.entry = Entry.Later(pl.id) }.on(pl.date, acct))
@@ -632,7 +635,7 @@ private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Recurring"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // The monthly total sits in the line under the title, so the title never has to wrap.
-                val counts = recs.count { !it.income }.let { n -> recs.count { it.income }.let { i -> listOfNotNull(if (n > 0) (if (n == 1) tr("1 payment") else tr("%1\$s payments", n)) else null, if (i > 0) (if (i == 1) tr("1 income") else tr("%1\$s income", i)) else null).joinToString(" · ") } }
+                val counts = recs.count { !it.income && !it.isMove }.let { n -> recs.count { it.income }.let { i -> listOfNotNull(if (n > 0) (if (n == 1) tr("1 payment") else tr("%1\$s payments", n)) else null, if (i > 0) (if (i == 1) tr("1 income") else tr("%1\$s income", i)) else null).joinToString(" · ") } }
                 // Monthly total on one line, the counts on the next, so neither gets cut.
                 Text(
                     if (recs.isEmpty()) androidx.compose.ui.text.AnnotatedString(tr("Subscriptions, rent, insurance"))
@@ -710,6 +713,33 @@ private fun CountNudgeCard(vm: WalletViewModel, ui: Ui, a: app.simplewallet.core
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton(tr("Count now"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) { ui.countCash = a.id; ui.accountOpen = a.id }
                 SoftButton(tr("Later"), Modifier.weight(1f)) { vm.update(tr("I'll ask again in a week")) { app.simplewallet.core.Cash.snooze(it, a.id, vm.today) } }
+            }
+        }
+    }
+}
+
+/** "Konto 1 is 350 € short for the rent" (25 Dec pick 39A): Home adds all accounts together, but a bill leaves one of them. */
+@Composable
+private fun ShortageCard(vm: WalletViewModel, ui: Ui, fmt: Fmt, s: app.simplewallet.core.Shortage.Short) {
+    val p = P
+    val l = vm.ledger
+    val code = l.curOf(l.account(s.accountId)).takeIf { it != app.simplewallet.core.Money.currency.code }
+    val name = l.account(s.accountId)?.name ?: ""
+    val from = l.account(s.fromId)
+    Card {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Chip("bank", p.warnSoft, p.warn)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                EvenText(tr("%1\$s is %2\$s short for %3\$s", name, fmt.inCur(s.missingCents, code), s.name), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                EvenText(tr("%1\$s due %2\$s, %3\$s left there by then.", fmt.inCur(s.needCents, code), if (s.date == vm.today) tr("today") else dateText(s.date, vm.today), fmt.inCur(s.hasCents, code)) +
+                    (from?.let { " " + tr("%1\$s has enough.", it.name) } ?: ""), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+        }
+        Gap(12.dp)
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SoftButton(tr("Later"), Modifier.weight(1f)) { vm.remember { app.simplewallet.core.Shortage.later(it, s, vm.today) } }
+            if (from != null) SoftButton(tr("Move %1\$s", fmt.inCur(s.missingCents, code)), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
+                ui.entry = Entry.New(app.simplewallet.core.TxKind.MOVE, from.id, s.accountId, amountCents = s.missingCents)
             }
         }
     }

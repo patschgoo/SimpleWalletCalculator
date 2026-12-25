@@ -79,6 +79,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     var movedAsk: List<app.simplewallet.core.Cash.Shift> by mutableStateOf(emptyList())
     /** A guessed entry whose bills to change, opened from the pop-up or the notification. */
     var billsChange: Long? by mutableStateOf(null)
+    /** "Change" in the message after Paid (25 Dec pick 30B): the entry its small sheet is open for. */
+    var paidChange: Long? by mutableStateOf(null)
 
     /** Settings › When the app guesses bills = Ask me right away: new guesses get the pop-up. */
     private fun askGuesses(before: WalletData, after: WalletData) {
@@ -714,7 +716,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Applies a change. With [message], shows a toast that can undo it; [onUndo] puts back what isn't in the wallet. */
-    fun update(message: String? = null, undoable: Boolean = true, watchMoves: Boolean = false, onUndo: (() -> Unit)? = null, change: (WalletData) -> WalletData) {
+    fun update(message: String? = null, undoable: Boolean = true, watchMoves: Boolean = false, onUndo: (() -> Unit)? = null, /** A second button in the message, beside Undo. */ action: Pair<String, () -> Unit>? = null, change: (WalletData) -> WalletData) {
         val before = data
         // A counted cash whose balance moved without its bills is fixed by a guess, marked as such (audit 4 pick 18B).
         val changed = change(before).let { ch -> try { app.simplewallet.core.Cash.reconcile(before, ch) } catch (e: Exception) { ch } }
@@ -735,7 +737,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val msg = listOfNotNull(message, goalMsg).joinToString(" · ").ifEmpty { null }
         if (msg != null) {
             undoTo = before
-            showToast(msg, if (undoable && message != null) ({ set(undoTo ?: before); undoTo = null; movedAsk = emptyList(); onUndo?.invoke() }) else null)
+            showToast(msg, if (undoable && message != null) ({ set(undoTo ?: before); undoTo = null; movedAsk = emptyList(); onUndo?.invoke() }) else null, action)
         }
     }
 

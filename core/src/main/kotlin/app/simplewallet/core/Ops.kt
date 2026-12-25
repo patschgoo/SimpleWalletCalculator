@@ -440,7 +440,19 @@ object Ops {
      * Books one payment of [r] on [date], the way it's booked on its day: money in with its savings part,
      * a payment (converted if billed in another currency) with the shares others owe you. Doesn't move [r] on.
      */
-    internal fun bookRecurring(d: WalletData, r: Recurring, date: LocalDate, today: LocalDate): WalletData =
+    internal fun bookRecurring(d: WalletData, r0: Recurring, date: LocalDate, today: LocalDate): WalletData {
+        val r = Life.on(r0, date)
+        // Money put aside for this bill (25 Dec pick 34A) is free again and pays for it.
+        return if (r.income || r.isMove) book(d, r, date, today) else Goals.payBill(book(d, r, date, today), r.id, Ledger(d, today).mainAmount(r), date)
+    }
+
+    private fun book(d: WalletData, r: Recurring, date: LocalDate, today: LocalDate): WalletData =
+        // A standing move between your own accounts (pick 35A): never spending.
+        if (r.isMove) {
+            if (d.accounts.none { it.id == r.moveTo } || r.moveTo == r.accountId) d
+            else guessNew(d, addTx(d, Tx(0, TxKind.MOVE, Ledger(d, today).mainAmount(r), r.name, r.accountId, date, toAccountId = r.moveTo, sourceId = r.id,
+                fx = r.currency?.takeIf { it != d.settings.currency }?.let { c -> Ledger(d, today).rate(c)?.let { Fx(c, r.amountCents, it) } })).first)
+        } else
         // A savings plan: moves the money to the depot and buys the stock (pick 10B).
         if (!r.income && r.stockId != null && r.depotId != null) Stocks.bookPlan(d, r, date)
         else if (r.income) {
@@ -663,7 +675,7 @@ object Ops {
             // Favourite prices and the partner's shared-budget amounts follow too (audit LOGIC-120).
             favs = d.favs.map { f -> f.amountCents?.let { f.copy(amountCents = conv(it)) } ?: f },
             share = d.share?.let { st -> st.copy(budget = st.budget.map { it.copy(cents = conv(it.cents)) }) },
-            goals = d.goals.map { g -> if (g.accountId == null || Goals.holdsMoney(g)) g.copy(targetCents = conv(g.targetCents), potCents = conv(g.potCents), keptCents = conv(g.keptCents), payCents = conv(g.payCents), partnerCents = conv(g.partnerCents)) else g },
+            goals = d.goals.map { g -> if (g.accountId == null || Goals.holdsMoney(g)) g.copy(targetCents = conv(g.targetCents), potCents = conv(g.potCents), keptCents = conv(g.keptCents), payCents = conv(g.payCents), billPut = conv(g.billPut), partnerCents = conv(g.partnerCents)) else g },
             settings = s.copy(
                 currency = code, rates = rates, ratesDate = if (rates.isEmpty()) null else s.ratesDate,
                 currencies = s.currencies - code + old,
@@ -818,7 +830,7 @@ object Ops {
 
     fun canDeleteAccount(d: WalletData, id: String): Boolean =
         d.accounts.size > 1 && d.txs.none { it.accountId == id || it.toAccountId == id } &&
-            d.recurring.none { (it.accountId == id || it.saveTo == id) && !Life.isOver(it) } && d.owed.none { it.accountId == id && !it.done } &&
+            d.recurring.none { (it.accountId == id || it.saveTo == id || it.moveTo == id) && !Life.isOver(it) } && d.owed.none { it.accountId == id && !it.done } &&
             d.planned.none { (it.accountId == id || it.draft?.toAccountId == id) && !it.done } && d.goals.none { it.accountId == id }
 
     fun deleteAccount(d: WalletData, id: String): WalletData {
@@ -828,7 +840,7 @@ object Ops {
         }
         val s = if (d.settings.defaultAccountId == id) d.settings.copy(defaultAccountId = accounts.first().id) else d.settings
         // Ended recurring payments of this account go with it: there is nothing left to restart them on.
-        return d.copy(accounts = accounts, settings = s, recurring = d.recurring.filter { it.accountId != id && it.saveTo != id })
+        return d.copy(accounts = accounts, settings = s, recurring = d.recurring.filter { it.accountId != id && it.saveTo != id && it.moveTo != id })
     }
 
     fun updateCategory(d: WalletData, c: Category): WalletData = d.copy(categories = d.categories.map { if (it.id == c.id) c else it })

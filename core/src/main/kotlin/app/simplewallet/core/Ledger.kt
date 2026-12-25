@@ -347,8 +347,12 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         for (r in data.recurring.filter { !it.income && counts(it.accountId) }) {
             // One waiting for "Ask me first" isn't booked yet, so it is still due.
             val waiting = AskFirst.isWaiting(r, today)
+            // A standing move counts only when it leaves your spendable money.
+            if (r.isMove && counts(r.moveTo!!)) continue
+            // What is put aside for a bill is already out of your free money (25 Dec pick 34A).
+            var pot = if (r.isMove) 0L else data.goals.filter { it.billId == r.id && !it.done }.sumOf { Goals.held(this, it) }
             for (next in Life.dates(r).takeWhile { !it.isAfter(end) }.take(400)) {
-                if (next.isAfter(today) || waiting) sum += mainAmount(r)
+                if (next.isAfter(today) || waiting) { val due = mainAmount(Life.on(r, next)); val from = min(due, pot); pot -= from; sum += due - from }
             }
         }
         sum += openPlanned.filter { (it.date == null || !it.date.isAfter(end)) && (if (it.kind == TxKind.MOVE) counts(it.accountId) && !counts(it.draft?.toAccountId ?: "") else counts(it.accountId)) }.sumOf { it.amountCents }
@@ -521,7 +525,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             inMonth(t, m) && countsHere(t) &&
                 ((t.kind == TxKind.BILL && t.sourceId !in plannedIds) || (t.kind == TxKind.MOVE && recs[t.sourceId]?.stockId != null))
         }.map { MonthItem(it.title, it.categoryId ?: recs[it.sourceId]?.categoryId, it.myCents, it.date, true, it.sourceId, it.amountCents) }
-        val coming = data.recurring.filter { !it.income }.flatMap { r -> comingIn(r, m).map { MonthItem(r.name, r.categoryId, yourPart(r), it, false, r.id, mainAmount(r)) } }
+        val coming = data.recurring.filter { !it.income && !it.isMove }.flatMap { r -> comingIn(r, m).map { x -> Life.on(r, x).let { MonthItem(r.name, r.categoryId, yourPart(it), x, false, r.id, mainAmount(it)) } } }
         return done.sortedBy { it.date } + coming.sortedBy { it.date }
     }
 
@@ -530,7 +534,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val recs = data.recurring.associateBy { it.id }
         val done = booked.filter { it.kind == TxKind.IN && !isRefund(it) && inMonth(it, m) }
             .map { MonthItem(it.title, it.categoryId ?: recs[it.sourceId]?.categoryId, it.amountCents, it.date, true, it.sourceId) }
-        val coming = data.recurring.filter { it.income }.flatMap { r -> comingIn(r, m).map { MonthItem(r.name, r.categoryId, mainAmount(r), it, false, r.id) } } +
+        val coming = data.recurring.filter { it.income }.flatMap { r -> comingIn(r, m).map { MonthItem(r.name, r.categoryId, mainAmount(Life.on(r, it)), it, false, r.id) } } +
             scheduled.filter { it.kind == TxKind.IN && !isRefund(it) && inMonth(it, m) && it.sourceId !in recs }
                 .map { MonthItem(it.title, it.categoryId, it.amountCents, it.date, false, it.sourceId) }
         return done.sortedBy { it.date } + coming.sortedBy { it.date }
@@ -676,8 +680,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** What a shared payment costs you: the amount less everyone else's part. */
     fun yourPart(r: Recurring): Cents = max(0, mainAmount(r) - r.shares.sumOf { it.amountCents })
 
+    /** Per month, and only your part of a shared one (25 Dec pick 36A), like Budget counts it. */
     fun perMonth(r: Recurring): Cents {
-        val amt = mainAmount(r)
+        val amt = yourPart(r)
         return when (r.unit) {
             RepeatUnit.WEEK -> Math.round(amt * 365.25 / 7.0 / 12.0 / r.every)
             RepeatUnit.MONTH -> Math.round(amt.toDouble() / r.every)
@@ -686,15 +691,15 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     }
 
     /** Recurring payments (not income) per month; paused and ended ones are left out (22 Dec pick 6A). */
-    val recurringPerMonth: Cents get() = data.recurring.filter { !it.income && Life.counts(it, today) }.sumOf { perMonth(it) }
+    val recurringPerMonth: Cents get() = data.recurring.filter { !it.income && !it.isMove && Life.counts(it, today) }.sumOf { perMonth(it) }
 
     /** Recurring income (paychecks) per month. */
     val incomePerMonth: Cents get() = data.recurring.filter { it.income && Life.counts(it, today) }.sumOf { perMonth(it) }
 
-    fun paidSoFar(r: Recurring): Cents = booked.filter { it.sourceId == r.id && (it.kind == TxKind.BILL || it.kind == TxKind.IN) }.sumOf { it.amountCents }
+    fun paidSoFar(r: Recurring): Cents = booked.filter { it.sourceId == r.id && (it.kind == TxKind.BILL || it.kind == TxKind.IN || (r.isMove && it.kind == TxKind.MOVE)) }.sumOf { it.amountCents }
 
     /** Each booked payment (or money in) of [r], newest first (19 Dec pick 5A). */
-    fun payments(r: Recurring): List<Tx> = booked.filter { it.sourceId == r.id && (it.kind == TxKind.BILL || it.kind == TxKind.IN) }
+    fun payments(r: Recurring): List<Tx> = booked.filter { it.sourceId == r.id && (it.kind == TxKind.BILL || it.kind == TxKind.IN || (r.isMove && it.kind == TxKind.MOVE)) }
         .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
 
     fun daysUntil(d: LocalDate, today: LocalDate): Long = ChronoUnit.DAYS.between(today, d)

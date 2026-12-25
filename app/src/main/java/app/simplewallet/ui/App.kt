@@ -351,7 +351,7 @@ fun WalletApp(vm: WalletViewModel) {
                 val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
                 // From about 840 dp (tablets, phones turned sideways) the menu is a rail on the left and pages are capped at 840 dp.
                 val wide = isWideLayout()
-                val sheetOpen = ui.entry != null || ui.recAsk != null || ui.accountOpen != null || ui.recurringOpen != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null || ui.stockPage != null || ui.trade != null || ui.cardForm != null || ui.goalSheet != null || ui.tradeEdit != null || ui.payAdd != 0 || ui.docForm != null
+                val sheetOpen = ui.entry != null || ui.recAsk != null || ui.accountOpen != null || ui.recurringOpen != null || vm.paidChange != null || ui.recurringForm != null || ui.itemForm != null || ui.stockForm != null || ui.stockPage != null || ui.trade != null || ui.cardForm != null || ui.goalSheet != null || ui.tradeEdit != null || ui.payAdd != 0 || ui.docForm != null
                 // Behind an open sheet nothing is read out, so a screen reader stays inside the sheet.
                 Row(Modifier.fillMaxSize().then(if (sheetOpen) Modifier.clearAndSetSemantics { } else Modifier)) {
                 if (wide) SideRail(ui, vm)
@@ -409,6 +409,7 @@ fun WalletApp(vm: WalletViewModel) {
                 EntrySheet(vm, ui, fmt)
                 RecAskSheet(vm, ui)
                 SharedFileHost(vm, ui, fmt)
+                PaidChangeSheet(vm, ui)
                 ui.goalSheet?.let { id -> GoalSheet(vm, fmt, id) { ui.goalSheet = null } }
                 CardFormSheet(vm, ui)
                 PayAppSheet(vm, ui)

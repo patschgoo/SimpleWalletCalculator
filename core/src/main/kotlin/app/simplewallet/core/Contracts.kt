@@ -25,7 +25,8 @@ object Contracts {
 
     /** The term end that still matters today: past ends roll on by the renewal until cancelling is possible again. */
     fun status(r: Recurring, today: LocalDate): Status? {
-        val first = r.contractEnd?.takeIf { !Life.isOver(r) } ?: return null
+        // An end is set: it is cancelled already, so there is nothing left to warn about (25 Dec pick 32A).
+        val first = r.contractEnd?.takeIf { !Life.isOver(r) && r.endDate == null } ?: return null
         var end = first
         var k = 0L
         // Always from the original date, so a 31st stays the month's last day (audit RED-105).
@@ -36,6 +37,11 @@ object Contracts {
 
     /** Shown as a "Cancel by" badge: within [BADGE_DAYS]. */
     fun soon(r: Recurring, today: LocalDate): Status? = status(r, today)?.takeIf { it.daysLeft <= BADGE_DAYS }
+
+    /** "I've cancelled": it ends with the term that is running now, and the warnings stop. */
+    fun cancelled(d: WalletData, id: String, today: LocalDate): WalletData = d.copy(recurring = d.recurring.map { r ->
+        if (r.id != id) r else status(r, today)?.let { r.copy(endDate = it.end, endSeen = null) } ?: r
+    })
 
     /** Recurring payments whose last day to cancel is within [REMIND_DAYS] (for the daily reminder). */
     fun toRemind(d: WalletData, today: LocalDate): List<Pair<Recurring, Status>> =

@@ -27,7 +27,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
- * Payment reminders: once a day around 9:00 the app looks at your wallet file (nothing leaves the phone)
+ * Payment reminders: once a day, at the time picked in Settings (9:00 to start with), the app looks at your wallet file (nothing leaves the phone)
  * and posts a note for each payment due in the chosen number of days. The same daily check makes the weekly
  * "Back up by itself" file when it is due, so it runs while either is on.
  */
@@ -45,17 +45,39 @@ object PaymentReminders {
     private fun checkIntent(ctx: Context) =
         PendingIntent.getBroadcast(ctx, 1, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_CHECK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    /** Starts or stops the daily check. Safe to call often. */
-    fun schedule(ctx: Context, on: Boolean) {
+    /** The time picked in Settings › Reminders, in minutes after midnight (25 Dec pick 37A), when only the file is at hand. */
+    private fun timeFromFile(ctx: Context): Int = try {
+        org.json.JSONObject(File(ctx.filesDir, "wallet.json").readText()).optJSONObject("settings")?.optInt("remindAt", 540)?.takeIf { it in 0..1439 } ?: 540
+    } catch (e: Exception) { 540 }
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+
+    /**
+     * Starts or stops the daily check. Safe to call often. Each check sets the next one, because a repeating alarm
+     * may come hours late while the phone sleeps. Today's time passed without a check: it follows in a minute.
+     */
+    fun schedule(ctx: Context, on: Boolean, minutes: Int = timeFromFile(ctx)) {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return
         val pi = checkIntent(ctx)
         if (!on) { am.cancel(pi); return }
         val now = LocalDateTime.now()
-        var at = now.toLocalDate().atTime(9, 0)
-        if (!at.isAfter(now)) at = at.plusDays(1)
+        var at = now.toLocalDate().atTime(minutes / 60, minutes % 60)
+        if (!at.isAfter(now)) at = if (prefs(ctx).getString("checked", null) == now.toLocalDate().toString()) at.plusDays(1) else now.plusMinutes(1)
         val ms = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        am.setInexactRepeating(AlarmManager.RTC_WAKEUP, ms, AlarmManager.INTERVAL_DAY, pi)
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
     }
+
+    /** Today's check is done: the next one is tomorrow at the time picked. */
+    fun checked(ctx: Context) {
+        prefs(ctx).edit().putString("checked", LocalDate.now().toString()).apply()
+        schedule(ctx, wantedFromFile(ctx) || AutoBackupFolder.wantedFromFile(ctx))
+    }
+
+    /** Reminders are on unless you turned them off. */
+    fun wantedFromFile(ctx: Context): Boolean = try {
+        val f = File(ctx.filesDir, "wallet.json")
+        !f.exists() || org.json.JSONObject(f.readText()).optJSONObject("settings")?.optBoolean("remindOn", true) != false
+    } catch (e: Exception) { true }
 
     fun canNotify(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -79,18 +101,27 @@ object PaymentReminders {
         if (!d.settings.remindOn) return
         app.simplewallet.ui.applyRegion(ctx, d.settings)
         Tr.lang = d.settings.language
-        val due = Reminders.due(Ledger(d, today), today)
-        val late = Reminders.overdue(Ledger(d, today), today)
+        val l = Ledger(d, today)
+        val due = Reminders.due(l, today)
+        val late = Reminders.overdue(l, today)
         val contracts = app.simplewallet.core.Contracts.toRemind(d, today)
         val ending = app.simplewallet.core.Life.endingSoon(d, today)
-        if (due.isEmpty() && late.isEmpty() && contracts.isEmpty() && ending.isEmpty()) return
-        val prefs = ctx.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+        val trials = app.simplewallet.core.Life.trialsEnding(d, today)
+        if (due.isEmpty() && late.isEmpty() && contracts.isEmpty() && ending.isEmpty() && trials.isEmpty()) return
+        val prefs = prefs(ctx)
+        val dates = app.simplewallet.ui.Dates.of(d.settings)
+        val short = app.simplewallet.core.Shortage.find(l, today)
         val sent = prefs.getStringSet("sent", emptySet())!!.filter { k -> k.substringBefore('|').let { runCatching { !LocalDate.parse(it).isBefore(today.minusDays(7)) }.getOrDefault(false) } }.toMutableSet()
-        for (it in due) {
-            val key = "${it.date}|${it.source}|${it.id}"
-            if (key in sent) continue
-            post(ctx, d, it, java.time.temporal.ChronoUnit.DAYS.between(today, it.date).toInt())
-            sent += key
+        fun keyOf(it: CalItem) = "${it.date}|${it.source}|${it.id}"
+        val fresh = due.filter { keyOf(it) !in sent }
+        // Three or more payments on one day come as one note (25 Dec pick 38A).
+        val together = Reminders.together(fresh)
+        for ((day, items) in together) postTogether(ctx, l, day, items, short.firstOrNull { s -> s.date == day }, java.time.temporal.ChronoUnit.DAYS.between(today, day).toInt())
+        for (it in fresh) {
+            if (it.income || it.date !in together) post(ctx, l, it, java.time.temporal.ChronoUnit.DAYS.between(today, it.date).toInt(),
+                // Its account can't pay it (pick 39B): the note says so and leads to the move.
+                short.firstOrNull { s -> s.sourceId == it.id && s.source == it.source && s.date == it.date && it.id.isNotEmpty() }, dates)
+            sent += keyOf(it)
         }
         // Not marked paid yet: reminded once, and again a week later while it stays open.
         for (it in late) {
@@ -99,7 +130,7 @@ object PaymentReminders {
             val key = "${it.date.plusWeeks(week)}|overdue|${it.id}"
             if (key in sent) continue
             show(ctx, tr("Not marked paid yet: %1\$s %2\$s", it.title, amountText(d, it.cents)).trim(), tr("Planned for %1\$s", app.simplewallet.ui.shortDate(it.date, style = app.simplewallet.ui.Dates.of(d.settings))), "overdue:${it.id}", it.id,
-                if (lockOn(ctx)) tr("Not marked paid yet: %1\$s %2\$s", it.title, "").trim() else null)
+                if (lockOn(ctx)) tr("Not marked paid yet: %1\$s %2\$s", it.title, "").trim() else null, QuickAdd.item("planned", it.id))
             sent += key
         }
         // Contract notice (pick 9B): once, two weeks before the last day to cancel.
@@ -107,7 +138,18 @@ object PaymentReminders {
             val key = "${st.cancelBy}|cancel|${r.id}"
             if (key in sent) continue
             show(ctx, tr("Cancel %1\$s by %2\$s?", r.name, app.simplewallet.ui.shortDate(st.cancelBy, style = app.simplewallet.ui.Dates.of(d.settings))),
-                tr("Otherwise the contract runs on. Ends %1\$s.", app.simplewallet.ui.shortDate(st.end, true, app.simplewallet.ui.Dates.of(d.settings))), "cancel:${r.id}", null)
+                tr("Otherwise the contract runs on. Ends %1\$s.", app.simplewallet.ui.shortDate(st.end, true, app.simplewallet.ui.Dates.of(d.settings))), "cancel:${r.id}", CANCELLED + r.id, open = QuickAdd.item("recurring", r.id))
+            sent += key
+        }
+        // A free trial starts to cost (25 Dec pick 33A): once, three days before.
+        for (r in trials) {
+            val first = r.freeUntil!!.plusDays(1)
+            val key = "$first|trial|${r.id}"
+            if (key in sent) continue
+            val pub = tr("%1\$s starts to cost. Keep it?", r.name)
+            val price = Money.format(r.amountCents, c = Currency.of(r.currency ?: d.settings.currency))
+            show(ctx, if (d.settings.hideAmounts) pub else tr("%1\$s starts to cost %2\$s. Keep it?", r.name, price),
+                tr("Free until %1\$s. End it in the app if you don't want it.", app.simplewallet.ui.shortDate(r.freeUntil!!, style = dates)), "trial:${r.id}", null, if (lockOn(ctx)) pub else null, QuickAdd.item("recurring", r.id))
             sent += key
         }
         // The last salary or payment (22 Dec pick 7B): once, two weeks before it.
@@ -116,7 +158,7 @@ object PaymentReminders {
             if (key in sent) continue
             val title = app.simplewallet.ui.endingTitle(e, app.simplewallet.ui.shortDate(e.last, style = app.simplewallet.ui.Dates.of(d.settings)))
             val body = if (d.settings.hideAmounts) tr("Open the app to extend it or add what comes next.") else app.simplewallet.ui.endingBody(d, Ledger(d, today), e.rec) { Money.format(it) }
-            show(ctx, title, body, "ending:${e.rec.id}", null, if (lockOn(ctx)) title else null)
+            show(ctx, title, body, "ending:${e.rec.id}", null, if (lockOn(ctx)) title else null, QuickAdd.item("recurring", e.rec.id))
             sent += key
         }
         prefs.edit().putStringSet("sent", sent).apply()
@@ -148,31 +190,82 @@ object PaymentReminders {
         else -> tr("Entry dated later")
     }
 
-    private fun post(ctx: Context, d: app.simplewallet.core.WalletData, it: CalItem, days: Int) {
+    private fun post(ctx: Context, l: Ledger, it: CalItem, days: Int, s: app.simplewallet.core.Shortage.Short?, dates: String) {
+        val d = l.data
+        val tag = "${it.source}:${it.id}:${it.date}"
+        val open = QuickAdd.item(it.source, it.id)
+        if (s != null) {
+            val name = l.account(s.accountId)?.name ?: ""
+            val day = app.simplewallet.ui.shortDate(it.date, style = dates)
+            val pub = tr("%1\$s on %2\$s: not enough on %3\$s", it.title, day, name)
+            val move = s.fromId?.let { f -> QuickAdd.fill(f, s.accountId, s.missingCents) }
+            fun m(c: Long) = Money.format(c, c = Currency.of(l.curOf(l.account(s.accountId)) ?: d.settings.currency))
+            show(ctx, if (d.settings.hideAmounts) pub else tr("%1\$s on %2\$s: %3\$s missing", it.title, day, m(s.missingCents)),
+                (if (d.settings.hideAmounts) "" else tr("%1\$s on %2\$s, %3\$s needed.", m(s.hasCents), name, m(s.needCents)) + " ") + (if (move != null) tr("Tap to move money.") else ""),
+                tag, null, if (lockOn(ctx)) pub else null, move ?: open, move)
+            return
+        }
         // With the app lock on, the lock screen shows the note without its amount.
         val pub = if (lockOn(ctx)) title(it, days, "") else null
-        show(ctx, title(it, days, amountText(d, it.cents)), body(it), "${it.source}:${it.id}:${it.date}", if (it.source == "planned") it.id else null, pub)
+        val button = when {
+            it.source == "planned" -> it.id
+            // Expected money, and money in that asks first: "Received" books it (25 Dec pick 40A).
+            it.source == "owed" || (it.source == "recurring" && it.income && d.recurring.any { r -> r.id == it.id && r.ask }) -> RECEIVED + it.source + ":" + it.id
+            else -> null
+        }
+        show(ctx, title(it, days, amountText(d, it.bankCents)), body(it), tag, button, pub, open)
     }
 
-    /** Posts one note. [plannedId] adds “Mark paid”. */
-    fun show(ctx: Context, title: String, body: String, tag: String, plannedId: String?, publicTitle: String? = null) {
+    /** "6 payments tomorrow · 1.214 €" (25 Dec pick 38A): the three biggest, how many more, and if the money is there. */
+    private fun postTogether(ctx: Context, l: Ledger, day: LocalDate, items: List<CalItem>, s: app.simplewallet.core.Shortage.Short?, days: Int) {
+        val d = l.data
+        val head = when (days) { 0 -> tr("%1\$s payments today", items.size); 1 -> tr("%1\$s payments tomorrow", items.size); else -> tr("%1\$s payments in %2\$s days", items.size, days) }
+        val hide = d.settings.hideAmounts
+        val names = items.take(3).joinToString(", ") { (it.title + " " + amountText(d, it.bankCents)).trim() }
+        val list = if (items.size > 3) tr("%1\$s and %2\$s more.", names, items.size - 3) else "$names."
+        val accounts = items.mapNotNull { it.accountId }.distinct()
+        val name = l.account(s?.accountId ?: accounts.singleOrNull())?.name
+        val ok = when {
+            s != null && hide -> tr("%1\$s doesn't have enough.", name ?: "")
+            s != null -> tr("%1\$s is %2\$s short.", name ?: "", Money.format(s.missingCents, c = Currency.of(l.curOf(l.account(s.accountId)) ?: d.settings.currency)))
+            // Only for bank accounts is it known what the day leaves.
+            name != null && l.account(accounts.single())?.kind == app.simplewallet.core.AccountKind.BANK && l.balance(accounts.single()) >= 0 -> tr("%1\$s has enough.", name)
+            else -> ""
+        }
+        show(ctx, if (hide) head else head + " · " + Money.format(items.sumOf { it.bankCents }), "$list $ok".trim(), "together:$day", null, if (lockOn(ctx)) head else null, QuickAdd.COMING,
+            s?.fromId?.let { f -> QuickAdd.fill(f, s.accountId, s.missingCents) })
+    }
+
+    /** What a note's own button does, in the id it carries: nothing in front = "Mark paid" of a planned payment. */
+    const val RECEIVED = "in:"
+    const val CANCELLED = "cancelled:"
+
+    /**
+     * Posts one note. [plannedId] adds its button: "Mark paid", "Received" ([RECEIVED]) or "I've cancelled" ([CANCELLED]).
+     * [open] is what a tap opens ([QuickAdd]; null = just the app), [move] adds "Move money" with the move filled in.
+     */
+    fun show(ctx: Context, title: String, body: String, tag: String, plannedId: String?, publicTitle: String? = null, open: String? = null, move: String? = null) {
         if (!canNotify(ctx)) return
         channel(ctx)
         val code = tag.hashCode()
-        val open = PendingIntent.getActivity(ctx, code, Intent(ctx, MainActivity::class.java).setAction(ACTION_OPEN).setData(noteUri("open", tag)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val openIt = PendingIntent.getActivity(ctx, code, (if (open != null) QuickAdd.intent(ctx, open, tag) else Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            .setAction(ACTION_OPEN).setData(noteUri("open", tag)), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val snooze = PendingIntent.getBroadcast(ctx, code, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SNOOZE).setData(noteUri("snooze", tag))
-            .putExtra("title", title).putExtra("body", body).putExtra("tag", tag).putExtra("planned", plannedId).putExtra("ptitle", publicTitle), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            .putExtra("title", title).putExtra("body", body).putExtra("tag", tag).putExtra("planned", plannedId).putExtra("ptitle", publicTitle).putExtra("open", open).putExtra("move", move), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title).setContentText(body)
-            .setContentIntent(open).setAutoCancel(true)
+            // Longer notes open up instead of being cut off.
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(openIt).setAutoCancel(true)
         if (publicTitle != null) b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_notify).setContentTitle(publicTitle).setContentText(tr("Unlock to see the amount")).build())
         if (plannedId != null) {
             val pay = PendingIntent.getActivity(ctx, code + 1, Intent(ctx, MainActivity::class.java).setAction(ACTION_PAY).setData(noteUri("pay", tag)).putExtra(EXTRA_PAY_PLANNED, plannedId).putExtra("tag", tag).putExtra(IntentToken.EXTRA, IntentToken.get(ctx))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            b.addAction(0, tr("Mark paid"), pay)
+            b.addAction(0, if (plannedId.startsWith(RECEIVED)) tr("Received") else if (plannedId.startsWith(CANCELLED)) tr("I've cancelled") else tr("Mark paid"), pay)
         }
+        if (move != null) b.addAction(0, tr("Move money"), PendingIntent.getActivity(ctx, code + 3, QuickAdd.intent(ctx, move, tag).setData(noteUri("move", tag)), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         b.addAction(0, tr("Snooze 3 h"), snooze)
         try { NotificationManagerCompat.from(ctx).notify(tag, 1, b.build()) } catch (e: SecurityException) { }
     }
@@ -186,7 +279,7 @@ object PaymentReminders {
 
     fun cancel(ctx: Context, tag: String) = NotificationManagerCompat.from(ctx).cancel(tag, 1)
 
-    private val NOTE_KEYS = listOf("title", "body", "tag", "planned", "ptitle")
+    private val NOTE_KEYS = listOf("title", "body", "tag", "planned", "ptitle", "open", "move")
     private fun snoozed(ctx: Context) = ctx.getSharedPreferences("snoozed", Context.MODE_PRIVATE)
 
     /** Shows the same note again in three hours, also when the phone restarts before that. */
@@ -214,7 +307,8 @@ object PaymentReminders {
 
     private fun again(ctx: Context, i: Intent, tag: String, at: Long) {
         val again = Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SHOW).setData(noteUri("show", tag))
-            .putExtra("title", i.getStringExtra("title")).putExtra("body", i.getStringExtra("body")).putExtra("tag", tag).putExtra("planned", i.getStringExtra("planned")).putExtra("ptitle", i.getStringExtra("ptitle"))
+        NOTE_KEYS.forEach { k -> again.putExtra(k, i.getStringExtra(k)) }
+        again.putExtra("tag", tag)
         val pi = PendingIntent.getBroadcast(ctx, tag.hashCode() + 2, again, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         ctx.getSystemService(AlarmManager::class.java)?.set(AlarmManager.RTC_WAKEUP, at, pi)
     }
@@ -232,7 +326,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val r = goAsync()
                 // The home-screen widget's days left move on once a day too.
                 // "Back up by itself" runs from here too when a weekly backup is due (AutoBackupFolder.kt).
-                Thread { try { try { Widget.updateFromFile(ctx) } catch (e: Exception) { }; try { AutoBackupFolder.fromFile(ctx) } catch (e: Exception) { }; PaymentReminders.check(ctx) } finally { r.finish() } }.start()
+                Thread { try { try { Widget.updateFromFile(ctx) } catch (e: Exception) { }; try { AutoBackupFolder.fromFile(ctx) } catch (e: Exception) { }; PaymentReminders.check(ctx) } finally { try { PaymentReminders.checked(ctx) } catch (e: Exception) { }; r.finish() } }.start()
             }
             StockPrices.ACTION_FETCH -> {
                 val r = goAsync()
@@ -242,12 +336,8 @@ class ReminderReceiver : BroadcastReceiver() {
             BillsNote.ACTION_LATER -> BillsNote.cancel(ctx, i.getLongExtra(BillsNote.EXTRA_TX, -1L))
             PaymentReminders.ACTION_SHOW -> { i.getStringExtra("tag")?.let { PaymentReminders.shownAgain(ctx, it) }; PaymentReminders.show(ctx, i.getStringExtra("title") ?: return, i.getStringExtra("body") ?: "", i.getStringExtra("tag") ?: return, i.getStringExtra("planned"), i.getStringExtra("ptitle")) }
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                // The alarm is gone after a restart or update; the app sets it again (it is on unless you turned reminders off).
-                val on = try {
-                    val f = File(ctx.filesDir, "wallet.json")
-                    !f.exists() || org.json.JSONObject(f.readText()).optJSONObject("settings")?.optBoolean("remindOn", true) != false
-                } catch (e: Exception) { true }
-                PaymentReminders.schedule(ctx, on || AutoBackupFolder.wantedFromFile(ctx))
+                // The alarm is gone after a restart or update; the app sets it again.
+                PaymentReminders.schedule(ctx, PaymentReminders.wantedFromFile(ctx) || AutoBackupFolder.wantedFromFile(ctx))
                 StockPrices.schedule(ctx, StockPrices.wantedFromFile(ctx))
                 PaymentReminders.restoreSnoozed(ctx)
             }

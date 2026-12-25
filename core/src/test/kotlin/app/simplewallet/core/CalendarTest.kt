@@ -62,4 +62,13 @@ class CalendarTest {
         val off = d.copy(settings = d.settings.copy(remindOn = false))
         assertTrue(Reminders.due(Ledger(off, day)).isEmpty())
     }
+
+    @Test fun threePaymentsOnOneDayComeTogether() {
+        fun item(name: String, c: Long, on: LocalDate = day, income: Boolean = false, full: Long = 0) = CalItem(on, name, c, income, true, null, fullCents = full)
+        val two = listOf(item("Rent", 95_000), item("Phone", 2_500))
+        assertTrue(Reminders.together(two + item("Pay", 1, income = true) + item("Gym", 1, day.plusDays(1))).isEmpty())
+        // Biggest first, by what the bank takes, not by your part of it.
+        val three = Reminders.together(two + item("Spotify", 600, full = 9_800))
+        assertEquals(listOf("Rent", "Spotify", "Phone"), three[day]!!.map { it.title })
+    }
 }

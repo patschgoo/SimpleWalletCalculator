@@ -15,7 +15,8 @@ object Export {
     /** Words the file uses, in the app's language. */
     class Names(val tr: (String) -> String, val category: (Category) -> String, val german: Boolean, /** Titles the app made up ("Balance corrected"), in the app's language. */ val title: (String) -> String = { it })
 
-    data class Row(val date: LocalDate, val title: String, val category: String, val account: String, val cents: Cents, val type: String, val note: String, val tags: String, val categoryId: String?, val kind: TxKind)
+    data class Row(val date: LocalDate, val title: String, val category: String, val account: String, val cents: Cents, val type: String, val note: String, val tags: String, val categoryId: String?, val kind: TxKind,
+        /** Your part of a shared payment (25 Dec pick 36A): what the totals count. */ val mine: Cents = cents)
 
     /** Entries from [from] to [to] (whole months; null = everything), oldest first. Set-asides are left out (no money moves). */
     fun rows(d: WalletData, from: YearMonth?, to: YearMonth?, includeHidden: Boolean, n: Names): List<Row> {
@@ -43,7 +44,7 @@ object Export {
                     t.date, n.title(t.title), cat?.let { n.category(it) } ?: "",
                     if (t.kind == TxKind.MOVE) acct + " → " + (l.account(t.toAccountId)?.name ?: "") else acct,
                     if (t.kind == TxKind.MOVE) t.amountCents else cents,
-                    n.tr(typeName(t.kind)), t.memo, t.tags.joinToString(", "), cat?.id, t.kind
+                    n.tr(typeName(t.kind)), t.memo, t.tags.joinToString(", "), cat?.id, t.kind, if (t.kind == TxKind.BILL) -t.myCents else cents
                 )
             }.toList()
     }
@@ -88,7 +89,7 @@ object Export {
     fun totals(rows: List<Row>, n: Names): List<Total> =
         rows.filter { it.kind == TxKind.OUT || it.kind == TxKind.BILL || it.kind == TxKind.IN }
             .groupBy { YearMonth.from(it.date) to it.category.ifBlank { n.tr(if (it.kind == TxKind.BILL) "Recurring" else "Other") } }
-            .map { (k, rs) -> Total(k.first, k.second, rs.filter { it.cents < 0 }.sumOf { -it.cents }, rs.filter { it.cents > 0 }.sumOf { it.cents }) }
+            .map { (k, rs) -> Total(k.first, k.second, rs.filter { it.mine < 0 }.sumOf { -it.mine }, rs.filter { it.mine > 0 }.sumOf { it.mine }) }
             .sortedWith(compareBy<Total>({ it.month }, { -it.out }, { it.category }))
 
     // ---------- .xlsx ----------

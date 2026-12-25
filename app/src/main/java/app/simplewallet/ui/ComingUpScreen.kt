@@ -210,7 +210,9 @@ private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     // Paid / Got it, the same as the planned and owed rows had before.
     val settle: (() -> Unit)? = when {
         u.kind == UpcomingKind.DIVIDEND -> { { openExpectedDividend(vm, ui, u) } }
-        planned != null -> { { vm.update(if (planned.kind == TxKind.MOVE || planned.kind == TxKind.LEND) tr("Paid %1\$s", planned.name) else tr("Paid −%1\$s · %2\$s", fmt.plain(planned.amountCents), l.account(planned.accountId)?.name)) { Ops.payPlanned(it, planned.id, today) } } }
+        planned != null -> { { payNow(vm, planned) } }
+        // Money in that came before its day (25 Dec pick 29A); one that waits for your yes too.
+        rec != null && rec.income && u.date == rec.nextDate && !rec.nextDate.isAfter(today.plusDays(7)) -> { { vm.update(tr("%1\$s booked", rec.name)) { app.simplewallet.core.AskFirst.arrived(it, rec.id, minOf(today, rec.nextDate), today) } } }
         owedItem != null -> { { vm.update(tr("Got +%1\$s · %2\$s", fmt.plain(l.owedLeft(owedItem)), l.account(owedItem.accountId)?.name ?: "")) { Ops.settleOwed(it, owedItem.id, today) } } }
         else -> null
     }
@@ -259,14 +261,16 @@ private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     Text("$wd " + dateText(day, today), color = p.muted, fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
                 if (hidden) Text(tr("Hidden"), color = p.muted, fontSize = 12.sp, maxLines = 1, softWrap = false)
-                else KindTag(u.kind)
+                // With "Got it" beside it there is no room for the word; the picture already says which one it is.
+                else if (rec == null || settle == null || tick) KindTag(u.kind)
             }
             // Part of a loan or a bigger bill is paid already.
             planned?.takeIf { it.totalCents > it.amountCents }?.let {
                 Text(tr("%1\$s of %2\$s paid", fmt.plain(it.totalCents - it.amountCents), fmt.plain(it.totalCents)), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        val amount = rec?.let { recAmount(it, fmt) } ?: fmt.small(u.cents)
+        // A planned price change counts from its day (25 Dec pick 28B).
+        val amount = rec?.let { recAmount(u.date?.let { x -> app.simplewallet.core.Life.on(it, x) } ?: it, fmt) } ?: fmt.small(u.cents)
         // Moves and savings that are only dated later are neither in nor out.
         val sign = if (!u.counts) "" else if (u.income) "+" else "−"
         val tone = if (!u.counts) p.muted else if (u.income) p.moneyIn else p.moneyOut
@@ -300,4 +304,46 @@ internal fun openExpectedDividend(vm: WalletViewModel, ui: Ui, u: Upcoming) {
     val s = a.stocks.firstOrNull { it.id == u.id } ?: return
     val e = app.simplewallet.core.Stocks.expected(vm.data, a, s, vm.today) ?: return
     ui.trade = expectedForm(a, s, e)
+}
+
+/** "Paid" books at once; "Change" in the message is for the few times it was different (25 Dec pick 30B). */
+internal fun payNow(vm: WalletViewModel, planned: app.simplewallet.core.Planned) {
+    val had = vm.data.txs.map { it.id }.toSet()
+    val text = if (planned.kind == TxKind.MOVE || planned.kind == TxKind.LEND) tr("Paid %1\$s", planned.name)
+        else tr("Paid −%1\$s · %2\$s", app.simplewallet.core.Money.format(planned.amountCents), vm.ledger.account(planned.accountId)?.name)
+    vm.update(text, action = tr("Change") to { vm.data.txs.lastOrNull { it.id !in had && it.sourceId == planned.id }?.let { vm.paidChange = it.id } }) { Ops.payPlanned(it, planned.id, vm.today) }
+}
+
+/** The small sheet behind "Change": amount, account and day of what was just booked. */
+@Composable
+internal fun PaidChangeSheet(vm: WalletViewModel, ui: Ui) {
+    val t = vm.data.txs.firstOrNull { it.id == vm.paidChange } ?: return
+    val close = { vm.paidChange = null }
+    // Paid in another currency, split or with counted bills: those have more to them, so the full form opens.
+    val simple = t.fx == null && t.group == null && t.bills == null && t.shares.isEmpty()
+    if (!simple) { androidx.compose.runtime.LaunchedEffect(t.id) { close(); ui.entry = Entry.Edit(t.id) }; return }
+    val p = P
+    var amount by remember(t.id) { mutableStateOf(app.simplewallet.core.Money.toInput(t.amountCents)) }
+    var acct by remember(t.id) { mutableStateOf(t.accountId) }
+    var day by remember(t.id) { mutableStateOf(t.date) }
+    // Only accounts it can move to without a rate.
+    val home = vm.ledger.curOf(vm.ledger.account(t.accountId))
+    val accounts = payAccounts(vm, t.accountId).filter { vm.ledger.curOf(it) == home && it.kind != app.simplewallet.core.AccountKind.CASH }
+    val cents = app.simplewallet.core.Money.parse(amount)
+    BottomForm(close, footer = {
+        SaveButton(if (cents == null || cents <= 0) tr("Enter an amount") else tr("Save"), cents != null && cents > 0) {
+            val c = cents ?: return@SaveButton
+            vm.update(tr("%1\$s saved", t.title)) { Ops.updateTx(it, t.copy(amountCents = c, accountId = acct, date = minOf(day, vm.today))) }
+            close()
+        }
+    }) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column {
+                EvenText(tr("What was different?"), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                EvenText(t.title, color = p.muted, fontSize = 14.sp)
+            }
+            AmountField(amount, { amount = it }, tr("Amount"))
+            WhereWhen(vm, tr("From"), accounts, acct, { acct = it }, day, { day = it })
+        }
+    }
 }
