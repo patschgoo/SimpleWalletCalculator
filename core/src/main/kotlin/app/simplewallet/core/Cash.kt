@@ -404,7 +404,7 @@ object Cash {
      * wasn't tapped in the last week. Null = nothing to ask.
      */
     fun nudge(d: WalletData, l: Ledger, today: LocalDate): Account? = d.accounts.firstOrNull { a ->
-        a.kind == AccountKind.CASH && !a.archived && !a.fromPartner && l.nativeBalance(a.id) > 0 &&
+        a.kind == AccountKind.CASH && !a.archived && !a.fromPartner && !(a.neverCount && !a.cashCounted) && l.nativeBalance(a.id) > 0 &&
             (a.cashCountedOn == null || !a.cashCountedOn.plusDays(NUDGE_DAYS).isAfter(today)) &&
             (a.cashNudgeAfter == null || !today.isBefore(a.cashNudgeAfter))
     }

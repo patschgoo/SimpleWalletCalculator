@@ -65,3 +65,12 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Change the limit: last month still shows the limit it had
 - [ ] Categories › a category with a limit › "Keep what's left for next month"
 - [ ] Settings › Budget › My month starts › A day: tap a day up to the 31st
+
+## Accounts, cash and your bank (25 Dec)
+- [ ] Money › + Add account: pick a kind, type a name and balance; it is in the list right away. Credit card: type what you owe
+- [ ] An account › Close account: everything on it is listed, "Move all and close" moves it; Undo brings it all back
+- [ ] An account you use but didn't correct for a month: Home asks "Does … still match?". "It matches" is quiet for a month; "Different" opens Correct balance
+- [ ] Cash that isn't counted: "Never ask for this cash" on the bills question; it stays quiet. The switch is in the cash account
+- [ ] Import a bank file with entries older than your first one: the balance stays, or "Becomes …" if you pick it
+- [ ] Import: tap a line, change name, category or "It's a move to…". The next file does it by itself
+- [ ] Bank messages on Home: one compact card, "Add all" and "Skip all", ✕ on one line, tap a line to change it

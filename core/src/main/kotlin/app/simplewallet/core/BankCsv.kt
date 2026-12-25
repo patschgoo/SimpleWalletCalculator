@@ -174,7 +174,8 @@ object BankCsv {
             val text = "$title ${ln.purpose}"
             val cur = curOf(d, ln, own)
             val match = matches[i]
-            val real = if (match != null) null else BankMatch.find(d, ln.cents, ln.date, text, accountId, cur, used, usedIds)
+            val rule = BankRules.of(d, title)
+            val real = if (match != null) null else BankRules.move(d, rule, accountId) ?: BankMatch.find(d, ln.cents, ln.date, text, accountId, cur, used, usedIds)
             when (real?.how) {
                 BankMatch.How.RECURRING, BankMatch.How.PLANNED -> usedIds += real.id
                 BankMatch.How.SPLIT -> used += real.id.split(',').map { it.toLong() }
@@ -188,9 +189,9 @@ object BankCsv {
                 !l.hasRate(cur) -> Skip.NO_RATE
                 else -> Skip.NONE
             }
-            val cat = if (out) Recognition.guess(text, d.learned, Cats.guessIds(d, received = false), Recognition.peopleOf(d))?.categoryId
+            val cat = BankRules.category(d, rule, out) ?: if (out) Recognition.guess(text, d.learned, Cats.guessIds(d, received = false), Recognition.peopleOf(d))?.categoryId
                 else MoneyIn.guessReceived(d, text)?.categoryId
-            Item(ln, title, if (out) TxKind.OUT else TxKind.IN, cat, skip, real)
+            Item(ln, rule?.name?.ifBlank { null } ?: title, if (out) TxKind.OUT else TxKind.IN, cat, skip, real)
         }
     }
 

@@ -124,16 +124,8 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
 
-        var cashPick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-        var cashRate by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-        if (cashPick) CurrencyListDialog(tr("Cash in"), emptySet(), multi = false, exclude = d.settings.currency,
-            first = (d.settings.quickCurrencies + d.settings.currencies + listOfNotNull(d.settings.tripCurrency, d.settings.showIn)).distinct(),
-            onPick = { code ->
-                val name = tr("Cash") + " " + app.simplewallet.core.Currency.of(code).symbol
-                vm.update(tr("%1\$s added", name)) { Ops.addAccount(it, name, AccountKind.CASH, app.simplewallet.core.SavingsMode.PART, code) }
-                if (d.settings.rates[code] == null) vm.updateRatesNow(code) { if (vm.data.settings.rates[code] == null) cashRate = code }
-            }, onClose = { cashPick = false })
-        cashRate?.let { rc -> RateDialog(vm, rc) { cashRate = null } }
+        var addAcct by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        if (addAcct) AddAccountSheet(vm, { addAcct = false })
         var cashPeek by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         cashPeek?.let { id -> if (vm.data.accounts.firstOrNull { it.id == id }?.kind == AccountKind.DEPOT) DepotPeekDialog(vm, ui, fmt, id) { cashPeek = null } else CashPeekDialog(vm, ui, id) { cashPeek = null } }
         SectionLabel(tr("Accounts")) { TextButtonSmall(tr("Manage")) { ui.page = Page.ACCOUNTS } }
@@ -164,10 +156,9 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         }
                     }
                 }
-                // Cash in another currency: its own account with that currency's bills and coins.
                 Divider()
-                Row(Modifier.fillMaxWidth().tap { cashPick = true }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    EvenText(tr("+ Cash in another currency"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth().tap { addAcct = true }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    EvenText(tr("+ Add account"), color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

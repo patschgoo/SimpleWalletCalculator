@@ -1355,6 +1355,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             onDone = { b -> asking = false; done(b, true) },
             onSkip = { asking = false; done(if (ca.cashCounted) CashBills(mark = BillsMark.NONE) else null, true) },
             onCount = { asking = false; save(vm, ui, e, f, editTx, amt ?: 0, null, asked = true); ui.accountOpen = ca.id },
+            onNever = { asking = false; vm.remember { d0 -> d0.copy(accounts = d0.accounts.map { if (it.id == ca.id) it.copy(neverCount = true) else it }) }; done(null, true) },
             onClose = { asking = false },
             same = if (editTx?.bills != null) null else app.simplewallet.core.Cash.lastSame(vm.data, ca, f.note, native, dir, editTx?.id ?: -1))
     }
@@ -1371,6 +1372,7 @@ private fun cashBillsAsk(vm: WalletViewModel, e: Entry, f: Form, editTx: Tx?, am
     if (editTx != null && editTx.kind == f.kind && editTx.amountCents == amt && editTx.accountId == f.acct && (f.kind != TxKind.MOVE || editTx.toAccountId == f.to)) return null
     val probe = Tx(0, f.kind, amt, "", f.acct, f.date, toAccountId = if (f.kind == TxKind.MOVE) f.to else null)
     val (a, dir) = app.simplewallet.core.Cash.sideOf(d, probe) ?: return null
+    if (a.neverCount && !a.cashCounted) return null
     // A fee taken off a move: that much less arrives as cash.
     val off = if (f.feeOff) feeTyped(vm, e, f) ?: 0L else 0L
     // In the cash's own currency: what was typed when the sheet is in it, else converted.
@@ -1398,7 +1400,8 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                 gap < 0 -> set + " · " + tr("%1\$s spent", acctFm(e.accountId, -gap))
                 else -> set + " · " + tr("%1\$s money in", acctFm(e.accountId, gap))
             }
-            vm.update(msg) { Ops.correctBalance(it, e.accountId, amt, today, asEntry, f.gapCat) }
+            // It is the bank's number now, so Home needn't ask for a month (25 Dec pick 60 A).
+            vm.update(msg) { app.simplewallet.core.BalanceCheck.matches(Ops.correctBalance(it, e.accountId, amt, today, asEntry, f.gapCat), e.accountId, today) }
         }
         is Entry.Aside -> {
             val (room, saved) = Ops.asideRoom(vm.data, e.accountId)
