@@ -222,7 +222,7 @@ fun androidx.compose.foundation.layout.ColumnScope.CoinActionSheet(vm: WalletVie
             val targets = d.accounts.filter { it.kind == app.simplewallet.core.AccountKind.DEPOT && !it.archived && it.id != a.id }.sortedByDescending { it.crypto }
             val to = targets.firstOrNull { it.id == f.toAcct } ?: targets.firstOrNull()
             if (!f.toOther) {
-                if (targets.isEmpty()) EvenText(tr("Add your other wallet or exchange under Money first (Add an account › Crypto)."), color = p.warn, fontSize = 12.5.sp)
+                if (targets.isEmpty()) EvenText(tr("Add your other wallet or exchange under Money first (Accounts › + Add › Crypto)."), color = p.warn, fontSize = 12.5.sp)
                 else WhereWhen(vm, tr("To"), targets, to?.id, { id -> set { it.copy(toAcct = id) } })
             } else InputField(f.title, { v -> set { it.copy(title = v) } }, tr("To whom or what for, e.g. Anna"), icon = "user")
             InputField(f.fee, { v -> set { it.copy(fee = nums(v)) } }, tr("Network fee in %1\$s (optional)", unit), icon = "percent", numeric = true)

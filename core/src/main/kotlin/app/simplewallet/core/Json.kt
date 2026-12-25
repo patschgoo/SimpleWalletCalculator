@@ -43,7 +43,7 @@ object WalletJson {
                     .putOpt("move", r.move).put("costIn", r.costIn).put("value", r.valueCents).put("feeCoins", if (r.feeCoins.isFinite()) r.feeCoins else 0.0).put("link", r.link) })
                 .putOpt("memo", t.memo.takeIf { it.isNotBlank() })
                 .putOpt("tags", t.tags.takeIf { it.isNotEmpty() }?.let { JSONArray(it) })
-                .putOpt("photo", t.photo).putOpt("group", t.group)
+                .putOpt("photo", t.photo).putOpt("care", t.care?.takeIf { it.any }?.let { c -> JSONObject().putOpt("return", c.returnBy?.toString()).putOpt("warranty", c.warrantyBy?.toString()).putOpt("remind", c.remindBy?.toString()) }).putOpt("group", t.group)
                 .putOpt("refundOf", t.refundOf).putOpt("sid", t.sid).putOpt("ro", if (t.ro) true else null).putOpt("noBudget", if (t.noBudget) true else null)
                 .putOpt("shares", t.shares.takeIf { it.isNotEmpty() }?.let { JSONArray(it.map { s -> JSONObject().put("name", s.name).put("amt", s.amountCents) }) })
         o.put("txs", JSONArray(d.txs.map { txJson(it) }))
@@ -223,6 +223,10 @@ object WalletJson {
                 memo = t.optString("memo", ""),
                 tags = t.optJSONArray("tags")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optString(i, "").trim().takeIf { it.isNotEmpty() } }.distinct() } ?: emptyList(),
                 photo = t.str("photo")?.takeIf { Tags.safeFile(it) },
+                care = t.optJSONObject("care")?.let { c ->
+                    fun day(k: String) = c.str(k)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                    Care(day("return"), day("warranty"), day("remind")).takeIf { it.any }
+                },
                 group = if (t.has("group") && !t.isNull("group")) t.optLong("group") else null,
                 refundOf = if (t.has("refundOf")) t.optLong("refundOf") else null,
                 sid = t.str("sid"), ro = t.optBoolean("ro", false), noBudget = t.optBoolean("noBudget", false), shares = sharesOf(t.optJSONArray("shares"))

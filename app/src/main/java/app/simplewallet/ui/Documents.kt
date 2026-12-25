@@ -85,17 +85,40 @@ class DocForm(
     val front: ByteArray? = null,
     val back: ByteArray? = null,
     /** A photo came from the Gallery, so its original is still there (pick 5B). */
-    val gallery: Boolean = false
+    val gallery: Boolean = false,
+    /** Changing this one, opened with its photos (25 Dec pick 121 A). */
+    val edit: DocOpen? = null
 ) {
+    /** The photos differ from the saved ones, so they have to be locked again. */
+    val newPhotos: Boolean get() = edit == null || front !== edit.frontBytes || back !== edit.backBytes
+
     fun copy(name: String = this.name, kind: String = this.kind, expiry: String = this.expiry, front: ByteArray? = this.front, back: ByteArray? = this.back, gallery: Boolean = this.gallery) =
-        DocForm(name, kind, expiry, front, back, gallery)
+        DocForm(name, kind, expiry, front, back, gallery, edit)
 }
 
 /** An unlocked document on screen. Its pictures exist only in memory and go when it closes. */
-class DocOpen(val doc: SavedDoc, val front: ImageBitmap, val back: ImageBitmap?)
+class DocOpen(val doc: SavedDoc, val front: ImageBitmap, val back: ImageBitmap?, val frontBytes: ByteArray, val backBytes: ByteArray?)
 
 private fun kindIcon(kind: String) = when (kind) { "passport" -> "passport"; "licence" -> "car"; "id" -> "idcard"; else -> "doc" }
 private fun kindName(kind: String) = tr(Docs.KINDS.firstOrNull { it.first == kind }?.second ?: "Other")
+
+/** "Expired on 16 Dec", "Expires in 2 months": from three months before (25 Dec pick 119 A); null = still good. */
+internal fun docWarn(expiry: String, today: java.time.LocalDate): String? {
+    val last = Docs.lastDay(expiry) ?: return null
+    return when {
+        Docs.over(expiry, today) -> tr("Expired on %1\$s", dateText(last, today))
+        !Docs.soon(expiry, today) -> null
+        else -> when (val m = java.time.temporal.ChronoUnit.MONTHS.between(today, last)) {
+            0L -> tr("Expires on %1\$s", dateText(last, today))
+            1L -> tr("Expires in 1 month")
+            else -> tr("Expires in %1\$s months", m)
+        }
+    }
+}
+
+/** A kept expiry: "03/2031", or the day in the app's own style; [typed] = as the form reads it. */
+private fun expiryText(expiry: String, typed: Boolean = false): String =
+    if (expiry.count { it == '/' } == 2) Docs.lastDay(expiry)?.let { shortDate(it, true, if (typed && Dates.style != "mdy") "dmy" else Dates.style) } ?: expiry else expiry
 
 private val NO_LOCK = "Documents need a screen lock on your phone (PIN, pattern or password). Set one in your phone's settings, then try again."
 
@@ -137,7 +160,8 @@ fun DocumentsSection(vm: WalletViewModel, ui: Ui) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
                 docs.forEachIndexed { i, doc ->
                     if (i > 0) Divider()
-                    val sub = listOfNotNull(if (doc.hasBack) tr("Front + back") else tr("Front only"), doc.expiry.takeIf { it.isNotEmpty() }?.let { tr("expires %1\$s", it) }).joinToString(" · ")
+                    val sub = listOfNotNull(if (doc.hasBack) tr("Front + back") else tr("Front only"), doc.expiry.takeIf { it.isNotEmpty() }?.let { tr("expires %1\$s", expiryText(it)) }).joinToString(" · ")
+                    val warn = docWarn(doc.expiry, vm.today)
                     Row(
                         Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Button }
                             .tap { openDoc(ctx as? FragmentActivity, vm, ui, doc, scope) }.padding(vertical = 12.dp),
@@ -146,7 +170,7 @@ fun DocumentsSection(vm: WalletViewModel, ui: Ui) {
                         Chip(kindIcon(doc.kind), p.surface2, p.text)
                         Column(Modifier.weight(1f)) {
                             Text(doc.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(sub, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(warn ?: sub, color = if (warn != null) p.warn else p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         LineIcon("lock", p.muted, 16.dp)
                     }
@@ -162,8 +186,8 @@ private fun openDoc(act: FragmentActivity?, vm: WalletViewModel, ui: Ui, doc: Sa
     if (!DocVault.ready(act)) { vm.showToast(tr(NO_LOCK)); return }
     DocVault.unlock(act, tr("Unlock %1\$s", doc.name), onOk = {
         scope.launch {
-            val r = runCatching { withContext(Dispatchers.IO) { DocVault.read(act, doc) } }
-            r.onSuccess { (f, b) -> ui.docOpen = DocOpen(doc, f.asImageBitmap(), b?.asImageBitmap()) }
+            val r = runCatching { withContext(Dispatchers.IO) { DocVault.read(act, doc).let { (f, b) -> DocOpen(doc, DocVault.picture(f).asImageBitmap(), b?.let { DocVault.picture(it) }?.asImageBitmap(), f, b) } } }
+            r.onSuccess { ui.docOpen = it }
             r.onFailure { e ->
                 vm.showToast(
                     if (e is android.security.keystore.UserNotAuthenticatedException) tr("Couldn't unlock. Try again with your fingerprint or phone PIN.")
@@ -220,7 +244,7 @@ fun DocFormSheet(vm: WalletViewModel, ui: Ui) {
     Sheet(f != null, onClose = { vm.close(ui.docFormSlot.typed) { ui.docForm = null } }) {
         if (f == null) return@Sheet
         val p = P
-        SheetHeader(tr("Add document"), onClose = { vm.close(ui.docFormSlot.typed) { ui.docForm = null } })
+        SheetHeader(if (f.edit != null) tr("Edit document") else tr("Add document"), onClose = { vm.close(ui.docFormSlot.typed) { ui.docForm = null } })
         InputField(f.name, { ui.docForm = f.copy(name = it) }, tr("Name, e.g. Passport"), icon = "pencil")
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Docs.KINDS.forEach { (k, _) ->
@@ -236,22 +260,33 @@ fun DocFormSheet(vm: WalletViewModel, ui: Ui) {
             PhotoSlot(tr("Back (optional)"), f.back, Modifier.weight(1f), { shoot(true) }, { pick(true) }) { ui.docForm = f.copy(back = null) }
         }
         InputField(f.expiry, { ui.docForm = f.copy(expiry = it) }, tr("Expires (optional), e.g. 03/2031"), icon = "calendar")
-        val expiry = Docs.expiry(f.expiry)
-        if (expiry == null) EvenText(tr("Write it as month and year, e.g. 03/2031."), color = p.warn, fontSize = 13.sp)
+        val expiry = Docs.expiry(f.expiry, Dates.style == "mdy")
+        if (expiry == null) EvenText(tr("Write it like 03/2031, or with the day like %1\$s.", shortDate(java.time.LocalDate.of(2031, 3, 16), true, if (Dates.style == "mdy") "mdy" else "dmy")), color = p.warn, fontSize = 13.sp)
         if (f.gallery) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.warnSoft).padding(horizontal = 12.dp, vertical = 8.dp)) {
             EvenText(tr("From Gallery: the app keeps a locked copy. The original stays in your Gallery, so delete it there afterwards."), color = p.warn, fontSize = 13.sp, lineHeight = 17.sp)
         } else EvenText(tr("Photos from the camera go straight into the app, never into your Gallery."), color = p.muted, fontSize = 13.sp, lineHeight = 17.sp)
         val name = f.name.trim().ifEmpty { kindName(f.kind) }
         SaveButton(tr("Save on this phone"), f.front != null && expiry != null && !busy) {
             val act = ctx as? FragmentActivity ?: return@SaveButton
+            fun saved(list: List<SavedDoc>) { ui.docs = list; ui.docForm = null; vm.showToast(tr("%1\$s saved on this phone", name)) }
+            if (f.edit != null && !f.newPhotos) {
+                // Only the name or the date: the photos stay locked as they are.
+                busy = true
+                scope.launch {
+                    val r = runCatching { withContext(Dispatchers.IO) { DocVault.update(act, f.edit.doc.id, name, f.kind, expiry ?: "", null); DocVault.list(act) } }
+                    busy = false
+                    r.onSuccess { saved(it) }.onFailure { vm.showToast(tr("Couldn't save it. Try again.")) }
+                }
+                return@SaveButton
+            }
             if (!DocVault.ready(act)) { vm.showToast(tr(NO_LOCK)); return@SaveButton }
             val front = f.front ?: return@SaveButton
             DocVault.unlock(act, tr("Save %1\$s", name), onOk = {
                 busy = true
                 scope.launch {
-                    val r = runCatching { withContext(Dispatchers.IO) { DocVault.add(act, name, f.kind, expiry ?: "", front, f.back); DocVault.list(act) } }
+                    val r = runCatching { withContext(Dispatchers.IO) { if (f.edit != null) DocVault.update(act, f.edit.doc.id, name, f.kind, expiry ?: "", front to f.back) else DocVault.add(act, name, f.kind, expiry ?: "", front, f.back); DocVault.list(act) } }
                     busy = false
-                    r.onSuccess { ui.docs = it; ui.docForm = null; vm.showToast(tr("%1\$s saved on this phone", name)) }
+                    r.onSuccess { saved(it) }
                     r.onFailure { vm.showToast(tr("Couldn't lock it. Try again with your fingerprint or phone PIN.")) }
                 }
             }, onFail = { vm.showToast(it) })
@@ -335,8 +370,17 @@ fun DocShowScreen(vm: WalletViewModel, ui: Ui) {
             ) { LineIcon("close", white, 20.dp) }
             Column(Modifier.weight(1f)) {
                 Text(o.doc.name, color = white, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(tr("Only on this phone"), color = grey, fontSize = 12.sp, maxLines = 1)
+                Text(tr("Only on this phone"), color = grey, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            // The same form, filled in (25 Dec pick 121 A).
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF1A1C21))
+                    .semantics { role = Role.Button; contentDescription = tr("Edit") }.tap {
+                        ui.docForm = DocForm(o.doc.name, o.doc.kind, expiryText(o.doc.expiry, typed = true), o.frontBytes, o.backBytes, edit = o)
+                        ui.docOpen = null
+                    },
+                contentAlignment = Alignment.Center
+            ) { LineIcon("pencil", white, 20.dp) }
             // Countdown; a tap gives one more minute.
             Row(
                 Modifier.heightIn(min = 40.dp).clip(CircleShape).background(acc.copy(alpha = 0.18f))

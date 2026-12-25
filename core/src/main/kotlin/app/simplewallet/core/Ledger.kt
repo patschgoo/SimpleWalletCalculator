@@ -26,7 +26,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     companion object {
         /** Change a transaction makes to one account's balance. */
-        fun effectOf(t: Tx, accountId: String): Cents = when (t.kind) {
+        // Spent before the app was set up (25 Dec pick 122 A): the balance typed then already is without it.
+        fun effectOf(t: Tx, accountId: String): Cents = if (t.sourceId == Ops.BEFORE) 0 else when (t.kind) {
         // Set aside (plain or in a goal) stays in the account: no balance effect.
         TxKind.SAVE, TxKind.GOAL -> 0
         TxKind.MOVE -> when (accountId) {

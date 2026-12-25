@@ -108,7 +108,10 @@ object PaymentReminders {
         val contracts = app.simplewallet.core.Contracts.toRemind(d, today)
         val ending = app.simplewallet.core.Life.endingSoon(d, today)
         val trials = app.simplewallet.core.Life.trialsEnding(d, today)
-        if (due.isEmpty() && late.isEmpty() && contracts.isEmpty() && ending.isEmpty() && trials.isEmpty() && app.simplewallet.core.People.late(l, today).isEmpty()) return
+        // A document that runs out (25 Dec pick 119 A) and what was set on a receipt (120 A).
+        val docs = if (d.settings.documents) DocVault.list(ctx).filter { app.simplewallet.core.Docs.soon(it.expiry, today) } else emptyList()
+        val care = app.simplewallet.core.Care.due(d, today)
+        if (docs.isEmpty() && care.isEmpty() && due.isEmpty() && late.isEmpty() && contracts.isEmpty() && ending.isEmpty() && trials.isEmpty() && app.simplewallet.core.People.late(l, today).isEmpty()) return
         val prefs = prefs(ctx)
         val dates = app.simplewallet.ui.Dates.of(d.settings)
         val short = app.simplewallet.core.Shortage.find(l, today)
@@ -171,6 +174,27 @@ object PaymentReminders {
             val title = app.simplewallet.ui.endingTitle(e, app.simplewallet.ui.shortDate(e.last, style = app.simplewallet.ui.Dates.of(d.settings)))
             val body = if (d.settings.hideAmounts) tr("Open the app to extend it or add what comes next.") else app.simplewallet.ui.endingBody(d, Ledger(d, today), e.rec) { Money.format(it) }
             show(ctx, title, body, "ending:${e.rec.id}", null, if (lockOn(ctx)) title else null, QuickAdd.item("recurring", e.rec.id))
+            sent += key
+        }
+        // Once, three months before the document's last day.
+        for (x in docs) {
+            val last = app.simplewallet.core.Docs.lastDay(x.expiry) ?: continue
+            val key = "$last|doc|${x.id}"
+            if (key in sent) continue
+            show(ctx, tr("%1\$s expires on %2\$s", x.name, app.simplewallet.ui.shortDate(last, true, dates)), tr("Getting a new one can take some weeks."), "doc:${x.id}", null, if (lockOn(ctx)) tr("A document expires soon") else null, QuickAdd.MONEY)
+            sent += key
+        }
+        for ((t, what, last) in care) {
+            val key = "$last|care-$what|${t.id}"
+            if (key in sent) continue
+            val name = t.title.ifBlank { d.categories.firstOrNull { it.id == t.categoryId }?.name ?: tr("Receipt") }
+            val day = app.simplewallet.ui.shortDate(last, last.year != today.year, dates)
+            val (title, body) = when (what) {
+                app.simplewallet.core.Care.What.RETURN -> tr("%1\$s: return by %2\$s", name, day) to tr("After that the shop may not take it back. The receipt is in the app.")
+                app.simplewallet.core.Care.What.WARRANTY -> tr("%1\$s: warranty until %2\$s", name, day) to tr("Is something broken? The receipt is in the app.")
+                app.simplewallet.core.Care.What.DAY -> tr("Your reminder: %1\$s", name) to tr("You set this day on its receipt.")
+            }
+            show(ctx, title, body, "care:$what:${t.id}", null, null, QuickAdd.item("entry", t.id.toString()))
             sent += key
         }
         prefs.edit().putStringSet("sent", sent).apply()

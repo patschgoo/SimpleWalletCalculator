@@ -237,7 +237,7 @@ object Partner {
 
     /** One entry as it travels (no version), or null when it isn't shared. */
     fun itemOf(d: WalletData, t: Tx, shareOf: Map<String, String>): JSONObject? {
-        if (t.kind == TxKind.SAVE || t.kind == TxKind.GOAL) return null
+        if (t.kind == TxKind.SAVE || t.kind == TxKind.GOAL || t.sourceId == Ops.BEFORE) return null
         val a = shareOf[t.accountId]
         val b = t.toAccountId?.let { shareOf[it] }
         if (a == null && b == null) return null

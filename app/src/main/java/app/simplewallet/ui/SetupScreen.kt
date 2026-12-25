@@ -119,6 +119,8 @@ fun SetupScreen(vm: WalletViewModel) {
     val pay = rememberSaveable(saver = monthlySaver) { mutableStateListOf(MonthlyRow()) }
     val bills = rememberSaveable(saver = monthlySaver) { mutableStateListOf(MonthlyRow(), MonthlyRow(), MonthlyRow()) }
     var payInto by rememberSaveable { mutableStateOf(-1) }
+    // Already spent this month (25 Dec pick 122 A): follows the bills typed here until you type your own; null = not typed.
+    var spentTyped by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (step == 1) BackHandler { step = 0 }
     if (step == 2) BackHandler { step = 1 }
@@ -137,9 +139,13 @@ fun SetupScreen(vm: WalletViewModel) {
     val payIdx = payInto.takeIf { it in payTargets } ?: payTargets.firstOrNull { rows[it].type == SetupType.EVERYDAY } ?: payTargets.firstOrNull() ?: -1
     val billsFrom = rows.indices.firstOrNull { rows[it].type == SetupType.EVERYDAY } ?: payTargets.firstOrNull()
     val monthlyOk = (pay + bills).filter { it.filled }.all { (it.name.isNotBlank() || it in pay) && it.cents != null && it.dayOfMonth != null }
-    fun finish(monthly: List<Ops.SetupMonthly>) {
+    val passed = Ops.setupPassed(bills.filter { it.cents != null && it.dayOfMonth != null }.map { Ops.SetupMonthly(it.name.trim(), it.cents ?: 0L, it.dayOfMonth ?: 1, false) }, vm.today)
+    val asksSpent = mode == LimitMode.SPEND && vm.today.dayOfMonth > 1
+    val spentText = spentTyped ?: passed.sumOf { it.amountCents }.takeIf { it > 0 }?.let { Money.toInput(it) } ?: ""
+    val spent = if (spentText.isBlank()) 0L else Money.parse(spentText)?.takeIf { it >= 0 }
+    fun finish(monthly: List<Ops.SetupMonthly>, already: Long = 0L) {
         val list = rows.mapIndexed { i, r -> Ops.SetupAccount(names[i], r.type.kind, r.type.savings, balances[i] ?: 0L) }
-        vm.update(undoable = false) { Ops.finishSetup(it, list, mode, amt ?: 0L, monthly, vm.today) }
+        vm.update(undoable = false) { Ops.finishSetup(it, list, mode, amt ?: 0L, monthly, vm.today, already, tr("Already spent")) }
     }
 
     Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.TopCenter) {
@@ -180,20 +186,6 @@ fun SetupScreen(vm: WalletViewModel) {
                     }
                 }
 
-                Card {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            EvenText(tr("Number of accounts"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                            EvenText(tr("Including cash, stock account and cards"), color = p.muted, fontSize = 12.sp)
-                        }
-                        IconButtonBox("minus", tr("One account less"), bg = p.surface2, size = 40.dp) { if (rows.size > 1) rows.removeAt(rows.lastIndex) }
-                        Text("${rows.size}", style = num(22.sp, FontWeight.SemiBold, p.text), textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 44.dp))
-                        IconButtonBox("plus", tr("One account more"), bg = p.surface2, size = 40.dp) {
-                            if (rows.size < 12) rows.add(SetupRow(if (rows.none { it.type == SetupType.SAVINGS }) SetupType.SAVINGS else SetupType.EVERYDAY))
-                        }
-                    }
-                }
-
                 rows.forEachIndexed { i, r ->
                     val bad = balances.getOrNull(i) == null
                     Card {
@@ -213,6 +205,8 @@ fun SetupScreen(vm: WalletViewModel) {
                         }
                     }
                 }
+                // Each account goes with its own ✕ (25 Dec pick 124 A); here one more comes.
+                if (rows.size < 12) TextButtonSmall(tr("+ Another account")) { rows.add(SetupRow(if (rows.none { it.type == SetupType.SAVINGS }) SetupType.SAVINGS else SetupType.EVERYDAY)) }
                 EvenText(tr("All together: %1\$s", Money.format(total)), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
                 if (rows.all { it.type == SetupType.CARD }) EvenText(tr("Add the account that pays your card too."), color = p.warn, fontSize = 13.sp)
                 BigButton(trAs("btn.next", "Next"), rowsOk) { step = 1 }
@@ -240,6 +234,8 @@ fun SetupScreen(vm: WalletViewModel) {
                 }
                 if (hint != null) Text(hint, color = if (amt == null && amount.isNotBlank()) p.warn else p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp))
                 val ok = amt != null && (amt > 0 || (mode == LimitMode.KEEP && amt == 0L))
+                // No limit yet (25 Dec pick 123 A): Home says so, and a tap there sets one.
+                if (!ok) TextButtonSmall(tr("Not sure yet? Decide later")) { amount = ""; step = 2 }
                 ButtonRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SoftButton(tr("Back"), Modifier.weight(1f), height = 56.dp) { step = 0 }
                     BigButton(trAs("btn.next", "Next"), ok, Modifier.weight(1f)) { step = 2 }
@@ -270,6 +266,16 @@ fun SetupScreen(vm: WalletViewModel) {
                     }
                 }
                 if (!monthlyOk) EvenText(tr("Each line needs a name, an amount and a day from 1 to 31."), color = p.warn, fontSize = 13.sp)
+                if (asksSpent) Card {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        EvenText(tr("Already spent in %1\$s?", monthName(java.time.YearMonth.from(vm.today))), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        EvenText(if (spentTyped == null && passed.isNotEmpty()) tr("Rough is fine. Already in it: %1\$s.", passed.joinToString(", ") { it.name.ifBlank { tr("Rent") } })
+                            else tr("Rough is fine. With rent and bills that are paid."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+                        InputFieldOn(spentText, { spentTyped = it }, tr("Amount, e.g. 850"), numeric = true)
+                        if (spent == null) EvenText(tr("Type an amount like 800 or 30.000"), color = p.warn, fontSize = 13.sp)
+                        else EvenText(tr("Your balances stay as you typed them."), color = p.muted, fontSize = 12.sp)
+                    }
+                }
                 // The limit counts rent and bills (audit 4 pick 13A): show what is left of it, and offer to raise it.
                 val billsSum = bills.filter { it.filled }.sumOf { it.cents ?: 0L }
                 if (mode == LimitMode.SPEND && amt != null && amt > 0 && billsSum > 0) Card {
@@ -288,13 +294,13 @@ fun SetupScreen(vm: WalletViewModel) {
         // Step 3 is optional: Skip and Start stay in view however many lines there are.
         if (step == 2) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SoftButton(tr("Skip"), Modifier.weight(1f), height = 56.dp) { finish(emptyList()) }
-            BigButton(tr("Start"), monthlyOk, Modifier.weight(1f)) {
+            BigButton(tr("Start"), monthlyOk && (!asksSpent || spent != null), Modifier.weight(1f)) {
                 val p0 = pay[0]
                 val monthly = buildList {
                     if (p0.filled) add(Ops.SetupMonthly(p0.name.ifBlank { tr("Salary") }, p0.cents ?: 0L, p0.dayOfMonth ?: 1, income = true, accountIndex = payIdx))
                     bills.filter { it.filled }.forEach { add(Ops.SetupMonthly(it.name, it.cents ?: 0L, it.dayOfMonth ?: 1, income = false, accountIndex = billsFrom ?: -1)) }
                 }
-                finish(monthly)
+                finish(monthly, if (asksSpent) spent ?: 0L else 0L)
             }
         }
       }

@@ -220,6 +220,8 @@ data class Tx(
     val tags: List<String> = emptyList(),
     /** A receipt photo: a file name in the app's receipts folder (pick 2A). */
     val photo: String? = null,
+    /** Reminders set on the receipt (25 Dec pick 120 A). */
+    val care: Care? = null,
     /** Parts of one payment split over categories share this id (pick 15A): the id of the first part. */
     val group: Long? = null,
     /** A refund ([TxKind.IN] money back): the id of the purchase it came back for (14 Dec pick 3A). */

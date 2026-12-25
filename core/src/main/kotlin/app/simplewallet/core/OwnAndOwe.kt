@@ -210,6 +210,6 @@ object Instalments {
         val d1 = Ops.addRecurring(d, r)
         val id = d1.recurring.last().id
         // The tag and the receipt stay on the part that was paid first.
-        return Ops.processRecurring(d1, today).let { o -> o.copy(txs = o.txs.map { if (it.sourceId == id && it.date == t.date) it.copy(tags = t.tags, photo = t.photo) else it }) }
+        return Ops.processRecurring(d1, today).let { o -> o.copy(txs = o.txs.map { if (it.sourceId == id && it.date == t.date) it.copy(tags = t.tags, photo = t.photo, care = t.care) else it }) }
     }
 }

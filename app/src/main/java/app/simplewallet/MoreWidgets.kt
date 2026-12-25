@@ -72,6 +72,9 @@ class AccountsWidget : SwWidget()
 /** 14 Dec accounts pick F (look B): total and spendable as two small tiles, two accounts, Move and Cash (fixed 4×2). */
 class AccountsButtonsWidget : SwWidget()
 
+/** 25 Dec pick 118 B: up to four loyalty cards; a tap shows the barcode. */
+class CardsWidget : SwWidget()
+
 /** The extra widgets (13 Dec "more widgets" picks). Widget.kt draws them after its own. */
 object MoreWidgets {
     val classes: List<Class<*>> = listOf(
@@ -83,7 +86,7 @@ object MoreWidgets {
     private fun ids(ctx: Context, cls: Class<*>): IntArray =
         AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, cls))
 
-    fun anyPlaced(ctx: Context) = classes.any { ids(ctx, it).isNotEmpty() } || ids(ctx, QuickLogWidget::class.java).isNotEmpty() || CalcWidgets.placed(ctx)
+    fun anyPlaced(ctx: Context) = classes.any { ids(ctx, it).isNotEmpty() } || ids(ctx, QuickLogWidget::class.java).isNotEmpty() || ids(ctx, CardsWidget::class.java).isNotEmpty() || CalcWidgets.placed(ctx)
 
     /** A widget with several looks: Android 12+ picks the biggest that fits; older Android picks here from the size. */
     fun put(ctx: Context, cls: Class<*>, looks: List<Pair<SizeF, () -> RemoteViews>>) {
@@ -131,6 +134,7 @@ object MoreWidgets {
         // The calculator and Quick log show nothing private, so they work while App lock is on too.
         CalcWidgets.draw(ctx, l?.data?.settings)
         quickLog(ctx, l, today, locked)
+        cards(ctx, l)
         val names = mapOf<Class<*>, String>(
             CatRingWidget::class.java to tr("Categories"), WeekRingWidget::class.java to tr("This week"), GoalsWidget::class.java to tr("Goals"),
             CurrencyWidget::class.java to tr("Currency"), ComingWidget::class.java to tr("Coming up"), RecentWidget::class.java to tr("Recent"),
@@ -151,6 +155,36 @@ object MoreWidgets {
         cashBills(c)
         put(ctx, AccountsWidget::class.java, listOf(SizeF(220f, 110f) to { accountTiles(c) }))
         put(ctx, AccountsButtonsWidget::class.java, listOf(SizeF(220f, 110f) to { accountButtons(c) }))
+    }
+
+    // ---------------------------------------------------------------- loyalty cards
+
+    /** Only the names, never a number, so it stays the same while App lock is on (the barcode asks for the PIN). */
+    private fun cards(ctx: Context, l: Ledger?) {
+        val cls = CardsWidget::class.java
+        if (ids(ctx, cls).isEmpty()) return
+        val list = l?.let { CardUse.top(ctx, it.data.cards, 4) } ?: emptyList()
+        if (list.isEmpty()) {
+            put(ctx, cls, listOf(SizeF(40f, 40f) to { message(ctx, tr("My cards"), if (l == null) tr("Open the app to start") else tr("Add a loyalty card in the app"), QuickAdd.MONEY) }))
+            return
+        }
+        fun views(title: Boolean) = RemoteViews(ctx.packageName, R.layout.widget_cards).apply {
+            setTextViewText(R.id.cards_title, tr("My cards"))
+            setViewVisibility(R.id.cards_title, if (title) View.VISIBLE else View.GONE)
+            listOf(Triple(R.id.card_tile1, R.id.card_bg1, R.id.card_name1), Triple(R.id.card_tile2, R.id.card_bg2, R.id.card_name2),
+                Triple(R.id.card_tile3, R.id.card_bg3, R.id.card_name3), Triple(R.id.card_tile4, R.id.card_bg4, R.id.card_name4)).forEachIndexed { i, (tile, bg, name) ->
+                val c = list.getOrNull(i)
+                // Three cards: the fourth place stays empty, the tiles keep their size.
+                setViewVisibility(tile, if (c != null) View.VISIBLE else if (i == 3 || i == 1) View.INVISIBLE else View.GONE)
+                if (c == null) return@forEachIndexed
+                setTextViewText(name, c.name)
+                setInt(bg, "setColorFilter", c.color.toInt())
+                setContentDescription(tile, tr("Show %1\$s", c.name))
+                setOnClickPendingIntent(tile, QuickAdd.pendingIntent(ctx, QuickAdd.card(c.id)))
+            }
+            setViewVisibility(R.id.cards_row2, if (list.size > 2) View.VISIBLE else View.GONE)
+        }
+        put(ctx, cls, listOf(SizeF(110f, 40f) to { views(false) }, SizeF(110f, 130f) to { views(true) }))
     }
 
     // ---------------------------------------------------------------- quick log

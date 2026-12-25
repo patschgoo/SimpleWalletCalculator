@@ -3,6 +3,7 @@
     <string name="shortcut_spend">Ausgabe erfassen</string>
     <string name="shortcut_cash">Bargeld erfassen</string>
     <string name="shortcut_received">Geld erhalten</string>
+    <string name="shortcut_cards">Meine Karten</string>
     <string name="widget_description">Was diesen Monat übrig ist, mit +-Taste</string>
     <string name="widget_ring_description">Übrig als Ring, mit Ausgabe und +</string>
     <string name="widget_ring_name">SimpleWallet Ring</string>
@@ -34,4 +35,6 @@
     <string name="widget_calc_description">Währungsrechner: Preis tippen und in deiner Währung sehen; ✓ trägt ihn ein</string>
     <string name="widget_quicklog_name">SimpleWallet Schnell eintragen</string>
     <string name="widget_quicklog_description">Deine meistgenutzten Kategorien: ein Tipp startet einen Eintrag</string>
+    <string name="widget_cards_name">SimpleWallet Meine Karten</string>
+    <string name="widget_cards_description">Bis zu vier Kundenkarten: ein Tipp zeigt den Barcode</string>
 </resources>

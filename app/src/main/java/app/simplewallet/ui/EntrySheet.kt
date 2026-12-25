@@ -91,6 +91,7 @@ object EntryDraft {
             .putString("cat", f.cat).putBoolean("catTouched", f.catTouched).putString("acct", f.acct).putString("to", f.to).putString("date", f.date.toString())
             .putBoolean("noDate", f.noDate).putString("inCat", f.inCat).putBoolean("inCatTouched", f.inCatTouched).putString("foreign", f.foreign).putString("rate", f.rate).putBoolean("flip", f.flip)
             .putBoolean("borrow", f.borrow).putString("memo", f.memo).putString("tags", f.tags.joinToString("\n")).putString("photo", f.photo)
+            .putBoolean("careReturn", f.careReturn).putBoolean("careWarranty", f.careWarranty).putString("careDay", f.careDay?.toString())
             .putString("split", pairs(f.split)).putString("people", pairs(f.people.map { it.name to it.amount }))
             .putString("fee", f.atmFee).putBoolean("feeOff", f.feeOff).putString("save", f.save).putString("saveTo", f.saveTo).putString("bank", f.bank).putString("arrived", f.arrived)
             .putLong("refundOf", f.refundOf ?: -1L).putString("payFrom", f.payFrom).putString("stock", f.stock).putInt("parts", f.parts)
@@ -115,6 +116,7 @@ object EntryDraft {
         f.memo = p.getString("memo", "") ?: ""; f.memoOpen = f.memo.isNotBlank()
         if (p.contains("tags")) f.tags = p.getString("tags", "").orEmpty().split('\n').filter { it.isNotBlank() }
         f.photo = p.getString("photo", null)?.takeIf { app.simplewallet.Receipts.file(ctx, it) != null }
+        f.careReturn = p.getBoolean("careReturn", false); f.careWarranty = p.getBoolean("careWarranty", false); f.careDay = day("careDay")
         f.split = pairs("split").filter { (c, _) -> d.categories.any { it.id == c } }
         f.people = pairs("people").map { (n, a) -> PersonPart(n, a) }
         f.atmFee = p.getString("fee", "") ?: ""; f.atmOpen = f.atmFee.isNotEmpty(); f.feeOff = p.getBoolean("feeOff", false)
@@ -130,7 +132,7 @@ object EntryDraft {
 
 internal class Form {
     /** Everything someone types or picks here, to see whether something changed. */
-    fun snap(): List<Any?> = listOf(kind, amount, note, cat, inCat, acct, to, date, noDate, foreign, rate, flip, bank, arrived, memo, tags, photo, split, people, borrow,
+    fun snap(): List<Any?> = listOf(kind, amount, note, cat, inCat, acct, to, date, noDate, foreign, rate, flip, bank, arrived, memo, tags, photo, care(), split, people, borrow,
         atmFee, feeOff, save, saveTo, refundOf, payFrom, stock, parts, depFrom, depBack, auto, noBudget, inBudget, limitMode)
     /** How it was once the sheet had filled it in. */
     var start: List<Any?> = emptyList()
@@ -241,6 +243,13 @@ internal class Form {
     var tags by mutableStateOf<List<String>>(emptyList())
     /** Receipt photo file name (pick 2A). */
     var photo by mutableStateOf<String?>(null)
+    /** "Remind me" on the receipt (25 Dec pick 120 A): return and warranty count from the entry's day. */
+    var careReturn by mutableStateOf(false)
+    var careWarranty by mutableStateOf(false)
+    var careDay by mutableStateOf<LocalDate?>(null)
+    fun care(): app.simplewallet.core.Care? = if (photo == null) null else app.simplewallet.core.Care(
+        date.takeIf { careReturn }?.let { app.simplewallet.core.Care.returnBy(it) }, date.takeIf { careWarranty }?.let { app.simplewallet.core.Care.warrantyBy(it) }, careDay).takeIf { it.any }
+    fun setCare(c: app.simplewallet.core.Care?) { careReturn = c?.returnBy != null; careWarranty = c?.warrantyBy != null; careDay = c?.remindBy }
     /** Other parts of a split payment (pick 15A): category id and typed amount. */
     var split by mutableStateOf<List<Pair<String, String>>>(emptyList())
     /** Paid for several people (25 Dec pick 41A): the others, with their part or an equal one. */
@@ -267,7 +276,7 @@ internal fun Form.fillFav(d: WalletData, v: Favourite) {
 }
 
 /** The note, tags and receipt typed on +, for entries that are made elsewhere ([Ops.withExtras]). */
-internal fun Form.extras(): Tx = Tx(0, kind, 0, "", acct, date, memo = memo.trim(), tags = tags, photo = photo)
+internal fun Form.extras(): Tx = Tx(0, kind, 0, "", acct, date, memo = memo.trim(), tags = tags, photo = photo, care = care())
 
 /** What is still to come back for purchase [t] (all of it when nothing came back yet). */
 internal fun refundLeft(l: Ledger, t: Tx, except: Long? = null): Long =
@@ -413,11 +422,11 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 if (t.kind == TxKind.BILL && e is Entry.Edit && t.categoryId == null) f.noBudget = true
             }
             if (t.kind == TxKind.OUT && t.noBudget) f.inBudget = false
-            f.memo = t.memo; f.memoOpen = t.memo.isNotBlank(); f.tags = t.tags; f.photo = t.photo
+            f.memo = t.memo; f.memoOpen = t.memo.isNotBlank(); f.tags = t.tags; f.photo = t.photo; f.setCare(t.care)
             // Planned without a category: a bill that isn't counted in the budget.
             if (e is Entry.Later && t.kind == TxKind.BILL || e is Entry.Later && t.kind == TxKind.OUT && t.categoryId == null) { f.kind = TxKind.OUT; f.noBudget = true; f.catTouched = true }
         }
-        f.memo = ""; f.memoOpen = false; f.photo = null; f.borrow = false; f.split = emptyList(); f.people = emptyList(); f.tags = if ((e as? Entry.New)?.kind.let { it == null || it == TxKind.OUT }) StickyTag.get(ctx, d) else emptyList()
+        f.memo = ""; f.memoOpen = false; f.photo = null; f.setCare(null); f.borrow = false; f.split = emptyList(); f.people = emptyList(); f.tags = if ((e as? Entry.New)?.kind.let { it == null || it == TxKind.OUT }) StickyTag.get(ctx, d) else emptyList()
         f.favTouched = false; f.fav = false; f.favPrice = null
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.payback = true; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
@@ -442,7 +451,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 e.like?.let { id -> d.txs.firstOrNull { it.id == id } }?.let { t0 ->
                     val all = app.simplewallet.core.Tags.groupOf(d, t0)
                     val t = all.first()
-                    fill(t.copy(amountCents = all.sumOf { it.amountCents }, date = vm.today, refundOf = null, photo = null), copy = true)
+                    fill(t.copy(amountCents = all.sumOf { it.amountCents }, date = vm.today, refundOf = null, photo = null, care = null), copy = true)
                     f.kind = if (t.kind == TxKind.BILL) TxKind.OUT else t.kind
                     if (t.kind == TxKind.BILL) { f.cat = t.categoryId?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } } ?: "other"; f.catTouched = true }
                     if (all.size > 1) f.split = all.drop(1).map { (it.categoryId ?: "other") to Money.toInput(it.amountCents) }
@@ -1521,7 +1530,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         // Cash: the bills picked again for the new amount; an edit that changed the money without
                         // asking (no cash left in it) drops the old ones.
                         bills = if (asked) bills else if (editTx.kind == f.kind && editTx.amountCents == amt && editTx.accountId == f.acct && (f.kind != TxKind.MOVE || editTx.toAccountId == f.to)) editTx.bills else null,
-                        memo = f.memo.trim(), tags = f.tags, photo = f.photo,
+                        memo = f.memo.trim(), tags = f.tags, photo = f.photo, care = f.care(),
                         noBudget = if (f.kind == TxKind.OUT) f.inBudget == false else false
                     )
                     d1 = Ops.updateTx(d1, changed)
@@ -1554,7 +1563,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         categoryId = when (f.kind) { TxKind.OUT -> f.cat.takeIf { !(f.noBudget && e is Entry.Later) }; TxKind.IN -> f.inCat; else -> null },
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null, fx = fx, bills = bills,
                         trade = f.stock?.takeIf { f.kind == TxKind.IN && f.inCat == app.simplewallet.core.Stocks.DIVIDEND_CAT && app.simplewallet.core.Stocks.stock(vm.data, f.acct, it) != null }?.let { app.simplewallet.core.Trade(it) },
-                        memo = f.memo.trim(), tags = f.tags, photo = f.photo,
+                        memo = f.memo.trim(), tags = f.tags, photo = f.photo, care = f.care(),
                         refundOf = f.refundOf?.takeIf { f.kind == TxKind.IN && f.refund },
                         noBudget = f.kind == TxKind.OUT && f.inBudget == false
                     )

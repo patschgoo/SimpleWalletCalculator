@@ -112,13 +112,32 @@ object DocVault {
         return doc
     }
 
-    /** The photos of [doc], decrypted in memory only. Call right after [unlock] succeeded. */
-    fun read(ctx: Context, doc: SavedDoc): Pair<Bitmap, Bitmap?> {
-        fun one(back: Boolean): Bitmap? = photo(ctx, doc.id, back).takeIf { it.exists() }?.readBytes()?.let { open(it) }
-            ?.let { b -> BitmapFactory.decodeByteArray(b, 0, b.size).also { b.fill(0) } }
+    /**
+     * Changes a saved document (25 Dec pick 121 A). [photos] = front and back were changed too: they are encrypted
+     * again, so call it right after [unlock] then; name, kind and expiry alone need no key.
+     */
+    fun update(ctx: Context, id: String, name: String, kind: String, expiry: String, photos: Pair<ByteArray, ByteArray?>?) {
+        val docs = list(ctx)
+        val old = docs.firstOrNull { it.id == id } ?: return
+        if (photos != null) {
+            // Both are locked first, so a failure in between never leaves half a document.
+            val front = seal(photos.first); val back = photos.second?.let { seal(it) }
+            atomic(photo(ctx, id, false), front)
+            if (back != null) atomic(photo(ctx, id, true), back)
+        }
+        val hasBack = if (photos != null) photos.second != null else old.hasBack
+        writeIndex(ctx, docs.map { if (it.id == id) SavedDoc(id, name, kind, expiry, hasBack) else it })
+        if (!hasBack) photo(ctx, id, true).delete()
+    }
+
+    /** The photos of [doc] as JPEG bytes, decrypted in memory only. Call right after [unlock] succeeded. */
+    fun read(ctx: Context, doc: SavedDoc): Pair<ByteArray, ByteArray?> {
+        fun one(back: Boolean): ByteArray? = photo(ctx, doc.id, back).takeIf { it.exists() }?.readBytes()?.let { open(it) }
         val front = one(false) ?: error("missing")
         return front to (if (doc.hasBack) one(true) else null)
     }
+
+    fun picture(b: ByteArray): Bitmap = BitmapFactory.decodeByteArray(b, 0, b.size)
 
     fun delete(ctx: Context, id: String) {
         photo(ctx, id, false).delete(); photo(ctx, id, true).delete()
