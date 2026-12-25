@@ -2891,5 +2891,6 @@ internal val PT: Map<String, String> = hashMapOf(
     "Received (%1\$s)" to "Recebido (%1\$s)",
     "Paid (%1\$s)" to "Pago (%1\$s)",
     "Name, e.g. Savings" to "Nome, ex. Poupança",
-    "until %1\$s" to "até %1\$s"
+    "until %1\$s" to "até %1\$s",
+    "The shares and the cash go back to how they were before it." to "As ações e o dinheiro voltam a ficar como antes."
 )

@@ -2891,5 +2891,6 @@ internal val TR: Map<String, String> = hashMapOf(
     "Received (%1\$s)" to "Alındı (%1\$s)",
     "Paid (%1\$s)" to "Ödendi (%1\$s)",
     "Name, e.g. Savings" to "Ad, örn. Birikim",
-    "until %1\$s" to "%1\$s tarihine kadar"
+    "until %1\$s" to "%1\$s tarihine kadar",
+    "The shares and the cash go back to how they were before it." to "Hisseler ve para, bundan önceki hallerine döner."
 )

@@ -2963,7 +2963,7 @@ private val DE: Map<String, String> = hashMapOf(
     "Change against the same days of the 3 months before." to "Änderung gegenüber den gleichen Tagen der 3 Monate davor.",
     "The same as usual by this day." to "Bis zu diesem Tag wie sonst.",
     "From %1\$s at the start of the year to %2\$s at the end of %3\$s." to "Von %1\$s am Jahresanfang auf %2\$s Ende %3\$s.",
-    "Everything: all your entries, accounts, goals and settings." to "Alles: alle Einträge, Konten, Ziele und Einstellungen.",
+    "Everything: all your entries, accounts, goals and settings." to "Alles: alle Einträge, Konten, Ziele und Optionen.",
     "Type “Lidl”, “Shell” or “Amazon” and the category is picked for you. Shops and words from many countries, in 8 languages. It learns when you change it." to "Tippe „Lidl“, „Shell“ oder „Amazon“, und die Kategorie wird für dich gewählt. Läden und Wörter aus vielen Ländern, in 8 Sprachen. Sie lernt, wenn du sie änderst.",
     "Balances, accounts, recurring, upcoming items and settings, but not what you bought." to "Kontostände, Konten, Wiederkehrendes, Anstehendes und Einstellungen, aber nicht deine Einkäufe.",
     "Notifications are off for SimpleWallet." to "Benachrichtigungen sind für SimpleWallet aus.",
@@ -2975,5 +2975,6 @@ private val DE: Map<String, String> = hashMapOf(
     "Received (%1\$s)" to "Erhalten (%1\$s)",
     "Paid (%1\$s)" to "Bezahlt (%1\$s)",
     "Name, e.g. Savings" to "Name, z. B. Tagesgeld",
-    "until %1\$s" to "bis %1\$s"
+    "until %1\$s" to "bis %1\$s",
+    "The shares and the cash go back to how they were before it." to "Anteile und Geld gehen auf den Stand davor zurück."
 )
