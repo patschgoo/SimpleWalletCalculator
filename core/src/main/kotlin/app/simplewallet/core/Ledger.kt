@@ -556,7 +556,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     /** Purchases a refund can be for, newest first: spending that has not fully come back yet ([keep] stays in). */
     fun refundable(keep: Long? = null): List<Tx> =
-        data.txs.filter { it.kind == TxKind.OUT && it.amountCents > 0 && (it.id == keep || refundedFor(it.id) < it.amountCents) }
+        data.txs.filter { (it.kind == TxKind.OUT || it.kind == TxKind.BILL) && it.amountCents > 0 && (it.id == keep || refundedFor(it.id) < it.amountCents) }
             .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
 
     /**

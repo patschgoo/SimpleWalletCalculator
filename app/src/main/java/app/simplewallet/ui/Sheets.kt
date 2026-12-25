@@ -133,7 +133,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         val d = vm.data
         val item = d.owed.firstOrNull { it.id == f.editId }
         val hide = d.settings.hideAmounts
-        SheetHeader(tr("Money you lent"), onClose = { ui.itemForm = null })
+        SheetHeader(if (vm.data.owed.any { it.id == ui.itemForm?.editId && it.deposit }) tr("Deposit you get back") else tr("Money you lent"), onClose = { ui.itemForm = null })
         InputField(f.name, { ui.itemForm = f.copy(name = it) }, tr("Who? e.g. Hans"), icon = "pencil")
         AmountField(f.amount, { v -> ui.itemForm = f.copy(amount = v) }, tr("Amount"))
         WhereWhen(vm, tr("Comes back to"), payAccounts(vm, f.accountId), f.accountId, { ui.itemForm = f.copy(accountId = it) },
@@ -203,7 +203,7 @@ private fun saveItem(f: ItemForm, data: app.simplewallet.core.WalletData, cents:
     val t = nd.txs.firstOrNull { t -> t.sourceId == old.id && t.kind == app.simplewallet.core.TxKind.LEND } ?: return nd
     // It left the account it was lent from; the one in the form is where it comes back to.
     val same = t.amountCents == cents
-    return Ops.updateTx(nd, t.copy(amountCents = cents, title = "Lent to ${f.name.trim()}", fx = if (same) t.fx else null, toFx = if (same) t.toFx else null))
+    return Ops.updateTx(nd, t.copy(amountCents = cents, title = Ops.lendTitle(nd, old.id, f.name), fx = if (same) t.fx else null, toFx = if (same) t.toFx else null))
 }
 
 // ---------------- stocks ----------------

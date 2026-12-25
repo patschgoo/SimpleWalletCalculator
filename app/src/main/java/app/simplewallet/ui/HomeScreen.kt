@@ -508,7 +508,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             UpcomingKind.DIVIDEND -> rows.add(Row3(tr("Dividend · %1\$s", u.name), "≈ " + inDays(l.daysUntil(u.date ?: today, today)).replaceFirstChar { it.uppercase() } + " · " + acct,
                 "trend", null, p.posSoft, p.pos, "+" + fmt.small(u.cents), p.moneyIn) { openExpectedDividend(vm, ui, u) }.on(u.date, acct))
             UpcomingKind.OWED, UpcomingKind.EXPECTED -> d.owed.firstOrNull { it.id == u.id }?.let { o ->
-                rows.add(Row3(if (o.lent) tr("%1\$s owes you", o.name) else o.name, if (o.lent) tr("Lent ") + dateText(o.since, today) else whenText(o.expected, tr("No date yet")) + " · " + acct, if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(u.cents), p.moneyIn) { if (o.lent) ui.itemForm = ItemForm.edit(o) else ui.entry = Entry.Later(o.id) }.on(o.expected, if (o.lent) tr("Lent") else acct))
+                rows.add(Row3(if (o.lent && !o.deposit) tr("%1\$s owes you", o.name) else o.name, if (o.deposit) tr("Deposit") + (o.note.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") + (o.expected?.let { " · " + dateText(it, today) } ?: "") else if (o.lent) tr("Lent ") + dateText(o.since, today) else whenText(o.expected, tr("No date yet")) + " · " + acct, if (o.lent) "user" else "receipt", null, p.posSoft, p.pos, "+" + fmt.small(u.cents), p.moneyIn) { if (o.lent) ui.itemForm = ItemForm.edit(o) else ui.entry = Entry.Later(o.id) }.on(o.expected, if (o.lent) tr("Lent") else acct))
             }
         }
     }

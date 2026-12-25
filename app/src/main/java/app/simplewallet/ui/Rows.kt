@@ -75,7 +75,7 @@ data class TxLook(val icon: String, val color: Color, val meta: String, val amou
 
 @Composable
 fun txLook(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
-    val back0 = if (t.kind == TxKind.OUT) l.refundedFor(t.id) else 0L
+    val back0 = if (t.kind == TxKind.OUT || t.kind == TxKind.BILL) l.refundedFor(t.id) else 0L
     val base = txLookMain(t, l, fmt, today).let { if (back0 > 0) it.copy(back = tr("↩ %1\$s back", fmt.small(back0))) else it }
     // Paid in another currency: show it the way chosen in Settings.
     val fx = t.fx?.takeIf { it.code != app.simplewallet.core.Money.currency.code } ?: return base
@@ -104,7 +104,7 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
         return gl
     }
     return when (t.kind) {
-        TxKind.LEND -> TxLook("user", p.cat(0xFF0284C7), tr("%1\$s · Lent from %2\$s · not spending", date, acct), "−" + fmt.small(t.amountCents), p.moneyOut)
+        TxKind.LEND -> TxLook("user", p.cat(0xFF0284C7), if (l.data.owed.any { it.id == t.sourceId && it.deposit }) tr("%1\$s · Deposit from %2\$s · not spending", date, acct) else tr("%1\$s · Lent from %2\$s · not spending", date, acct), "−" + fmt.small(t.amountCents), p.moneyOut)
         TxKind.REPAY -> TxLook("user", p.cat(0xFF0284C7), if (t.title.startsWith("Borrowed from ")) tr("%1\$s · Into %2\$s · borrowed, not income", date, acct) else tr("%1\$s · Back to %2\$s · not income", date, acct), "+" + fmt.small(t.amountCents), p.moneyIn)
         TxKind.SAVE -> TxLook("piggy", p.cat(0xFF16A34A), tr("%1\$s · set aside in %2\$s", date, acct), (if (t.amountCents < 0) "−" else "") + fmt.small(kotlin.math.abs(t.amountCents)), p.muted)
         TxKind.GOAL -> TxLook("move", p.cat(0xFF64748B), if (t.amountCents >= 0) tr("%1\$s · set aside in %2\$s", date, acct) else tr("%1\$s · free again in %2\$s", date, acct), fmt.small(kotlin.math.abs(t.amountCents)), p.muted)

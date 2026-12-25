@@ -195,7 +195,7 @@ private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val planned = if (u.kind == UpcomingKind.PLANNED) d.planned.firstOrNull { it.id == u.id } else null
     val owedItem = if (u.kind == UpcomingKind.OWED || u.kind == UpcomingKind.EXPECTED) d.owed.firstOrNull { it.id == u.id } else null
     val name = when {
-        owedItem != null && owedItem.lent -> tr("%1\$s owes you", owedItem.name)
+        owedItem != null && owedItem.lent && !owedItem.deposit -> tr("%1\$s owes you", owedItem.name)
         else -> u.name.ifBlank { tr("Entry") }
     }
     fun openIt() {
