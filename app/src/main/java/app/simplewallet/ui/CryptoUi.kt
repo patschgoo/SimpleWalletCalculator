@@ -198,7 +198,7 @@ fun CoinPage(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account, s: Stock) {
 /** Send, Swap, Reward and Price alert sheets for one coin. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CoinActionSheet(vm: WalletViewModel, ui: Ui, f: TradeForm, a: Account, s: Stock) {
+fun androidx.compose.foundation.layout.ColumnScope.CoinActionSheet(vm: WalletViewModel, ui: Ui, f: TradeForm, a: Account, s: Stock) {
     val p = P
     val d = vm.data
     val dc = Cash.currencyOf(a)
@@ -221,9 +221,7 @@ fun CoinActionSheet(vm: WalletViewModel, ui: Ui, f: TradeForm, a: Account, s: St
             val to = targets.firstOrNull { it.id == f.toAcct } ?: targets.firstOrNull()
             if (!f.toOther) {
                 if (targets.isEmpty()) EvenText(tr("Add your other wallet or exchange under Money first (Add an account › Crypto)."), color = p.warn, fontSize = 12.5.sp)
-                else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    targets.forEach { t -> Pill(t.name, t.id == to?.id) { set { it.copy(toAcct = t.id) } } }
-                }
+                else WhereWhen(vm, tr("To"), targets, to?.id, { id -> set { it.copy(toAcct = id) } })
             } else InputField(f.title, { v -> set { it.copy(title = v) } }, tr("To whom or what for, e.g. Anna"), icon = "user")
             InputField(f.fee, { v -> set { it.copy(fee = nums(v)) } }, tr("Network fee in %1\$s (optional)", unit), icon = "percent", numeric = true)
             val coins = parseShares(f.shares)
@@ -234,10 +232,12 @@ fun CoinActionSheet(vm: WalletViewModel, ui: Ui, f: TradeForm, a: Account, s: St
                 if (coins != null && coins + fee > s.shares + 1e-10) tr("That's more than the %1\$s you have.", coinAmt(s, s.shares)) else null)
             if (notes.isNotEmpty()) EvenText(notes.joinToString(" "), color = if (coins != null && coins + fee > s.shares + 1e-10) p.warn else p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
             val ok = coins != null && coins > 0 && coins + fee <= s.shares + 1e-10 && (f.toOther || to != null)
-            BigButton(tr("Send %1\$s", coins?.let { coinAmt(s, it) } ?: unit), enabled = ok, sub = if (f.toOther) f.title.trim().ifBlank { null } else to?.name?.let { tr("to %1\$s", it) }) {
-                if (!ok) return@BigButton
-                vm.update(tr("Sent %1\$s", coinAmt(s, coins!!))) { Crypto.send(it, a.id, s.id, coins, fee, if (f.toOther) null else to?.id, vm.today, f.title.trim()) }
-                ui.trade = null
+            FormFooter {
+                BigButton(if (coins == null || coins <= 0) tr("Enter an amount") else if (coins + fee > s.shares + 1e-10) tr("More than you have") else if (!ok) tr("Pick an account") else tr("Send %1\$s", coinAmt(s, coins)), enabled = ok, sub = if (f.toOther) f.title.trim().ifBlank { null } else to?.name?.let { tr("to %1\$s", it) }) {
+                    if (!ok) return@BigButton
+                    vm.update(tr("Sent %1\$s", coinAmt(s, coins!!))) { Crypto.send(it, a.id, s.id, coins, fee, if (f.toOther) null else to?.id, vm.today, f.title.trim()) }
+                    ui.trade = null
+                }
             }
         }
         TradeKind.SWAP -> {
@@ -263,10 +263,12 @@ fun CoinActionSheet(vm: WalletViewModel, ui: Ui, f: TradeForm, a: Account, s: St
                     color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
             val ok = g != null && give != null && give > 0 && give <= s.shares + 1e-10 && get != null && get > fee
-            BigButton(tr("Swap"), enabled = ok, sub = tr("Not spending · kept for the tax year")) {
-                if (!ok) return@BigButton
-                vm.update(tr("Swapped %1\$s", coinAmt(s, give!!))) { Crypto.swap(it, a.id, s.id, give, g!!.id, get!!, fee, vm.today) }
-                ui.trade = null
+            FormFooter {
+                BigButton(if (ok) tr("Swap") else if (g == null) tr("Pick the coin you get") else if (give != null && give > s.shares + 1e-10) tr("More than you have") else tr("Enter an amount"), enabled = ok, sub = tr("Not spending · kept for the tax year")) {
+                    if (!ok) return@BigButton
+                    vm.update(tr("Swapped %1\$s", coinAmt(s, give!!))) { Crypto.swap(it, a.id, s.id, give, g!!.id, get!!, fee, vm.today) }
+                    ui.trade = null
+                }
             }
         }
         TradeKind.REWARD -> {
@@ -277,10 +279,12 @@ fun CoinActionSheet(vm: WalletViewModel, ui: Ui, f: TradeForm, a: Account, s: St
             val value = coins?.let { Math.round(it * price) }
             EvenText((value?.takeIf { it > 0 }?.let { tr("Worth %1\$s today.", money(it)) + " " } ?: "") + tr("Counts as other money in, like a dividend."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
             val ok = coins != null && coins > 0
-            BigButton(tr("Add %1\$s", coins?.let { coinAmt(s, it) } ?: unit), enabled = ok, sub = tr("Interest & dividends · into %1\$s", a.name)) {
-                if (!ok) return@BigButton
-                vm.update(tr("Added %1\$s", coinAmt(s, coins!!))) { Crypto.reward(it, a.id, s.id, coins, price, vm.today, tr("Reward · %1\$s", s.name)) }
-                ui.trade = null
+            FormFooter {
+                BigButton(if (ok) tr("Add %1\$s", coinAmt(s, coins!!)) else tr("Enter an amount"), enabled = ok, sub = tr("Interest & dividends · into %1\$s", a.name)) {
+                    if (!ok) return@BigButton
+                    vm.update(tr("Added %1\$s", coinAmt(s, coins!!))) { Crypto.reward(it, a.id, s.id, coins, price, vm.today, tr("Reward · %1\$s", s.name)) }
+                    ui.trade = null
+                }
             }
         }
         else -> {
@@ -295,11 +299,13 @@ fun CoinActionSheet(vm: WalletViewModel, ui: Ui, f: TradeForm, a: Account, s: St
             }, color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
             val up = Money.parse(f.alertUp)?.coerceAtLeast(0) ?: 0L
             val down = Money.parse(f.alertDown)?.coerceAtLeast(0) ?: 0L
-            BigButton(if (up == 0L && down == 0L) tr("Turn alert off") else tr("Save alert")) {
-                vm.update(if (up == 0L && down == 0L) tr("Alert off") else tr("Alert saved")) { dd ->
-                    Stocks.stock(dd, a.id, s.id)?.let { cur -> Ops.upsertStock(dd, a.id, cur.copy(alertAbove = up, alertBelow = down)) } ?: dd
+            FormFooter {
+                BigButton(if (up == 0L && down == 0L) tr("Turn alert off") else tr("Save alert")) {
+                    vm.update(if (up == 0L && down == 0L) tr("Alert off") else tr("Alert saved")) { dd ->
+                        Stocks.stock(dd, a.id, s.id)?.let { cur -> Ops.upsertStock(dd, a.id, cur.copy(alertAbove = up, alertBelow = down)) } ?: dd
+                    }
+                    ui.trade = null
                 }
-                ui.trade = null
             }
         }
     }

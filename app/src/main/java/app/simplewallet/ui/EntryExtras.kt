@@ -75,7 +75,7 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
     var photoOpen by remember { mutableStateOf(false) }
     var viewPhoto by remember { mutableStateOf(false) }
     val spend = f.kind == TxKind.OUT
-    val canSplit = spend && e is Entry.New && f.foreign == null && !f.noDate && !f.date.isAfter(vm.today)
+    val canSplit = spend && e !is Entry.Edit && f.foreign == null && !f.noBudget
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val file = Receipts.cameraFile(ctx)
@@ -93,7 +93,7 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
     }
 
     // ---- the Lent tab: I lent / I borrowed (pick 8A) ----
-    if (f.kind == TxKind.LEND && e is Entry.New) Segmented(listOf(false to tr("I lent"), true to tr("I borrowed")), f.borrow, { f.borrow = it }, height = 40.dp, fontSize = 13.sp, onSheet = true)
+    if (f.kind == TxKind.LEND && e is Entry.New && !e.later) Segmented(listOf(false to tr("I lent"), true to tr("I borrowed")), f.borrow, { f.borrow = it }, height = 40.dp, fontSize = 13.sp, onSheet = true)
 
     // ---- the chips ----
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -220,6 +220,23 @@ internal fun ReceiptViewer(name: String, onClose: () -> Unit, onRemove: (() -> U
 internal fun FavRow(vm: WalletViewModel, f: Form) {
     val p = P
     val d = vm.data
+    // The other kinds (25 Dec pick 4A): who paid you, the last moves, the people you lent to.
+    if (f.kind == TxKind.MOVE) {
+        val moves = Favs.recentMoves(d, vm.today)
+        val name = { id: String -> d.accounts.firstOrNull { it.id == id }?.name ?: "" }
+        if (moves.isNotEmpty()) RecentRow { moves.forEach { (a, b) -> RecentChip("move", "${name(a)} → ${name(b)}", f.acct == a && f.to == b) { f.acct = a; f.to = b } } }
+        return
+    }
+    if (f.kind == TxKind.LEND) {
+        val who = Favs.recentPeople(d, vm.today)
+        if (who.isNotEmpty()) RecentRow { who.forEach { n -> RecentChip("user", n, false) { f.note = n } } }
+        return
+    }
+    if (f.kind == TxKind.IN) {
+        val names = Favs.recentIn(d, vm.today)
+        if (names.isNotEmpty()) RecentRow { names.forEach { v -> RecentChip(d.categories.firstOrNull { it.id == v.categoryId }?.let { catIcon(it) } ?: "cash", v.name, false) { f.fillFav(d, v) } } }
+        return
+    }
     val favs = Favs.all(d)
     val recent = Favs.recent(d, vm.today, 6)
     if (favs.isEmpty() && recent.isEmpty()) return
@@ -250,5 +267,27 @@ private fun FavChip(v: Favourite, star: Boolean, onTap: () -> Unit, onHold: (() 
     ) {
         LineIcon("star", if (star) p.acc else p.muted, 16.dp)
         Text(label, color = if (star) p.acc else p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** "Recent" and its chips in one line that scrolls sideways. */
+@Composable
+private fun RecentRow(chips: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(tr("Recent"), color = P.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+    }
+}
+
+@Composable
+private fun RecentChip(icon: String, text: String, on: Boolean, onTap: () -> Unit) {
+    val p = P
+    Row(
+        Modifier.touch48().heightIn(min = 36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) p.accSoft else androidx.compose.ui.graphics.Color.Transparent)
+            .border(1.dp, if (on) p.acc else p.line, androidx.compose.foundation.shape.CircleShape).tap(onTap).padding(start = 11.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        LineIcon(icon, if (on) p.acc else p.muted, 16.dp)
+        Text(text, color = if (on) p.acc else p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }

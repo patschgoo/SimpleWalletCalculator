@@ -230,11 +230,14 @@ internal fun BottomForm(onClose: () -> Unit, footer: (@Composable androidx.compo
             ) {
                 // Taller than the screen: it scrolls, "More below" says so, and [footer] (Save) stays pinned under it.
                 val scroll = rememberScrollState()
+                val slot = remember { FooterSlot() }
                 Box(Modifier.weight(1f, fill = false)) {
-                    Column(Modifier.verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = if (footer != null) 10.dp else 18.dp), content = content)
+                    Column(Modifier.verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = if (footer != null) 10.dp else 18.dp)) {
+                        androidx.compose.runtime.CompositionLocalProvider(LocalFooterSlot provides slot) { content() }
+                    }
                     MoreBelow(scroll)
                 }
-                if (footer != null) PinnedFooter(footer)
+                if (footer != null) PinnedFooter(footer) else FooterOf(slot)
             }
         }
     }
@@ -289,7 +292,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null,
     val ok = name.isNotBlank() && amount != null && amount > 0 && (!linked || acct != null)
     // Decision 1 C (13 Dec): compact so it fits without scrolling, and Save pinned at the bottom.
     BottomForm(onClose, footer = {
-        SaveButton(tr("Save"), ok) {
+        SaveButton(if (name.isBlank()) tr("Enter a name") else if (!ok) tr("Enter an amount") else if (g == null) tr("Add goal") else tr("Save"), ok) {
             if (!ok) return@SaveButton
             val a = if (linked) acct else if (mode == 2) macct else null
             val monthly = mode == 2
@@ -314,7 +317,7 @@ private fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null,
             val goalCur = if (linked) d.accounts.firstOrNull { it.id == acct }?.currency?.takeIf { it != d.settings.currency } else null
             // Target and "by" date share one row.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InputField(target, { target = it }, tr("Target amount") + " (" + app.simplewallet.core.Currency.of(goalCur ?: d.settings.currency).symbol + ")", Modifier.weight(1f), numeric = true, bg = p.surface)
+                AmountField(target, { target = it }, tr("Target amount"), Modifier.weight(1f), app.simplewallet.core.Currency.of(goalCur ?: d.settings.currency))
                 if (mode != 2) Row(
                     Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(p.surface).tap { pickDate = true }.padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -646,7 +649,7 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
             SheetHeader((if (putIn) tr("Set aside") else tr("Release")) + " · " + goalName(g), onClose = onClose)
             Gap(14.dp)
             val cur = Goals.currencyOf(l, g)
-            InputField(amount, { amount = it }, tr("Amount") + " (" + app.simplewallet.core.Currency.of(cur ?: d.settings.currency).symbol + ")", numeric = true, bg = p.surface)
+            AmountField(amount, { amount = it }, tr("Amount"), cur = app.simplewallet.core.Currency.of(cur ?: d.settings.currency))
             Gap(8.dp)
             val cents = Money.parse(amount)
             val acctName = linkedAcct?.name ?: ""
@@ -719,12 +722,14 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
                     Gap(8.dp)
                 }
                 val ok = capped != null && capped > 0
-                BigButton(if (ok) tr("Set aside %1\$s", fmt.inCur(capped!!, cur)) else tr("Set aside"), ok) {
-                    val c = capped ?: return@BigButton
-                    if (!ok) return@BigButton
-                    val ps = pieces.takeIf { app.simplewallet.core.Cash.total(it) == c }
-                    vm.update(tr("Set aside %1\$s", fmt.inCur(c, cur))) { Goals.putIn(it, g.id, c, other, vm.today, ps) }
-                    onClose()
+                FormFooter {
+                    BigButton(if (ok) tr("Set aside %1\$s", fmt.inCur(capped!!, cur)) else if (cents != null && cents > 0) tr("Nothing free to set aside") else tr("Enter an amount"), ok) {
+                        val c = capped ?: return@BigButton
+                        if (!ok) return@BigButton
+                        val ps = pieces.takeIf { app.simplewallet.core.Cash.total(it) == c }
+                        vm.update(tr("Set aside %1\$s", fmt.inCur(c, cur))) { Goals.putIn(it, g.id, c, other, vm.today, ps) }
+                        onClose()
+                    }
                 }
             } else {
                 if (holds) {
@@ -793,11 +798,13 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
                     Gap(8.dp)
                 }
                 val ok = cents != null && cents > 0 && !tooMuch
-                BigButton(tr("Release"), ok) {
-                    if (!ok) return@BigButton
-                    val ps = pieces.takeIf { it.isNotEmpty() && app.simplewallet.core.Cash.total(it) >= cents!! }
-                    vm.update(tr("Released %1\$s", fmt.inCur(cents!!, cur))) { Goals.takeOut(it, g.id, cents, other, vm.today, ps, out) }
-                    onClose()
+                FormFooter {
+                    BigButton(if (ok) tr("Release %1\$s", fmt.inCur(cents!!, cur)) else if (tooMuch) tr("Only %1\$s possible", fmt.inCur(room, cur)) else tr("Enter an amount"), ok) {
+                        if (!ok) return@BigButton
+                        val ps = pieces.takeIf { it.isNotEmpty() && app.simplewallet.core.Cash.total(it) >= cents!! }
+                        vm.update(tr("Released %1\$s", fmt.inCur(cents!!, cur))) { Goals.takeOut(it, g.id, cents, other, vm.today, ps, out) }
+                        onClose()
+                    }
                 }
             }
         }
@@ -844,10 +851,12 @@ private fun GoalSpendDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, onClose: () 
         Gap(8.dp)
         EvenText(tr("Shows in your spending once, marked as from this goal. The goal moves to Done goals."), color = p.muted, fontSize = 12.sp)
         Gap(16.dp)
-        BigButton(tr("Spent %1\$s", fmt.main(held))) {
-            val ps = paid.takeIf { payCash != null && src != null && app.simplewallet.core.Cash.total(it) >= src.value }
-            vm.update(tr("%1\$s spent from %2\$s", fmt.main(held), goalName(g))) { Goals.spend(it, g.id, cat, vm.today, ps) }
-            onClose()
+        FormFooter {
+            BigButton(tr("Spent %1\$s", fmt.main(held))) {
+                val ps = paid.takeIf { payCash != null && src != null && app.simplewallet.core.Cash.total(it) >= src.value }
+                vm.update(tr("%1\$s spent from %2\$s", fmt.main(held), goalName(g))) { Goals.spend(it, g.id, cat, vm.today, ps) }
+                onClose()
+            }
         }
     }
 }

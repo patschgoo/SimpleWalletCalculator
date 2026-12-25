@@ -36,7 +36,7 @@ object Receipts {
 
     /** Photos no entry points to any more (kept a day, so Undo still finds them). */
     fun prune(ctx: Context, d: WalletData) {
-        val used = d.txs.mapNotNull { it.photo }.toSet()
+        val used = (d.txs.mapNotNull { it.photo } + d.planned.mapNotNull { it.draft?.photo } + d.owed.mapNotNull { it.draft?.photo }).toSet()
         val dayAgo = System.currentTimeMillis() - 24 * 3600_000L
         dir(ctx).listFiles()?.forEach { if (it.name !in used && it.lastModified() < dayAgo) it.delete() }
         File(ctx.cacheDir, "rcam").listFiles()?.forEach { it.delete() }

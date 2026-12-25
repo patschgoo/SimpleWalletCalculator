@@ -341,8 +341,18 @@ data class Planned(
     /** Set for a planned purchase: paying it books spending in this category instead of a bill. */
     val categoryId: String? = null,
     /** Once a part was paid: the whole amount it started with; [amountCents] is then what is still open. 0 = never part paid. */
-    val totalCents: Cents = 0
-)
+    val totalCents: Cents = 0,
+    /**
+     * The entry it becomes when it's done, as typed on + (25 Dec pick 7A): kind (spending, a move, money lent), note,
+     * tags, receipt and foreign amount. Its name, amount, account, day and category are the ones above. Null = a plain one.
+     */
+    val draft: Tx? = null,
+    /** The other parts of a split payment: category and amount. */
+    val split: List<Pair<String, Cents>> = emptyList()
+) {
+    /** What it is once done: spending, a move between your accounts or money lent. */
+    val kind: TxKind get() = draft?.kind ?: if (categoryId == null) TxKind.BILL else TxKind.OUT
+}
 
 /** Money someone owes you, or money you expect (tax refund). */
 data class Owed(
@@ -364,7 +374,9 @@ data class Owed(
     /** Lent in another currency: that much comes back, whatever the rate does meanwhile. */
     val fx: Fx? = null,
     /** An expected refund: the purchase it is for. */
-    val refundOf: Long? = null
+    val refundOf: Long? = null,
+    /** Expected money typed on +: its note, tags and receipt, kept for the entry it becomes ([Planned.draft]). */
+    val draft: Tx? = null
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -565,6 +577,8 @@ data class Settings(
     val showIn: String? = null,
     /** With [showIn] set, the + sheet compares with that currency (rate row, Add amount) instead of the main one. */
     val plusFollowsShown: Boolean = true,
+    /** An entry for a later day books itself on that day; false: the app asks first (25 Dec pick 8A, remembers the last choice). */
+    val laterAuto: Boolean = false,
     /** + sheet: the "More" row (currency, note, date, accounts, split) stays open once opened. */
     val plusMoreOpen: Boolean = false,
     /** The three-card tour after setup was shown (or skipped). Existing wallets without it count as seen. */

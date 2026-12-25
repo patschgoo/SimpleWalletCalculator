@@ -66,7 +66,7 @@ fun Ledger.upcoming(until: LocalDate, owed: Boolean = data.settings.showOwed, sh
     }
     for (p in openPlanned) {
         if (!shown("p:${p.id}")) continue
-        out += Upcoming(UpcomingKind.PLANNED, p.id, p.name, p.date, p.amountCents, false, p.accountId, p.categoryId)
+        out += Upcoming(UpcomingKind.PLANNED, p.id, p.name, p.date, p.amountCents, false, p.accountId, p.categoryId, p.kind.takeIf { it == TxKind.MOVE })
     }
     if (owed) for (o in openOwed) {
         if (!shown("o:${o.id}")) continue

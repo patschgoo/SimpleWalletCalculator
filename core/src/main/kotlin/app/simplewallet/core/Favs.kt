@@ -39,6 +39,32 @@ object Favs {
 
     fun unstar(d: WalletData, name: String): WalletData = d.copy(favs = d.favs.filterNot { it.name.equals(clean(name), true) })
 
+    private fun newest(d: WalletData, today: java.time.LocalDate, kind: TxKind) = d.txs.asSequence()
+        .filter { it.kind == kind && !it.date.isAfter(today) && !Partner.isPartners(d, it) }
+        .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
+
+    /** Who or what paid you lately (25 Dec pick 4A), with the category and account it was saved with. Refunds linked to a purchase aren't names. */
+    fun recentIn(d: WalletData, today: java.time.LocalDate, max: Int = 6): List<Favourite> {
+        val rec = d.recurring.map { it.id }.toSet()
+        val own = setOf("Correction", "Money coming in")
+        return newest(d, today, TxKind.IN)
+            .filter { it.title.isNotBlank() && it.refundOf == null && it.group == null && it.trade == null && it.sourceId !in rec && it.title !in own }
+            .map { t -> Favourite(clean(t.title), t.categoryId?.takeIf { c -> d.categories.any { it.id == c } }, t.accountId.takeIf { a -> d.accounts.any { it.id == a && !it.archived } }) }
+            .distinctBy { it.name.lowercase() }.take(max).toList()
+    }
+
+    /** The last moves you made, from account to account, newest first (25 Dec pick 4A). */
+    fun recentMoves(d: WalletData, today: java.time.LocalDate, max: Int = 4): List<Pair<String, String>> {
+        val open = d.accounts.filter { !it.archived }.map { it.id }.toSet()
+        return newest(d, today, TxKind.MOVE).mapNotNull { t -> t.toAccountId?.let { t.accountId to it } }
+            .filter { it.first in open && it.second in open && it.first != it.second }.distinct().take(max).toList()
+    }
+
+    /** The people you lent to or borrowed from lately (25 Dec pick 4A). */
+    fun recentPeople(d: WalletData, today: java.time.LocalDate, max: Int = 6): List<String> =
+        newest(d, today, TxKind.LEND).map { clean(it.title.removePrefix("Lent to ")) }.filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }.take(max).toList()
+
     /**
      * Names of recent spending typed by hand (not recurring or planned payments), newest first, one per name,
      * leaving out favourites. Each comes with the category and account it was last saved with, but no amount.
