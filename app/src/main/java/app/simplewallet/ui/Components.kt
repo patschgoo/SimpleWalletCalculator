@@ -520,6 +520,7 @@ fun Sheet(visible: Boolean, onClose: () -> Unit, full: Boolean = false, dim: Boo
                     if (side) Modifier.sidePanel(tall = true)
                     else Modifier.fillMaxWidth().then(if (full) Modifier.padding(top = 12.dp).fillMaxSize() else Modifier.padding(top = 24.dp))
                 )
+                .pullClose(!side, onClose)
                 .clip(shape).background(p.bg)
                 .clickable(interactionSource = MutableInteractionSource(), indication = null) { }
                 .windowInsetsPadding(WindowInsets.navigationBars)
@@ -765,7 +766,7 @@ fun BottomChoices(title: String, choices: List<Pair<String, Boolean>>, onPick: (
         Box(Modifier.fillMaxSize().clickable(interactionSource = MutableInteractionSource(), indication = null, onClick = onClose)
             .dialogBars(WindowInsetsSides.Top + WindowInsetsSides.Horizontal).padding(top = 24.dp).sheetArea(side), contentAlignment = if (side) Alignment.BottomEnd else Alignment.BottomCenter) {
             Column(
-                Modifier.then(if (side) Modifier.sidePanel(tall = false) else Modifier.fillMaxWidth()).clip(sheetShape(side)).background(p.bg)
+                Modifier.then(if (side) Modifier.sidePanel(tall = false) else Modifier.fillMaxWidth()).pullClose(!side, onClose).clip(sheetShape(side)).background(p.bg)
                     .clickable(interactionSource = MutableInteractionSource(), indication = null) { }
                     .dialogBars(WindowInsetsSides.Bottom).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)

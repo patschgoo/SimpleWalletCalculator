@@ -29,6 +29,20 @@ object Ops {
         return Cash.applyBills(d2.copy(txs = d2.txs + tx), tx, 1) to tx
     }
 
+    /**
+     * Note, tags and receipt typed on + with [t] stay whatever it was booked as (25 Dec pick 108 A): money lent, borrowed,
+     * paid back or a deposit gets its entry elsewhere, so they are put on the first entry of [after] that is new.
+     */
+    fun withExtras(before: WalletData, after: WalletData, t: Tx): WalletData {
+        if (t.memo.isBlank() && t.tags.isEmpty() && t.photo == null) return after
+        val fresh = after.txs.filter { it.id >= before.nextId }
+        if (fresh.any { it.memo == t.memo && it.tags == t.tags && it.photo == t.photo }) return after
+        // Planned or expected from now on: kept with the item.
+        if (fresh.isEmpty()) return after
+        val on = fresh.firstOrNull { it.kind != TxKind.SAVE && it.memo.isBlank() && it.photo == null } ?: return after
+        return after.copy(txs = after.txs.map { if (it.id == on.id) it.copy(memo = t.memo, tags = t.tags, photo = t.photo) else it })
+    }
+
     fun updateTx(d: WalletData, t: Tx): WalletData {
         val tx = withFx(d, t)
         // Cash: the old bills come back, the new ones go (so editing an entry keeps the count right).
@@ -43,7 +57,7 @@ object Ops {
      * [after]. Money lent opens again when less came back, and closes when all did. Money borrowed (and any planned
      * payment paid in parts) keeps the whole amount it started with, so the rest is always that minus what was paid.
      */
-    private fun followDebt(before: WalletData, after: WalletData, t: Tx): WalletData {
+    internal fun followDebt(before: WalletData, after: WalletData, t: Tx): WalletData {
         val src = t.sourceId ?: return after
         fun isPay(x: Tx) = x.sourceId == src && (x.kind == TxKind.BILL || x.kind == TxKind.OUT || (x.kind == TxKind.MOVE && src.startsWith("p")))
         before.planned.firstOrNull { it.id == src }?.let { p ->
@@ -663,6 +677,17 @@ object Ops {
             if (keep.size > 2) keep.removeAt(0)
             return t.copy(amountCents = amount, fx = keep.getOrNull(0), toFx = keep.getOrNull(1), shares = t.shares.map { it.copy(amountCents = conv(it.amountCents)) })
         }
+        fun convRec(rc: Recurring): Recurring {
+            // What friends pay and what goes to goals or savings is kept in the main currency.
+            val kept = rc.copy(saveCents = conv(rc.saveCents), shares = rc.shares.map { it.copy(amountCents = conv(it.amountCents)) }, takeGoals = rc.takeGoals.mapValues { conv(it.value) })
+            return when (rc.currency) {
+                null, old -> kept.copy(currency = old)
+                code -> kept.copy(currency = null)
+                else -> kept
+            }
+        }
+        fun convPlan(p: Planned): Planned = p.copy(amountCents = conv(p.amountCents), totalCents = conv(p.totalCents), split = p.split.map { (c, a) -> c to conv(a) }, draft = p.draft?.let(::convTx))
+        fun convOwed(o: Owed): Owed = o.let { it.copy(amountCents = conv(it.amountCents), draft = it.draft?.let(::convTx), fx = if (it.fx?.code == code) null else it.fx?.let { f -> f.copy(rate = f.rate / r) } ?: if (it.lent) Fx(old, it.amountCents, 1.0 / r) else null) }
         val txs = d.txs.map(::convTx)
         val trip = s.tripCurrency?.takeIf { it != code }
         val rates = Currency.rebase(s.rates, old, code)
@@ -670,17 +695,10 @@ object Ops {
             accounts = accts, txs = txs,
             categories = d.categories.map { it.copy(limitCents = conv(it.limitCents)) },
             oldLimits = d.oldLimits.map { o -> o.copy(monthlyCents = conv(o.monthlyCents), keepCents = conv(o.keepCents), cats = o.cats.mapValues { conv(it.value) }) },
-            recurring = d.recurring.map { rc ->
-                // What friends pay and what goes to goals or savings is kept in the main currency.
-                val kept = rc.copy(saveCents = conv(rc.saveCents), shares = rc.shares.map { it.copy(amountCents = conv(it.amountCents)) }, takeGoals = rc.takeGoals.mapValues { conv(it.value) })
-                when (rc.currency) {
-                    null, old -> kept.copy(currency = old)
-                    code -> kept.copy(currency = null)
-                    else -> kept
-                }
-            },
-            planned = d.planned.map { it.copy(amountCents = conv(it.amountCents), totalCents = conv(it.totalCents), split = it.split.map { (c, a) -> c to conv(a) }, draft = it.draft?.let(::convTx)) },
-            owed = d.owed.map { it.copy(amountCents = conv(it.amountCents), draft = it.draft?.let(::convTx), fx = if (it.fx?.code == code) null else it.fx?.let { f -> f.copy(rate = f.rate / r) } ?: if (it.lent) Fx(old, it.amountCents, 1.0 / r) else null) },
+            recurring = d.recurring.map(::convRec),
+            planned = d.planned.map(::convPlan),
+            owed = d.owed.map(::convOwed),
+            trash = d.trash.map { x -> x.copy(txs = x.txs.map(::convTx), planned = x.planned.map(::convPlan), owed = x.owed.map(::convOwed), recurring = x.recurring.map(::convRec)) },
             // Favourite prices and the partner's shared-budget amounts follow too (audit LOGIC-120).
             loans = d.loans.map { it.copy(totalCents = conv(it.totalCents), openCents = conv(it.openCents)) },
             things = d.things.map { it.copy(valueCents = conv(it.valueCents)) },

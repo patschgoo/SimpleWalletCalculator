@@ -49,7 +49,7 @@ object WalletJson {
         o.put("txs", JSONArray(d.txs.map { txJson(it) }))
         // Payments carry their own shares (25 Dec); files without this mark get them once from the recurring payment.
         o.put("txShares", true)
-        o.put("recurring", JSONArray(d.recurring.map { r ->
+        fun recurringJson(r: Recurring): JSONObject =
             JSONObject().put("id", r.id).put("name", r.name).put("amt", r.amountCents).put("every", r.every)
                 .put("unit", r.unit.name).put("next", r.nextDate.toString()).put("acct", r.accountId)
                 .put("color", r.color).put("note", r.note).put("start", r.startDate.toString())
@@ -60,13 +60,13 @@ object WalletJson {
                 .putOpt("end", r.endDate?.toString()).putOpt("endSeen", r.endSeen?.toString()).putOpt("pauseFrom", r.pauseFrom?.toString()).putOpt("pauseUntil", r.pauseUntil?.toString())
                 .putOpt("follows", r.follows).putOpt("takeGoals", r.takeGoals.takeIf { it.isNotEmpty() }?.let { m -> JSONObject().apply { m.forEach { (k, v) -> put(k, v) } } })
                 .apply { r.laterFrom?.let { put("laterFrom", it.toString()).put("laterAmt", r.laterCents) } }.putOpt("free", r.freeUntil?.toString()).putOpt("moveTo", r.moveTo)
-        }))
-        o.put("planned", JSONArray(d.planned.map { p ->
+        o.put("recurring", JSONArray(d.recurring.map { recurringJson(it) }))
+        fun plannedJson(p: Planned): JSONObject =
             JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
                 .put("acct", p.accountId).put("done", p.done).putOpt("cat", p.categoryId).putOpt("total", p.totalCents.takeIf { it > 0 })
                 .putOpt("draft", p.draft?.let { txJson(it) })
                 .putOpt("split", p.split.takeIf { it.isNotEmpty() }?.let { JSONArray(it.map { (c, a) -> JSONObject().put("cat", c).put("amt", a) }) })
-        }))
+        o.put("planned", JSONArray(d.planned.map { plannedJson(it) }))
         o.put("goals", JSONArray(d.goals.map { g ->
             JSONObject().put("id", g.id).put("name", g.name).put("target", g.targetCents).putOpt("by", g.by?.toString())
                 .putOpt("acct", g.accountId).put("pot", g.potCents).put("color", g.color).put("monthly", g.monthly).put("protect", g.protect).putOpt("protectedMonth", g.protectedMonth).put("kept", g.keptCents).putOpt("keptMonth", g.keptMonth).put("done", g.done).put("pay", g.payCents).putOpt("payFrom", g.payFrom).putOpt("payIncome", g.payIncome).put("paySince", g.paySince).put("autoKeep", g.autoKeep).putOpt("bill", g.billId).putOpt("billMonth", g.billMonth).put("billPut", g.billPut).putOpt("sid", g.sid).put("partnerHave", g.partnerCents)
@@ -97,11 +97,15 @@ object WalletJson {
         o.put("favs", JSONArray(d.favs.map { v ->
             JSONObject().put("name", v.name).putOpt("cat", v.categoryId).putOpt("acct", v.accountId).putOpt("amt", v.amountCents)
         }))
-        o.put("owed", JSONArray(d.owed.map { w ->
+        fun owedJson(w: Owed): JSONObject =
             JSONObject().put("id", w.id).put("name", w.name).put("amt", w.amountCents).put("acct", w.accountId)
                 .put("lent", w.lent).put("note", w.note).put("since", w.since.toString()).put("done", w.done)
                 .putOpt("expected", w.expected?.toString()).putOpt("refundCat", w.refundCat).putOpt("tx", w.txId).putOpt("refundOf", w.refundOf).putOpt("deposit", if (w.deposit) true else null).putOpt("lateSeen", w.lateSeen?.toString()).putOpt("draft", w.draft?.let { txJson(it) })
                 .putOpt("fx", w.fx?.takeIf { it.rate > 0 && it.rate.isFinite() }?.let { JSONObject().put("code", it.code).put("amt", it.cents).put("rate", it.rate) })
+        o.put("owed", JSONArray(d.owed.map { owedJson(it) }))
+        if (d.trash.isNotEmpty()) o.put("trash", JSONArray(d.trash.map { x ->
+            JSONObject().put("on", x.on.toString()).put("txs", JSONArray(x.txs.map { txJson(it) })).put("planned", JSONArray(x.planned.map { plannedJson(it) }))
+                .put("owed", JSONArray(x.owed.map { owedJson(it) })).put("recurring", JSONArray(x.recurring.map { recurringJson(it) })).put("refunds", JSONArray(x.refunds))
         }))
         val s = d.settings
         o.put("settings", JSONObject().put("theme", s.theme.name).put("accent", s.accent).put("accentHue", s.accentHue.toDouble()).put("accentBright", s.accentBright.toDouble()).put("hide", s.hideAmounts)
@@ -227,9 +231,9 @@ object WalletJson {
         fun draftOf(x: JSONObject?): Tx? = x?.let { runCatching { readTx(it) }.getOrNull() }
         val txs0 = o.optJSONArray("txs").list(c) { readTx(it) }
         fun optDay(s: String?): LocalDate? = s?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        val recurring = o.optJSONArray("recurring").list(c) { r ->
+        fun readRecurring(r: JSONObject): Recurring {
             val next = day(r.getString("next"))
-            Recurring(
+            return Recurring(
                 r.getString("id"), r.getString("name"), r.getLong("amt"), r.optInt("every", 1).coerceIn(1, 1200),
                 enumOr(r.str("unit"), RepeatUnit.MONTH), next, r.getString("acct"), r.optLong("color", 0xFF3447D4),
                 r.optString("note"), r.str("start")?.let { day(it) } ?: next,
@@ -253,25 +257,26 @@ object WalletJson {
                 freeUntil = optDay(r.str("free")), moveTo = r.str("moveTo")
             )
         }
+        val recurring = o.optJSONArray("recurring").list(c) { readRecurring(it) }
         // Saved before payments kept their own shares: they get today's once, which is what every month showed until now.
         val txs = if (o.optBoolean("txShares", false)) txs0 else recurring.associateBy { it.id }.let { recs ->
             txs0.map { t -> if (t.kind == TxKind.BILL && t.shares.isEmpty()) recs[t.sourceId]?.shares?.takeIf { it.isNotEmpty() }?.let { t.copy(shares = it) } ?: t else t }
         }
-        val planned = o.optJSONArray("planned").list(c) { p ->
+        fun readPlanned(p: JSONObject): Planned =
             Planned(p.getString("id"), p.getString("name"), p.getLong("amt"), p.str("date")?.let { day(it) }, p.getString("acct"), p.optBoolean("done"), p.str("cat"), p.optLong("total").coerceAtLeast(0),
                 draft = draftOf(p.optJSONObject("draft")),
                 split = p.optJSONArray("split")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { s -> s.str("cat")?.let { c -> (c to s.optLong("amt")).takeIf { x -> x.second > 0 } } } } } ?: emptyList())
-        }
+        val planned = o.optJSONArray("planned").list(c) { readPlanned(it) }
         val goals = o.optJSONArray("goals").list(c) { g ->
             Goal(g.getString("id"), g.getString("name"), g.getLong("target").coerceAtLeast(0), g.str("by")?.let { day(it) }, g.str("acct"),
                 g.optLong("pot").coerceAtLeast(0), g.optLong("color", 0xFFF472B6), g.optBoolean("monthly"), g.optBoolean("protect"), g.str("protectedMonth"), g.optLong("kept").coerceAtLeast(0), g.str("keptMonth"), g.optBoolean("done"), g.optLong("pay").coerceAtLeast(0), g.str("payFrom"), g.str("payIncome"), g.optLong("paySince"), g.optBoolean("autoKeep"), g.str("sid"), g.optLong("partnerHave").coerceAtLeast(0),
                 billId = g.str("bill"), billMonth = g.str("billMonth"), billPut = g.optLong("billPut").coerceAtLeast(0))
         }
-        val owed = o.optJSONArray("owed").list(c) { w ->
+        fun readOwed(w: JSONObject): Owed =
             Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),
                 w.str("since")?.let { day(it) } ?: today, w.optBoolean("done"), w.str("expected")?.let { day(it) }, w.str("refundCat"),
                 txId = if (w.has("tx")) w.optLong("tx") else null, fx = fxOf(w.optJSONObject("fx")), refundOf = if (w.has("refundOf")) w.optLong("refundOf") else null, draft = draftOf(w.optJSONObject("draft")), deposit = w.optBoolean("deposit"), lateSeen = optDay(w.str("lateSeen")))
-        }
+        val owed = o.optJSONArray("owed").list(c) { readOwed(it) }
         val cards = o.optJSONArray("cards").list(c) { k ->
             val number = k.getString("number").trim()
             require(number.isNotEmpty())
@@ -375,6 +380,10 @@ object WalletJson {
             cards = cards,
             favs = favs,
             loans = loans, things = things, trips = trips,
+            trash = Counter().let { tc -> o.optJSONArray("trash").list(tc) { x ->
+                Trashed(day(x.getString("on")), x.optJSONArray("txs").list(tc) { readTx(it) }, x.optJSONArray("planned").list(tc) { readPlanned(it) }, x.optJSONArray("owed").list(tc) { readOwed(it) },
+                    x.optJSONArray("recurring").list(tc) { readRecurring(it) }, x.optJSONArray("refunds")?.let { a -> (0 until a.length()).map { a.optLong(it) } } ?: emptyList())
+            } },
             restDone = o.optJSONObject("restDone")?.let { r -> RestDone(r.optString("month"), r.optLong("cents"), r.optString("to"), r.optJSONArray("txs")?.let { a -> (0 until a.length()).map { a.optLong(it) } } ?: emptyList()) },
             bankRules = o.optJSONObject("bankRules")?.let { m -> m.keys().asSequence().mapNotNull { k -> m.optJSONObject(k)?.let { r -> k to BankRule(r.optString("name"), r.str("cat"), r.str("move")) } }.toMap() } ?: emptyMap(),
             oldLimits = o.optJSONArray("oldLimits").list(c) { l ->

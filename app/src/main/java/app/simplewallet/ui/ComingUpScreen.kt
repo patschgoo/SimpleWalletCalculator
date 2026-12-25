@@ -42,6 +42,7 @@ import app.simplewallet.WalletViewModel
 import app.simplewallet.core.Coming
 import app.simplewallet.core.MoneyListStyle
 import app.simplewallet.core.Ops
+import app.simplewallet.core.Tx
 import app.simplewallet.core.TxKind
 import app.simplewallet.core.Upcoming
 import app.simplewallet.core.UpcomingGroup
@@ -266,6 +267,11 @@ internal fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt, /**
                 // With "Got it" beside it there is no room for the word; the picture already says which one it is.
                 else if (rec == null || settle == null || tick) KindTag(u.kind)
             }
+            // The note and the receipt typed with it stay with it (25 Dec pick 108 A).
+            (planned?.draft ?: owedItem?.draft ?: owedItem?.takeIf { it.lent }?.let { o -> d.txs.firstOrNull { it.kind == TxKind.LEND && it.sourceId == o.id } })?.let { t ->
+                val extra = extraText(t)
+                if (extra.isNotEmpty()) Text(extra, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             // Part of a loan or a bigger bill is paid already.
             planned?.takeIf { it.totalCents > it.amountCents }?.let {
                 Text(tr("%1\$s of %2\$s paid", fmt.plain(it.totalCents - it.amountCents), fmt.plain(it.totalCents)), color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -349,3 +355,6 @@ internal fun PaidChangeSheet(vm: WalletViewModel, ui: Ui) {
         }
     }
 }
+
+/** "from Mr Kaya · 1 photo": what was typed along with an entry. */
+internal fun extraText(t: Tx?): String = listOfNotNull(t?.memo?.trim()?.ifBlank { null }, if (t?.photo != null) tr("1 photo") else null).joinToString(" · ")

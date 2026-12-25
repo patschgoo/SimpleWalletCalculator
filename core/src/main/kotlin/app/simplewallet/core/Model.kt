@@ -762,7 +762,9 @@ data class WalletData(
     /** Trips that are over (25 Dec pick 78 A), newest first. */
     val trips: List<PastTrip> = emptyList(),
     /** What last month's rest was put into by itself, until you tap OK (pick 75 B). */
-    val restDone: RestDone? = null
+    val restDone: RestDone? = null,
+    /** Deleted in the last 30 days (pick 109 B), newest first: not counted anywhere. */
+    val trash: List<Trashed> = emptyList()
 ) {
     companion object {
         fun fresh(today: LocalDate): WalletData = WalletData(

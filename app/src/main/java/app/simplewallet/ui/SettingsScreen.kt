@@ -1035,6 +1035,9 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
+                val gone = app.simplewallet.core.Trash.prune(d, vm.today).trash.size
+                NavRow(tr("Recently deleted"), if (gone > 0) "$gone" else "", tr("Kept for 30 days")) { ui.page = Page.TRASH }
+                Divider()
                 NavRow(tr("Delete all data"), sub = tr("Empties the app. Backup files and safety copies stay."), valueColor = p.over) { deleteAsk = true }
             }
         }

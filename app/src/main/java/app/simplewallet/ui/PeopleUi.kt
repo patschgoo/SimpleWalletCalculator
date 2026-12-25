@@ -137,7 +137,8 @@ internal fun PeopleCard(vm: WalletViewModel, ui: Ui, fmt: Fmt, people: List<Peop
 private fun personLine(vm: WalletViewModel, x: People.Person, fmt: Fmt): String = when {
     x.owes.isNotEmpty() && x.youOwe.isNotEmpty() -> tr("gets %1\$s, owes you %2\$s", fmt.small(x.yourCents), fmt.small(x.theirCents))
     x.count > 1 -> tr("%1\$s items", x.count)
-    x.owes.isNotEmpty() -> x.owes[0].let { o -> listOfNotNull(o.note.takeIf { it.isNotBlank() } ?: tr("Lent %1\$s", dateText(o.since, vm.today)), o.expected?.takeIf { it.isAfter(o.since) }?.let { tr("back by %1\$s", dateText(it, vm.today)) }).joinToString(" · ") }
+    x.owes.isNotEmpty() -> x.owes[0].let { o -> listOfNotNull(o.note.takeIf { it.isNotBlank() } ?: tr("Lent %1\$s", dateText(o.since, vm.today)), o.expected?.takeIf { it.isAfter(o.since) }?.let { tr("back by %1\$s", dateText(it, vm.today)) },
+        extraText(vm.data.txs.firstOrNull { it.kind == app.simplewallet.core.TxKind.LEND && it.sourceId == o.id }).ifBlank { null }).joinToString(" · ") }
     else -> tr("You owe this")
 }
 

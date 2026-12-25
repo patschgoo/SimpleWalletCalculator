@@ -131,7 +131,7 @@ internal fun LoanForm(vm: WalletViewModel, old: Loan?, onClose: () -> Unit) {
     var first by remember { mutableStateOf(vm.today.plusMonths(1).withDayOfMonth(1)) }
     var acct by remember { mutableStateOf(d.settings.defaultAccountId) }
     val have = d.recurring.filter { r -> !r.income && !r.isMove && r.stockId == null && (!Life.isOver(r) || r.id == old?.recId) && d.loans.none { it.recId == r.id && it.id != old?.id } }
-    BottomPanel(if (old == null) tr("Add a loan") else tr("Change %1\$s", old.name), onClose) {
+    BottomPanel(if (old == null) tr("Add a loan") else tr("Change %1\$s", old.name), guarded(vm, name, open, total, rateText, pay, each, first, acct, onClose = onClose)) {
         InputField(name, { name = it }, tr("Name, e.g. Car loan"), icon = "pencil")
         if (old == null) AmountField(open, { open = it }, tr("Still owed now"))
         AmountField(total, { total = it }, tr("Borrowed in all (optional)"))
@@ -245,7 +245,7 @@ private fun LoanAmount(vm: WalletViewModel, x: Loan, left: Long, extra: Boolean,
     var acct by remember { mutableStateOf(Loans.payment(vm.data, x)?.accountId ?: vm.data.settings.defaultAccountId) }
     var day by remember { mutableStateOf(vm.today) }
     val c = Money.parse(amount)
-    BottomPanel(if (extra) tr("Paid extra") else tr("Correct"), onClose) {
+    BottomPanel(if (extra) tr("Paid extra") else tr("Correct"), guarded(vm, amount, acct, day, onClose = onClose)) {
         EvenText(if (extra) tr("All of it lowers the loan, so it's done sooner. It leaves the account, but not your monthly limit.") else tr("Type what your bank says is still open."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp))
         AmountField(amount, { amount = it }, if (extra) tr("Amount") else tr("Still owed now"))
         if (extra) WhereWhen(vm, tr("From"), payAccounts(vm).filter { it.kind != AccountKind.CARD }, acct, { acct = it }, day, { day = minOf(it, vm.today) })
@@ -271,7 +271,7 @@ internal fun ThingForm(vm: WalletViewModel, old: Thing?, onClose: () -> Unit) {
     var value by remember { mutableStateOf(old?.let { Money.toInput(it.valueCents) } ?: "") }
     var icon by remember { mutableStateOf(old?.icon ?: "tag") }
     val c = Money.parse(value)
-    BottomPanel(old?.name ?: tr("Something you own"), onClose) {
+    BottomPanel(old?.name ?: tr("Something you own"), guarded(vm, name, value, icon, onClose = onClose)) {
         if (old != null) EvenText(tr("You typed it on %1\$s", dateText(old.valuedOn, vm.today)), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         InputField(name, { name = it }, tr("Name, e.g. Car or Gold"), icon = "pencil")
         AmountField(value, { value = it }, tr("Worth now"))

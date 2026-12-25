@@ -73,34 +73,73 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** Everything typed into the sheet. Reset each time it opens. */
-/** The half-typed new entry, kept while the + sheet is open, so it survives Android closing the app. */
+/**
+ * The half-typed new entry, kept while the + sheet is open, so it survives Android closing the app: everything in the
+ * form (25 Dec pick 104 A), also who it is lent to, the note, tags, photo and parts.
+ */
 object EntryDraft {
     private fun prefs(ctx: android.content.Context) = ctx.getSharedPreferences("draft", android.content.Context.MODE_PRIVATE)
     /** A draft from the last 6 hours. */
     fun has(ctx: android.content.Context): Boolean = prefs(ctx).getLong("time", 0L).let { it > 0 && System.currentTimeMillis() - it < 6 * 3600_000L }
-    fun clear(ctx: android.content.Context) { prefs(ctx).edit().clear().apply() }
+    fun clear(ctx: android.content.Context) { if (prefs(ctx).contains("time")) prefs(ctx).edit().clear().apply() }
+    /** Its receipt photo: no entry points to it yet, so it must not be cleaned up. */
+    fun photo(ctx: android.content.Context): String? = if (has(ctx)) prefs(ctx).getString("photo", null) else null
     internal fun save(ctx: android.content.Context, f: Form) {
+        fun pairs(l: List<Pair<String, String>>) = org.json.JSONArray(l.map { (a, b) -> org.json.JSONArray(listOf(a, b)) }).toString()
         prefs(ctx).edit().putLong("time", System.currentTimeMillis()).putString("kind", f.kind.name).putString("amount", f.amount).putString("note", f.note)
             .putString("cat", f.cat).putBoolean("catTouched", f.catTouched).putString("acct", f.acct).putString("to", f.to).putString("date", f.date.toString())
-            .putBoolean("noDate", f.noDate).putString("inCat", f.inCat).putBoolean("inCatTouched", f.inCatTouched).putString("foreign", f.foreign).putString("rate", f.rate).putBoolean("flip", f.flip).apply()
+            .putBoolean("noDate", f.noDate).putString("inCat", f.inCat).putBoolean("inCatTouched", f.inCatTouched).putString("foreign", f.foreign).putString("rate", f.rate).putBoolean("flip", f.flip)
+            .putBoolean("borrow", f.borrow).putString("memo", f.memo).putString("tags", f.tags.joinToString("\n")).putString("photo", f.photo)
+            .putString("split", pairs(f.split)).putString("people", pairs(f.people.map { it.name to it.amount }))
+            .putString("fee", f.atmFee).putBoolean("feeOff", f.feeOff).putString("save", f.save).putString("saveTo", f.saveTo).putString("bank", f.bank).putString("arrived", f.arrived)
+            .putLong("refundOf", f.refundOf ?: -1L).putString("payFrom", f.payFrom).putString("stock", f.stock).putInt("parts", f.parts)
+            .putString("depFrom", f.depFrom).putString("depBack", f.depBack?.toString()).putString("auto", f.auto?.toString()).putString("inBudget", f.inBudget?.toString()).putBoolean("manual", f.manual).apply()
     }
     internal fun apply(ctx: android.content.Context, f: Form, d: app.simplewallet.core.WalletData) {
         val p = prefs(ctx)
+        fun day(k: String) = p.getString(k, null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        fun pairs(k: String): List<Pair<String, String>> = runCatching { org.json.JSONArray(p.getString(k, "[]")).let { a -> (0 until a.length()).map { i -> a.getJSONArray(i).let { it.getString(0) to it.getString(1) } } } }.getOrDefault(emptyList())
         p.getString("kind", null)?.let { k -> runCatching { TxKind.valueOf(k) }.getOrNull() }?.let { f.kind = it }
         f.amount = p.getString("amount", "") ?: ""; f.note = p.getString("note", "") ?: ""
         p.getString("cat", null)?.takeIf { c -> d.categories.any { it.id == c } }?.let { f.cat = it }
         f.catTouched = p.getBoolean("catTouched", false)
         p.getString("acct", null)?.takeIf { a -> d.accounts.any { it.id == a } }?.let { f.acct = it }
         p.getString("to", null)?.takeIf { a -> d.accounts.any { it.id == a } }?.let { f.to = it }
-        p.getString("date", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let { f.date = it }
+        day("date")?.let { f.date = it }
         f.noDate = p.getBoolean("noDate", false)
         p.getString("inCat", null)?.let { MoneyIn.validReceived(d, it) }?.let { f.setInCat(d, it) }
         f.inCatTouched = p.getBoolean("inCatTouched", false)
-        f.foreign = p.getString("foreign", null); f.rate = p.getString("rate", "") ?: ""; f.flip = p.getBoolean("flip", false)
+        f.foreign = p.getString("foreign", null); f.rate = p.getString("rate", "") ?: ""; f.flip = p.getBoolean("flip", false); f.manual = p.getBoolean("manual", false)
+        f.borrow = p.getBoolean("borrow", false)
+        f.memo = p.getString("memo", "") ?: ""; f.memoOpen = f.memo.isNotBlank()
+        if (p.contains("tags")) f.tags = p.getString("tags", "").orEmpty().split('\n').filter { it.isNotBlank() }
+        f.photo = p.getString("photo", null)?.takeIf { app.simplewallet.Receipts.file(ctx, it) != null }
+        f.split = pairs("split").filter { (c, _) -> d.categories.any { it.id == c } }
+        f.people = pairs("people").map { (n, a) -> PersonPart(n, a) }
+        f.atmFee = p.getString("fee", "") ?: ""; f.atmOpen = f.atmFee.isNotEmpty(); f.feeOff = p.getBoolean("feeOff", false)
+        f.save = p.getString("save", "") ?: ""; p.getString("saveTo", null)?.takeIf { a -> d.accounts.any { it.id == a } }?.let { f.saveTo = it }
+        f.bank = p.getString("bank", "") ?: ""; f.arrived = p.getString("arrived", "") ?: ""
+        f.refundOf = p.getLong("refundOf", -1L).takeIf { id -> d.txs.any { it.id == id } }
+        f.payFrom = p.getString("payFrom", null)?.takeIf { id -> d.owed.any { it.id == id } }
+        f.stock = p.getString("stock", null); f.parts = p.getInt("parts", 0)
+        f.depFrom = p.getString("depFrom", "") ?: ""; f.depBack = day("depBack")
+        f.auto = p.getString("auto", null)?.toBooleanStrictOrNull(); f.inBudget = p.getString("inBudget", null)?.toBooleanStrictOrNull()
     }
 }
 
 internal class Form {
+    /** Everything someone types or picks here, to see whether something changed. */
+    fun snap(): List<Any?> = listOf(kind, amount, note, cat, inCat, acct, to, date, noDate, foreign, rate, flip, bank, arrived, memo, tags, photo, split, people, borrow,
+        atmFee, feeOff, save, saveTo, refundOf, payFrom, stock, parts, depFrom, depBack, auto, noBudget, inBudget, limitMode)
+    /** How it was once the sheet had filled it in. */
+    var start: List<Any?> = emptyList()
+    /** Closing would lose something: a new entry with an amount, a name, a note, a photo or parts; anything else once it was changed. */
+    fun typed(e: Entry): Boolean =
+        if (e is Entry.New) (Money.parse(amount) ?: 0L) != 0L || note.isNotBlank() || memo.isNotBlank() || photo != null || split.isNotEmpty() || people.isNotEmpty()
+        else start.isNotEmpty() && snap() != start
+    /** "Birthday dinner, 64,20 €", for the question whether to keep it. */
+    fun label(): String = listOfNotNull(note.trim().ifBlank { null }, (Money.parse(amount) ?: 0L).takeIf { it != 0L }?.let { Money.format(it, c = foreign?.let { c -> app.simplewallet.core.Currency.of(c) } ?: Money.currency) }).joinToString(", ")
+
     var kind by mutableStateOf(TxKind.OUT)
     /** Received money with a spending category: money back, it lowers that spending. Follows [inCat]. */
     var refund by mutableStateOf(false)
@@ -226,6 +265,9 @@ internal fun Form.fillFav(d: WalletData, v: Favourite) {
     v.amountCents?.takeIf { foreign == null }?.let { amount = Money.toInput(it) }
 }
 
+/** The note, tags and receipt typed on +, for entries that are made elsewhere ([Ops.withExtras]). */
+internal fun Form.extras(): Tx = Tx(0, kind, 0, "", acct, date, memo = memo.trim(), tags = tags, photo = photo)
+
 /** What is still to come back for purchase [t] (all of it when nothing came back yet). */
 internal fun refundLeft(l: Ledger, t: Tx, except: Long? = null): Long =
     (t.amountCents - l.data.txs.filter { it.kind == TxKind.IN && it.refundOf == t.id && it.id != except }.sumOf { it.amountCents }).coerceAtLeast(0)
@@ -325,7 +367,7 @@ private fun Form.autoCur(d: WalletData) {
 @Composable
 fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val e = ui.entry
-    val f = remember { Form() }
+    val f = ui.form
     val d = vm.data
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // A buy or sale of shares opens its stock's page instead (pick 4C): there it can be deleted, which puts the shares back.
@@ -341,7 +383,9 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     }
     // Fill the form whenever a new request opens the sheet.
     LaunchedEffect(e) {
-        if (e == null) return@LaunchedEffect
+        if (e == null) { ui.formFor = null; return@LaunchedEffect }
+        // Back from the app lock: still filled in as it was left (25 Dec pick 104 A).
+        if (ui.formFor == e) return@LaunchedEffect
         vm.refreshDay()
         val def = d.settings.defaultAccountId
         f.amount = ""; f.atmFee = ""; f.atmOpen = false; f.feeOff = false; f.note = ""; f.refund = false; f.catTouched = false; f.guess = null; f.date = vm.today
@@ -441,16 +485,17 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
             is Entry.CategoryLimit -> f.kind = TxKind.OUT
         }
+        f.start = f.snap()
+        ui.formFor = e
     }
     // Keep the half-typed new entry until it's saved or closed (Android may close the app meanwhile).
-    LaunchedEffect(e, f.amount, f.note, f.kind, f.cat, f.acct, f.to, f.date, f.noDate, f.foreign, f.rate, f.flip) {
-        if (e is Entry.New && ((Money.parse(f.amount) ?: 0L) != 0L || f.note.isNotBlank())) EntryDraft.save(ctx, f) else EntryDraft.clear(ctx)
+    LaunchedEffect(e, ui.formFor) {
+        if (e != null && ui.formFor != e) return@LaunchedEffect
+        if (e !is Entry.New) { EntryDraft.clear(ctx); return@LaunchedEffect }
+        androidx.compose.runtime.snapshotFlow { f.snap() }.collect { if (f.typed(e)) EntryDraft.save(ctx, f) else EntryDraft.clear(ctx) }
     }
-    // Closing a new entry with something typed asks first, so a stray tap doesn't lose it.
-    val close = {
-        if (e is Entry.New && ((Money.parse(f.amount) ?: 0L) != 0L || f.note.isNotBlank())) vm.ask(tr("Discard what you typed?"), null, tr("Discard")) { ui.entry = null }
-        else ui.entry = null
-    }
+    // Closing with something typed or changed asks first, so a stray tap doesn't lose it (25 Dec pick 106 A).
+    val close = { vm.close(e != null && ui.formFor == e && f.typed(e)) { ui.entry = null } }
     Sheet(e != null, onClose = close, full = true, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (e == null) return@Sheet
         EntryContent(vm, ui, fmt, e, f)
@@ -545,8 +590,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             Text(title ?: "", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2)
         }
         IconButtonBox("close", tr("Close")) {
-            if (e is Entry.New && ((Money.parse(f.amount) ?: 0L) != 0L || f.note.isNotBlank())) vm.ask(tr("Discard what you typed?"), null, tr("Discard")) { ui.entry = null }
-            else ui.entry = null
+            vm.close(f.typed(e)) { ui.entry = null }
         }
     }
 
@@ -1204,7 +1248,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         }
         SoftButton(tr("Delete"), Modifier.fillMaxWidth(), bg = p.surface, fg = p.warn) {
             val nm = f.note.trim().ifBlank { tr("Entry") }
-            vm.ask(tr("Delete %1\$s?", nm), null, tr("Delete")) { vm.update(tr("%1\$s deleted", nm)) { Later.remove(it, item.id) }; ui.entry = null }
+            vm.ask(tr("Delete %1\$s?", nm), null, tr("Delete")) { vm.delete(tr("%1\$s deleted", nm)) { Later.remove(it, item.id) }; ui.entry = null }
         }
     }
     if (editTx != null) {
@@ -1229,11 +1273,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 ui.entry = null
             }
             SoftButton(tr("Delete"), Modifier.weight(1f), bg = p.surface, fg = p.warn) {
-                if (app.simplewallet.core.Stocks.blocksDelete(d, editTx)) { vm.showToast(tr("These shares were sold since. Delete the sale first.")); return@SoftButton }
-                vm.ask(tr("Delete this entry?"), sysTitle(editTx.title).ifBlank { null }, tr("Delete")) {
-                    vm.update(if (editTx.bills?.paid?.isNotEmpty() == true) tr("Deleted · its bills are back in your count") else deletedText(editTx)) { Ops.deleteTx(it, editTx.id) }
-                    ui.entry = null
-                }
+                askDelete(vm, editTx) { ui.entry = null }
             }
         }
     }
@@ -1454,9 +1494,9 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
             val gone = { d0: WalletData -> if (e is Entry.Later) Later.remove(d0, e.id) else d0 }
             when {
                 e is Entry.New && f.kind == TxKind.LEND && f.borrow ->
-                    vm.update(tr("Borrowed %1\$s from %2\$s · paying it back is under Coming up", Money.format(amt), title)) { Ops.borrow(it, title, tr("Pay back %1\$s", title), amt, f.acct, f.date) }
+                    vm.update(tr("Borrowed %1\$s from %2\$s · paying it back is under Coming up", Money.format(amt), title)) { Ops.withExtras(it, Ops.borrow(it, title, tr("Pay back %1\$s", title), amt, f.acct, f.date), f.extras()) }
                 e !is Entry.Edit && f.kind == TxKind.LEND ->
-                    vm.update(tr("Lent %1\$s to %2\$s · added to money owed to you", Money.format(amt), title)) { Ops.lend(gone(it), title, amt, f.acct, f.date, fx, bills, back = f.depBack?.takeIf { x -> x.isAfter(f.date) }) }
+                    vm.update(tr("Lent %1\$s to %2\$s · added to money owed to you", Money.format(amt), title)) { Ops.withExtras(it, Ops.lend(gone(it), title, amt, f.acct, f.date, fx, bills, back = f.depBack?.takeIf { x -> x.isAfter(f.date) }), f.extras()) }
                 e is Entry.Edit && editTx == null -> Unit // it was removed meanwhile (e.g. by Undo): nothing to save
                 editTx != null -> vm.update(trAs("toast.saved", "Saved")) { d0 ->
                     var d1 = d0
@@ -1519,7 +1559,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         val name = title.ifBlank { c?.name ?: tr("Instalments") }
                         vm.update(tr("%1\$s: paid in %2\$s months", name, f.parts)) { d0 ->
                             val d1 = if (title.isNotEmpty() && f.catTouched) Ops.learn(d0, title, f.cat) else d0
-                            app.simplewallet.core.Instalments.start(d1, tx, name, f.parts, c?.color ?: REC_COLORS[0], today)
+                            Ops.withExtras(d0, app.simplewallet.core.Instalments.start(d1, tx, name, f.parts, c?.color ?: REC_COLORS[0], today), tx)
                         }
                         ui.entry = null
                         return
@@ -1546,14 +1586,14 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     fun learned(d0: app.simplewallet.core.WalletData) =
                         if (f.kind == TxKind.IN && f.note.isNotBlank() && f.inCatTouched) Ops.learn(d0, f.note.trim(), f.inCat) else d0
                     if (saveAmt > 0 && saveTo != null) {
-                        vm.update(tr("Added +%1\$s · %2\$s to savings", Money.format(amt), Money.format(saveAmt)) + if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else "") { learned(received(it, saveAmt, saveTo)) }
+                        vm.update(tr("Added +%1\$s · %2\$s to savings", Money.format(amt), Money.format(saveAmt)) + if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else "") { Ops.withExtras(it, learned(received(it, saveAmt, saveTo)), tx) }
                         ui.entry = null
                         return
                     }
                     // Paying back borrowed money (pick 17A): not spending, lowers or closes "Pay back".
                     val payOff = if (f.kind == TxKind.OUT && e is Entry.New && f.payOff && fx == null && !f.date.isAfter(today) && f.split.isEmpty() && f.people.isEmpty()) Ops.borrowedFor(d00, title) else null
                     if (payOff != null) {
-                        vm.update(tr("Paid back %1\$s to %2\$s", Money.format(minOf(amt, payOff.planned.amountCents)), payOff.from)) { Ops.payBack(it, payOff.planned.id, amt, f.acct, f.date, tx) }
+                        vm.update(tr("Paid back %1\$s to %2\$s", Money.format(minOf(amt, payOff.planned.amountCents)), payOff.from)) { Ops.withExtras(it, Ops.payBack(it, payOff.planned.id, amt, f.acct, f.date, tx), tx) }
                         ui.entry = null
                         return
                     }
@@ -1567,7 +1607,7 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                             ?: Ops.addTx(d0, tx).first
                         if (f.kind == TxKind.OUT && f.note.isNotBlank() && f.catTouched) d1 = Ops.learn(d1, f.note.trim(), f.cat)
                         if (f.kind == TxKind.IN && f.note.isNotBlank() && f.inCatTouched) d1 = Ops.learn(d1, f.note.trim(), f.inCat)
-                        d1
+                        Ops.withExtras(dd, d1, tx)
                     }
                     // 25 Dec pick 9A: a subscription typed as spending: one question whether it comes every month.
                     if (e is Entry.New && f.kind == TxKind.OUT && !f.date.isAfter(today)) vm.data.txs.lastOrNull { it.id >= d00.nextId && it.kind == TxKind.OUT }
@@ -1607,7 +1647,7 @@ internal fun BottomPanel(title: String, onClose: () -> Unit, content: @Composabl
             .dialogBars(androidx.compose.foundation.layout.WindowInsetsSides.Top + androidx.compose.foundation.layout.WindowInsetsSides.Horizontal).padding(top = 24.dp).sheetArea(side),
             contentAlignment = if (side) Alignment.BottomEnd else Alignment.BottomCenter) {
             Column(
-                Modifier.then(if (side) Modifier.sidePanel(tall = false) else Modifier.fillMaxWidth()).clip(sheetShape(side)).background(p.bg)
+                Modifier.then(if (side) Modifier.sidePanel(tall = false) else Modifier.fillMaxWidth()).pullClose(!side, onClose).clip(sheetShape(side)).background(p.bg)
                     .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { }
                     .dialogBars(androidx.compose.foundation.layout.WindowInsetsSides.Bottom)
                     .imePadding()

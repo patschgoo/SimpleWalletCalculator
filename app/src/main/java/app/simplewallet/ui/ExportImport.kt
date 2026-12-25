@@ -104,9 +104,9 @@ fun SelectBar(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 val locked = ids.count { id -> d.txs.any { it.id == id && Bulk.locked(it) } }
                 if (locked == ids.size) { vm.showToast(tr("These can't be changed here")); return@SelAction }
                 val title = if (locked > 0) trN(ids.size - locked, "Delete %1\$s entries?", ids.size - locked) + " " + tr("%1\$s from %2\$s can't be changed here", locked, partnerName(vm)) else trN(ids.size, "Delete %1\$s entries?", ids.size)
-                vm.ask(title, tr("Balances change back as if they were never added. You can undo it right after."), tr("Delete")) {
+                vm.ask(title, tr("Balances change back as if they were never added. You can bring them back for 30 days."), tr("Delete")) {
                     val n = Bulk.delete(vm.data, ids).second
-                    vm.update(trN(n, "%1\$s entries deleted", n)) { Bulk.delete(it, ids).first }
+                    vm.delete(trN(n, "%1\$s entries deleted", n)) { Bulk.delete(it, ids).first }
                     ui.selTx = emptySet()
                 }
             }

@@ -173,7 +173,7 @@ fun CoinPage(vm: WalletViewModel, ui: Ui, fmt: Fmt, a: Account, s: Stock) {
                     else if (Stocks.canEdit(t)) ui.tradeEdit = t.id  // 19 Dec pick 3A: change it, Delete is in there too
                     else if (Stocks.blocksDelete(vm.data, t)) vm.showToast(tr("These coins left since. Delete that entry first."))
                     else vm.ask(tr("Delete this entry?"), tr("The coins and the money go back to how they were before it."), tr("Delete")) {
-                        vm.update(deletedText(t)) { Ops.deleteTx(it, t.id) }
+                        vm.delete(deletedText(t)) { Ops.deleteTx(it, t.id) }
                     }
                 }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(rowDate(t.date, vm.today), color = p.muted, fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.width(DATE_COL))
@@ -213,7 +213,7 @@ fun androidx.compose.foundation.layout.ColumnScope.CoinActionSheet(vm: WalletVie
         TradeKind.REWARD -> tr("Reward · %1\$s", s.name)
         else -> tr("Price alert · %1\$s", s.name)
     }
-    SheetHeader(title, sub = tr("%1\$s · you have %2\$s", a.name, coinAmt(s, s.shares)), icon = if (f.kind == TradeKind.ALERT) "bell" else "coin", onClose = { ui.trade = null })
+    SheetHeader(title, sub = tr("%1\$s · you have %2\$s", a.name, coinAmt(s, s.shares)), icon = if (f.kind == TradeKind.ALERT) "bell" else "coin", onClose = { vm.close(ui.tradeSlot.typed) { ui.trade = null } })
     @Composable fun dayRow() = PastDay(vm, on) { x -> set { it.copy(day = x) } }
     when (f.kind) {
         TradeKind.SEND -> {
