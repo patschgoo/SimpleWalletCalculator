@@ -137,7 +137,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         InputField(f.name, { ui.itemForm = f.copy(name = it) }, tr("Who? e.g. Hans"), icon = "pencil")
         AmountField(f.amount, { v -> ui.itemForm = f.copy(amount = v) }, tr("Amount"))
         WhereWhen(vm, tr("Comes back to"), payAccounts(vm, f.accountId), f.accountId, { ui.itemForm = f.copy(accountId = it) },
-            f.date, { ui.itemForm = f.copy(date = it) }, onNoDate = { ui.itemForm = f.copy(date = null) }, dayLabel = tr("Expected"))
+            f.date, { ui.itemForm = f.copy(date = it) }, onNoDate = { ui.itemForm = f.copy(date = null) }, dayLabel = if (item?.deposit == true) tr("Expected") else tr("Back by"))
         InputField(f.note, { ui.itemForm = f.copy(note = it) }, tr("Note, e.g. Return 1 of 3"), icon = "pencil")
         val amt = Money.parse(f.amount)
         val ok = f.name.isNotBlank() && amt != null && amt > 0
@@ -174,7 +174,11 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
                 }
             }
         }
+        var letGo by remember(f.editId) { mutableStateOf(false) }
+        if (letGo && item != null) LetGoSheet(vm, item, { d0 -> if (ok) saveItem(f, d0, amt!!) else d0 }, { letGo = false }) { ui.itemForm = null }
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 25 Dec pick 44A: it never comes back.
+            if (open && item?.deposit == false) SoftButton(tr("Won't come back"), Modifier.weight(1f)) { letGo = true }
             SoftButton(tr("Delete"), Modifier.weight(1f), fg = P.warn) {
                 // Deleting the item keeps the lending booked; say so, and how to undo the lending instead.
                 vm.ask(tr("Delete %1\$s?", f.name), tr("The lent amount stays booked as gone and nothing is expected back. To undo the lending itself, delete the “Lent to” entry instead."), tr("Delete")) {

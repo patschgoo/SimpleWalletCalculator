@@ -145,6 +145,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         // One account won't cover a bill in the next days (25 Dec pick 39A).
         val short = app.simplewallet.core.Shortage.toShow(l, today)
         if (short.isNotEmpty()) block { ShortageCard(vm, ui, fmt, short.first()) }
+        // Lent until a day that has passed (25 Dec pick 45A), one at a time.
+        app.simplewallet.core.People.lateToShow(l, today).firstOrNull()?.let { o -> block { LateCard(vm, fmt, o) } }
         // Payments read from your bank app's notifications (pick 11A), waiting for Add / Skip.
         if (s.bankNotifs) item { BankNotifCard(vm, fmt) }
         if (wrap != null) block { WrapUpCard(vm, wrap, fmt) }

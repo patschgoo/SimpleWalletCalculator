@@ -40,6 +40,7 @@ object PaymentReminders {
     const val ACTION_SHOW = "app.simplewallet.REMIND_SHOW"
     const val ACTION_OPEN = "app.simplewallet.REMIND_OPEN"
     const val ACTION_PAY = "app.simplewallet.REMIND_PAY"
+    const val ACTION_COPY = "app.simplewallet.REMIND_COPY"
     const val EXTRA_PAY_PLANNED = "payPlanned"
 
     private fun checkIntent(ctx: Context) =
@@ -107,7 +108,7 @@ object PaymentReminders {
         val contracts = app.simplewallet.core.Contracts.toRemind(d, today)
         val ending = app.simplewallet.core.Life.endingSoon(d, today)
         val trials = app.simplewallet.core.Life.trialsEnding(d, today)
-        if (due.isEmpty() && late.isEmpty() && contracts.isEmpty() && ending.isEmpty() && trials.isEmpty()) return
+        if (due.isEmpty() && late.isEmpty() && contracts.isEmpty() && ending.isEmpty() && trials.isEmpty() && app.simplewallet.core.People.late(l, today).isEmpty()) return
         val prefs = prefs(ctx)
         val dates = app.simplewallet.ui.Dates.of(d.settings)
         val short = app.simplewallet.core.Shortage.find(l, today)
@@ -150,6 +151,17 @@ object PaymentReminders {
             val price = Money.format(r.amountCents, c = Currency.of(r.currency ?: d.settings.currency))
             show(ctx, if (d.settings.hideAmounts) pub else tr("%1\$s starts to cost %2\$s. Keep it?", r.name, price),
                 tr("Free until %1\$s. End it in the app if you don't want it.", app.simplewallet.ui.shortDate(r.freeUntil!!, style = dates)), "trial:${r.id}", null, if (lockOn(ctx)) pub else null, QuickAdd.item("recurring", r.id))
+            sent += key
+        }
+        // Lent until a day that has passed (25 Dec pick 45B): once, the day after (or when the phone is on again).
+        for (o in app.simplewallet.core.People.late(l, today)) {
+            val by = o.expected!!
+            val key = "$by|late|${o.id}"
+            if (key in sent || by.isBefore(today.minusDays(5))) continue
+            val left = Money.format(l.owedLeft(o))
+            val pub = tr("%1\$s owes you money", o.name)
+            show(ctx, if (d.settings.hideAmounts) pub else tr("%1\$s owes you %2\$s", o.name, left), tr("It should be back by %1\$s.", app.simplewallet.ui.shortDate(by, style = dates)), "late:${o.id}", null,
+                if (lockOn(ctx)) pub else null, QuickAdd.COMING, copy = app.simplewallet.ui.paybackText(o.name, left, app.simplewallet.ui.shortDate(o.since, style = dates)))
             sent += key
         }
         // The last salary or payment (22 Dec pick 7B): once, two weeks before it.
@@ -244,14 +256,14 @@ object PaymentReminders {
      * Posts one note. [plannedId] adds its button: "Mark paid", "Received" ([RECEIVED]) or "I've cancelled" ([CANCELLED]).
      * [open] is what a tap opens ([QuickAdd]; null = just the app), [move] adds "Move money" with the move filled in.
      */
-    fun show(ctx: Context, title: String, body: String, tag: String, plannedId: String?, publicTitle: String? = null, open: String? = null, move: String? = null) {
+    fun show(ctx: Context, title: String, body: String, tag: String, plannedId: String?, publicTitle: String? = null, open: String? = null, move: String? = null, /** Adds "Copy a text": this one. */ copy: String? = null) {
         if (!canNotify(ctx)) return
         channel(ctx)
         val code = tag.hashCode()
         val openIt = PendingIntent.getActivity(ctx, code, (if (open != null) QuickAdd.intent(ctx, open, tag) else Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             .setAction(ACTION_OPEN).setData(noteUri("open", tag)), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val snooze = PendingIntent.getBroadcast(ctx, code, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SNOOZE).setData(noteUri("snooze", tag))
-            .putExtra("title", title).putExtra("body", body).putExtra("tag", tag).putExtra("planned", plannedId).putExtra("ptitle", publicTitle).putExtra("open", open).putExtra("move", move), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            .putExtra("title", title).putExtra("body", body).putExtra("tag", tag).putExtra("planned", plannedId).putExtra("ptitle", publicTitle).putExtra("open", open).putExtra("move", move).putExtra("copy", copy), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title).setContentText(body)
@@ -266,6 +278,8 @@ object PaymentReminders {
             b.addAction(0, if (plannedId.startsWith(RECEIVED)) tr("Received") else if (plannedId.startsWith(CANCELLED)) tr("I've cancelled") else tr("Mark paid"), pay)
         }
         if (move != null) b.addAction(0, tr("Move money"), PendingIntent.getActivity(ctx, code + 3, QuickAdd.intent(ctx, move, tag).setData(noteUri("move", tag)), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        if (copy != null) b.addAction(0, tr("Copy a text"), PendingIntent.getBroadcast(ctx, code + 4, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_COPY).setData(noteUri("copy", tag)).putExtra("copy", copy),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         b.addAction(0, tr("Snooze 3 h"), snooze)
         try { NotificationManagerCompat.from(ctx).notify(tag, 1, b.build()) } catch (e: SecurityException) { }
     }
@@ -279,7 +293,7 @@ object PaymentReminders {
 
     fun cancel(ctx: Context, tag: String) = NotificationManagerCompat.from(ctx).cancel(tag, 1)
 
-    private val NOTE_KEYS = listOf("title", "body", "tag", "planned", "ptitle", "open", "move")
+    private val NOTE_KEYS = listOf("title", "body", "tag", "planned", "ptitle", "open", "move", "copy")
     private fun snoozed(ctx: Context) = ctx.getSharedPreferences("snoozed", Context.MODE_PRIVATE)
 
     /** Shows the same note again in three hours, also when the phone restarts before that. */
@@ -333,8 +347,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 Thread { try { StockPrices.fetchInBackground(ctx) } finally { r.finish() } }.start()
             }
             PaymentReminders.ACTION_SNOOZE -> PaymentReminders.snooze(ctx, i)
+            PaymentReminders.ACTION_COPY -> i.getStringExtra("copy")?.let { app.simplewallet.ui.copyText(ctx, it); android.widget.Toast.makeText(ctx, tr("Copied. Paste it into a message."), android.widget.Toast.LENGTH_SHORT).show() }
             BillsNote.ACTION_LATER -> BillsNote.cancel(ctx, i.getLongExtra(BillsNote.EXTRA_TX, -1L))
-            PaymentReminders.ACTION_SHOW -> { i.getStringExtra("tag")?.let { PaymentReminders.shownAgain(ctx, it) }; PaymentReminders.show(ctx, i.getStringExtra("title") ?: return, i.getStringExtra("body") ?: "", i.getStringExtra("tag") ?: return, i.getStringExtra("planned"), i.getStringExtra("ptitle")) }
+            PaymentReminders.ACTION_SHOW -> { i.getStringExtra("tag")?.let { PaymentReminders.shownAgain(ctx, it) }; PaymentReminders.show(ctx, i.getStringExtra("title") ?: return, i.getStringExtra("body") ?: "", i.getStringExtra("tag") ?: return, i.getStringExtra("planned"), i.getStringExtra("ptitle"), i.getStringExtra("open"), i.getStringExtra("move"), i.getStringExtra("copy")) }
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 // The alarm is gone after a restart or update; the app sets it again.
                 PaymentReminders.schedule(ctx, PaymentReminders.wantedFromFile(ctx) || AutoBackupFolder.wantedFromFile(ctx))

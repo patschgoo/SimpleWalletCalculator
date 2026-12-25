@@ -61,8 +61,13 @@ data class ShareState(
     /** What the last sync brought (19 Dec pick 8A): entries new here, entries changed, and how many were deleted. */
     val lastNew: List<Long> = emptyList(),
     val lastChanged: List<Long> = emptyList(),
-    val lastGone: Int = 0
+    val lastGone: Int = 0,
+    /** Payments the partner's phone still expects in shared accounts (25 Dec pick 46A), as of the last sync. */
+    val ahead: List<PartnerAhead> = emptyList()
 )
+
+/** One payment ahead in the shared account [accountSid], planned or recurring on the partner's phone; only seen here. */
+data class PartnerAhead(val accountSid: String, val name: String, val date: LocalDate, val cents: Cents, val income: Boolean)
 
 object Partner {
     private val rnd = SecureRandom()
@@ -149,7 +154,7 @@ object Partner {
         // The ids stay (as [WalletData.pastShare]), so pairing again with the same partner reconnects instead of copying.
         return d.copy(
             share = null,
-            pastShare = st.copy(partnerId = st.partnerId ?: st.prev, paused = false, left = emptyMap(), held = emptyMap(), budget = emptyList()),
+            pastShare = st.copy(partnerId = st.partnerId ?: st.prev, paused = false, left = emptyMap(), held = emptyMap(), budget = emptyList(), ahead = emptyList()),
             txs = d.txs.map { if (it.ro) it.copy(ro = false) else it },
             // Shared goals stay as this phone's own; only the partner's part is no longer known.
             goals = d.goals.map { if (it.partnerCents != 0L) it.copy(partnerCents = 0) else it }
@@ -196,6 +201,32 @@ object Partner {
     /** What the partner holds back in this (shared) account on their phone: set aside + goal money (pick 7A). */
     fun heldByPartner(d: WalletData, a: Account): Cents = a.shareId?.let { d.share?.held?.get(it) } ?: 0
 
+    /** How far ahead payments travel. */
+    private const val AHEAD_DAYS = 62L
+
+    /** What this phone still expects in its shared accounts: recurring and planned payments and income, no moves. */
+    fun aheadHere(l: Ledger, today: LocalDate): List<PartnerAhead> {
+        val sids = shareMap(l.data)
+        if (sids.isEmpty()) return emptyList()
+        val until = today.plusDays(AHEAD_DAYS)
+        val out = ArrayList<PartnerAhead>()
+        for (r in l.data.recurring) {
+            val sid = sids[r.accountId] ?: continue
+            if (r.isMove) continue
+            for (day in Life.dates(r).takeWhile { !it.isAfter(until) }.take(70)) out += PartnerAhead(sid, r.name, maxOf(day, today), l.mainAmount(Life.on(r, day)), r.income)
+        }
+        for (p in l.openPlanned) {
+            val sid = sids[p.accountId] ?: continue
+            if (p.date == null || p.date.isAfter(until) || p.kind == TxKind.MOVE) continue
+            out += PartnerAhead(sid, p.name, maxOf(p.date, today), p.amountCents, false)
+        }
+        return out.sortedWith(compareBy({ it.date }, { it.name.lowercase() })).take(200)
+    }
+
+    /** The partner's payments ahead in accounts still shared, from today on, with the account here. */
+    fun ahead(d: WalletData, today: LocalDate): List<Pair<PartnerAhead, Account>> = d.share?.ahead.orEmpty().filter { !it.date.isBefore(today) }
+        .mapNotNull { a -> d.accounts.firstOrNull { it.shareId == a.accountSid }?.let { a to it } }
+
     fun isPartners(d: WalletData, t: Tx): Boolean = t.sid != null && d.share?.let { !t.sid.startsWith(it.me + ":") } == true
 
     // ---------- what is shared ----------
@@ -230,6 +261,8 @@ object Partner {
         o.put("title", t.title).put("date", t.date.toString())
         if (t.memo.isNotBlank()) o.put("memo", t.memo)
         if (t.tags.isNotEmpty()) o.put("tags", JSONArray(t.tags))
+        // Paid for several people: both phones count the same part as spending.
+        if (full && t.kind == TxKind.OUT && t.shares.isNotEmpty()) o.put("shares", JSONArray(t.shares.map { JSONObject().put("name", it.name).put("amt", it.amountCents) }))
         return o
     }
 
@@ -376,9 +409,10 @@ object Partner {
         }.map { t ->
             val c = t.categoryId ?: "other"
             JSONObject().put("date", t.date.toString()).put("cat", c).put("catName", d1.categories.firstOrNull { it.id == c }?.name ?: "")
-                .put("amt", if (t.kind == TxKind.OUT) t.amountCents else -t.amountCents)
+                .put("amt", if (t.kind == TxKind.OUT) t.myCents else -t.amountCents)
         }))
         o.put("cats", JSONArray(st.cats.toList()))
+        o.put("ahead", JSONArray(aheadHere(l, today).map { JSONObject().put("acct", it.accountSid).put("name", it.name).put("date", it.date.toString()).put("amt", it.cents).put("in", it.income) }))
         // Shared goals (pick 6B): each phone sends what it put in; names and targets travel with their version.
         o.put("goals", JSONArray(d1.goals.filter { it.sid != null }.map { g ->
             goalMeta(g).put("sid", g.sid).put("ver", st.goalStamps[g.sid]?.ver ?: if (st.paused) 0 else now).put("have", Goals.ownProgress(l, g))
@@ -503,7 +537,8 @@ object Partner {
                     categoryId = catFor(it, kind), memo = it.optString("memo"), tags = tags, ro = it.optBoolean("ro", false),
                     sid = if (own) null else sid,
                     fx = old?.fx?.takeIf { old.amountCents == amt && old.accountId == acct }, toFx = null,
-                    bills = old?.bills?.takeIf { old.amountCents == amt && old.accountId == acct }
+                    bills = old?.bills?.takeIf { old.amountCents == amt && old.accountId == acct },
+                    shares = if (kind != TxKind.OUT) base.shares else it.optJSONArray("shares")?.let { a -> (0 until a.length()).mapNotNull { j -> a.optJSONObject(j)?.let { s -> Share(s.optString("name"), s.optLong("amt").coerceAtLeast(0)) } } } ?: emptyList()
                 )
                 val tx = if (nat?.fx != null) tx0.copy(amountCents = nat.amountCents, fx = nat.fx) else tx0
                 var saved: Tx
@@ -534,6 +569,7 @@ object Partner {
         }
         var budget = st.budget
         var budgetAt = st.budgetAt
+        var ahead = st.ahead
         if (time > st.budgetAt || st.budgetAt > now) {
             budget = o.optJSONArray("budget")?.let { arr ->
                 (0 until arr.length()).mapNotNull { i ->
@@ -544,13 +580,14 @@ object Partner {
                 }
             } ?: emptyList()
             budgetAt = time
+            ahead = o.optJSONArray("ahead")?.let(ShareJson::readAhead) ?: emptyList()
         }
         val (wg, goalChanges) = applyGoals(w, o, now)
         w = wg
         changed += goalChanges
         st = w.share!!.copy(
             partnerId = from, partnerName = cleanName(o.optString("name")).ifBlank { st.partnerName },
-            stamps = stamps, gone = gone, budget = budget, budgetAt = budgetAt,
+            stamps = stamps, gone = gone, budget = budget, budgetAt = budgetAt, ahead = ahead,
             seen = maxOf(st.seen, time), lastSync = now, lastCount = changed,
             lastNew = newIds.filter { id -> w.txs.any { it.id == id } }, lastChanged = changedIds.filter { id -> id !in newIds && w.txs.any { it.id == id } }.distinct(), lastGone = goneN,
             held = heldNow.filterKeys { k -> w.accounts.any { it.shareId == k } }, paused = false, quiet = quietNow.filter { it in stamps }.toSet(),
@@ -597,6 +634,7 @@ object ShareJson {
         .put("goalStamps", JSONObject().also { o -> s.goalStamps.forEach { (k, v) -> o.put(k, JSONArray().put(v.hash).put(v.ver)) } })
         .put("goalsGone", JSONObject().also { o -> s.goalsGone.forEach { (k, v) -> o.put(k, v) } })
         .put("lastNew", JSONArray(s.lastNew)).put("lastChanged", JSONArray(s.lastChanged)).put("lastGone", s.lastGone)
+        .put("ahead", JSONArray(s.ahead.map { JSONObject().put("acct", it.accountSid).put("name", it.name).put("date", it.date.toString()).put("amt", it.cents).put("in", it.income) }))
 
     fun read(o: JSONObject): ShareState {
         val me = o.getString("me")
@@ -620,8 +658,13 @@ object ShareJson {
             prev = if (o.has("prev") && !o.isNull("prev")) o.getString("prev") else null,
             quiet = o.optJSONArray("quiet")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
             goalStamps = goalStamps, goalsGone = longs(o.optJSONObject("goalsGone")),
-            lastNew = ids(o.optJSONArray("lastNew")), lastChanged = ids(o.optJSONArray("lastChanged")), lastGone = o.optInt("lastGone")
+            lastNew = ids(o.optJSONArray("lastNew")), lastChanged = ids(o.optJSONArray("lastChanged")), lastGone = o.optInt("lastGone"),
+            ahead = o.optJSONArray("ahead")?.let(::readAhead) ?: emptyList()
         )
+    }
+
+    internal fun readAhead(a: JSONArray): List<PartnerAhead> = (0 until minOf(a.length(), 500)).mapNotNull { i ->
+        a.optJSONObject(i)?.let { x -> runCatching { PartnerAhead(x.getString("acct"), x.optString("name").take(80), LocalDate.parse(x.getString("date")), x.getLong("amt").coerceAtLeast(0), x.optBoolean("in")) }.getOrNull() }
     }
 
     private fun ids(a: JSONArray?): List<Long> = a?.let { (0 until it.length()).map { i -> it.optLong(i) } } ?: emptyList()

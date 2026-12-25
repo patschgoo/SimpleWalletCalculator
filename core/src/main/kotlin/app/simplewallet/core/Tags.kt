@@ -13,7 +13,7 @@ object Tags {
     /** What a tag adds up to: spending (and bills) minus money back, in the main currency. */
     fun total(d: WalletData, tag: String): Cents = entries(d, tag).sumOf { t ->
         when (t.kind) {
-            TxKind.OUT, TxKind.BILL -> t.amountCents
+            TxKind.OUT, TxKind.BILL -> t.myCents
             TxKind.IN -> if (MoneyIn.isBack(d, t.categoryId)) -t.amountCents else 0L
             else -> 0L
         }

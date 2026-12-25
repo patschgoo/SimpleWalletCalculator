@@ -48,3 +48,11 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] An account that can't pay a bill in the next 7 days: Home card and "Move money" on the note open the move filled in
 - [ ] Recurring › + Add › Move, and a yearly bill with "Put aside … a month"
 - [ ] Free trial: "Free until", and the note 3 days before it costs
+
+## Friends and partner (25 Dec)
+- [ ] + › Spent › Split › People: equal parts, change one, Save; the others show under Coming up › People, Budget counts only your part
+- [ ] + › Received › a name with several open items: "… pays back all 3"; more or less than the sum
+- [ ] Coming up › People: one row each, tap for the single items, "Got it" / "Paid" settles both ways
+- [ ] Lent with "Back by": Home card and one note the day after, "Copy a text" works from both
+- [ ] An open loan › "Won't come back": gift, other spending, or don't count
+- [ ] Two phones: rent of a shared account shows on the other phone, but can't be changed there

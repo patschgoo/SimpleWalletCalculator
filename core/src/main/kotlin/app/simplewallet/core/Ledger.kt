@@ -356,6 +356,8 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             }
         }
         sum += openPlanned.filter { (it.date == null || !it.date.isAfter(end)) && (if (it.kind == TxKind.MOVE) counts(it.accountId) && !counts(it.draft?.toAccountId ?: "") else counts(it.accountId)) }.sumOf { it.amountCents }
+        // Payments the partner's phone still expects in shared accounts leave them too (25 Dec pick 46A).
+        sum += Partner.ahead(data, today).filter { (a, acct) -> !a.income && !a.date.isAfter(end) && counts(acct.id) }.sumOf { it.first.cents }
         // Entries you dated later this month are held back too.
         sum += scheduled.filter { !it.date.isAfter(end) && it.kind in listOf(TxKind.OUT, TxKind.BILL, TxKind.LEND) && counts(it.accountId) }.sumOf { it.amountCents }
         // So is money you planned to move into savings (or set aside) later this month: it is promised already.
@@ -403,8 +405,11 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val start = s.travelStartDate
         if (!s.travelMode || start == null) return 0
         val since = tripEntries(start)
-        return max(0, since.filter { it.kind == TxKind.OUT }.sumOf { it.amountCents } - since.filter { isRefund(it) }.sumOf { it.amountCents })
+        return max(0, since.filter { it.kind == TxKind.OUT }.sumOf { it.myCents } - since.filter { isRefund(it) }.sumOf { it.amountCents })
     }
+
+    /** Your part of [t] in [code] (all of it unless others pay a part of it). */
+    private fun myPartIn(t: Tx, code: String?): Cents = amountIn(t, code).let { if (t.shares.isEmpty() || t.amountCents == 0L) it else Math.round(it.toDouble() * t.myCents / t.amountCents) }
 
     /** The trip currency (null = main): the trip budget is kept in it. */
     val tripCur: String? get() = data.settings.tripCurrency?.takeIf { it != main }
@@ -415,7 +420,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val start = s.travelStartDate
         if (!s.travelMode || start == null) return 0
         val since = tripEntries(start)
-        return max(0, since.filter { it.kind == TxKind.OUT }.sumOf { amountIn(it, tripCur) } - since.filter { isRefund(it) }.sumOf { amountIn(it, tripCur) })
+        return max(0, since.filter { it.kind == TxKind.OUT }.sumOf { myPartIn(it, tripCur) } - since.filter { isRefund(it) }.sumOf { amountIn(it, tripCur) })
     }
 
     /** What is left of the trip budget in the trip currency; negative when over. */
@@ -509,7 +514,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     fun spendIn(from: LocalDate, to: LocalDate): SpendIn {
         val ts = booked.filter { !it.date.isBefore(from) && !it.date.isAfter(to) && countsHere(it) }
         // A trade's fee and tax are spending here too, like in the month.
-        val out = ts.filter { it.kind == TxKind.OUT }.sumOf { it.amountCents } + Stocks.costsAsSpending(this, ts).sumOf { it.amountCents }
+        val out = ts.filter { it.kind == TxKind.OUT }.sumOf { it.myCents } + Stocks.costsAsSpending(this, ts).sumOf { it.amountCents }
         val back = ts.filter { isRefund(it) }.sumOf { it.amountCents }
         val bills = ts.filter { it.kind == TxKind.BILL }
         val billSum = bills.sumOf { it.myCents }
@@ -594,17 +599,17 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val moneyIn = txs.filter { it.kind == TxKind.IN && !isRefund(it) }
         val rec = recurringOut(m)
         val byCat = data.categories.filter { !it.isIncome }.map { c ->
-            val spent = out.filter { (it.categoryId ?: "other") == c.id }.sumOf { it.amountCents }
+            val spent = out.filter { (it.categoryId ?: "other") == c.id }.sumOf { it.myCents }
             // A refund lowers the month it arrives in (audit 4 pick 15A): a row can go below 0, so rows add up to Spent.
             CatSpend(c, spent - refunds.filter { it.categoryId == c.id }.sumOf { it.amountCents })
         }
         // Entries whose category was removed (or is unknown) count as "Other"; entries without one already do.
-        val uncategorised = out.filter { t -> t.categoryId != null && t.categoryId != "other" && data.categories.none { it.id == t.categoryId && !it.isIncome } }.sumOf { it.amountCents }
+        val uncategorised = out.filter { t -> t.categoryId != null && t.categoryId != "other" && data.categories.none { it.id == t.categoryId && !it.isIncome } }.sumOf { it.myCents }
         val cats = if (uncategorised > 0) byCat.map { if (it.category.id == "other") it.copy(spentCents = it.spentCents + uncategorised) else it } else byCat
         return MonthStats(
             month = m,
-            spentCents = max(0, out.sumOf { it.amountCents } - refunds.sumOf { it.amountCents }),
-            limitCents = limitFor(m, max(0, out.sumOf { it.amountCents } - refunds.sumOf { it.amountCents })),
+            spentCents = max(0, out.sumOf { it.myCents } - refunds.sumOf { it.amountCents }),
+            limitCents = limitFor(m, max(0, out.sumOf { it.myCents } - refunds.sumOf { it.amountCents })),
             incomeCents = moneyIn.filter { MoneyIn.countsAsIncome(data, it.categoryId) }.sumOf { it.amountCents },
             otherInCents = moneyIn.filter { !MoneyIn.countsAsIncome(data, it.categoryId) }.sumOf { it.amountCents },
             inByCategory = data.categories.filter { it.isIncome || it.id in MoneyIn.IN_SPENDING }.map { c ->

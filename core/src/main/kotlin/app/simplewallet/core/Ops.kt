@@ -128,19 +128,27 @@ object Ops {
             val unlinked = d.copy(txs = d.txs.map { if (it.id == id || it.id == link) it.copy(trade = it.trade?.copy(link = 0)) else it })
             return deleteTx(deleteTx(unlinked, id), link)
         }
+        // Money let go (25 Dec pick 44A) is two entries, spent and off the list: they go together.
+        if (People.isLetGo(t)) d.txs.firstOrNull { it.id != id && it.sourceId == t.sourceId && it.date == t.date && it.amountCents == t.amountCents && People.isLetGo(it) }?.let { o ->
+            fun plain(x: Tx) = if (x.id == id || x.id == o.id) x.copy(title = x.title.removePrefix(People.GONE)) else x
+            val apart = d.copy(txs = d.txs.map(::plain))
+            return deleteTx(deleteTx(apart, id), o.id)
+        }
         // Cash: the bills of everything that goes come back (pick 4A).
         val gone = d.txs.filter { it.id == id || it.sourceId == "in:$id" || (t.kind == TxKind.LEND && t.sourceId != null && it.sourceId == t.sourceId && it.kind == TxKind.REPAY) }
         // A trade's shares go back (a buy's come off, a sale's come back on).
         val d0 = undoBills(Stocks.undo(d, t), gone)
         // Money received takes its savings part (tagged "in:<id>") with it.
         var out = d0.copy(txs = d0.txs.filter { it.id != id && it.sourceId != "in:$id" }.map { if (it.refundOf == id) it.copy(refundOf = null) else it }, hidden = d0.hidden - "t:$id")
+        // Paid for several people (pick 41A): what they owe for it goes too, unless something came back already.
+        if (t.kind == TxKind.OUT && t.shares.isNotEmpty()) out = out.copy(owed = out.owed.filter { o -> o.txId != id || out.txs.any { it.sourceId == o.id } })
         val src = t.sourceId
         if (src != null) {
             when (t.kind) {
                 // The lend goes, and so do its "owes you" entry and any repayment of it.
                 TxKind.LEND -> out = out.copy(
                     owed = out.owed.filter { it.id != src }, hidden = out.hidden - "o:$src",
-                    txs = out.txs.filter { !(it.sourceId == src && it.kind == TxKind.REPAY) }
+                    txs = out.txs.filter { !(it.sourceId == src && (it.kind == TxKind.REPAY || People.isLetGo(it))) }
                 )
                 // Deleting money you borrowed takes its "Pay back" with it (audit LOGIC-111).
                 TxKind.REPAY -> out = if (t.title.startsWith("Borrowed from ") && out.planned.any { it.id == src }) out.copy(planned = out.planned.filter { it.id != src }, hidden = out.hidden - "p:$src")
@@ -168,14 +176,14 @@ object Ops {
         return d.copy(learned = learned)
     }
 
-    fun lend(d: WalletData, who: String, amount: Cents, accountId: String, date: LocalDate, fx: Fx? = null, bills: CashBills? = null): WalletData {
+    fun lend(d: WalletData, who: String, amount: Cents, accountId: String, date: LocalDate, fx: Fx? = null, bills: CashBills? = null, /** The day it should be back by (pick 45A). */ back: LocalDate? = null): WalletData {
         val (oid, d1) = d.takeId()
         val owedId = "o$oid"
         val name = who.trim()
         val (d2, _) = addTx(d1, Tx(0, TxKind.LEND, amount, "Lent to $name", accountId, date, sourceId = owedId, fx = fx, bills = bills))
         // Lent in another currency: exactly that much comes back.
         val given = d2.txs.firstOrNull { it.sourceId == owedId }?.fx?.copy(feeCents = 0)
-        return d2.copy(owed = d2.owed + Owed(owedId, name, amount, accountId, lent = true, since = date, fx = given))
+        return d2.copy(owed = d2.owed + Owed(owedId, name, amount, accountId, lent = true, since = date, fx = given, expected = back))
     }
 
     /** How the entry of money lent is called: "Lent to Hans", but a deposit keeps its own name. */
@@ -674,7 +682,7 @@ object Ops {
             owed = d.owed.map { it.copy(amountCents = conv(it.amountCents), draft = it.draft?.let(::convTx), fx = if (it.fx?.code == code) null else it.fx?.let { f -> f.copy(rate = f.rate / r) } ?: if (it.lent) Fx(old, it.amountCents, 1.0 / r) else null) },
             // Favourite prices and the partner's shared-budget amounts follow too (audit LOGIC-120).
             favs = d.favs.map { f -> f.amountCents?.let { f.copy(amountCents = conv(it)) } ?: f },
-            share = d.share?.let { st -> st.copy(budget = st.budget.map { it.copy(cents = conv(it.cents)) }) },
+            share = d.share?.let { st -> st.copy(budget = st.budget.map { it.copy(cents = conv(it.cents)) }, ahead = st.ahead.map { it.copy(cents = conv(it.cents)) }) },
             goals = d.goals.map { g -> if (g.accountId == null || Goals.holdsMoney(g)) g.copy(targetCents = conv(g.targetCents), potCents = conv(g.potCents), keptCents = conv(g.keptCents), payCents = conv(g.payCents), billPut = conv(g.billPut), partnerCents = conv(g.partnerCents)) else g },
             settings = s.copy(
                 currency = code, rates = rates, ratesDate = if (rates.isEmpty()) null else s.ratesDate,
