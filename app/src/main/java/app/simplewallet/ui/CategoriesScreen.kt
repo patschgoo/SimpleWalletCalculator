@@ -69,7 +69,7 @@ fun CategoriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Segmented(listOf(0 to tr("Spending"), 1 to tr("Money in"), 2 to tr("On +")), tab, { tab = it })
         if (tab == 2) { CategorySwitches(vm); return@Column }
         EvenText(if (moneyIn) tr("For money you receive. Income ones count as income; the others (tax back, gifts, things sold) are other money in. Received money can also use a spending category: then it's money back.")
-            else tr("Tap a category to change it. Limits per category are optional; the monthly limit is in Settings."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+            else tr("Tap a category to change it. Limits per category are optional; the pencil on Home or Budget changes the monthly limit."), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         if (c != null) {
             val col = p.cat(c.color)
             Card {

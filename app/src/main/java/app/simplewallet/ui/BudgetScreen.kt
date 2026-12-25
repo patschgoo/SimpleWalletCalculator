@@ -70,11 +70,13 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             EvenText(tr("Budget"), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            if (ui.budgetView != 1) Row(Modifier.clip(CircleShape).background(p.surface), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).alpha(if (idx > 0) 1f else 0.3f).tap { if (idx > 0) ui.budgetMonth = months[idx - 1] }.semanticsLabel(tr("Earlier month")), contentAlignment = Alignment.Center) { LineIcon("back", p.text, 16.dp) }
-                Text(if (month.year == current.year) monthName(month) else "${monthName(month)} ${month.year}", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(112.dp))
-                Box(Modifier.size(48.dp).alpha(if (!isNow) 1f else 0.3f).tap { if (!isNow) ui.budgetMonth = months[idx + 1] }.semanticsLabel(tr("Later month")), contentAlignment = Alignment.Center) { LineIcon("chevron", p.text, 16.dp) }
+            if (ui.budgetView == 1 && ui.calMode == 1) {
+                // The calendar's month sits in the same place; it can go further back and ahead.
+                val m = ui.calMonth ?: YearMonth.from(vm.today)
+                MonthPill(if (m.year == vm.today.year) monthName(m) else "${monthName(m)} ${m.year}", { ui.calMonth = m.minusMonths(1); ui.calPicked = null }, { ui.calMonth = m.plusMonths(1); ui.calPicked = null })
             }
+            if (ui.budgetView != 1) MonthPill(if (month.year == current.year) monthName(month) else "${monthName(month)} ${month.year}",
+                if (idx > 0) ({ ui.budgetMonth = months[idx - 1] }) else null, if (!isNow) ({ ui.budgetMonth = months[idx + 1] }) else null)
         }
 
         // List (the budget), Chart (spending donut) or Calendar (past and coming money by day, month and year).
@@ -89,20 +91,16 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             return@Column
         }
 
+        // A month that starts on payday (or another day): which days it covers.
+        if (l.period.custom) EvenText(shortDate(l.period.start(month)) + " – " + shortDate(l.period.end(month)), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
+
         if (!isNow) {
             Card {
-                EvenText(tr("%1\$s is closed · read only", monthName(month)), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Gap(10.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat(tr("Spent"), fmt.small(st.spentCents), p.text, Modifier.weight(1f), 14.sp)
-                    Stat(tr("Limit"), fmt.plain(st.limitCents), p.text, Modifier.weight(1f), 14.sp)
-                    Stat(tr("Saved"), fmt.small(st.savedCents), p.pos, Modifier.weight(1f), 14.sp)
-                }
-                Gap(10.dp)
-                val diff = st.leftCents
-                EvenText(if (diff >= 0) tr("Stayed %1\$s under the limit", fmt.small(diff)) else tr("Went %1\$s over the limit", fmt.small(-diff)), color = if (diff >= 0) p.pos else p.over, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                EvenText(tr("Uses today's limit. Recurring payments: %1\$s · Income: %2\$s", fmt.small(st.billsCents), fmt.small(st.incomeCents)) +
-                    (if (st.otherInCents > 0) tr(" · Other money in: %1\$s", fmt.small(st.otherInCents)) else ""), color = p.muted, fontSize = 12.sp)
+                EvenText(tr("%1\$s is closed", monthName(month)), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Gap(6.dp)
+                if (st.limitCents > 0) LimitSum(st, fmt) else SumLine(tr("Everyday spending"), fmt.small(st.spentCents), p.text)
+                Gap(4.dp)
+                EvenText(tr("With today's limit.") + (if (st.savedCents != 0L) " " + tr("Saved: %1\$s", fmt.small(st.savedCents)) else ""), color = p.muted, fontSize = 12.sp)
             }
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -111,7 +109,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     spent.forEachIndexed { i, c ->
                         if (i > 0) Divider()
                         // Tap: the entries behind this row, for the month shown.
-                        Row(Modifier.fillMaxWidth().tap { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(month), categoryId = c.category.id, from = month.atDay(1), to = month.atEndOfMonth())) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth().tap { ui.showEntries(categoryEntries(l, c.category, month)) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             val col = p.cat(c.category.color)
                             Chip(catIcon(c.category), col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp, 11.dp)
                             Text(c.category.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
@@ -138,7 +136,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 .tap { ui.entry = Entry.Limit }.padding(18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                EvenText(if (over) tr("Over budget by") else tr("Left this month"), color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                EvenText(if (over) tr("Over budget by") else if (l.period.custom) tr("Left until %1\$s", shortDate(l.period.end(month))) else tr("Left this month"), color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 SmallIconButton("pencil", tr("Change the limit")) { ui.entry = Entry.Limit }
             }
             val big = fmt.small(if (over) -st.leftCents else st.leftCents)
@@ -195,7 +193,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 (withLimit + noLimit).forEachIndexed { i, c ->
                     if (i > 0) Divider()
                     // Tap: the entries behind this bar, for the month shown.
-                    Box(Modifier.tap { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(month), categoryId = c.category.id, from = month.atDay(1), to = month.atEndOfMonth())) }) { CategoryBar(c, fmt, ofWidth) }
+                    Box(Modifier.tap { ui.showEntries(categoryEntries(l, c.category, month)) }) { CategoryBar(c, fmt, ofWidth) }
                 }
                 RecurringByCategory(l, st, recItems, vm.today, fmt) { openRecurring(ui, d.settings) }
             }
@@ -351,3 +349,13 @@ fun askRaiseLimit(vm: WalletViewModel) {
     }
 }
 
+/** The month with ‹ and ›, at the top right of Budget in List, Chart and Calendar. A null side is greyed out. */
+@Composable
+private fun MonthPill(name: String, earlier: (() -> Unit)?, later: (() -> Unit)?) {
+    val p = P
+    Row(Modifier.clip(CircleShape).background(p.surface), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).alpha(if (earlier != null) 1f else 0.3f).tap { earlier?.invoke() }.semanticsLabel(tr("Earlier month")), contentAlignment = Alignment.Center) { LineIcon("back", p.text, 16.dp) }
+        Text(name, color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.widthIn(min = 76.dp))
+        Box(Modifier.size(48.dp).alpha(if (later != null) 1f else 0.3f).tap { later?.invoke() }.semanticsLabel(tr("Later month")), contentAlignment = Alignment.Center) { LineIcon("chevron", p.text, 16.dp) }
+    }
+}

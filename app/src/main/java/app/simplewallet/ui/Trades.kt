@@ -92,9 +92,12 @@ internal fun parseRatio(t: String): Double? {
 }
 
 internal fun tradeForm(kind: TradeKind, a: Account, s: Stock, total: String = "") = TradeForm(
-    kind, a.id, s.id, price = if (s.priceCents > 0) Money.toInput(s.priceCents) else "", total = total, totalTyped = total.isNotEmpty(),
+    kind, a.id, s.id, price = if (s.price > 0) Money.fineInput(s.price) else "", total = total, totalTyped = total.isNotEmpty(),
     priceAt = s.priceAt, into = a.id
 )
+
+/** The price when it has parts of a cent (0,1249 € = 12.49), else null. */
+internal fun finePart(price: Double?): Double? = price?.takeIf { it != Math.rint(it) }
 
 private fun depotCur(a: Account): CurrencyInfo = Cash.currencyOf(a)
 
@@ -139,7 +142,7 @@ fun StockPageSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val dc = depotCur(a)
         fun money(c: Long) = if (fmt.hidden) Money.withSymbol("••••", dc) else Money.format(c, c = dc)
         var menu by remember(s.id) { mutableStateOf(false) }
-        SheetHeader(s.name, sub = tr("%1\$s · %2\$s shares × %3\$s", a.name, sharesText(s.shares), money(s.priceCents)), icon = "trend", onClose = { ui.stockPage = null }) {
+        SheetHeader(s.name, sub = tr("%1\$s · %2\$s shares × %3\$s", a.name, sharesText(s.shares), if (fmt.hidden) money(0) else Money.formatPrice(s.price, dc)), icon = "trend", onClose = { ui.stockPage = null }) {
             // ⋮: Split (pick 4A) and Correct shares by hand.
             Box {
                 Box(Modifier.touch48().size(48.dp).clip(RoundedCornerShape(14.dp)).background(p.surface).tap { menu = true }.semanticsLabel(tr("More")), contentAlignment = Alignment.Center) {
@@ -165,11 +168,11 @@ fun StockPageSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         } else if (s.shares > 0) EvenText(tr("Type what you paid under Correct shares to see your gain."), color = p.muted, fontSize = 13.sp)
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftButton(tr("Buy"), Modifier.weight(1f)) { ui.trade = tradeForm(TradeKind.BUY, a, s) }
+            SoftButton(tr("Buy"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) { ui.trade = tradeForm(TradeKind.BUY, a, s) }
             SoftButton(tr("Sell"), Modifier.weight(1f), fg = if (s.shares > 0) p.text else p.muted) {
                 if (s.shares > 0) ui.trade = tradeForm(TradeKind.SELL, a, s) else vm.showToast(tr("You hold no shares of %1\$s", s.name))
             }
-            SoftButton(tr("Dividend"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) { ui.trade = tradeForm(TradeKind.DIVIDEND, a, s) }
+            SoftButton(tr("Dividend"), Modifier.weight(1f)) { ui.trade = tradeForm(TradeKind.DIVIDEND, a, s) }
         }
         val year = Stocks.dividendsIn(d, s.id, vm.today.year)
         if (year > 0) EvenText(tr("Dividends this year: %1\$s", fmt.small(year)), color = p.pos, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -188,11 +191,12 @@ fun StockPageSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
         val hist = Stocks.history(d, s.id)
+        var all by remember(s.id) { mutableStateOf(false) }
         EvenText(tr("History"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        if (hist.isEmpty()) EvenText(tr("No buys, sales or dividends yet. Buy, Sell and Dividend keep the shares and the depot's cash right."), color = p.muted, fontSize = 13.sp)
+        if (hist.isEmpty()) EvenText(tr("Nothing yet. What you buy and sell shows here, and the money follows by itself."), color = p.muted, fontSize = 13.sp)
         else Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 2.dp)) {
-                hist.take(30).forEachIndexed { i, t ->
+                hist.take(if (all) hist.size else 12).forEachIndexed { i, t ->
                     if (i > 0) Divider()
                     val r = t.trade!!
                     val native = Stocks.nativeAmount(d, t)
@@ -206,11 +210,11 @@ fun StockPageSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         if (t.kind == TxKind.IN) ui.entry = Entry.Edit(t.id)
                         else if (Stocks.canEdit(t)) ui.tradeEdit = t.id  // 19 Dec pick 3A: change it, Delete is in there too
                         else if (app.simplewallet.core.Stocks.blocksDelete(vm.data, t)) vm.showToast(tr("These shares were sold since. Delete the sale first."))
-                        else vm.ask(tr("Delete this entry?"), tr("The shares and the depot's cash go back to how they were before it."), tr("Delete")) {
-                            vm.update(tr("Deleted")) { Ops.deleteTx(it, t.id) }
+                        else vm.ask(tr("Delete this entry?"), tr("The shares and the cash go back to how they were before it."), tr("Delete")) {
+                            vm.update(deletedText(t)) { Ops.deleteTx(it, t.id) }
                         }
                     }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(dateText(t.date, vm.today), color = p.muted, fontSize = 12.5.sp, modifier = Modifier.width(52.dp))
+                        Text(rowDate(t.date, vm.today), color = p.muted, fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.width(DATE_COL))
                         Column(Modifier.weight(1f)) {
                             Text(label, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val extra = listOfNotNull(r.feeCents.takeIf { it > 0 }?.let { tr("fee %1\$s", money(it)) }, r.taxCents.takeIf { it > 0 }?.let { tr("tax %1\$s", money(it)) })
@@ -220,6 +224,7 @@ fun StockPageSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         else Text((if (native >= 0) "+" else "−") + money(abs(native)), style = num(14.sp, color = if (native >= 0) p.pos else p.text))
                     }
                 }
+                if (hist.size > 12) HistoryMore(if (all) tr("Show less") else tr("See all %1\$s", hist.size)) { all = !all }
             }
         }
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap { ui.stockForm = stockForm(a.id, s) }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
@@ -262,7 +267,7 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val title = when (f.kind) { TradeKind.BUY -> tr("Buy %1\$s", s.name); TradeKind.SELL -> tr("Sell %1\$s", s.name); TradeKind.DIVIDEND -> tr("Dividend · %1\$s", s.name); TradeKind.SPLIT -> tr("Split · %1\$s", s.name); else -> s.name }
         SheetHeader(title, sub = if (coin) tr("%1\$s · you have %2\$s", a.name, coinAmt(s, s.shares)) else tr("%1\$s · you hold %2\$s", a.name, sharesText(s.shares)), icon = if (coin) "coin" else "trend", onClose = { ui.trade = null })
         val shares = parseShares(f.shares)
-        val price = Money.parse(f.price)
+        val price = Money.parseFine(f.price)
         val worth = if (shares != null && price != null) Math.round(shares * price) else null
         // Live data on: today's price as the sheet opens. Off: nothing goes online unless you tap Pull current price.
         var pulling by remember(f.stockId, f.kind) { mutableStateOf(false) }
@@ -324,8 +329,8 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     sub = total?.let { if (short > 0 && f.topUp) tr("Moves %1\$s first, then buys", Money.format(topUpMain)) else if (a.crypto) tr("−%1\$s from %2\$s", money(it), cashName(a)) else tr("−%1\$s from Cash in depot", money(it)) }) {
                     if (!ok) return@BigButton
                     vm.update(if (coin) tr("Bought %1\$s", coinAmt(s, shares!! - feeCoins)) else tr("Bought %1\$s × %2\$s", sharesText(shares!!), s.name)) {
-                        if (feeCoins > 0) app.simplewallet.core.Crypto.buyFeeInCoins(it, a.id, s.id, shares!!, price!!, feeCoins, vm.today, f.priceAt ?: vm.nowText(), topUpFrom = if (short > 0 && f.topUp) payer?.id else null, topUpCents = topUpMain)
-                        else Stocks.buy(it, a.id, s.id, shares!!, price!!, fee, vm.today, f.priceAt ?: vm.nowText(), topUpFrom = if (short > 0 && f.topUp) payer?.id else null, topUpCents = topUpMain)
+                        if (feeCoins > 0) app.simplewallet.core.Crypto.buyFeeInCoins(it, a.id, s.id, shares!!, Math.round(price!!), feeCoins, vm.today, f.priceAt ?: vm.nowText(), topUpFrom = if (short > 0 && f.topUp) payer?.id else null, topUpCents = topUpMain, fine = finePart(price))
+                        else Stocks.buy(it, a.id, s.id, shares!!, Math.round(price!!), fee, vm.today, f.priceAt ?: vm.nowText(), topUpFrom = if (short > 0 && f.topUp) payer?.id else null, topUpCents = topUpMain, fine = finePart(price))
                     }
                     ui.trade = null
                 }
@@ -334,12 +339,12 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 InputField(f.shares, { v ->
                     set { cur ->
                         val sh = v.filter { c -> c.isDigit() || c == ',' || c == '.' }
-                        val w = parseShares(sh)?.let { x -> Money.parse(cur.price)?.let { Math.round(x * it) } }
+                        val w = parseShares(sh)?.let { x -> Money.parseFine(cur.price)?.let { Math.round(x * it) } }
                         cur.copy(shares = sh, total = if (cur.totalTyped) cur.total else w?.let { Money.toInput(it) } ?: "")
                     }
                 }, if (coin) tr("%1\$s sold, up to %2\$s", unit, sharesText(s.shares)) else tr("Shares sold, up to %1\$s", sharesText(s.shares)), icon = "grid", numeric = true)
                 InputField(f.total, { v -> set { it.copy(total = v.filter { c -> c.isDigit() || c == ',' || c == '.' }, totalTyped = true) } }, tr("Got in total, e.g. 932,00"), icon = "cash", numeric = true)
-                priceLine(price?.let { pr -> "= " + (shares?.let { sharesText(it) } ?: "…") + " × " + money(pr) })
+                priceLine(price?.let { pr -> "= " + (shares?.let { sharesText(it) } ?: "…") + " × " + Money.formatPrice(pr, dc) })
                 // Keep the total in step with a pulled price until you type your own.
                 LaunchedEffect(f.price) { if (!f.totalTyped && worth != null) set { it.copy(total = Money.toInput(worth)) } }
                 EvenText(tr("Change it to what your broker shows."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
@@ -388,14 +393,14 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
                 }
                 // Buy more of the stock with it, right away (pick 3A): only when it goes into the depot.
-                val canReinvest = !inMain && s.priceCents > 0
+                val canReinvest = !inMain && s.price > 0
                 val reinvest = canReinvest && f.reinvest
                 if (canReinvest) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(horizontal = 14.dp)) {
-                    ToggleRow(tr("Buy more %1\$s with it", s.name), amt?.let { tr("≈ %1\$s shares at %2\$s", sharesText(Stocks.reinvestShares(it, s.priceCents)), money(s.priceCents)) },
+                    ToggleRow(tr("Buy more %1\$s with it", s.name), amt?.let { tr("≈ %1\$s shares at %2\$s", sharesText(Stocks.reinvestShares(it, s.price)), Money.formatPrice(s.price, dc)) },
                         f.reinvest, { set { it.copy(reinvest = !it.reinvest) } })
                 }
                 EvenText(tr("Counts as other money in, not income."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
-                val ok = amt != null && amt > 0 && (!reinvest || Stocks.reinvestShares(amt, s.priceCents) > 0)
+                val ok = amt != null && amt > 0 && (!reinvest || Stocks.reinvestShares(amt, s.price) > 0)
                 BigButton(amt?.let { if (reinvest) tr("Add +%1\$s and buy", inCur(it)) else tr("Add +%1\$s", inCur(it)) } ?: tr("Add"), enabled = ok,
                     sub = tr("Interest & dividends · into %1\$s", if (into.id == a.id) tr("Cash in depot") else into.name)) {
                     if (!ok) return@BigButton
@@ -441,7 +446,7 @@ fun TradeEditSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val dc = depotCur(a)
         fun money(c: Long) = Money.format(c, c = dc)
         val native = abs(Stocks.nativeAmount(d, t))
-        var shares by remember(t.id) { mutableStateOf(sharesText(abs(r.shares))) }
+        var shares by remember(t.id) { mutableStateOf(sharesInput(abs(r.shares))) }
         var price by remember(t.id) { mutableStateOf(Money.toInput(r.priceCents)) }
         var total by remember(t.id) { mutableStateOf(Money.toInput(native)) }
         var fee by remember(t.id) { mutableStateOf(if (r.feeCents > 0) Money.toInput(r.feeCents) else "") }
@@ -480,8 +485,8 @@ fun TradeEditSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap {
             if (Stocks.blocksDelete(vm.data, t)) vm.showToast(if (s.coin) tr("These coins left since. Delete that entry first.") else tr("These shares were sold since. Delete the sale first."))
-            else vm.ask(tr("Delete this entry?"), if (s.coin) tr("The coins and the money go back to how they were before it.") else tr("The shares and the depot's cash go back to how they were before it."), tr("Delete")) {
-                vm.update(tr("Deleted")) { Ops.deleteTx(it, t.id) }
+            else vm.ask(tr("Delete this entry?"), if (s.coin) tr("The coins and the money go back to how they were before it.") else tr("The shares and the cash go back to how they were before it."), tr("Delete")) {
+                vm.update(deletedText(t)) { Ops.deleteTx(it, t.id) }
                 ui.tradeEdit = null
             }
         }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {

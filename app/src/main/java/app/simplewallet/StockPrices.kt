@@ -144,11 +144,25 @@ object CoinAlerts {
         val prefs = ctx.getSharedPreferences("coinAlerts", Context.MODE_PRIVATE)
         val sent = prefs.getStringSet("sent", emptySet())!!.toSet()
         val fresh = fired.filter { mark(it) !in sent }
-        if (fresh.isNotEmpty()) {
+        // Without permission nothing is shown, so nothing counts as told.
+        if (fresh.isNotEmpty() && PaymentReminders.canNotify(ctx)) {
             prefs.edit().putStringSet("sent", (sent + fresh.map { mark(it) }).toList().takeLast(50).toSet()).apply()
             fresh.forEach { post(ctx, d, it) }
         }
         return fired
+    }
+
+    /** Alerts turned off again: setting the same price later tells you again. */
+    fun forget(ctx: Context, done: List<app.simplewallet.core.Crypto.Alert>) {
+        val prefs = ctx.getSharedPreferences("coinAlerts", Context.MODE_PRIVATE)
+        prefs.edit().putStringSet("sent", prefs.getStringSet("sent", emptySet())!!.toSet() - done.map { mark(it) }.toSet()).apply()
+    }
+
+    /** "Bitcoin is above 60.000 €", for the note and, without permission for notes, the message in the app. */
+    fun title(d: app.simplewallet.core.WalletData, a: app.simplewallet.core.Crypto.Alert): String {
+        val c = d.accounts.firstOrNull { it.id == a.accountId }?.currency?.let { app.simplewallet.core.Currency.of(it) } ?: app.simplewallet.core.Money.currency
+        val at = app.simplewallet.core.Money.format(a.atCents, c = c)
+        return if (a.up) app.simplewallet.ui.tr("%1\$s is above %2\$s", a.stock.name, at) else app.simplewallet.ui.tr("%1\$s is below %2\$s", a.stock.name, at)
     }
 
     private fun mark(a: app.simplewallet.core.Crypto.Alert) = "${a.stock.id}:${a.up}:${a.atCents}"
@@ -157,10 +171,9 @@ object CoinAlerts {
         if (!PaymentReminders.canNotify(ctx)) return
         val acct = d.accounts.firstOrNull { it.id == a.accountId }
         val c = acct?.currency?.let { app.simplewallet.core.Currency.of(it) } ?: app.simplewallet.core.Money.currency
-        val at = app.simplewallet.core.Money.format(a.atCents, c = c)
-        val title = if (a.up) app.simplewallet.ui.tr("%1\$s is above %2\$s", a.stock.name, at) else app.simplewallet.ui.tr("%1\$s is below %2\$s", a.stock.name, at)
+        val title = title(d, a)
         val body = if (d.settings.hideAmounts) app.simplewallet.ui.tr("The alert is now off.")
-            else app.simplewallet.ui.tr("Now %1\$s · yours are worth %2\$s. The alert is now off.", app.simplewallet.core.Money.format(a.stock.priceCents, c = c), app.simplewallet.core.Money.format(a.stock.valueCents, c = c))
+            else app.simplewallet.ui.tr("Now %1\$s · yours are worth %2\$s. The alert is now off.", app.simplewallet.core.Money.formatPrice(a.stock.price, c), app.simplewallet.core.Money.format(a.stock.valueCents, c = c))
         val tag = "coin:${a.stock.id}"
         PaymentReminders.channel(ctx)
         val b = androidx.core.app.NotificationCompat.Builder(ctx, PaymentReminders.CHANNEL).setOnlyAlertOnce(true)

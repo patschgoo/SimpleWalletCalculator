@@ -25,6 +25,23 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
+/** The entries behind a category's number, for exactly the days the budget month covers. */
+fun categoryEntries(l: Ledger, c: Category, m: YearMonth): EntryFilter =
+    EntryFilter(c.name + " · " + monthName(m), categoryId = c.id, from = l.period.start(m), to = l.period.end(m), month = m)
+
+/** How a month with a limit added up: the limit, everyday spending, recurring payments, and what was left. */
+@Composable
+fun LimitSum(st: Ledger.MonthStats, fmt: Fmt) {
+    val p = P
+    SumLine(tr("Limit"), fmt.plain(st.limitCents), p.text)
+    SumLine(tr("Everyday spending"), "−" + fmt.small(st.spentCents), p.text)
+    if (st.countedRecurringCents > 0) SumLine("↻ " + tr("Recurring payments"), "−" + fmt.small(st.countedRecurringCents), p.text)
+    Gap(4.dp)
+    Divider()
+    Gap(4.dp)
+    SumLine(if (st.over) tr("Over the limit") else tr("Left over"), fmt.small(kotlin.math.abs(st.leftCents)), if (st.over) p.over else p.pos)
+}
+
 /** "Paid 01.12." / "Got it 04.12." for booked items, "in 5 days" for ones still to come. */
 private fun whenText(i: Ledger.MonthItem, today: LocalDate, moneyIn: Boolean): String =
     if (i.done) (if (moneyIn) tr("Got it %1\$s", shortDate(i.date)) else tr("Paid %1\$s", shortDate(i.date)))
@@ -62,7 +79,7 @@ fun RecurringByCategory(l: Ledger, st: Ledger.MonthStats, items: List<Ledger.Mon
                     Text("↻", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).background(p.surface2).padding(horizontal = 6.dp))
                 }
                 list.forEach { i ->
-                    Text("${i.name} · ${whenText(i, today, false)}" + if (list.size > 1) " · ${fmt.small(i.amountCents)}" else "", color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${i.name} · " + (if (i.fullCents > i.amountCents) tr("your part of %1\$s", fmt.small(i.fullCents)) + " · " else "") + whenText(i, today, false) + if (list.size > 1) " · ${fmt.small(i.amountCents)}" else "", color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Text(fmt.small(list.sumOf { it.amountCents }), style = num(15.sp, FontWeight.SemiBold, p.text), maxLines = 1, softWrap = false, modifier = Modifier.alpha(if (allDue) 0.6f else 1f))
@@ -79,7 +96,7 @@ fun MoneyInCard(l: Ledger, items: List<Ledger.MonthItem>, today: LocalDate, fmt:
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             // Stock sales aren't money in: they swap stock for cash, both already in your net worth (pick 8B).
             if (soldCents > 0) {
-                EvenText(tr("Stocks sold for %1\$s: moved inside your depot, not new money (your net worth already had it).", fmt.small(soldCents)), color = p.muted, fontSize = 13.sp)
+                EvenText(tr("Stocks sold for %1\$s: moved inside your stock account, not new money (your net worth already had it).", fmt.small(soldCents)), color = p.muted, fontSize = 13.sp)
                 Gap(8.dp)
             }
             if (items.isEmpty()) {
@@ -128,13 +145,15 @@ fun MonthSumCard(m: YearMonth, st: Ledger.MonthStats, inItems: List<Ledger.Month
     val p = P
     val got = inItems.filter { it.done }.sumOf { it.amountCents }
     val coming = inItems.filter { !it.done }.sumOf { it.amountCents }
-    val diff = got - st.spentCents - st.recurringCents
+    val diff = got - st.spentCents - st.recurringCents - st.otherBillsCents
     Card {
         EvenText(tr("%1\$s so far", monthName(m)), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Gap(8.dp)
         SumLine(tr("Money in"), "+" + fmt.small(got), p.moneyIn)
         SumLine(tr("Everyday spending"), "−" + fmt.small(st.spentCents), p.text)
         SumLine(tr("Recurring paid"), "−" + fmt.small(st.recurringCents), p.text)
+        // Planned payments without a category: not in the limit, but gone from the account.
+        if (st.otherBillsCents > 0) SumLine(tr("Other bills paid"), "−" + fmt.small(st.otherBillsCents), p.text)
         Gap(4.dp)
         Divider()
         Gap(4.dp)
@@ -148,7 +167,7 @@ fun MonthSumCard(m: YearMonth, st: Ledger.MonthStats, inItems: List<Ledger.Month
 }
 
 @Composable
-private fun SumLine(label: String, value: String, color: androidx.compose.ui.graphics.Color) {
+internal fun SumLine(label: String, value: String, color: androidx.compose.ui.graphics.Color) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = P.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Text(value, style = num(14.sp, FontWeight.SemiBold, color), maxLines = 1, softWrap = false)

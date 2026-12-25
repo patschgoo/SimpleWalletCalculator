@@ -103,7 +103,10 @@ object PartnerSync {
         val key = PartnerKeys.get(ctx) ?: return null
         val text = Partner.open(key, bytes) ?: return null
         val r = Partner.apply(vm.data, text, System.currentTimeMillis())
-        if (r.error != null) return null
+        if (r.error != null) {
+            if (r.error.startsWith(Partner.OTHER_MAIN)) vm.showToast(tr("Not synced: your partner's main currency is %1\$s, yours is %2\$s. Pick the same one on both phones.", r.error.removePrefix(Partner.OTHER_MAIN), vm.data.settings.currency))
+            return null
+        }
         val name = r.data.share?.partnerName?.ifBlank { null } ?: tr("partner")
         val msg = when {
             r.changed > 0 -> trN(r.changed, "%1\$s entries new or changed from %2\$s", r.changed.toString(), name)

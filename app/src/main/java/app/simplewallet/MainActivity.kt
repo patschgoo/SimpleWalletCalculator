@@ -27,7 +27,7 @@ class MainActivity : FragmentActivity() {
         if (r.resultCode == RESULT_OK) {
             vm.lock.turnOff()
             applySecure()
-            vm.showToast(tr("App lock is off. Turn it on again in Settings › Privacy with a new PIN."))
+            vm.showToast(tr("App lock is off. Turn it on again in Settings › Reminders & lock with a new PIN."))
         }
     }
 
@@ -159,6 +159,15 @@ class MainActivity : FragmentActivity() {
                 vm.lock.openingOwnScreen()
                 askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+    }
+
+    /** The "Allow" button: Android's question if it still shows one, else this app's page in Android's settings. */
+    fun openNotifySettings() {
+        if (Build.VERSION.SDK_INT >= 33 && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) { askNotifyNow(); return }
+        vm.lock.openingOwnScreen()
+        runCatching {
+            startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
         }
     }
 

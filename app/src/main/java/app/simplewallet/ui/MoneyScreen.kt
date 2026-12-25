@@ -187,7 +187,7 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         SectionLabel(tr("Money in")) { if (incomes.isNotEmpty()) Text("+" + fmt.small(l.incomePerMonth) + tr(" a month"), style = num(13.sp, FontWeight.SemiBold, p.moneyIn)) }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                if (incomes.isEmpty()) EvenText(tr("Add your paycheck and any other money that comes regularly, like Kindergeld. Each one is booked on its day."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 14.dp))
+                if (incomes.isEmpty()) EvenText(tr("Add your paycheck and any other money that comes regularly, like child benefit. Home asks you on its day."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 14.dp))
                 incomes.forEach { r ->
                     Row(Modifier.fillMaxWidth().tap { ui.recurringOpen = r.id }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val cat = recCategory(d, r)

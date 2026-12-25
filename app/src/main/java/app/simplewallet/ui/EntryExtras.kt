@@ -174,11 +174,13 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
         EvenText(tr("Kept only in the app, never in your Gallery. Backup files take it along."), color = p.muted, fontSize = 13.sp)
         SoftButton(tr("Take a photo"), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc) {
             photoOpen = false
+            vm.lock.openingOwnScreen()
             try { val file = Receipts.cameraFile(ctx).also { it.delete() }; camera.launch(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)) }
             catch (ex: Exception) { vm.showToast(tr("Couldn't open the camera.")) }
         }
         SoftButton(tr("Pick from Gallery"), Modifier.fillMaxWidth(), bg = p.surface) {
             photoOpen = false
+            vm.lock.openingOwnScreen()
             try { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } catch (ex: Exception) { vm.showToast(tr("Couldn't open the Gallery.")) }
         }
     }

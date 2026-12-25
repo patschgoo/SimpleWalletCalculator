@@ -34,7 +34,9 @@ import java.time.LocalDate
  * What the entries page lists: spending in one category, everything in one account, or one day.
  * [from]..[to] limits the dates (a month for a category, one day for a day).
  */
-data class EntryFilter(val title: String, val accountId: String? = null, val categoryId: String? = null, val from: LocalDate? = null, val to: LocalDate? = null, val txIds: Set<Long>? = null) {
+data class EntryFilter(val title: String, val accountId: String? = null, val categoryId: String? = null, val from: LocalDate? = null, val to: LocalDate? = null, val txIds: Set<Long>? = null,
+    /** A category's number in this budget month: its fees and taxes of trades are listed too, and the days are named. */
+    val month: java.time.YearMonth? = null) {
     fun matches(t: Tx): Boolean =
         (txIds == null || t.id in txIds) &&
         (accountId == null || t.accountId == accountId || (t.kind == TxKind.MOVE && t.toAccountId == accountId)) &&
@@ -50,7 +52,10 @@ fun EntriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val f = ui.entriesFilter ?: run { ui.page = null; return }
     val d = vm.data
     val l = vm.ledger
-    val list = sortedTxs(l, ui.showHidden).filter { f.matches(it) && !it.date.isAfter(vm.today) }
+    val list = if (f.month != null && f.categoryId != null) l.costEntries(f.month, f.categoryId).filter { ui.showHidden || "t:${it.id}" !in d.hidden }
+        else sortedTxs(l, ui.showHidden).filter { f.matches(it) && !it.date.isAfter(vm.today) }
+    // Fees and taxes of a trade stand in as "Fee · 10 × Apple"; a tap opens the trade.
+    val trades = d.txs.filter { it.trade != null }.associateBy { it.id }
     // A goal entry opens its goal sheet with "This entry … · Undo it" (decision 8 A).
     var goalEntry by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Tx?>(null) }
     LazyColumn(
@@ -61,12 +66,16 @@ fun EntriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         item {
             val spent = list.sumOf { if (it.kind == TxKind.OUT || it.kind == TxKind.BILL) it.amountCents else if (f.categoryId != null && it.kind == TxKind.IN) -it.amountCents else 0L }
             EvenText(
+                (if (f.month != null && l.period.custom) shortDate(l.period.start(f.month)) + " – " + shortDate(l.period.end(f.month)) + " · " else "") +
                 (if (list.size == 1) tr("1 entry") else tr("%1\$s entries", list.size)) + if (f.categoryId != null && spent > 0) " · " + fmt.small(spent) else "",
                 color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp)
             )
         }
         if (list.isEmpty()) item { Card { EvenText(tr("No entries here yet."), color = p.muted, fontSize = 14.sp) } }
-        itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
+        itemsIndexed(list, key = { i, t -> if (t.id in trades) "c$i" else t.id }) { i, t0 ->
+            val trade = if (f.month != null) trades[t0.id]?.trade else null
+            val t = if (trade == null) t0 else t0.copy(title = (if (trade.move == "gift" && t0.categoryId != "fees") t0.title else (if (t0.categoryId == "taxpaid") tr("Tax") else tr("Fee")) + " · " +
+                (if (trade.shares != 0.0) sharesText(kotlin.math.abs(trade.shares)) + " × " else "") + t0.title))
             val top = if (i == 0) 20.dp else 0.dp
             val bottom = if (i == list.lastIndex) 20.dp else 0.dp
             Box(Modifier.clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)).background(p.surface).padding(horizontal = 16.dp)) {
@@ -74,7 +83,7 @@ fun EntriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val newDay = i == 0 || list[i - 1].date != t.date
                     if (newDay && f.from != f.to) Text(dayLabel(t.date, vm.today), color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = if (i == 0) 12.dp else 10.dp, bottom = 2.dp))
                     else if (i > 0) Divider()
-                    TxRowCompact(t, l, fmt, vm.today, "t:${t.id}" in d.hidden, f.accountId == null && d.settings.recentAccount, selected = t.id in ui.selTx, selecting = ui.selTx.isNotEmpty(), onLongClick = { selTap(vm, ui, t) }) { if (ui.selTx.isNotEmpty()) selTap(vm, ui, t) else if (t.kind != TxKind.GOAL) { ui.entry = Entry.Edit(t.id) } else { goalEntry = t } }
+                    TxRowCompact(t, l, fmt, vm.today, "t:${t.id}" in d.hidden, f.accountId == null && d.settings.recentAccount, selected = t.id in ui.selTx, selecting = ui.selTx.isNotEmpty(), onLongClick = { if (trade == null) selTap(vm, ui, t) }) { if (ui.selTx.isNotEmpty()) { if (trade == null) selTap(vm, ui, t) } else if (trade != null && app.simplewallet.core.Stocks.canEdit(trades.getValue(t.id))) ui.tradeEdit = t.id else if (t.kind != TxKind.GOAL) { ui.entry = Entry.Edit(t.id) } else { goalEntry = t } }
                 }
             }
         }

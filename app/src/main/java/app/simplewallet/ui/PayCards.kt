@@ -335,7 +335,7 @@ fun CardFormSheet(vm: WalletViewModel, ui: Ui) {
             }
             SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) {
                 vm.ask(tr("Delete %1\$s?", f.name), null, tr("Delete")) {
-                    vm.update(tr("Deleted %1\$s", f.name)) { Cards.delete(it, id) }
+                    vm.update(tr("%1\$s deleted", f.name)) { Cards.delete(it, id) }
                     ui.cardForm = null
                 }
             }

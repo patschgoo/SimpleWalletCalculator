@@ -16,7 +16,9 @@ data class CalItem(
     /** "tx", "recurring", "planned" or "owed". */
     val source: String = "tx",
     /** The entry, recurring payment, planned payment or owed entry it comes from. */
-    val id: String = ""
+    val id: String = "",
+    /** Money back for something bought: it lowers what was spent, like in the budget. */
+    val back: Boolean = false
 )
 
 /** Totals for one day, month or year. */
@@ -46,7 +48,7 @@ class MoneyCalendar(private val l: Ledger) {
                 else -> continue
             }
             val title = t.title.ifBlank { l.category(t.categoryId)?.name ?: "" }
-            out += CalItem(t.date, title, t.amountCents, income, t.date.isAfter(today), t.categoryId, id = t.id.toString())
+            out += CalItem(t.date, title, t.amountCents, income, t.date.isAfter(today), t.categoryId, id = t.id.toString(), back = l.isRefund(t))
         }
         // Recurring payments and income not booked yet: from their next date on, only after today.
         for (r in l.data.recurring) {
@@ -70,14 +72,16 @@ class MoneyCalendar(private val l: Ledger) {
         return out.sortedWith(compareBy<CalItem>({ it.date }, { it.coming }, { it.income }))
     }
 
+    /** Money back lowers spent, never below 0 (the purchase may be from another month). */
     fun sum(items: List<CalItem>): CalSum = items.fold(CalSum()) { s, i ->
         when {
+            i.back && !i.coming -> s.copy(spent = s.spent - i.cents)
             i.coming && i.income -> s.copy(comingIn = s.comingIn + i.cents)
             i.coming -> s.copy(comingOut = s.comingOut + i.cents)
             i.income -> s.copy(received = s.received + i.cents)
             else -> s.copy(spent = s.spent + i.cents)
         }
-    }
+    }.let { if (it.spent < 0) it.copy(spent = 0) else it }
 
     /** Totals for every day of [m]. */
     fun days(m: YearMonth): Map<LocalDate, CalSum> =
@@ -105,9 +109,8 @@ class MoneyCalendar(private val l: Ledger) {
     fun weekTotal(start: LocalDate): Pair<CalSum, Ledger.SpendIn> {
         val end = start.plusDays(6)
         val s = sum(items(start, end))
-        val refunds = l.booked.filter { !it.date.isBefore(start) && !it.date.isAfter(end) && l.isRefund(it) }.sumOf { it.amountCents }
         val sp = l.spendIn(start, end)
-        return s.copy(spent = sp.everyday, received = kotlin.math.max(0, s.received - refunds)) to sp
+        return s.copy(spent = sp.everyday, received = s.received) to sp
     }
 
     /** Totals for every month of [year]. */

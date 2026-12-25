@@ -61,6 +61,14 @@ private fun TickBox(on: Boolean) {
     }
 }
 
+/** What a bank line really is: "Your Rent · marks it as paid", "Move to Savings", "Same as your split 60 € + 40 €". */
+fun matchText(m: app.simplewallet.core.BankMatch.Match, income: Boolean, fmt: Fmt, cur: String?): String = when (m.how) {
+    app.simplewallet.core.BankMatch.How.RECURRING -> if (income) tr("Your %1\$s · marks it as arrived", m.name) else tr("Your %1\$s · marks it as paid", m.name)
+    app.simplewallet.core.BankMatch.How.PLANNED -> tr("Your %1\$s · marks it as paid", m.name)
+    app.simplewallet.core.BankMatch.How.MOVE -> tr("Move between your accounts · %1\$s", m.name)
+    app.simplewallet.core.BankMatch.How.SPLIT -> tr("Same as your entries %1\$s · skipped", m.parts.joinToString(" + ") { fmt.inCur(it, cur) })
+}
+
 /** Ticks or unticks an entry for editing many; a partner's locked correction can't be ticked (audit 4 pick 4A). */
 fun selTap(vm: WalletViewModel, ui: Ui, t: app.simplewallet.core.Tx) {
     if (t.id !in ui.selTx && Bulk.locked(t)) { vm.showToast(tr("Entries from %1\$s's phone that you can't change here can't be picked", partnerName(vm))); return }
@@ -113,9 +121,12 @@ fun SelectBar(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     }, onClose = { catPick = false })
     if (acctPick) BottomPanel(tr("Move to account"), onClose = { acctPick = false }) {
         val l = vm.ledger
-        val list = d.accounts.filter { !it.archived && it.kind != AccountKind.DEPOT && l.curOf(it) == null }
+        val list = d.accounts.filter { !it.archived && it.kind != AccountKind.DEPOT }
+        var rateFor by remember { mutableStateOf<String?>(null) }
         list.forEach { a ->
             NavRow(a.name) {
+                val code = l.curOf(a)
+                if (code != null && !l.hasRate(code)) { rateFor = code; return@NavRow }
                 acctPick = false
                 val n = Bulk.setAccount(vm.data, ids, a.id).second
                 val skipped = ids.size - n
@@ -123,7 +134,8 @@ fun SelectBar(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 ui.selTx = emptySet()
             }
         }
-        EvenText(tr("Moves, set-asides, goals, trades and entries in another currency stay where they are."), color = p.muted, fontSize = 12.sp)
+        EvenText(tr("Moves, set-asides, goals and trades stay where they are."), color = p.muted, fontSize = 12.sp)
+        rateFor?.let { code -> RateDialog(vm, code) { rateFor = null } }
     }
 }
 
@@ -138,7 +150,7 @@ private fun SelAction(icon: String, label: String, onClick: () -> Unit) {
 
 // ---------------------------------------------------------------- export (pick 3A)
 
-private fun names(d: app.simplewallet.core.WalletData) = Export.Names({ tr(it) }, { it.name }, d.settings.language == Lang.DE)
+private fun names(d: app.simplewallet.core.WalletData) = Export.Names({ tr(it) }, { it.name }, d.settings.language == Lang.DE, ::sysTitle)
 
 /** Backup & about › Export entries: which months, Excel / CSV / PDF report, hidden entries or not. */
 @Composable
@@ -333,7 +345,7 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
     var cols by remember(first) { mutableStateOf(saved ?: first.guess) }
     var useCols by remember(first) { mutableStateOf(saved != null) }
     val parsed = remember(text, useCols, cols) { cols?.takeIf { useCols }?.let { BankCsv.parse(text, it) } ?: first }
-    val accounts = d.accounts.filter { !it.archived && it.kind != AccountKind.DEPOT && l.curOf(it) == null }
+    val accounts = d.accounts.filter { !it.archived && it.kind != AccountKind.DEPOT }
     var acct by remember { mutableStateOf(accounts.firstOrNull { it.id == d.settings.defaultAccountId }?.id ?: accounts.firstOrNull()?.id) }
     BottomPanel(tr("Import from your bank"), onClose = onClose) {
         val c = cols
@@ -355,7 +367,9 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
         // Every line with a tick (audit 4 pick 10A): new ones ticked, the ones already in the app not.
         var ticked by remember(items) { mutableStateOf(items.indices.filter { items[it].skip == BankCsv.Skip.NONE }.toSet()) }
         val add = ticked.size
-        val dup = items.count { it.skip == BankCsv.Skip.DUPLICATE || it.skip == BankCsv.Skip.MOVE }
+        val own = l.curOf(l.account(acct!!))
+        val noRate = items.filter { it.skip == BankCsv.Skip.NO_RATE }.mapNotNull { it.line.cur ?: own }.distinct()
+        val dup = items.count { it.skip == BankCsv.Skip.DUPLICATE || it.skip == BankCsv.Skip.MOVE || it.skip == BankCsv.Skip.SPLIT }
         val rec = items.count { it.skip == BankCsv.Skip.RECURRING }
         AccountPills(tr("Into"), accounts.map { it.id to it.name }, acct) { acct = it }
         EvenText(
@@ -366,10 +380,15 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
             listOfNotNull(
                 tr("%1\$s new", items.count { it.skip == BankCsv.Skip.NONE }),
                 if (dup > 0) tr("%1\$s already in the app", dup) else null,
-                if (rec > 0) tr("%1\$s already booked as recurring", rec) else null
+                if (rec > 0) tr("%1\$s already booked as recurring", rec) else null,
+                if (parsed.unread > 0) (if (parsed.unread == 1) tr("1 line not read") else tr("%1\$s lines not read", parsed.unread)) else null,
+                if (parsed.cancelled > 0) tr("%1\$s cancelled by the bank", parsed.cancelled) else null
             ).joinToString(" · ") + " · " + tr("categories guessed from the names"),
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp
         )
+        var askRate by remember { mutableStateOf<String?>(null) }
+        noRate.forEach { code -> NoRateNote(vm, code) { askRate = code } }
+        askRate?.let { code -> RateDialog(vm, code) { askRate = null } }
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 14.dp)) {
                 items.indices.sortedByDescending { items[it].line.date }.forEachIndexed { i, idx ->
@@ -377,7 +396,7 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
                     if (i > 0) Divider()
                     val on = idx in ticked
                     val skip = !on
-                    Row(Modifier.fillMaxWidth().tap { ticked = if (on) ticked - idx else ticked + idx }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth().tap { if (it.skip == BankCsv.Skip.NO_RATE) askRate = it.line.cur ?: own else ticked = if (on) ticked - idx else ticked + idx }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         TickBox(on)
                         Column(Modifier.weight(1f)) {
                             Text(it.title, color = if (skip) p.muted else p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -385,10 +404,12 @@ fun ImportSheet(vm: WalletViewModel, fmt: Fmt, text: String, onClose: () -> Unit
                                 BankCsv.Skip.DUPLICATE -> tr("Looks like one you typed · skipped")
                                 BankCsv.Skip.RECURRING -> tr("Already booked as recurring · skipped")
                                 BankCsv.Skip.MOVE -> tr("Already booked as a move · skipped")
-                                else -> l.category(it.categoryId)?.name ?: if (it.line.cents > 0) tr("Other money in") else tr("Other")
-                            }, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                BankCsv.Skip.SPLIT -> matchText(it.match!!, it.line.cents > 0, fmt, it.line.cur ?: own)
+                                BankCsv.Skip.NO_RATE -> tr("Needs a rate for %1\$s first", it.line.cur ?: own)
+                                else -> it.match?.let { m -> matchText(m, it.line.cents > 0, fmt, it.line.cur ?: own) } ?: l.category(it.categoryId)?.name ?: if (it.line.cents > 0) tr("Other money in") else tr("Other")
+                            }, color = if (it.match != null && it.skip != BankCsv.Skip.SPLIT) p.acc else p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text((if (it.line.cents < 0) "−" else "+") + fmt.small(Math.abs(it.line.cents)), style = num(14.sp, FontWeight.SemiBold, if (skip) p.muted else if (it.line.cents < 0) p.moneyOut else p.moneyIn))
+                        Text((if (it.line.cents < 0) "−" else "+") + (it.line.cur ?: own).let { c -> if (c == null || c == d.settings.currency) fmt.small(Math.abs(it.line.cents)) else fmt.inCur(Math.abs(it.line.cents), c) }, style = num(14.sp, FontWeight.SemiBold, if (skip) p.muted else if (it.line.cents < 0) p.moneyOut else p.moneyIn))
                     }
                 }
             }

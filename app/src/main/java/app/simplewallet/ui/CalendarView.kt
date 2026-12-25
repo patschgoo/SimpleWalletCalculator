@@ -116,8 +116,8 @@ private fun MonthView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, toda
     val days = cal.days(m)
     // With a payday month start the calendar still shows calendar months, and says so (audit 4 pick 12B).
     val custom = cal.calendarLabel
-    StepHeader(if (m.year == today.year) monthName(m) else "${monthName(m)} ${m.year}", if (custom) tr("Calendar month") else null,
-        { ui.calMonth = m.minusMonths(1); ui.calPicked = null }, { ui.calMonth = m.plusMonths(1); ui.calPicked = null })
+    // The month itself is stepped at the top of the page, like in List and Chart.
+    if (custom) EvenText(tr("Calendar month"), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
     Card(padding = 8.dp) {
         Row(Modifier.fillMaxWidth()) {
             (0L..6L).map { app.simplewallet.core.Region.firstDay.plus(it) }.forEach { w ->
@@ -189,7 +189,7 @@ private fun WeekView(cal: MoneyCalendar, ui: Ui, fmt: Fmt, col: CalColors, today
         thisWeek.plusDays(7) -> tr("Next week")
         else -> null
     }
-    val title = if (start.month == end.month) "${start.dayOfMonth}.–" + shortDate(end, end.year != today.year) else shortDate(start) + " – " + shortDate(end, end.year != today.year)
+    val title = if (start.month == end.month && Dates.style != "mdy") "${start.dayOfMonth}.–" + shortDate(end, end.year != today.year) else shortDate(start) + " – " + shortDate(end, end.year != today.year)
     StepHeader(title, sub, { ui.calWeek = start.minusDays(7); ui.calPicked = null }, { ui.calWeek = start.plusDays(7); ui.calPicked = null })
     // The picked day: tapped, else today in this week, else the last day with something.
     val picked = ui.calPicked?.takeIf { !it.isBefore(start) && !it.isAfter(end) }

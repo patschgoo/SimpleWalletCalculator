@@ -36,7 +36,9 @@ object Backup {
             val left = o.amountCents - d.txs.filter { it.sourceId == o.id && (it.kind == TxKind.REPAY || it.kind == TxKind.IN) && !it.date.isAfter(cut) }.sumOf { it.amountCents }
             if (left > 0) o.copy(amountCents = left) else null
         }
-        val planned = if (!keepUpcoming) emptyList() else d.planned.filter { !it.done }
+        // A paid one whose payment is still in the file stays too, else the month takes it for a recurring payment.
+        val paidIds = txs.filter { it.kind == TxKind.BILL }.mapNotNull { it.sourceId }.toSet()
+        val planned = d.planned.filter { (it.done && it.id in paidIds) || (!it.done && (keepUpcoming || it.id in paidIds)) }
         val keys = owed.map { "o:${it.id}" } + planned.map { "p:${it.id}" } + keptIds.map { "t:$it" }
         return d.copy(
             accounts = accounts, txs = txs, owed = owed, planned = planned,

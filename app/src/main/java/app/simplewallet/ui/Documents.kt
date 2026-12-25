@@ -204,6 +204,7 @@ fun DocFormSheet(vm: WalletViewModel, ui: Ui) {
     }
     fun shoot(isBack: Boolean) {
         back = isBack
+        vm.lock.openingOwnScreen()
         try {
             val file = DocVault.cameraFile(ctx).also { it.delete() }
             camera.launch(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file))
@@ -211,6 +212,7 @@ fun DocFormSheet(vm: WalletViewModel, ui: Ui) {
     }
     fun pick(isBack: Boolean) {
         back = isBack
+        vm.lock.openingOwnScreen()
         try { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } catch (e: Exception) { vm.showToast(tr("Couldn't open the Gallery.")) }
     }
 
@@ -384,7 +386,7 @@ fun DocShowScreen(vm: WalletViewModel, ui: Ui) {
                             DocVault.delete(ctx, doc.id)
                             ui.docs = DocVault.list(ctx)
                             ui.docOpen = null
-                            vm.showToast(tr("Deleted %1\$s", doc.name))
+                            vm.showToast(tr("%1\$s deleted", doc.name))
                         }
                     }.padding(horizontal = 16.dp, vertical = 12.dp)
             )

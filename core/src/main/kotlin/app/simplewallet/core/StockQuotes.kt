@@ -152,6 +152,12 @@ object StockQuotes {
         return if (q.currency == to) c else Ops.convertBetween(d, c, q.currency, to)
     }
 
+    /** Like [cents], with the parts of a cent (a coin at 0,1249 € is 12.49). */
+    fun exact(d: WalletData, q: Quote, to: String): Double? {
+        val c = q.price * 100
+        return if (q.currency == to) c else Ops.rateBetween(d, q.currency, to)?.let { c * it }
+    }
+
     /** Currency a depot's prices are kept in. */
     fun depotCurrency(d: WalletData, a: Account): String = a.currency ?: d.settings.currency
 
@@ -185,7 +191,8 @@ object StockQuotes {
                     if (onlyNewer && s.priceAt != null && s.priceAt >= now) return@map s
                     val c = cents(d, q, to) ?: return@map s
                     changed = true
-                    if (s.coin) s.copy(priceCents = c, priceAt = now, priceTyped = false, change24 = q.change24 ?: s.change24)
+                    // Coins can cost less than a cent: the exact price is kept too.
+                    if (s.coin) s.copy(priceCents = c, priceFine = exact(d, q, to), priceAt = now, priceTyped = false, change24 = q.change24 ?: s.change24)
                     else Stocks.withDivs(d, s.copy(priceCents = c, priceAt = now, priceTyped = false), q, to)
                 })
             }

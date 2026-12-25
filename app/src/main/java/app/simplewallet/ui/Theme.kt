@@ -127,7 +127,7 @@ fun wallpaperAccent(): Accent? {
 val TRAVEL = Color(0xFFB45309)
 
 /** The "Grey" money colour: clearly darker (or lighter on white) than Plain text, so the two never look alike. */
-val Palette.moneyGrey: Color get() = if (dark) Color(0xFF737983) else Color(0xFF8A8E96)
+val Palette.moneyGrey: Color get() = if (dark) Color(0xFF868C96) else Color(0xFF6D717A)
 
 /** Applies the money in/out colours chosen in Settings. */
 fun Palette.withMoney(inc: InColor, out: OutColor): Palette = copy(

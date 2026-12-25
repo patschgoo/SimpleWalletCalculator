@@ -68,7 +68,11 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
-fun monthName(m: YearMonth): String = m.month.getDisplayName(TextStyle.FULL, appLocale())
+/** The month on its own ("Grudzień"): Polish and others bend the name inside a date. */
+fun monthName(m: YearMonth): String = m.month.getDisplayName(TextStyle.FULL_STANDALONE, appLocale()).let { n ->
+    // Some phones answer with a number for the standalone form.
+    if (n.any { it.isDigit() }) m.month.getDisplayName(TextStyle.FULL, appLocale()) else n
+}
 
 /** Entries newest first; hidden ones only when asked for. */
 fun sortedTxs(l: Ledger, showHidden: Boolean): List<Tx> =
@@ -191,7 +195,7 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         if (ui.showAllRecent) block {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                InputField(ui.query, { ui.query = it }, tr("Search, e.g. Amazon or Fuel"), icon = "search")
+                InputField(ui.query, { ui.query = it }, tr("Search, e.g. Amazon or Fuel"), icon = "search", focus = true)
                 // Only categories your entries use, most used first.
                 val used = all.mapNotNull { catOf(it) }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
                     .mapNotNull { (id, _) -> l.category(id) }
@@ -334,9 +338,8 @@ private fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         val per = vm.ledger.period
         if (per.custom) EvenText(shortDate(per.start(w.month)) + " – " + shortDate(per.end(w.month)), color = p.muted, fontSize = 12.sp)
         Gap(4.dp)
-        val line = if (w.stats.over) tr("You spent %1\$s of %2\$s, %3\$s over.", fmt.small(w.stats.spentCents), fmt.plain(w.stats.limitCents), fmt.small(-w.stats.leftCents))
-        else tr("You spent %1\$s of %2\$s. %3\$s left over.", fmt.small(w.stats.spentCents), fmt.plain(w.stats.limitCents), fmt.small(w.leftover))
-        Text(line, color = p.muted, fontSize = 14.sp, lineHeight = 20.sp)
+        if (w.stats.limitCents > 0) LimitSum(w.stats, fmt) else SumLine(tr("Everyday spending"), fmt.small(w.stats.spentCents), p.text)
+        Gap(4.dp)
         EvenText(tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
         Gap(12.dp)
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -424,8 +427,8 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             else Box(track.background(p.track)) {
                 if (bar > 0f) Box(Modifier.fillMaxWidth(bar).height(10.dp).clip(CircleShape).background(if (travel) TRAVEL else p.acc))
             }
-            // Pace marker: where the bar "should" be today if spending were even.
-            val markerX = maxWidth * (1f - pace.fraction).coerceIn(0f, 1f)
+            // Pace marker: where the bar "should" be today if everyday spending were even (bills are set aside from day 1).
+            val markerX = maxWidth * (1f - pace.markFraction).coerceIn(0f, 1f)
             if (st.limitCents > 0 && !trip) Box(Modifier.offset(x = markerX - 1.dp).width(2.dp).height(16.dp).clip(RoundedCornerShape(1.dp)).background(p.text.copy(alpha = 0.45f)))
         }
         // Per day and days left in one line under the bar (14 Dec "less space" pick 1A).
@@ -627,7 +630,7 @@ private fun RecurringSummary(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip("repeat", p.surface2, p.text)
             Column(Modifier.weight(1f)) {
-                Text(tr("Recurring payments"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("Recurring"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // The monthly total sits in the line under the title, so the title never has to wrap.
                 val counts = recs.count { !it.income }.let { n -> recs.count { it.income }.let { i -> listOfNotNull(if (n > 0) (if (n == 1) tr("1 payment") else tr("%1\$s payments", n)) else null, if (i > 0) (if (i == 1) tr("1 income") else tr("%1\$s income", i)) else null).joinToString(" · ") } }
                 // Monthly total on one line, the counts on the next, so neither gets cut.

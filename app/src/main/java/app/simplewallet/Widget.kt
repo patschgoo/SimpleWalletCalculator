@@ -17,11 +17,13 @@ import app.simplewallet.core.Currency
 import app.simplewallet.core.HomeWidget
 import app.simplewallet.core.Ledger
 import app.simplewallet.core.Money
+import app.simplewallet.core.Ops
 import app.simplewallet.core.Rounding
 import app.simplewallet.core.WalletData
 import app.simplewallet.core.WalletJson
 import app.simplewallet.ui.Tr
 import app.simplewallet.ui.monthName
+import app.simplewallet.ui.shortDate
 import app.simplewallet.ui.tr
 import java.io.File
 import java.time.LocalDate
@@ -72,7 +74,8 @@ object Widget {
         val text = listOf(File(ctx.filesDir, "wallet.json"), File(ctx.filesDir, "wallet.json.bak")).firstNotNullOfOrNull { f ->
             try { f.takeIf { it.exists() && it.length() > 0 }?.readText()?.takeIf { it.isNotBlank() } } catch (e: Exception) { null }
         } ?: return null
-        val d = try { WalletJson.read(text, today) } catch (e: Exception) { return null }
+        // Rent due today counts even before the app was opened: booked here for the picture only, never saved.
+        val d = try { WalletJson.read(text, today).let { r -> try { Ops.processCards(Ops.processRecurring(r, today), today) } catch (e: Exception) { r } } } catch (e: Exception) { return null }
         app.simplewallet.ui.applyRegion(ctx, d.settings)
         Tr.lang = d.settings.language
         // Dates on widgets follow the chosen date style too (audit ARC-006).
@@ -104,6 +107,8 @@ object Widget {
         val i = HomeWidget.info(Ledger(d, today), today)
         val month = monthName(i.month)
         val over = i.over && i.limitSet
+        // A month that starts on payday isn't "December": say until when the money has to last.
+        val until = Ledger(d, today).period.takeIf { it.custom }?.end(i.month)?.let { shortDate(it) }
         val lock = locked(ctx)
         val hide = d.settings.hideAmounts
         val amount = when {
@@ -116,11 +121,11 @@ object Widget {
         val perDay = if (lock || hide || !i.limitSet) null
             else if (over || i.perDayCents <= 0) tr("Nothing left to spend") else tr("≈ %1\$s a day", Money.format(i.perDayCents, Rounding.EURO))
         return Shown(
-            if (over) tr("Over budget in %1\$s", month) else tr("Left to spend in %1\$s", month),
-            tr("Left · %1\$s", month.take(3)),
+            if (until != null) (if (over) tr("Over budget until %1\$s", until) else tr("Left until %1\$s", until)) else if (over) tr("Over budget in %1\$s", month) else tr("Left to spend in %1\$s", month),
+            if (until != null) tr("Left until %1\$s", until) else tr("Left · %1\$s", month.take(3)),
             amount, over && !lock, days, perDay,
             bar = !lock && i.limitSet, used = if (over) 1f else i.usedFraction, time = i.timeFraction,
-            ringTitle = "$month · $days"
+            ringTitle = (until?.let { tr("until %1\$s", it) } ?: month) + " · $days"
         )
     }
 

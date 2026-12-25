@@ -114,6 +114,9 @@ object MoreWidgets {
         fun money(c: Cents, r: Rounding = Rounding.EXACT): String = if (hide) Money.withSymbol("••••") else Money.format(c, r)
         fun moneyIn(c: Cents, code: String, r: Rounding = Rounding.EXACT): String =
             if (hide) "••••" else Money.format(c, r, Currency.of(code))
+        /** An account's money in its own currency, as in the app: [shown] with a card's debt off, or the plain balance. */
+        fun inAcct(id: String, r: Rounding = Rounding.EXACT): String = l.curOf(l.account(id))?.let { moneyIn(l.nativeBalance(id), it, r) } ?: money(l.balance(id), r)
+        fun shownIn(a: app.simplewallet.core.Account, r: Rounding): String = l.curOf(a)?.let { moneyIn(l.nativeShown(a.id), it, r) } ?: money(l.shown(a.id), r)
         fun pi(action: String) = QuickAdd.pendingIntent(ctx, action)
         fun color(id: Int) = ctx.getColor(id)
         fun dp(v: Float) = v * ctx.resources.displayMetrics.density
@@ -234,10 +237,11 @@ object MoreWidgets {
         val m = c.l.period.monthOf(c.today)
         val st = c.l.monthStats(m)
         val cats = WidgetData.topCats(c.l, m)
-        val whole = maxOf(st.limitCents, st.spentCents, 1L).toFloat()
+        // The ring and the number in it follow the same rule: recurring payments count when the limit counts them.
+        val whole = maxOf(st.limitCents, st.countedCents, 1L).toFloat()
         val segs = cats.map { it.spentCents / whole to it.category.color.toInt() } +
-            listOf((st.spentCents - cats.sumOf { it.spentCents }).coerceAtLeast(0) / whole to c.color(R.color.widget_muted))
-        v.setImageViewBitmap(R.id.widget_ring, donut(c, segs, st.limitCents > 0 && st.spentCents > st.limitCents))
+            listOf((st.countedCents - cats.sumOf { it.spentCents }).coerceAtLeast(0) / whole to c.color(R.color.widget_muted))
+        v.setImageViewBitmap(R.id.widget_ring, donut(c, segs, st.limitCents > 0 && st.over))
         val rows = listOf(Triple(R.id.cat_row1, R.id.cat_icon1, R.id.cat_name1) to R.id.cat_amt1, Triple(R.id.cat_row2, R.id.cat_icon2, R.id.cat_name2) to R.id.cat_amt2, Triple(R.id.cat_row3, R.id.cat_icon3, R.id.cat_name3) to R.id.cat_amt3)
         rows.forEachIndexed { i, (r, amt) ->
             val cs = cats.getOrNull(i)
@@ -578,8 +582,9 @@ object MoreWidgets {
                     // Polish pick 2A: the category icon, as in the app (moves and the like: a plain dot).
                     setViewVisibility(r[1], View.VISIBLE)
                     catImage(c, this, r[1], cat, 22f)
-                    setTextViewText(r[2], t.title.ifBlank { cat?.name ?: "" })
-                    val sign = when (t.kind) { TxKind.OUT, TxKind.BILL, TxKind.LEND -> "−"; TxKind.IN, TxKind.REPAY -> "+"; else -> "" }
+                    // The names the app itself gave ("Lent to …") in the app's language, and corrections with their sign.
+                    setTextViewText(r[2], app.simplewallet.ui.sysTitle(t.title).ifBlank { cat?.name ?: "" })
+                    val sign = when (t.kind) { TxKind.OUT, TxKind.BILL, TxKind.LEND -> "−"; TxKind.IN, TxKind.REPAY -> "+"; TxKind.GOAL, TxKind.SAVE, TxKind.MOVE -> ""; else -> if (t.amountCents < 0) "−" else "+" }
                     setTextViewText(r[3], sign + c.money(kotlin.math.abs(t.amountCents)))
                     setOnClickPendingIntent(r[0], c.pi(if (t.kind == TxKind.GOAL && t.sourceId != null) QuickAdd.goal(t.sourceId!!) else QuickAdd.edit(t.id)))
                 }
@@ -603,7 +608,8 @@ object MoreWidgets {
             put(c.ctx, CashWidget::class.java, listOf(SizeF(40f, 40f) to { message(c.ctx, tr("Cash"), tr("No cash account")) }))
             return
         }
-        val amount = c.money(c.l.balance(id))
+        // In the account's own currency, like the notes in it.
+        val amount = c.inAcct(id)
         fun views(layout: Int, icon: Boolean = true) = RemoteViews(c.ctx.packageName, layout).apply {
             setTextViewText(R.id.cs_amt, amount)
             setTextViewText(R.id.cs_label, tr("In your wallet"))
@@ -611,7 +617,7 @@ object MoreWidgets {
             if (layout == R.layout.widget_cash_strip) {
                 setViewVisibility(R.id.cs_icon, if (icon) View.VISIBLE else View.GONE)
                 setTextViewText(R.id.cs_count, trAs("widget.count", "Count"))
-                setOnClickPendingIntent(R.id.cs_count_btn, c.pi(QuickAdd.account(id)))
+                setOnClickPendingIntent(R.id.cs_count_btn, c.pi(QuickAdd.count(id)))
             }
         }
         put(c.ctx, CashWidget::class.java, listOf(SizeF(90f, 40f) to { views(R.layout.widget_cash_small) }, SizeF(150f, 40f) to { views(R.layout.widget_cash_strip, icon = false) }, SizeF(200f, 40f) to { views(R.layout.widget_cash_strip) }))
@@ -643,11 +649,11 @@ object MoreWidgets {
             }
         }
         fun views() = RemoteViews(c.ctx.packageName, R.layout.widget_cash_bills).apply {
-            setTextViewText(R.id.cb_amt, c.money(c.l.balance(a.id)))
+            setTextViewText(R.id.cb_amt, c.inAcct(a.id))
             setTextViewText(R.id.cb_bills, text)
             setTextViewText(R.id.cb_count, trAs("widget.count", "Count"))
             setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.account(a.id)))
-            setOnClickPendingIntent(R.id.cb_count_btn, c.pi(QuickAdd.account(a.id)))
+            setOnClickPendingIntent(R.id.cb_count_btn, c.pi(QuickAdd.count(a.id)))
         }
         put(c.ctx, CashBillsWidget::class.java, listOf(SizeF(180f, 90f) to { views() }))
     }
@@ -687,7 +693,7 @@ object MoreWidgets {
             setViewVisibility(t[0], View.VISIBLE)
             setImageViewResource(t[1], accountIcon(a))
             setTextViewText(t[2], tileName(a))
-            setTextViewText(t[3], c.money(c.l.shown(a.id), Rounding.EURO))
+            setTextViewText(t[3], c.shownIn(a, Rounding.EURO))
             setOnClickPendingIntent(t[0], c.pi(QuickAdd.account(a.id)))
         }
         setOnClickPendingIntent(R.id.widget_root, c.pi(QuickAdd.MONEY))
@@ -708,7 +714,7 @@ object MoreWidgets {
             setViewVisibility(r[0], View.VISIBLE)
             setImageViewResource(r[1], accountIcon(a))
             setTextViewText(r[2], tileName(a))
-            setTextViewText(r[3], c.money(c.l.shown(a.id), Rounding.EURO))
+            setTextViewText(r[3], c.shownIn(a, Rounding.EURO))
             setOnClickPendingIntent(r[0], c.pi(QuickAdd.account(a.id)))
         }
         setTextViewText(R.id.acc_move_text, tr("Move"))

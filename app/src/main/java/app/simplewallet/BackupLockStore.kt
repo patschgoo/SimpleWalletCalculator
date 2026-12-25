@@ -82,6 +82,8 @@ object BackupLockStore {
      * Throws when the lock is on but can't be used, so a file is never quietly written unlocked.
      */
     fun backupText(ctx: Context, d: WalletData, today: LocalDate): String {
+        // A new phone can then say that the lock is off there.
+        @Suppress("NAME_SHADOWING") val d = d.copy(settings = d.settings.copy(lockWas = ctx.getSharedPreferences("lock", Context.MODE_PRIVATE).getBoolean("on", false)))
         val base = Backup.text(d, today)
         val plain = if (d.settings.backupReceipts) Receipts.addToBackup(ctx, base) else base
         if (!isOn(ctx)) return plain

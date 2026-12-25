@@ -9,11 +9,14 @@ import java.time.format.DateTimeFormatter
  * Lines already in the app (typed by hand or booked as recurring) are skipped. Nothing leaves the phone.
  */
 object BankCsv {
-    data class Line(val date: LocalDate, val cents: Cents, val name: String, val purpose: String)
+    /** [cur]: the currency the file names for this line (null = the account's own). */
+    data class Line(val date: LocalDate, val cents: Cents, val name: String, val purpose: String, val cur: String? = null)
 
-    enum class Skip { NONE, DUPLICATE, RECURRING, MOVE }
+    /** Why a line isn't ticked. [NO_RATE]: in a currency without a saved rate, so it can't be worked out yet. */
+    enum class Skip { NONE, DUPLICATE, RECURRING, MOVE, SPLIT, NO_RATE }
 
-    data class Item(val line: Line, val title: String, val kind: TxKind, val categoryId: String?, val skip: Skip)
+    /** [match]: what a new line really is (your salary, your rent, a move); adding it books that instead of a new entry. */
+    data class Item(val line: Line, val title: String, val kind: TxKind, val categoryId: String?, val skip: Skip, val match: BankMatch.Match? = null)
 
     /**
      * Which column holds what, counted from 0 ([header] is the header line; -1 = none). Set by the user when the
@@ -26,7 +29,9 @@ object BankCsv {
      * [key] names this bank's layout, to remember the pick for the next file.
      */
     class Result(val lines: List<Line>, val bank: String?, val error: String? = null,
-                 val headers: List<String> = emptyList(), val guess: Columns? = null, val key: String? = null)
+                 val headers: List<String> = emptyList(), val guess: Columns? = null, val key: String? = null,
+                 /** Lines that look like payments but couldn't be read, and ones the bank cancelled. */
+                 val unread: Int = 0, val cancelled: Int = 0)
 
     // German banks first, then English, French, Spanish, Italian, Dutch and Polish headers (15 Dec pick 9A).
     private val DATE_COLS = listOf("buchungstag", "buchungsdatum", "buchung", "datum", "date", "booking date", "valutadatum", "wertstellung", "valuta", "value date",
@@ -39,6 +44,12 @@ object BankCsv {
     private val PURPOSE_COLS = listOf("verwendungszweck", "buchungstext", "payment reference", "beschreibung", "description", "betreff", "vorgang",
         "details", "memo", "reference", "transaction description", "libellé", "libelle", "concepto", "descripción", "descrizione", "causale", "omschrijving", "mededelingen", "opis", "tytuł")
     private val SOLL_COLS = listOf("soll", "ausgang", "debit", "debit amount", "paid out", "money out", "withdrawals", "débit", "cargo", "addebiti", "af", "obciążenia")
+    private val CUR_COLS = listOf("währung", "waehrung", "currency", "devise", "divisa", "moneda", "munt", "moeda", "waluta", "para birimi")
+    private val STATE_COLS = listOf("status", "state", "zustand", "statut", "estado", "stato", "stan")
+    /** One column that says whether money left or came: S/H (Volksbank), Af Bij (ING NL), Debit/Credit. */
+    private val SIDE_COLS = listOf("s/h", "soll/haben", "af bij", "af/bij", "debit/credit", "credit/debit", "cdi", "sens")
+    private val SIDE_OUT = setOf("S", "SOLL", "AF", "DEBIT", "D", "DBIT")
+    private val NOT_PAID = Regex("(?iu)revert|cancel|declin|reject|fail|storn|abgelehnt|fehlgeschlagen|annul|refus|rechaz|rifiut|odrzuc|pending|vorgemerkt|ausstehend")
     private val HABEN_COLS = listOf("haben", "eingang", "credit", "credit amount", "paid in", "money in", "deposits", "crédit", "abono", "accrediti", "bij", "uznania")
 
     fun parse(text: String, cols: Columns? = null): Result {
@@ -47,7 +58,7 @@ object BankCsv {
         if (raw.isEmpty()) return Result(emptyList(), null, "empty")
         val sep = listOf(';', ',', '\t').maxByOrNull { s -> raw.take(30).maxOf { l -> split(l, s).size } } ?: ';'
         val table = raw.map { split(it, sep) }
-        if (cols != null) return lines(table, cols.header, cols.date, cols.amount, -1, -1, cols.name, -1, -1).let { if (it.isEmpty()) Result(it, null, "noLines") else Result(it, null) }
+        if (cols != null) return lines(table, cols.header, cols.date, cols.amount, -1, -1, cols.name, -1, -1).let { if (it.lines.isEmpty()) Result(it.lines, null, "noLines", unread = it.unread) else it }
         // The header is the first line with a date column and an amount (or Soll/Haben) column.
         val hi = table.indexOfFirst { r -> val low = r.map { norm(it) }; find(low, DATE_COLS) >= 0 && (find(low, AMOUNT_COLS) >= 0 || find(low, SOLL_COLS) >= 0) }
         if (hi < 0) return unknown(table)
@@ -59,8 +70,8 @@ object BankCsv {
         val ni = find(h, NAME_COLS)
         val pi = find(h, PURPOSE_COLS)
         // Some banks write the sign in a separate S/H column (Volksbank).
-        val shi = h.indexOfFirst { it == "s/h" || it == "soll/haben" }
-        val out = lines(table, hi, di, ai, si, hbi, ni, pi, shi)
+        val shi = h.indexOfFirst { it in SIDE_COLS }
+        val out = lines(table, hi, di, ai, si, hbi, ni, pi, shi, find(h, CUR_COLS), find(h, STATE_COLS))
         val bank = when {
             "beguenstigter/zahlungspflichtiger" in h -> "Sparkasse"
             "auftraggeber/empfänger" in h -> "ING"
@@ -68,28 +79,34 @@ object BankCsv {
             "payee" in h && "amount (eur)" in h -> "N26"
             else -> null
         }
-        return if (out.isEmpty()) unknown(table) else Result(out, bank)
+        return if (out.lines.isEmpty()) unknown(table) else Result(out.lines, bank, unread = out.unread, cancelled = out.cancelled)
     }
 
-    private fun lines(table: List<List<String>>, hi: Int, di: Int, ai: Int, si: Int, hbi: Int, ni: Int, pi: Int, shi: Int): List<Line> {
+    private fun lines(table: List<List<String>>, hi: Int, di: Int, ai: Int, si: Int, hbi: Int, ni: Int, pi: Int, shi: Int, ci: Int = -1, sti: Int = -1): Result {
         val rows = table.drop(hi + 1)
         val mdy = monthFirst(rows.mapNotNull { it.getOrNull(di) })
         val out = ArrayList<Line>()
+        var unread = 0
+        var cancelled = 0
         for (r in rows) {
-            val date = r.getOrNull(di)?.let { date(it, mdy) } ?: continue
+            val date = r.getOrNull(di)?.let { date(it, mdy) }
+            if (date == null) { if (ai >= 0 && !r.getOrNull(di).isNullOrBlank() && r.size > maxOf(di, ai) && amount(r[ai])?.let { it != 0L } == true) unread++; continue }
             var cents = if (ai >= 0) r.getOrNull(ai)?.let { amount(it) } else null
             if (cents == null && si >= 0) {
                 val s = r.getOrNull(si)?.let { amount(it) }
                 val hb = if (hbi >= 0) r.getOrNull(hbi)?.let { amount(it) } else null
                 cents = when { s != null && s != 0L -> -Math.abs(s); hb != null -> Math.abs(hb); else -> null }
             }
-            if (cents == null || cents == 0L) continue
-            if (shi >= 0 && r.getOrNull(shi)?.trim()?.uppercase() == "S") cents = -Math.abs(cents)
+            if (cents == null) { unread++; continue }
+            if (cents == 0L) continue
+            // Cancelled, declined or not booked yet: no money moved.
+            if (sti >= 0 && r.getOrNull(sti)?.let { NOT_PAID.containsMatchIn(it) } == true) { cancelled++; continue }
+            if (shi >= 0) r.getOrNull(shi)?.trim()?.trim('"')?.uppercase()?.takeIf { it.isNotEmpty() }?.let { s -> cents = if (s in SIDE_OUT) -Math.abs(cents!!) else Math.abs(cents!!) }
             val name = r.getOrNull(ni)?.trim().orEmpty()
             val purpose = r.getOrNull(pi)?.trim().orEmpty()
-            out += Line(date, cents, name, purpose)
+            out += Line(date, cents!!, name, purpose, if (ci >= 0) r.getOrNull(ci)?.trim()?.trim('"')?.uppercase()?.takeIf { Currency.known(it) } else null)
         }
-        return out
+        return Result(out, null, unread = unread, cancelled = cancelled)
     }
 
     /**
@@ -134,43 +151,69 @@ object BankCsv {
      */
     fun plan(d: WalletData, lines: List<Line>, accountId: String): List<Item> {
         val used = HashSet<Long>()
-        return lines.sortedBy { it.date }.map { ln ->
+        val usedIds = HashSet<String>()
+        val l = Ledger(d)
+        // A file without a currency column is in the account's own currency.
+        val own = l.curOf(l.account(accountId))
+        val sorted = lines.sortedBy { it.date }
+        // First every line that is here as one entry, so a split or a due payment never takes its place.
+        val matches = sorted.map { ln ->
             val out = ln.cents < 0
-            val amt = Math.abs(ln.cents)
-            val title = title(ln)
-            val match = d.txs.firstOrNull { t ->
-                t.id !in used && t.amountCents == amt &&
-                    // A move into this account is money in here (audit 4 pick 10A, LOGIC-104).
-                    (t.accountId == accountId || (!out && t.kind == TxKind.MOVE && t.toAccountId == accountId)) &&
+            val cur = curOf(d, ln, own)
+            d.txs.firstOrNull { t ->
+                // A move into this account is money in here (audit 4 pick 10A, LOGIC-104).
+                val into = !out && t.kind == TxKind.MOVE && t.toAccountId == accountId
+                t.id !in used && (t.accountId == accountId || into) && l.amountIn(t, cur) == Math.abs(ln.cents) &&
                     Math.abs(t.date.toEpochDay() - ln.date.toEpochDay()) <= 3 &&
                     (if (out) t.kind in setOf(TxKind.OUT, TxKind.BILL, TxKind.LEND, TxKind.MOVE) else t.kind in setOf(TxKind.IN, TxKind.REPAY, TxKind.MOVE))
-            }
-            if (match != null) used += match.id
-            val skip = when {
-                match == null -> Skip.NONE
-                match.sourceId != null && d.recurring.any { it.id == match.sourceId } -> Skip.RECURRING
-                match.kind == TxKind.MOVE -> Skip.MOVE
-                else -> Skip.DUPLICATE
-            }
+            }?.also { used += it.id }
+        }
+        return sorted.mapIndexed { i, ln ->
+            val out = ln.cents < 0
+            val title = title(ln)
             val text = "$title ${ln.purpose}"
+            val cur = curOf(d, ln, own)
+            val match = matches[i]
+            val real = if (match != null) null else BankMatch.find(d, ln.cents, ln.date, text, accountId, cur, used, usedIds)
+            when (real?.how) {
+                BankMatch.How.RECURRING, BankMatch.How.PLANNED -> usedIds += real.id
+                BankMatch.How.SPLIT -> used += real.id.split(',').map { it.toLong() }
+                else -> Unit
+            }
+            val skip = when {
+                match != null && match.sourceId != null && d.recurring.any { it.id == match.sourceId } -> Skip.RECURRING
+                match != null && match.kind == TxKind.MOVE -> Skip.MOVE
+                match != null -> Skip.DUPLICATE
+                real?.how == BankMatch.How.SPLIT -> Skip.SPLIT
+                !l.hasRate(cur) -> Skip.NO_RATE
+                else -> Skip.NONE
+            }
             val cat = if (out) Recognition.guess(text, d.learned, Cats.guessIds(d, received = false), Recognition.peopleOf(d))?.categoryId
                 else MoneyIn.guessReceived(d, text)?.categoryId
-            Item(ln, title, if (out) TxKind.OUT else TxKind.IN, cat, skip)
+            Item(ln, title, if (out) TxKind.OUT else TxKind.IN, cat, skip, real)
         }
     }
 
+    private fun curOf(d: WalletData, ln: Line, own: String?): String? = (ln.cur ?: own)?.takeIf { it != d.settings.currency }
+
     /**
      * Adds the lines that aren't skipped, or with [picked] (indexes into [items]) exactly the ticked ones
-     * (audit 4 pick 10A). Returns the new data and how many were added.
+     * (audit 4 pick 10A): a matched line confirms the salary, pays the rent or becomes a move. Returns the new data and
+     * how many were added. Lines in a currency without a rate are never added.
      */
-    fun apply(d: WalletData, items: List<Item>, accountId: String, picked: Set<Int>? = null): Pair<WalletData, Int> {
+    fun apply(d: WalletData, items: List<Item>, accountId: String, picked: Set<Int>? = null, today: LocalDate = LocalDate.now()): Pair<WalletData, Int> {
         var out = d
         var n = 0
-        for ((i, it) in items.withIndex()) if (if (picked != null) i in picked else it.skip == Skip.NONE) {
+        val own = Ledger(d).let { it.curOf(it.account(accountId)) }
+        for ((i, it) in items.withIndex()) if (it.skip != Skip.NO_RATE && if (picked != null) i in picked else it.skip == Skip.NONE) {
             val note = it.line.purpose.take(200).takeIf { p -> p.isNotBlank() && p != it.title } ?: ""
             // Money in nothing recognised is other money in, never income (pick 9A).
             val cat = it.categoryId ?: if (it.kind == TxKind.OUT) "other" else MoneyIn.otherIn(out).let { (o2, c) -> out = o2; c }
-            out = Ops.addTx(out, Tx(0, it.kind, Math.abs(it.line.cents), it.title, accountId, it.line.date, cat, memo = note)).first
+            val abs = Math.abs(it.line.cents)
+            val fx = curOf(out, it.line, own)?.let { c -> Ledger(out).rate(c)?.let { r -> Fx(c, abs, r) } }
+            val tx = Tx(0, it.kind, fx?.let { f -> Money.convert(abs, f.rate) } ?: abs, it.title, accountId, it.line.date, cat, memo = note, fx = fx).let { t -> Bulk.forAccount(out, t, accountId) } ?: continue
+            val m = it.match?.takeIf { m -> m.how != BankMatch.How.SPLIT }
+            out = if (m != null) BankMatch.apply(out, m, tx, today) else Ops.addTx(out, tx).first
             n++
         }
         return out to n
@@ -206,13 +249,13 @@ object BankCsv {
         return out
     }
 
-    private val DATE_FORMATS = listOf("dd.MM.yyyy", "dd.MM.yy", "yyyy-MM-dd", "d/M/yyyy", "d.M.yyyy", "d-M-yyyy", "d/M/yy").map { DateTimeFormatter.ofPattern(it) }
-    private val MDY_FORMATS = listOf("yyyy-MM-dd", "M/d/yyyy", "M/d/yy").map { DateTimeFormatter.ofPattern(it) }
+    private val DATE_FORMATS = listOf("dd.MM.yyyy", "dd.MM.yy", "yyyy-MM-dd", "yyyyMMdd", "d/M/yyyy", "d.M.yyyy", "d-M-yyyy", "d/M/yy").map { DateTimeFormatter.ofPattern(it) }
+    private val MDY_FORMATS = listOf("yyyy-MM-dd", "yyyyMMdd", "M/d/yyyy", "M/d/yy").map { DateTimeFormatter.ofPattern(it) }
 
     /** A date like 31.12.2026, 2026-12-31 or 31/12/2026; [mdy] reads 12/31/2026 (month first) instead. */
     fun date(s: String, mdy: Boolean = false): LocalDate? {
         val t = s.trim().trim('"').take(10).trim()
-        for (f in if (mdy) MDY_FORMATS else DATE_FORMATS) runCatching { return LocalDate.parse(t, f) }
+        for (f in if (mdy) MDY_FORMATS else DATE_FORMATS) runCatching { LocalDate.parse(t, f) }.getOrNull()?.takeIf { it.year in 1990..2100 }?.let { return it }
         return null
     }
 
@@ -227,6 +270,8 @@ object BankCsv {
         if (t.startsWith("-")) { neg = true; t = t.drop(1) } else if (t.startsWith("+")) t = t.drop(1)
         val lastComma = t.lastIndexOf(','); val lastDot = t.lastIndexOf('.')
         val dec = when {
+            // "1,500" and "120,000": three digits after the comma are thousands, a bank never writes tenths of a cent.
+            lastDot < 0 && Regex("\\d{1,3}(,\\d{3})+").matches(t) -> null
             lastComma > lastDot -> ','
             lastDot > lastComma && t.length - lastDot - 1 != 3 -> '.'
             else -> null

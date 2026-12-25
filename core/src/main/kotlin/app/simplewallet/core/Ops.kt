@@ -34,7 +34,36 @@ object Ops {
         // Cash: the old bills come back, the new ones go (so editing an entry keeps the count right).
         val old = d.txs.firstOrNull { it.id == tx.id }
         val d1 = if (old != null) Cash.applyBills(d, old, -1) else d
-        return Cash.applyBills(d1.copy(txs = d1.txs.map { if (it.id == tx.id) tx else it }), tx, 1)
+        val out = Cash.applyBills(d1.copy(txs = d1.txs.map { if (it.id == tx.id) tx else it }), tx, 1)
+        return if (old != null && (old.amountCents != tx.amountCents || old.sourceId != tx.sourceId)) followDebt(d, out, old) else out
+    }
+
+    /**
+     * What is still open on a debt follows its entries (25 Dec repair): [t] of [before] was changed or deleted in
+     * [after]. Money lent opens again when less came back, and closes when all did. Money borrowed (and any planned
+     * payment paid in parts) keeps the whole amount it started with, so the rest is always that minus what was paid.
+     */
+    private fun followDebt(before: WalletData, after: WalletData, t: Tx): WalletData {
+        val src = t.sourceId ?: return after
+        fun isPay(x: Tx) = x.sourceId == src && (x.kind == TxKind.BILL || x.kind == TxKind.OUT)
+        before.planned.firstOrNull { it.id == src }?.let { p ->
+            if (after.planned.none { it.id == src }) return after
+            val loan = { d: WalletData -> d.txs.firstOrNull { it.kind == TxKind.REPAY && it.sourceId == src }?.amountCents }
+            val paidBefore = before.txs.filter(::isPay)
+            val paid = after.txs.filter(::isPay).sumOf { it.amountCents }
+            val parts = p.totalCents > 0 || loan(before) != null || (!p.done && paidBefore.isNotEmpty())
+            // Paid in one go: it only opens again when its payment goes.
+            if (!parts) return if (p.done && paid == 0L) after.copy(planned = after.planned.map { if (it.id == src) it.copy(done = false) else it }) else after
+            val total = loan(after)?.takeIf { it != loan(before) } ?: p.totalCents.takeIf { it > 0 } ?: loan(before) ?: (p.amountCents + paidBefore.sumOf { it.amountCents })
+            val left = total - paid
+            return after.copy(planned = after.planned.map { if (it.id != src) it else if (left <= 0) it.copy(done = true, totalCents = total) else it.copy(done = false, amountCents = left, totalCents = if (paid > 0) total else 0) })
+        }
+        if (before.owed.any { it.id == src } && (t.kind == TxKind.REPAY || t.kind == TxKind.IN)) return after.copy(owed = after.owed.map { o ->
+            if (o.id != src) return@map o
+            val back = { d: WalletData -> d.txs.filter { it.sourceId == src && (it.kind == TxKind.REPAY || it.kind == TxKind.IN) }.sumOf { it.amountCents } }
+            o.copy(done = back(after) >= o.amountCents)
+        })
+        return after
     }
 
     /** Sets the bills of a cash entry (picked later, or a guess checked on Home); its counts follow. */
@@ -118,7 +147,7 @@ object Ops {
                     else out.copy(owed = out.owed.map { if (it.id == src) it.copy(done = false) else it })
                 TxKind.IN -> out = out.copy(owed = out.owed.map { if (it.id == src) it.copy(done = false) else it })
                 // A part paid back (pick 17A) is owed again; a paid one opens again.
-                TxKind.BILL, TxKind.OUT -> out = out.copy(planned = out.planned.map { if (it.id == src) (if (it.done) it.copy(done = false) else it.copy(amountCents = it.amountCents + t.amountCents)) else it })
+                TxKind.BILL, TxKind.OUT -> out = followDebt(d, out, t)
                 else -> Unit
             }
         }
@@ -144,12 +173,14 @@ object Ops {
         val owedId = "o$oid"
         val name = who.trim()
         val (d2, _) = addTx(d1, Tx(0, TxKind.LEND, amount, "Lent to $name", accountId, date, sourceId = owedId, fx = fx, bills = bills))
-        return d2.copy(owed = d2.owed + Owed(owedId, name, amount, accountId, lent = true, since = date))
+        // Lent in another currency: exactly that much comes back.
+        val given = d2.txs.firstOrNull { it.sourceId == owedId }?.fx?.copy(feeCents = 0)
+        return d2.copy(owed = d2.owed + Owed(owedId, name, amount, accountId, lent = true, since = date, fx = given))
     }
 
-    fun addOwed(d: WalletData, name: String, amount: Cents, accountId: String, note: String, date: LocalDate, expected: LocalDate? = null, refundCat: String? = null): WalletData {
+    fun addOwed(d: WalletData, name: String, amount: Cents, accountId: String, note: String, date: LocalDate, expected: LocalDate? = null, refundCat: String? = null, refundOf: Long? = null): WalletData {
         val (id, d1) = d.takeId()
-        return d1.copy(owed = d1.owed + Owed("o$id", name.trim(), amount, accountId, lent = false, note = note, since = date, expected = expected, refundCat = refundCat))
+        return d1.copy(owed = d1.owed + Owed("o$id", name.trim(), amount, accountId, lent = false, note = note, since = date, expected = expected, refundCat = refundCat, refundOf = refundOf))
     }
 
     /**
@@ -165,12 +196,19 @@ object Ops {
         val pay = amount?.coerceIn(0, left) ?: left
         if (pay <= 0 && left > 0) return d
         val part = pay < left
-        val tx = if (o.lent) Tx(0, TxKind.REPAY, pay, if (part) "${o.name} paid back part" else "${o.name} paid back", o.accountId, date, sourceId = o.id)
+        // Lent in another currency: the same amount comes back in it (its part of a part payback), into any account.
+        val fx = o.fx?.takeIf { o.amountCents > 0 }?.let { f ->
+            val before = d.txs.filter { it.sourceId == o.id && it.kind == TxKind.REPAY && it.fx?.code == f.code }.sumOf { it.fx!!.cents }
+            f.copy(cents = if (part) Math.round(f.cents.toDouble() * pay / o.amountCents) else kotlin.math.max(0, f.cents - before))
+        }?.takeIf { it.cents > 0 }
+        val tx = if (o.lent) Tx(0, TxKind.REPAY, pay, if (part) "${o.name} paid back part" else "${o.name} paid back", o.accountId, date, sourceId = o.id, fx = fx)
         else Tx(0, TxKind.IN, pay, if (part) "${o.name} (part)" else o.name, o.accountId, date,
             // A refund goes back to its spending category (lowers what was spent), like one booked on +.
             // Expected money gets its category picked, else guessed from the name like received money on +
             // ("Hans" -> Family & friends, "Rückerstattung Zalando" -> money back), else Income.
-            categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guessReceived(d, o.name)?.categoryId ?: MoneyIn.SALARY, sourceId = o.id)
+            categoryId = o.refundCat?.takeIf { c -> d.categories.any { it.id == c } } ?: MoneyIn.guessReceived(d, o.name)?.categoryId ?: MoneyIn.SALARY, sourceId = o.id,
+            // An expected refund stays linked to its purchase.
+            refundOf = o.refundOf?.takeIf { id -> d.txs.any { it.id == id } })
         // Into cash: the bills picked on +, else the app's guess to check on Home.
         val d2 = if (pay <= 0) d else if (bills != null) addTx(d, tx.copy(bills = bills)).first else guessNew(d, addTx(d, tx).first)
         return if (part) d2 else d2.copy(owed = d2.owed.map { if (it.id == owedId) it.copy(done = true) else it })
@@ -257,7 +295,9 @@ object Ops {
         val (d1, _) = addTx(d, Tx(0, TxKind.BILL, part, p.name, accountId, date, sourceId = p.id))
         val d2 = guessNew(d, d1)
         var out = d2.copy(planned = d2.planned.map {
-            if (it.id != p.id) it else if (part >= it.amountCents) it.copy(done = true) else it.copy(amountCents = it.amountCents - part)
+            // The whole loan stays known, so a payback changed or deleted later always leaves the right rest.
+            val total = it.totalCents.takeIf { t -> t > 0 } ?: d.txs.firstOrNull { t -> t.kind == TxKind.REPAY && t.sourceId == p.id }?.amountCents ?: it.amountCents
+            if (it.id != p.id) it else if (part >= it.amountCents) it.copy(done = true, totalCents = total) else it.copy(amountCents = it.amountCents - part, totalCents = total)
         })
         if (amount > part && rest != null) out = addTx(out, rest.copy(amountCents = amount - part)).first
         return out
@@ -268,9 +308,11 @@ object Ops {
         return d1.copy(planned = d1.planned + Planned("p$id", name.trim(), amount, date, accountId, categoryId = categoryId))
     }
 
-    fun payPlanned(d: WalletData, plannedId: String, date: LocalDate): WalletData {
-        val p = d.planned.firstOrNull { it.id == plannedId } ?: return d
-        if (p.done) return d
+    /** Pays a planned payment; [amount] and [accountId] when it was more or less, or came from somewhere else. */
+    fun payPlanned(d: WalletData, plannedId: String, date: LocalDate, amount: Cents? = null, accountId: String? = null): WalletData {
+        val p0 = d.planned.firstOrNull { it.id == plannedId } ?: return d
+        if (p0.done) return d
+        val p = p0.copy(amountCents = amount?.takeIf { it > 0 } ?: p0.amountCents, accountId = accountId?.takeIf { a -> d.accounts.any { it.id == a } } ?: p0.accountId)
         // A planned purchase with a category is spending once paid; without one it is a bill.
         val cat = p.categoryId?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } }
         val (d1, _) = addTx(d, Tx(0, if (cat != null) TxKind.OUT else TxKind.BILL, p.amountCents, p.name, p.accountId, date, categoryId = cat, sourceId = p.id))
@@ -284,7 +326,8 @@ object Ops {
         val d0 = undoBills(d, d.txs.filter(gone))
         return d0.copy(
             txs = d0.txs.filter { !gone(it) },
-            planned = d0.planned.map { if (it.id == plannedId) it.copy(done = false) else it }
+            // Nothing of it is paid any more: the whole amount is open again.
+            planned = d0.planned.map { if (it.id == plannedId) it.copy(done = false, amountCents = it.totalCents.takeIf { t -> t > 0 } ?: it.amountCents, totalCents = 0) else it }
         )
     }
 
@@ -373,7 +416,8 @@ object Ops {
     fun processRecurring(d: WalletData, today: LocalDate): WalletData {
         var out = d
         val recs = d.recurring.map { r ->
-            if (r.ask) return@map r
+            // A payment in a currency without a rate can't be valued yet: it stays due until there is one (Home asks for it).
+            if (r.ask || !Ledger(d, today).hasRate(r.currency)) return@map r
             val due = Life.dates(r).takeWhile { !it.isAfter(today) }.take(1000).toList()
             if (due.isEmpty()) return@map Life.settle(r)
             due.forEach { out = bookRecurring(out, r, it, today) }
@@ -403,16 +447,17 @@ object Ops {
             val main = l.mainAmount(r)
             val fee = if (code != null) l.feeFor(r.accountId, main, code) else 0L
             val fx = code?.let { c -> l.rate(c)?.let { Fx(c, r.amountCents, it, fee) } }
-            val booked = guessNew(d, addTx(d, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, date, categoryId = r.categoryId?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } }, sourceId = r.id, fx = fx)).first)
+            val booked = guessNew(d, addTx(d, Tx(0, TxKind.BILL, main + fee, r.name, r.accountId, date, categoryId = r.categoryId?.takeIf { c -> d.categories.any { it.id == c && !it.isIncome } }, sourceId = r.id, fx = fx, shares = r.shares.filter { it.amountCents > 0 && it.name.isNotBlank() })).first)
+            val billId = booked.txs.lastOrNull { it.kind == TxKind.BILL && it.sourceId == r.id }?.id
             // Shared with others: each one's part is money they owe you, expected on the payment day.
-            r.shares.fold(booked) { acc, sh -> addShareOwed(acc, r, sh, date) }
+            r.shares.fold(booked) { acc, sh -> addShareOwed(acc, r, sh, date, billId) }
         }
 
     /** One person's part of a shared payment, as money they owe you (paying back is not income). */
-    private fun addShareOwed(d: WalletData, r: Recurring, sh: Share, date: LocalDate): WalletData {
+    private fun addShareOwed(d: WalletData, r: Recurring, sh: Share, date: LocalDate, txId: Long?): WalletData {
         if (sh.amountCents <= 0 || sh.name.isBlank()) return d
         val (id, d1) = d.takeId()
-        return d1.copy(owed = d1.owed + Owed("o$id", sh.name.trim(), sh.amountCents, r.accountId, lent = true, note = r.name, since = date, expected = date))
+        return d1.copy(owed = d1.owed + Owed("o$id", sh.name.trim(), sh.amountCents, r.accountId, lent = true, note = r.name, since = date, expected = date, txId = txId))
     }
 
     fun addRecurring(d: WalletData, r: Recurring): WalletData {
@@ -569,7 +614,7 @@ object Ops {
                 null, old -> a.copy(currency = old)
                 code -> a.copy(currency = null)
                 else -> a
-            }
+            }.let { b -> b.allowanceCents?.let { b.copy(allowanceCents = conv(it)) } ?: b }
         }
         val acctCur = accts.associate { it.id to it.currency }
         val txs = d.txs.map { t ->
@@ -586,7 +631,7 @@ object Ops {
             t.fx?.takeIf { it.code != code }?.let { keep += exact.getValue(it.code) }
             sides.filter { c -> keep.none { it.code == c } }.forEach { c -> exact[c]?.let { keep += it } }
             if (keep.size > 2) keep.removeAt(0)
-            t.copy(amountCents = amount, fx = keep.getOrNull(0), toFx = keep.getOrNull(1))
+            t.copy(amountCents = amount, fx = keep.getOrNull(0), toFx = keep.getOrNull(1), shares = t.shares.map { it.copy(amountCents = conv(it.amountCents)) })
         }
         val trip = s.tripCurrency?.takeIf { it != code }
         val rates = Currency.rebase(s.rates, old, code)
@@ -594,18 +639,20 @@ object Ops {
             accounts = accts, txs = txs,
             categories = d.categories.map { it.copy(limitCents = conv(it.limitCents)) },
             recurring = d.recurring.map { rc ->
+                // What friends pay and what goes to goals or savings is kept in the main currency.
+                val kept = rc.copy(saveCents = conv(rc.saveCents), shares = rc.shares.map { it.copy(amountCents = conv(it.amountCents)) }, takeGoals = rc.takeGoals.mapValues { conv(it.value) })
                 when (rc.currency) {
-                    null, old -> rc.copy(currency = old, saveCents = conv(rc.saveCents))
-                    code -> rc.copy(currency = null, saveCents = conv(rc.saveCents))
-                    else -> rc.copy(saveCents = conv(rc.saveCents))
+                    null, old -> kept.copy(currency = old)
+                    code -> kept.copy(currency = null)
+                    else -> kept
                 }
             },
-            planned = d.planned.map { it.copy(amountCents = conv(it.amountCents)) },
-            owed = d.owed.map { it.copy(amountCents = conv(it.amountCents)) },
+            planned = d.planned.map { it.copy(amountCents = conv(it.amountCents), totalCents = conv(it.totalCents)) },
+            owed = d.owed.map { it.copy(amountCents = conv(it.amountCents), fx = if (it.fx?.code == code) null else it.fx?.let { f -> f.copy(rate = f.rate / r) } ?: if (it.lent) Fx(old, it.amountCents, 1.0 / r) else null) },
             // Favourite prices and the partner's shared-budget amounts follow too (audit LOGIC-120).
             favs = d.favs.map { f -> f.amountCents?.let { f.copy(amountCents = conv(it)) } ?: f },
             share = d.share?.let { st -> st.copy(budget = st.budget.map { it.copy(cents = conv(it.cents)) }) },
-            goals = d.goals.map { g -> if (g.accountId == null) g.copy(targetCents = conv(g.targetCents), potCents = conv(g.potCents), keptCents = conv(g.keptCents)) else g },
+            goals = d.goals.map { g -> if (g.accountId == null || Goals.holdsMoney(g)) g.copy(targetCents = conv(g.targetCents), potCents = conv(g.potCents), keptCents = conv(g.keptCents), payCents = conv(g.payCents), partnerCents = conv(g.partnerCents)) else g },
             settings = s.copy(
                 currency = code, rates = rates, ratesDate = if (rates.isEmpty()) null else s.ratesDate,
                 currencies = s.currencies - code + old,
@@ -752,7 +799,9 @@ object Ops {
     fun setArchived(d: WalletData, id: String, archived: Boolean): WalletData {
         val out = d.copy(accounts = d.accounts.map { if (it.id == id) it.copy(archived = archived) else it })
         if (!archived || out.settings.defaultAccountId != id) return out
-        val next = out.accounts.firstOrNull { !it.archived && it.kind != AccountKind.DEPOT }?.id ?: return out
+        // A normal account takes over, never a credit card (or a locked one) while there is another.
+        val open = out.accounts.filter { !it.archived && it.kind != AccountKind.DEPOT }
+        val next = (open.firstOrNull { it.kind == AccountKind.BANK && !it.locked } ?: open.firstOrNull { it.kind == AccountKind.CASH && !it.locked } ?: open.firstOrNull { it.kind != AccountKind.CARD } ?: open.firstOrNull())?.id ?: return out
         return out.copy(settings = out.settings.copy(defaultAccountId = next))
     }
 

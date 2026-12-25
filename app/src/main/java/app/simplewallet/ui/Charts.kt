@@ -37,11 +37,15 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger
     val p = P
     val st = l.monthStats(m)
     val pm = m.minusMonths(1)
-    val prevSt = l.monthStats(pm)
+    // While the month runs, the month before counts up to the same day only.
+    val soFar = m == l.curMonth && l.today.isBefore(l.period.end(m))
+    val prevSt = app.simplewallet.core.Review.byTheDay(l, m, pm)
     val recCol = p.muted
     val openRec = { openRecurring(ui, vm.data.settings) }
     // Month review / Year review (13 Dec pick 4C: only from here).
     ReviewButtons(vm, fmt, m)
+    if (l.period.custom || soFar) EvenText(listOfNotNull(if (l.period.custom) shortDate(l.period.start(m)) + " – " + shortDate(l.period.end(m)) else null,
+        if (soFar) tr("%1\$s counts up to the same day here.", monthName(pm)) else null).joinToString(" · "), color = p.muted, fontSize = 12.sp)
 
     // ---- money out: everyday categories plus one grey Recurring slice ----
     val cats = st.byCategory.filter { it.spentCents > 0 }.sortedByDescending { it.spentCents }
@@ -61,9 +65,9 @@ fun SpendingDonut(vm: WalletViewModel, ui: Ui, fmt: Fmt, m: YearMonth, l: Ledger
         val rows = ArrayList<BarRow>()
         if (st.recurringCents > 0 || prevSt.recurringCents > 0) rows.add(BarRow(tr("Recurring"), "repeat", recCol, st.recurringCents, prevSt.recurringCents, true, openRec))
         // Categories this month first (biggest first), then ones only spent on the month before.
-        cats.forEach { c -> rows.add(BarRow(c.category.name, catIcon(c.category), p.cat(c.category.color), c.spentCents, prevById[c.category.id]?.spentCents ?: 0L, false) { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(m), categoryId = c.category.id, from = m.atDay(1), to = m.atEndOfMonth())) }) }
+        cats.forEach { c -> rows.add(BarRow(c.category.name, catIcon(c.category), p.cat(c.category.color), c.spentCents, prevById[c.category.id]?.spentCents ?: 0L, false) { ui.showEntries(categoryEntries(l, c.category, m)) }) }
         prevById.values.filter { pc -> cats.none { it.category.id == pc.category.id } }.sortedByDescending { it.spentCents }.forEach { c ->
-            rows.add(BarRow(c.category.name, catIcon(c.category), p.cat(c.category.color), 0L, c.spentCents, false) { ui.showEntries(EntryFilter(c.category.name + " · " + monthName(m), categoryId = c.category.id, from = m.atDay(1), to = m.atEndOfMonth())) })
+            rows.add(BarRow(c.category.name, catIcon(c.category), p.cat(c.category.color), 0L, c.spentCents, false) { ui.showEntries(categoryEntries(l, c.category, m)) })
         }
         BarsCard(rows, m, pm, fmt, moreIsGood = false)
     }

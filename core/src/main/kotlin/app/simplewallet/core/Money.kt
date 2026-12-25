@@ -193,6 +193,22 @@ object Money {
     fun convert(foreignCents: Cents, rate: Double): Cents? =
         if (!(rate > 0) || !rate.isFinite()) null else Math.round(foreignCents / rate)
 
+    /** Reads a price with parts of a cent ("0,1249") as cents (12.49); up to 8 decimals. Null when it isn't a number. */
+    fun parseFine(input: String): Double? = parse(input)?.toDouble() ?: input.trim().replace(',', '.')
+        .takeIf { Regex("\\d{0,9}\\.\\d{1,8}").matches(it) }?.toDoubleOrNull()?.times(100)?.takeIf { it.isFinite() }
+
+    /** A price in cents with its parts of a cent back as text: 12.49 -> "0,1249". */
+    fun fineInput(cents: Double): String = if (cents == Math.rint(cents)) toInput(cents.toLong())
+        else java.math.BigDecimal(cents / 100).setScale(8, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
+
+    /** A price with its parts of a cent ("0,1249 €"), rounded to what matters; whole cents look like every amount. */
+    fun formatPrice(cents: Double, c: CurrencyInfo = currency): String {
+        val whole = Math.round(cents)
+        if (cents >= 1000 || Math.abs(cents - whole) < 1e-6 || !cents.isFinite()) return format(whole, c = c)
+        val e = java.math.BigDecimal(cents / 100).round(java.math.MathContext(4)).setScale(8, java.math.RoundingMode.HALF_UP).stripTrailingZeros()
+        return withSymbol(e.setScale(maxOf(2, e.scale())).toPlainString().replace('.', c.decimal), c)
+    }
+
     /** Reads a typed rate like "1,08" or "1.08". */
     fun parseRate(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
 
@@ -231,7 +247,7 @@ object Money {
                 if (!key.isDigit()) return current
                 val comma = current.indexOf(',')
                 if (comma >= 0 && current.length - comma > 2) return current
-                if (comma < 0 && current.removePrefix("-").length >= 7) return current
+                if (comma < 0 && current.removePrefix("-").length >= 8) return current
                 if (current == "0") key.toString() else if (current == "-0") "-$key" else current + key
             }
         }

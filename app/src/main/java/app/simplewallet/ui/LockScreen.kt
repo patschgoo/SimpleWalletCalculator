@@ -1,5 +1,8 @@
 package app.simplewallet.ui
 
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -101,7 +104,7 @@ fun PinPad(
         Text(title, color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         if (sub != null) { Gap(4.dp); Text(sub, color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center) }
         Gap(18.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.semantics { contentDescription = tr("%1\$s of 4", pin.length); liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             repeat(4) { i ->
                 val filled = i < pin.length
                 Box(Modifier.size(14.dp).clip(CircleShape).then(if (filled) Modifier.background(p.text) else Modifier.border(1.5.dp, p.muted, CircleShape)))

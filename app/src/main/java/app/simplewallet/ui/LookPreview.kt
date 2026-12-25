@@ -57,11 +57,8 @@ fun TitleInfo(title: String, onInfo: () -> Unit) {
 @Composable
 fun <T> LookPreviewDialog(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit, onClose: () -> Unit, draw: @Composable ColumnScope.(T) -> Unit) {
     val p = P
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+    // Unfolds under its (i), like every other (i) in the app; tapping the (i) again folds it.
+    Column(Modifier.fillMaxWidth().semanticsLabel(title).padding(bottom = 10.dp)) {
                 EvenText(tr("Tap one to use it."), color = p.muted, fontSize = 13.sp)
                 Gap(10.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -79,11 +76,7 @@ fun <T> LookPreviewDialog(title: String, options: List<Pair<T, String>>, selecte
                         }
                     }
                 }
-            }
-        },
-        confirmButton = { TextButtonSmall(tr("Close"), P.acc, onClose) },
-        containerColor = P.surface
-    )
+    }
 }
 
 // Small drawing pieces: grey lines stand for text, boxes for cards.

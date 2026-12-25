@@ -1,5 +1,9 @@
 package app.simplewallet.ui
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.Role
@@ -119,7 +123,7 @@ fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, onClick: (() -> Uni
 fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     // No extra space on top: the title sits on its card (14 Dec "less space" pick 9A).
     Row(modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(text, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
         trailing?.invoke()
     }
 }
@@ -272,6 +276,9 @@ fun Pill(text: String, on: Boolean, icon: String? = null, iconColor: Color? = nu
     }
 }
 
+/** A grey button: a screen reader says that it isn't available yet instead of sounding like a normal one. */
+private fun notYet(): Modifier = Modifier.semantics { role = androidx.compose.ui.semantics.Role.Button; disabled(); stateDescription = tr("not available yet") }
+
 @Composable
 fun BigButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, bg: Color = P.acc, fg: Color = P.accInk, sub: String? = null, onClick: () -> Unit) {
     val p = P
@@ -279,7 +286,7 @@ fun BigButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifi
     Column(
         modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp))
             .background(if (enabled) bg else p.surface2)
-            .then(if (enabled) Modifier.tap(onClick) else Modifier)
+            .then(if (enabled) Modifier.tap(onClick) else notYet())
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)
     ) {
@@ -364,7 +371,7 @@ fun IconButtonBox(icon: String, description: String, bg: Color = P.surface, tint
  */
 @Composable
 fun SmallIconButton(icon: String, description: String, tint: Color = P.muted, onClick: () -> Unit) {
-    Box(Modifier.size(28.dp).clip(CircleShape).tap(onClick).semanticsLabel(description), contentAlignment = Alignment.Center) { LineIcon(icon, tint, 18.dp) }
+    Box(Modifier.size(44.dp).clip(CircleShape).tap(onClick).semanticsLabel(description), contentAlignment = Alignment.Center) { LineIcon(icon, tint, 18.dp) }
 }
 
 fun Modifier.semanticsLabel(label: String): Modifier = this.semantics { contentDescription = label }
@@ -372,9 +379,15 @@ fun Modifier.semanticsLabel(label: String): Modifier = this.semantics { contentD
 @Composable
 fun InputField(
     value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier,
-    icon: String? = null, numeric: Boolean = false, bg: Color = P.surface
+    icon: String? = null, numeric: Boolean = false, bg: Color = P.surface,
+    /** Opens with the keyboard up (search). */ focus: Boolean = false
 ) {
     val p = P
+    val manager = androidx.compose.ui.platform.LocalFocusManager.current
+    val requester = remember { androidx.compose.ui.focus.FocusRequester() }
+    if (focus) androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { requester.requestFocus() } }
+    // Next jumps to the next field; the last one shows Done, which closes the keyboard.
+    val action = if (icon == "search") androidx.compose.ui.text.input.ImeAction.Search else if (numeric) androidx.compose.ui.text.input.ImeAction.Done else androidx.compose.ui.text.input.ImeAction.Next
     Row(
         modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(bg)
             .then(if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(14.dp)) else Modifier)
@@ -388,9 +401,13 @@ fun InputField(
                 value = value, onValueChange = onChange, singleLine = true,
                 textStyle = TextStyle(color = p.text, fontSize = 16.sp, fontFamily = Inter, letterSpacing = 0.sp),
                 cursorBrush = SolidColor(p.acc),
-                keyboardOptions = if (numeric) KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                else KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth()
+                keyboardOptions = if (numeric) KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = action)
+                else KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = action),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                    onNext = { if (!manager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)) manager.clearFocus() },
+                    onDone = { manager.clearFocus() }, onSearch = { manager.clearFocus() }
+                ),
+                modifier = Modifier.fillMaxWidth().then(if (focus) Modifier.focusRequester(requester) else Modifier)
             )
         }
     }
@@ -562,7 +579,7 @@ fun SaveButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     val p = P
     Box(
         Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (enabled) p.acc else p.surface2)
-            .then(if (enabled) Modifier.tap(onClick) else Modifier),
+            .then(if (enabled) Modifier.tap(onClick) else notYet()),
         contentAlignment = Alignment.Center
     ) { FitLabel(text, if (enabled) p.accInk else p.muted, 15.sp, FontWeight.Bold) }
 }
@@ -572,7 +589,7 @@ fun SheetHeader(title: String, sub: String? = null, icon: String? = null, onClos
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (icon != null) Chip(icon, P.accSoft, P.acc, 48.dp, 24.dp, 14.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            EvenText(title, color = P.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            EvenText(title, Modifier.semantics { heading() }, color = P.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             if (sub != null) Text(sub, color = P.muted, fontSize = 13.sp)
         }
         extra?.invoke(this)
@@ -619,7 +636,9 @@ fun EvenText(
     val base = if (fontSize != androidx.compose.ui.unit.TextUnit.Unspecified) fontSize else androidx.compose.material3.LocalTextStyle.current.fontSize
     var scale by remember(text) { mutableFloatStateOf(1f) }
     val lh = if (lineHeight != androidx.compose.ui.unit.TextUnit.Unspecified) lineHeight * scale else lineHeight
-    Text(text, modifier, color = color, fontSize = base * scale, fontWeight = fontWeight, textAlign = textAlign, lineHeight = lh, onTextLayout = { r ->
+    // Page titles: a screen reader can jump from one to the next.
+    val title = base.value >= 22f && fontWeight == FontWeight.SemiBold && text.any { it.isLetter() } && text.none { it.isDigit() }
+    Text(text, if (title) modifier.semantics { heading() } else modifier, color = color, fontSize = base * scale, fontWeight = fontWeight, textAlign = textAlign, lineHeight = lh, onTextLayout = { r ->
         val split = splitsWord(r)
         if (scale == 1f && (split || loneLastWord(r))) {
             val w = r.layoutInput.constraints.maxWidth
@@ -673,7 +692,9 @@ fun WholeWordText(
     val base = if (fontSize != TextUnit.Unspecified) fontSize else androidx.compose.material3.LocalTextStyle.current.fontSize
     var scale by remember(text) { mutableFloatStateOf(1f) }
     val lh = if (lineHeight != TextUnit.Unspecified) lineHeight * scale else lineHeight
-    Text(text, modifier, color = color, fontSize = base * scale, fontWeight = fontWeight, textAlign = textAlign, lineHeight = lh,
+    // Page titles: a screen reader can jump from one to the next.
+    val title = base.value >= 22f && fontWeight == FontWeight.SemiBold && text.any { it.isLetter() } && text.none { it.isDigit() }
+    Text(text, if (title) modifier.semantics { heading() } else modifier, color = color, fontSize = base * scale, fontWeight = fontWeight, textAlign = textAlign, lineHeight = lh,
         maxLines = maxLines, minLines = minLines, overflow = TextOverflow.Ellipsis, onTextLayout = { r ->
         if (scale == 1f && (splitsWord(r) || r.hasVisualOverflow)) {
             val w = r.layoutInput.constraints.maxWidth

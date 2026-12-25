@@ -58,8 +58,9 @@ object Health {
             if (o.done || !o.lent || o.note.isBlank()) continue
             // A normal lend has its LEND entry; a share of a payment has none, only the payment on its day.
             if (d.txs.any { it.sourceId == o.id }) continue
-            val paid = d.txs.any { t ->
-                (t.kind == TxKind.BILL || t.kind == TxKind.OUT) && t.date == o.since && t.accountId == o.accountId &&
+            // The payment is found by its id; older ones by name, also after its day or account was changed.
+            val paid = if (o.txId != null) d.txs.any { it.id == o.txId } else d.txs.any { t ->
+                (t.kind == TxKind.BILL || t.kind == TxKind.OUT) && kotlin.math.abs(t.date.toEpochDay() - o.since.toEpochDay()) <= 20 &&
                     (t.title == o.note || d.recurring.any { r -> r.id == t.sourceId && r.name == o.note })
             }
             if (!paid) out += HealthIssue(HealthKind.OWED_ORPHAN, owedId = o.id, cents = o.amountCents, name = o.name, note = o.note)
@@ -105,7 +106,8 @@ object Health {
         if (counted != balance) return HealthIssue(HealthKind.CASH_COUNT, a.id, cents = counted, other = balance, name = a.name)
         if (a.savings == SavingsMode.PART) {
             val saved = Cash.total(a.cashSaved)
-            val part = l.nativeSavedPart(a.id)
+            // Goal money kept in this cash lies in the Set aside pocket too ([Cash.setCounts]).
+            val part = l.nativeSavedPart(a.id) + l.nativeGoalIn(a.id)
             if (saved != part) return HealthIssue(HealthKind.CASH_COUNT, a.id, cents = saved, other = part, name = a.name, savedOnly = true)
         }
         return null

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <include domain="file" path="wallet.json" />
+    <!-- Android 9 to 11: only into an encrypted backup, or straight to a new phone. -->
+    <include domain="file" path="wallet.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="wallet.json" requireFlags="deviceToDeviceTransfer" />
 </full-backup-content>

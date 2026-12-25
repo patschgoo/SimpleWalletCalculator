@@ -32,8 +32,12 @@ object HomeWidget {
         val limitSet = st.limitCents > 0 || st.countedCents > 0 && l.data.settings.limitMode == LimitMode.KEEP
         val daysLeft = (l.period.end(m).toEpochDay() - today.toEpochDay() + 1).toInt()
         return Info(m, st.leftCents, st.over, limitSet, daysLeft, st.limitCents, st.countedCents,
-            if (st.leftCents > 0) st.leftCents / daysLeft else 0, ((today.toEpochDay() - l.period.start(m).toEpochDay()) + 0.5f) / l.period.days(m))
+            if (st.leftCents > 0) st.leftCents / daysLeft else 0, mark(st, ((today.toEpochDay() - l.period.start(m).toEpochDay()) + 0.5f) / l.period.days(m)))
     }
+
+    /** The tick on the month bar: bills are set aside first, the days only spread the everyday part (like Home). */
+    private fun mark(st: Ledger.MonthStats, days: Float): Float =
+        if (st.limitCents <= 0) days else ((st.countedRecurringCents + st.everydayLimitCents * days) / st.limitCents).coerceIn(0f, 1f)
 
     /** "Log cash" (app shortcut): the default account when it is cash, otherwise the first cash account still in use. */
     fun cashAccountId(d: WalletData): String? {

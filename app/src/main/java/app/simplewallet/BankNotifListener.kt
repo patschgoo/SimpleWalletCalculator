@@ -20,7 +20,7 @@ class BankNotifListener : NotificationListenerService() {
         val n = sbn ?: return
         val extra = BankNotifs.extra(this)[n.packageName]
         if (BankNotif.known(n.packageName) == null && extra == null) return
-        if (!BankNotifs.on(this)) return
+        if (!BankNotifs.on(this) || n.packageName in BankNotifs.off(this)) return
         val ex = n.notification?.extras ?: return
         val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
@@ -42,6 +42,10 @@ object BankNotifs {
     fun setAccountFor(ctx: Context, app: String, accountId: String) {
         ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).edit().putString("acct:$app", accountId).apply()
     }
+
+    /** Known banking apps the user switched off (their notifications are not read). */
+    fun off(ctx: Context): Set<String> = ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).getStringSet("off", null)?.toSet() ?: emptySet()
+    fun setOff(ctx: Context, apps: Set<String>) { ctx.getSharedPreferences("banknotifs", Context.MODE_PRIVATE).edit().putStringSet("off", apps).apply() }
 
     /** Apps the user added (15 Dec pick 8A): package → name. Kept on the phone, like the switch. */
     fun extra(ctx: Context): Map<String, String> =

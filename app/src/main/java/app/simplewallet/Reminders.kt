@@ -33,6 +33,8 @@ import java.time.ZoneId
  */
 object PaymentReminders {
     const val CHANNEL = "payments"
+    /** Budget warnings have their own switch in Android's settings. */
+    const val BUDGET_CHANNEL = "budget"
     const val ACTION_CHECK = "app.simplewallet.REMIND_CHECK"
     const val ACTION_SNOOZE = "app.simplewallet.REMIND_SNOOZE"
     const val ACTION_SHOW = "app.simplewallet.REMIND_SHOW"
@@ -62,6 +64,7 @@ object PaymentReminders {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
             nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Payment reminders"), NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(BUDGET_CHANNEL, tr("Budget warnings"), NotificationManager.IMPORTANCE_DEFAULT))
         }
     }
 
@@ -183,14 +186,37 @@ object PaymentReminders {
 
     fun cancel(ctx: Context, tag: String) = NotificationManagerCompat.from(ctx).cancel(tag, 1)
 
-    /** Shows the same note again in three hours. */
+    private val NOTE_KEYS = listOf("title", "body", "tag", "planned", "ptitle")
+    private fun snoozed(ctx: Context) = ctx.getSharedPreferences("snoozed", Context.MODE_PRIVATE)
+
+    /** Shows the same note again in three hours, also when the phone restarts before that. */
     fun snooze(ctx: Context, i: Intent) {
         val tag = i.getStringExtra("tag") ?: return
         cancel(ctx, tag)
+        val at = System.currentTimeMillis() + 3 * 3600_000L
+        val o = org.json.JSONObject().put("at", at)
+        NOTE_KEYS.forEach { k -> i.getStringExtra(k)?.let { o.put(k, it) } }
+        snoozed(ctx).edit().putString(tag, o.toString()).apply()
+        again(ctx, i, tag, at)
+    }
+
+    fun shownAgain(ctx: Context, tag: String) = snoozed(ctx).edit().remove(tag).apply()
+
+    /** Android forgets alarms when it restarts: snoozed notes are set again (one whose time has passed shows soon). */
+    fun restoreSnoozed(ctx: Context) {
+        for ((tag, v) in snoozed(ctx).all) {
+            val o = try { org.json.JSONObject(v as? String ?: continue) } catch (e: Exception) { continue }
+            val i = Intent()
+            NOTE_KEYS.forEach { k -> if (o.has(k)) i.putExtra(k, o.getString(k)) }
+            again(ctx, i, tag, maxOf(o.optLong("at"), System.currentTimeMillis() + 60_000L))
+        }
+    }
+
+    private fun again(ctx: Context, i: Intent, tag: String, at: Long) {
         val again = Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SHOW).setData(noteUri("show", tag))
             .putExtra("title", i.getStringExtra("title")).putExtra("body", i.getStringExtra("body")).putExtra("tag", tag).putExtra("planned", i.getStringExtra("planned")).putExtra("ptitle", i.getStringExtra("ptitle"))
         val pi = PendingIntent.getBroadcast(ctx, tag.hashCode() + 2, again, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        ctx.getSystemService(AlarmManager::class.java)?.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 3 * 3600_000L, pi)
+        ctx.getSystemService(AlarmManager::class.java)?.set(AlarmManager.RTC_WAKEUP, at, pi)
     }
 }
 
@@ -214,7 +240,7 @@ class ReminderReceiver : BroadcastReceiver() {
             }
             PaymentReminders.ACTION_SNOOZE -> PaymentReminders.snooze(ctx, i)
             BillsNote.ACTION_LATER -> BillsNote.cancel(ctx, i.getLongExtra(BillsNote.EXTRA_TX, -1L))
-            PaymentReminders.ACTION_SHOW -> PaymentReminders.show(ctx, i.getStringExtra("title") ?: return, i.getStringExtra("body") ?: "", i.getStringExtra("tag") ?: return, i.getStringExtra("planned"), i.getStringExtra("ptitle"))
+            PaymentReminders.ACTION_SHOW -> { i.getStringExtra("tag")?.let { PaymentReminders.shownAgain(ctx, it) }; PaymentReminders.show(ctx, i.getStringExtra("title") ?: return, i.getStringExtra("body") ?: "", i.getStringExtra("tag") ?: return, i.getStringExtra("planned"), i.getStringExtra("ptitle")) }
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 // The alarm is gone after a restart or update; the app sets it again (it is on unless you turned reminders off).
                 val on = try {
@@ -223,6 +249,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 } catch (e: Exception) { true }
                 PaymentReminders.schedule(ctx, on || AutoBackupFolder.wantedFromFile(ctx))
                 StockPrices.schedule(ctx, StockPrices.wantedFromFile(ctx))
+                PaymentReminders.restoreSnoozed(ctx)
             }
         }
     }

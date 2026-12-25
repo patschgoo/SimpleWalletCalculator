@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -200,7 +201,8 @@ internal fun Form.fillRefund(l: Ledger, t: Tx) {
     amount = Money.toInput(refundLeft(l, t).takeIf { it > 0 } ?: t.amountCents)
     setInCat(d, refundCat(d, t)); inCatTouched = false; guess = null
     d.accounts.firstOrNull { it.id == t.accountId && !it.archived }?.let { acct = it.id }
-    foreign = null; rate = ""; bank = ""; manual = false; autoSet = false
+    // The amount is in the main currency (or the account's own): a trip's currency must not be put on it.
+    foreign = null; rate = ""; bank = ""; manual = true; autoSet = false
     save = ""; payback = false
 }
 
@@ -280,7 +282,9 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     if (tradeTx != null) {
         LaunchedEffect(e) {
             ui.entry = null
-            tradeTx.trade?.let { r -> app.simplewallet.core.Stocks.depotOf(d, r.stockId)?.let { a -> ui.stockPage = StockRef(a.id, r.stockId) } }
+            // The purchase itself opens where it can still be changed; an older one opens its stock's page.
+            if (app.simplewallet.core.Stocks.canEdit(tradeTx)) ui.tradeEdit = tradeTx.id
+            else tradeTx.trade?.let { r -> app.simplewallet.core.Stocks.depotOf(d, r.stockId)?.let { a -> ui.stockPage = StockRef(a.id, r.stockId) } }
         }
         return
     }
@@ -295,7 +299,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.cat = d.categories.firstOrNull { it.id == "other" && !it.isIncome }?.id ?: d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def && !it.archived }?.id ?: def
         f.stock = null; f.refundOf = null
-        f.memo = ""; f.memoOpen = false; f.photo = null; f.borrow = false; f.split = emptyList(); f.tags = StickyTag.get(ctx, d)
+        f.memo = ""; f.memoOpen = false; f.photo = null; f.borrow = false; f.split = emptyList(); f.tags = if ((e as? Entry.New)?.kind.let { it == null || it == TxKind.OUT }) StickyTag.get(ctx, d) else emptyList()
         f.favTouched = false; f.fav = false; f.favPrice = null
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.payback = true; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
@@ -458,7 +462,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     if (e is Entry.New && f.kind == TxKind.OUT && f.note.isBlank() && f.split.isEmpty()) FavRow(vm, f)
     // ---- amount ----
     val hint: String? = when (e) {
-        is Entry.SetBalance -> if (l.account(e.accountId)?.kind == AccountKind.DEPOT) tr("Cash in the depot now: %1\$s. Stocks keep their own prices.", fm(l.nativeCash(e.accountId)))
+        is Entry.SetBalance -> if (l.account(e.accountId)?.kind == AccountKind.DEPOT) tr("Cash in the stock account now: %1\$s. Stocks keep their own prices.", fm(l.nativeCash(e.accountId)))
             else if (owedMode) (if (l.nativeBalance(e.accountId) <= 0) tr("You owe %1\$s now. Type what your statement says you owe.", fm(l.nativeBalance(e.accountId)))
                 else tr("The card holds %1\$s for you now. Type what your statement says you owe.", fm(l.nativeBalance(e.accountId))))
             else tr("Now %1\$s. Type the real balance. Use ± for an overdrawn account.", fm(l.nativeBalance(e.accountId)))
@@ -470,8 +474,14 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         } else {
             val m = l.curMonth
             val past = (1..3).map { l.monthStats(m.minusMonths(it.toLong())) }.filter { it.txCount > 0 }
-            if (past.isEmpty()) (if (d.settings.limitCountsRecurring) tr("Now %1\$s. Recurring payments are counted too.", fmt.plain(d.settings.monthlyLimitCents)) else tr("Now %1\$s. Recurring payments are not counted.", fmt.plain(d.settings.monthlyLimitCents)))
-            else tr("Now %1\$s. You spent about %2\$s a month lately.", fmt.plain(d.settings.monthlyLimitCents), fmt.plain(past.sumOf { it.spentCents } / past.size))
+            val now = tr("Now %1\$s.", fmt.plain(d.settings.monthlyLimitCents))
+            if (past.isEmpty()) now else {
+                // The average follows the setting, so it never suggests a limit that forgets the bills.
+                val every = past.sumOf { it.spentCents } / past.size
+                val rec = if (d.settings.limitCountsRecurring) past.sumOf { it.recurringCents } / past.size else 0L
+                now + " " + if (rec > 0) tr("Lately about %1\$s a month: %2\$s recurring + %3\$s everyday.", fmt.plain(rec + every), fmt.plain(rec), fmt.plain(every))
+                    else tr("Lately about %1\$s a month.", fmt.plain(every))
+            }
         }
         Entry.Goal -> tr("Now %1\$s. 0 means no goal.", fmt.plain(d.settings.savingsGoalCents))
         is Entry.PayCard -> tr("You owe %1\$s. It's taken from %2\$s; your totals stay the same.", fmt.plain(-l.balance(e.cardId)), l.account(l.account(e.cardId)?.payFromId)?.name ?: tr("the paying account"))
@@ -482,6 +492,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         Segmented(listOf(LimitMode.SPEND to tr("Spend up to"), LimitMode.KEEP to tr("Keep at least")), f.limitMode, { f.limitMode = it }, height = 40.dp, fontSize = 13.sp, onSheet = true)
         EvenText(
             if (f.limitMode == LimitMode.KEEP) tr("Of all your money, how much should always stay? The rest is what you can spend.")
+            else if (d.settings.limitCountsRecurring) tr("How much you may spend each month, bills and subscriptions included.")
             else tr("How much you may spend each month. Recurring payments are not counted."),
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
         )
@@ -521,7 +532,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     // ---- correct balance: how the app gets to its number, and what the difference was ----
     if (e is Entry.SetBalance && gap != null) {
         val absGap = kotlin.math.abs(gap)
-        val month = YearMonth.from(vm.today)
+        val month = l.curMonth
         Card(padding = 14.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EvenText(tr("In the app"), color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -616,6 +627,13 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 order.forEach { c -> Pill(curLabel(c), shown.code == c.code) { pickCur(c.code) } }
                 Pill(tr("More…"), false) { allCurs = true }
+            }
+            // Setting the default was hidden behind holding the sign: now it's a line too.
+            if (e is Entry.New && !f.holdPick && (d.settings.plusStart != PlusStart.FIXED || d.settings.plusFixed != shown.code)) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextButtonSmall(tr("Always start in %1\$s", shown.code)) {
+                    f.pickCurrency = false
+                    vm.update(tr("New entries now start in %1\$s", shown.code)) { it.copy(settings = it.settings.copy(plusStart = PlusStart.FIXED, plusFixed = shown.code)) }
+                }
             }
         }
         if (allCurs) CurrencyListDialog(tr("Currency"), setOf(shown.code), multi = false, first = order0(main.code, acctCurs, lastCur, favs),
@@ -764,7 +782,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     val catShown = isNewOrEdit && f.kind == TxKind.OUT
     // Nothing matched (or nothing typed yet): the entry goes to Other until a category is picked.
     val otherId = validCats.firstOrNull { it.id == "other" }?.id ?: validCats.firstOrNull()?.id ?: "other"
-    if (isNewOrEdit) {
+    // A move has one note, under the accounts; an old move that carries one in its name still shows it.
+    if (isNewOrEdit && (f.kind != TxKind.MOVE || (editTx != null && editTx.title.isNotBlank()))) {
         InputField(
             f.note,
             { v ->
@@ -1069,7 +1088,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             SoftButton(tr("Delete"), Modifier.weight(1f), bg = p.surface, fg = p.warn) {
                 if (app.simplewallet.core.Stocks.blocksDelete(d, editTx)) { vm.showToast(tr("These shares were sold since. Delete the sale first.")); return@SoftButton }
                 vm.ask(tr("Delete this entry?"), sysTitle(editTx.title).ifBlank { null }, tr("Delete")) {
-                    vm.update(if (editTx.bills?.paid?.isNotEmpty() == true) tr("Deleted · its bills are back in your count") else tr("Deleted")) { Ops.deleteTx(it, editTx.id) }
+                    vm.update(if (editTx.bills?.paid?.isNotEmpty() == true) tr("Deleted · its bills are back in your count") else deletedText(editTx)) { Ops.deleteTx(it, editTx.id) }
                     ui.entry = null
                 }
             }
@@ -1112,7 +1131,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     val ok = when (e) {
         is Entry.SetBalance -> amt != null && !gapNeedsPick
         Entry.Goal -> true
-        Entry.Limit, is Entry.Aside, is Entry.PayCard -> amt != null && amt > 0
+        Entry.Limit -> amt != null && (amt > 0 || (amt == 0L && f.limitMode == LimitMode.KEEP))
+        is Entry.Aside, is Entry.PayCard -> amt != null && amt > 0
         is Entry.CategoryLimit -> amt != null && amt >= 0
         else -> if (editTx != null && (editTx.kind == TxKind.ADJ || editTx.kind == TxKind.SAVE)) amt != null && amt != 0L else amt != null && amt > 0 &&
             !(f.kind == TxKind.MOVE && f.acct == f.to) &&
@@ -1127,7 +1147,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         e is Entry.SetBalance && owedMode -> if (amt == null) tr("Type what you owe") else if (gapNeedsPick) tr("Pick what the difference was") else tr("Set to %1\$s owed", fm(amt))
         e is Entry.SetBalance -> if (amt != null) tr("Set to %1\$s", fm(amt)) else tr("Type the real balance")
         e is Entry.Aside -> if (amt != null && amt > 0) (if (e.takeOut) tr("Release %1\$s", fm(amt)) else tr("Set aside %1\$s", fm(amt))) else tr("Enter an amount")
-        e is Entry.Limit && f.limitMode == LimitMode.KEEP -> if (amt != null && amt > 0) tr("Keep at least %1\$s", Money.format(amt)) else tr("Enter what you want to keep")
+        e is Entry.Limit && f.limitMode == LimitMode.KEEP -> if (amt != null && amt >= 0) tr("Keep at least %1\$s", Money.format(amt)) else tr("Enter what you want to keep")
         e is Entry.Limit -> if (amt != null && amt > 0) tr("Spend up to %1\$s a month", Money.format(amt)) else tr("Enter your monthly limit")
         e is Entry.PayCard -> if (amt != null && amt > 0) tr("Pay off %1\$s", Money.format(amt)) else tr("Enter an amount")
         e is Entry.Goal -> if (amt != null && amt > 0) tr("Set goal to %1\$s", Money.format(amt)) else tr("No goal")
@@ -1336,8 +1356,11 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                     val payback = if (f.kind == TxKind.IN && e is Entry.New && f.payback && fx == null && !f.date.isAfter(today)) Ops.owedFor(d00, title, today) else null
                     fun received(d0: app.simplewallet.core.WalletData, save: Long, to: String?) =
                         if (payback != null) Ops.receivePayback(d0, payback.id, tx, save, to) else Ops.receive(d0, tx, save, to)
+                    // A category corrected by hand is remembered for the name, also when a part goes to savings.
+                    fun learned(d0: app.simplewallet.core.WalletData) =
+                        if (f.kind == TxKind.IN && f.note.isNotBlank() && f.inCatTouched) Ops.learn(d0, f.note.trim(), f.inCat) else d0
                     if (saveAmt > 0 && saveTo != null) {
-                        vm.update(tr("Added +%1\$s · %2\$s to savings", Money.format(amt), Money.format(saveAmt)) + if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else "") { received(it, saveAmt, saveTo) }
+                        vm.update(tr("Added +%1\$s · %2\$s to savings", Money.format(amt), Money.format(saveAmt)) + if (f.date.isAfter(today)) tr(" · counts on %1\$s", dateText(f.date, today)) else "") { learned(received(it, saveAmt, saveTo)) }
                         ui.entry = null
                         return
                     }
@@ -1400,7 +1423,10 @@ internal fun BottomPanel(title: String, onClose: () -> Unit, content: @Composabl
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
-                EvenText(title, Modifier.padding(horizontal = 4.dp, vertical = 6.dp), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EvenText(title, Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 6.dp).semantics { heading() }, color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    IconButtonBox("close", tr("Close"), onClick = onClose)
+                }
                 content()
             }
         }
@@ -1457,7 +1483,7 @@ internal fun CategoryPicker(cats: List<app.simplewallet.core.Category>, current:
         if (off.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap { more = !more }.padding(horizontal = 6.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (more) tr("Less") else tr("More… (%1\$s off)", off.size.toString()), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(if (more) tr("Show less") else tr("More… (%1\$s off)", off.size.toString()), color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 LineIcon(if (more) "up" else "down", p.acc, 16.dp)
             }
             if (more) {

@@ -283,11 +283,11 @@ object Goals {
      * accounts it is in (latest first); a savings account goal's money is released there and goes to [toId]
      * (none = stays in the account, free).
      */
-    fun takeOut(d: WalletData, goalId: String, amount: Cents, toId: String?, date: LocalDate, pieces: Map<Int, Int>? = null): WalletData {
+    fun takeOut(d: WalletData, goalId: String, amount: Cents, toId: String?, date: LocalDate, pieces: Map<Int, Int>? = null, fromId: String? = null): WalletData {
         val g = d.goals.firstOrNull { it.id == goalId } ?: return d
         val a = min(amount, maxTakeOut(Ledger(d, date), g))
         if (a <= 0) return d
-        if (holdsMoney(g)) return giveBack(d, g, a, date, internal = false, pieces = pieces)
+        if (holdsMoney(g)) return giveBack(d, g, a, date, internal = false, pieces = pieces, fromId = fromId)
         val linked = g.accountId ?: return d
         val acct = d.accounts.firstOrNull { it.id == linked } ?: return d
         var out = d
@@ -338,15 +338,16 @@ object Goals {
     }
 
     /** Hands up to [amount] of a goal's money back to its accounts; returns the data. A pot's older share goes first. */
-    private fun giveBack(d: WalletData, g: Goal, amount: Cents, date: LocalDate, internal: Boolean, pieces: Map<Int, Int>? = null): WalletData {
-        var left = amount
+    private fun giveBack(d: WalletData, g: Goal, amount: Cents, date: LocalDate, internal: Boolean, pieces: Map<Int, Int>? = null, fromId: String? = null): WalletData {
+        // [fromId]: the account the person picked; its slice is the only one that shrinks.
+        var left = if (fromId != null) min(amount, heldBy(d, g)[fromId] ?: 0) else amount
         var out = d
-        if (isBuy(g) && g.potCents > 0) {
+        if (fromId == null && isBuy(g) && g.potCents > 0) {
             val p = min(left, g.potCents)
             out = out.copy(goals = out.goals.map { if (it.id == g.id) it.copy(potCents = it.potCents - p) else it })
             left -= p
         }
-        for ((acct, cents) in heldBy(out, g).entries.reversed()) {
+        for ((acct, cents) in heldBy(out, g).entries.reversed().filter { fromId == null || it.key == fromId }) {
             if (left <= 0) break
             val back = min(left, cents)
             out = Ops.addTx(out, Tx(0, TxKind.GOAL, -back, if (internal) INTERNAL else g.name, acct, date, sourceId = g.id)).first

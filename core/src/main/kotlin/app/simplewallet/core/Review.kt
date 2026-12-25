@@ -27,7 +27,9 @@ object Review {
         val biggest: Buy?,
         val goals: List<GoalMove>,
         val limitCents: Cents,
-        val countedCents: Cents
+        val countedCents: Cents,
+        /** The month still runs: everything is "so far", compared with the other months up to the same day. */
+        val soFar: Boolean = false
     ) {
         val keptCents: Cents get() = inCents - outCents
         val empty: Boolean get() = entries == 0 && outCents == 0L && inCents == 0L
@@ -66,8 +68,16 @@ object Review {
         val months = (1..n).map { m.minusMonths(it.toLong()) }.filter { l.monthStats(it).let { st -> st.txCount > 0 } }
         if (months.isEmpty()) return null
         val sum = HashMap<String, Cents>()
-        months.forEach { pm -> l.monthStats(pm).byCategory.forEach { sum[it.category.id] = (sum[it.category.id] ?: 0) + it.spentCents } }
+        months.forEach { pm -> byTheDay(l, m, pm).byCategory.forEach { sum[it.category.id] = (sum[it.category.id] ?: 0) + it.spentCents } }
         return sum.mapValues { it.value / months.size }
+    }
+
+    /** Month [pm] up to the same day the running month [m] is at now (a month that is over: all of it). */
+    fun byTheDay(l: Ledger, m: YearMonth, pm: YearMonth): Ledger.MonthStats {
+        if (m != l.curMonth) return l.monthStats(pm)
+        val day = l.today.toEpochDay() - l.period.start(m).toEpochDay()
+        val upTo = minOf(l.period.start(pm).plusDays(day), l.period.end(pm))
+        return Ledger(l.data, upTo).monthStats(pm)
     }
 
     private fun pct(now: Cents, was: Cents?): Int? = if (was == null || was <= 0) null else Math.round((now - was) * 100.0 / was).toInt()
@@ -94,7 +104,7 @@ object Review {
             m, st.moneyInCents, outOf(st), st.recurringCents, st.txCount, top,
             // One window for everything (audit 4 pick 12B): the budget month.
             biggest(l, l.period.start(m), l.period.end(m)), goalMoves(l, l.period.start(m), l.period.end(m)),
-            st.limitCents, st.countedCents
+            st.limitCents, st.countedCents, soFar = m == l.curMonth && l.today.isBefore(l.period.end(m))
         )
     }
 
@@ -113,7 +123,7 @@ object Review {
         }
         val top = byCat.values.filter { it.second > 0 }.sortedByDescending { it.second }
             .map { (c, v) -> Cat(c, v, if (prevHas) pct(v, prevByCat[c.id] ?: 0) else null) }
-        val withLimit = counted.filter { it.limitCents > 0 && it.month < l.curMonth }
+        val withLimit = counted.filter { it.limitCents > 0 && it.month < l.curMonth && it.txCount > 0 }
         val from = LocalDate.of(y, 1, 1)
         val to = minOf(LocalDate.of(y, 12, 31), l.today)
         val goals = goalMoves(l, from, to)

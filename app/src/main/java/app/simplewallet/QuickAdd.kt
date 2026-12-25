@@ -52,8 +52,10 @@ object QuickAdd {
     fun cat(id: String) = "cat:$id"
     /** Quick log favourite (audit 4 pick 27A): with a price it books at once (Undo), else + opens filled in. */
     fun fav(name: String) = "fav:$name"
-    /** An account's sheet (cash widget, Count). */
+    /** An account's sheet (cash widget). */
     fun account(id: String) = "account:$id"
+    /** Count my cash of that account (cash widgets, Count). */
+    fun count(id: String) = "count:$id"
 
     /** What the app opens next time it is shown unlocked. */
     var pending by mutableStateOf<String?>(null)
@@ -113,6 +115,7 @@ object QuickAdd {
                     }
                 }
                 action.startsWith("fav:") -> if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT, fav = action.removePrefix("fav:"))
+                action.startsWith("count:") -> action.removePrefix("count:").takeIf { id -> vm.data.accounts.any { it.id == id } }?.let { ui.countCash = it; ui.accountOpen = it }
                 action.startsWith("account:") -> action.removePrefix("account:").takeIf { id -> vm.data.accounts.any { it.id == id } }?.let { ui.accountOpen = it }
             }
         }
