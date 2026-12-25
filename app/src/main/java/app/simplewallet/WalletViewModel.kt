@@ -291,6 +291,11 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A rate the app wants by itself, e.g. for a currency just picked: only with Live data on, else [onDone] gets null right away. */
+    fun wantRate(code: String, onDone: (Map<String, Double>?) -> Unit = {}) {
+        if (data.settings.liveRates) updateRatesNow(code, onDone) else onDone(null)
+    }
+
     /**
      * One-time update, also with "Live rates" off: gets today's rates for [only] (or every switched-on
      * currency) and says how it went. [onDone] gets the new rates, or null when offline.

@@ -91,6 +91,11 @@ fun SettingsSharePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     }
     fun syncNow() { if (PartnerNearby.allowed(ctx)) startNearby() else { vm.lock.openingOwnScreen(); perms.launch(PartnerNearby.permissions()) } }
 
+    val scan = rememberScanner(vm, listOf(app.simplewallet.core.Cards.QR)) { text, _ ->
+        val pr = Partner.parsePair(text)
+        if (pr == null) vm.showToast(tr("That isn't a SimpleWallet pairing code")) else scanned = pr
+    }
+
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null && app.simplewallet.AutoBackupFolder.keep(ctx, uri)) {
             PartnerKeys.setFolder(ctx, uri.toString())
@@ -123,15 +128,7 @@ fun SettingsSharePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
                 SoftButton(tr("Scan the other phone's code"), Modifier.fillMaxWidth(), bg = p.accSoft, fg = p.acc) {
                     if (myName.isBlank()) { vm.showToast(tr("Type your name first")); return@SoftButton }
-                    try {
-                        vm.lock.openingOwnScreen()
-                        com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(ctx).startScan()
-                            .addOnSuccessListener { b ->
-                                val pr = b.rawValue?.let { Partner.parsePair(it) }
-                                if (pr == null) vm.showToast(tr("That isn't a SimpleWallet pairing code")) else scanned = pr
-                            }
-                            .addOnFailureListener { vm.showToast(tr("The scanner isn't available.")) }
-                    } catch (_: Exception) { vm.showToast(tr("The scanner isn't available.")) }
+                    scan()
                 }
             }
             EvenText(tr("Nothing is shared until you switch it on. Entries travel locked with a key only the two phones have."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))

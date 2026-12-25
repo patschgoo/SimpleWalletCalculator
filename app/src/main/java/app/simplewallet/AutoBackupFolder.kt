@@ -158,7 +158,7 @@ object AutoBackupFolder {
 
     /**
      * Android's own backup to the Google account: true on, false off, null when the app can't tell (newer Android
-     * doesn't let apps read it). The app allows it (wallet.json is in its backup rules).
+     * doesn't let apps read it). The app only takes part when [GoogleBackup] is on.
      */
     fun androidBackupOn(ctx: Context): Boolean? = try {
         when (android.provider.Settings.Secure.getInt(ctx.contentResolver, "backup_enabled", -1)) { 1 -> true; 0 -> false; else -> null }

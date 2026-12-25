@@ -80,9 +80,9 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
     val canPeople = spend && f.foreign == null && !f.noBudget && !laterPlan(vm, e, f, old).later && (e !is Entry.Edit || (old?.kind == TxKind.OUT && old.group == null && old.fx == null && !old.ro))
     val canSplit = spend && f.foreign == null && !f.noBudget && (e !is Entry.Edit || (old?.kind == TxKind.OUT && old.group == null))
 
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+    val camera = rememberCamera(vm) { ok ->
         val file = Receipts.cameraFile(ctx)
-        if (!ok) { file.delete(); return@rememberLauncherForActivityResult }
+        if (!ok) { file.delete(); return@rememberCamera }
         scope.launch {
             val name = withContext(Dispatchers.IO) { Receipts.keep(ctx, FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)).also { file.delete() } }
             if (name == null) vm.showToast(tr("Couldn't read that picture.")) else f.photo = name
@@ -97,8 +97,7 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
 
     // Hold + › Photo of a receipt: the camera opens right away (25 Dec pick 21A).
     fun takePhoto() {
-        vm.lock.openingOwnScreen()
-        try { val file = Receipts.cameraFile(ctx).also { it.delete() }; camera.launch(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)) }
+        try { val file = Receipts.cameraFile(ctx).also { it.delete() }; camera(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)) }
         catch (ex: Exception) { vm.showToast(tr("Couldn't open the camera.")) }
     }
     var snapped by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }

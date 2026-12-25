@@ -366,7 +366,9 @@ Small things that make daily use quicker.
 
 - Everything is stored in one wallet file on your phone. There is no account and no server.
 - Backups are files you control.
-- The app goes online for four things only: exchange rates, stock prices, coin prices, and checking this GitHub page for a new version. Rates and prices can be switched off; only currency codes and stock or coin names are sent.
+- The app works without internet. It goes online for four things only: exchange rates, stock prices, coin prices, and checking this GitHub page for a new version. As it comes, each of them only happens when you tap for it; "Go online for rates and prices" lets rates and prices update by themselves. Only currency codes and stock or coin names are sent, never an amount.
+- Barcodes and QR codes are read on the phone with an open-source scanner. There are no ads and no usage statistics.
+- A copy in your Google account (Android's own backup) is only made if you switch it on.
 - Sharing with a partner is optional and needs no server: the two phones pair once side by side (QR code and matching pictures) and then sync over Wi-Fi or Bluetooth when you both tap, or through a folder you both open. Every sync is encrypted.
 - The PIN is never part of a backup.
 - Document photos are encrypted with a key that only your fingerprint, face or phone PIN unlocks, and they are never part of a backup.

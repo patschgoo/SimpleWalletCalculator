@@ -279,7 +279,12 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
         // Suggestions while typing (Settings › Live data). Tapping one links the stock; ignoring them keeps your own name.
         var found by remember { mutableStateOf<List<WalletViewModel.StockFound>?>(null) }
         val query = f.name.trim()
-        val searching = live && f.symbol == null && query.length >= 2
+        val canSearch = live && f.symbol == null && query.length >= 2
+        // Coins "When I tap ↻": typing alone sends nothing, the button does.
+        val byTap = (coinsOnly || f.coin) && mode == app.simplewallet.core.CryptoMode.TAP
+        var tapped by remember { mutableStateOf<String?>(null) }
+        val searching = canSearch && (!byTap || tapped == query)
+        if (canSearch && !searching) SoftButton(tr("Search online for “%1\$s”", query), Modifier.fillMaxWidth(), fg = p.acc) { tapped = query }
         LaunchedEffect(query, searching) {
             found = null
             if (!searching) return@LaunchedEffect
