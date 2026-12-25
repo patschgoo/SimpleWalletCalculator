@@ -81,8 +81,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     // Pay & cards: draws loyalty cards as barcodes / QR codes (offline).
     implementation("com.google.zxing:core:3.5.3")
-    // Pay & cards: Google's code scanner, so adding a card needs no camera permission.
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // Pay & cards, pairing: scans codes with the camera, all on the phone (open source, no Google services).
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     // Sharing with a partner (pick 12): Nearby sync over Bluetooth / Wi-Fi, no internet.
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
 }

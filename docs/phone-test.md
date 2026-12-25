@@ -157,3 +157,14 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] A first start (second phone or test profile) in the middle of a month: "Already spent in …?" follows the bills typed above. After Start the limit is lower by it and the balances are as typed. Deleting that entry leaves the balance alone.
 - [ ] First start, step 2: "Decide later" goes on without a limit; Home says "no limit set" and a tap there sets one.
 - [ ] First start, step 1: every account has its own ✕, "+ Another account" adds one.
+
+## Nothing leaves the phone by itself (25 Dec)
+- [ ] Update, then Money › Pay & cards › add a card › Scan the card's code: Android asks for the camera once, the scan screen opens upright, a barcode and a QR code are both read. Try it in flight mode.
+- [ ] Say no to the camera: a note says to allow it in Android's settings; typing the number still works.
+- [ ] Partner: scan the pairing QR code of the other phone; the 4 pictures match.
+- [ ] Receipt photo and document photo: still open the phone's camera app (Android asks for the camera first if it wasn't allowed yet).
+- [ ] With app lock on: after scanning or a photo the app doesn't ask for the PIN.
+- [ ] Settings › Backup & about: "Copy in my Google account" is off; it can be switched on.
+- [ ] "Go online for rates and prices" off, coin prices "When I tap": typing a coin's name shows "Search online for …" and only a tap brings suggestions.
+- [ ] Same switch off: a new currency in the calculator asks for a rate right away, with "Get today's rate" as a button.
+- [ ] A full day in flight mode: add, edit, budget, goals, widgets, reminders and backups to the phone all work.

@@ -421,7 +421,7 @@ fun TravelCard(vm: WalletViewModel, ui: Ui) {
             // A currency without a saved rate isn't switched to yet: the budget would lose its value. Ask how to get a rate first.
             fun setTrip(code: String?) {
                 if (code != null && code != s.currency && vm.data.settings.rates[code] == null) noRate = code
-                else { applyTrip(code); if (code != null && code != s.currency) vm.updateRatesNow(code) }
+                else { applyTrip(code); if (code != null && code != s.currency) vm.wantRate(code) }
             }
             EvenText(tr("Trip currency"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

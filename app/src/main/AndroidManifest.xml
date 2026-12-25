@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Only for "Live rates" in Settings (off by default). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Scanning a loyalty card or a partner's QR code, and photos of receipts and documents; asked for when first used. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Only for "Check for updates" in Settings › About: hands the downloaded update to Android's installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android 12+: updates of SimpleWallet itself install without the "Update this app?" box. -->
@@ -38,6 +42,8 @@
     </queries>
     <application
         android:allowBackup="true"
+        android:backupAgent=".WalletBackupAgent"
+        android:fullBackupOnly="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -57,6 +63,21 @@
             <!-- Long-press the app icon: Log spending, Log cash, Received money (see QuickAdd.kt). -->
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+        <!-- The scan screen, upright (see ui/Scan.kt). -->
+        <activity
+            android:name=".ui.ScanActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:stateNotNeeded="true"
+            android:theme="@style/zxing_CaptureTheme" />
+        <!-- No emoji font from Google Play services: the phone's own emoji are used. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove" />
+        </provider>
         <!-- Share › SimpleWallet (25 Dec pick 23A): hands the file to the app's own window (see Shared.kt). -->
         <activity
             android:name=".ShareActivity"

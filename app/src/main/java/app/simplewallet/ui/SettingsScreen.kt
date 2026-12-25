@@ -300,7 +300,7 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val st = vm.data.settings
         if (code == st.currency) return
         if (st.rates[code] != null) { doSwitch(code); return }
-        vm.updateRatesNow(code) { if (vm.data.settings.rates[code] != null) doSwitch(code) else switchAsk = code }
+        vm.wantRate(code) { if (vm.data.settings.rates[code] != null) doSwitch(code) else switchAsk = code }
     }
     switchAsk?.let { code -> RateDialog(vm, code) { r -> switchAsk = null; if (r != null) doSwitch(code) } }
     // "Show amounts in" needs a rate too.
@@ -309,7 +309,7 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     fun setShow(code: String) {
         val st = vm.data.settings
         if (code == st.currency || st.rates[code] != null) { applyShow(code); return }
-        vm.updateRatesNow(code) { if (vm.data.settings.rates[code] != null) applyShow(code) else showAsk = code }
+        vm.wantRate(code) { if (vm.data.settings.rates[code] != null) applyShow(code) else showAsk = code }
     }
     showAsk?.let { code -> RateDialog(vm, code) { r -> showAsk = null; if (r != null) applyShow(code) } }
 
@@ -396,7 +396,7 @@ fun SettingsAccountsPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val stockAt = d.accounts.mapNotNull { app.simplewallet.core.StockQuotes.lastUpdate(it) }.maxOrNull()
             ToggleRow(tr("Go online for rates and prices"),
                 if (s.liveRates) tr("Exchange rates (European Central Bank, via frankfurter.app) and stock search and prices (Yahoo Finance). Only currency codes and stock names or tickers are sent.")
-                else tr("Off: you type rates and stock prices yourself; they're remembered."),
+                else tr("Off: nothing goes online by itself. You type rates and prices, or tap to get one."),
                 s.liveRates, {
                     set { it.copy(liveRates = !it.liveRates) }
                     vm.refreshRates(force = true); vm.refreshStocks()
@@ -953,12 +953,13 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     }
                 }
                 Divider()
-                // Android's own backup: the app allows it; whether it is on can only be read on older Android.
-                EvenText(when (app.simplewallet.AutoBackupFolder.androidBackupOn(ctx)) {
-                    true -> tr("Android backup is on: Google also keeps a copy of wallet.json.")
-                    false -> tr("Android backup is off on this phone: only your own backup files keep your data.")
-                    null -> tr("Android backup: the app can't see if it's on. When it is (Android settings › Google › Backup), Google also keeps a copy of wallet.json.")
-                }, color = p.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(vertical = 12.dp))
+                // Android's own backup to the Google account, only when switched on here (WalletBackupAgent).
+                var google by remember { mutableStateOf(app.simplewallet.GoogleBackup.on(ctx)) }
+                ToggleRow(tr("Copy in my Google account"), when {
+                    !google -> tr("Off: Google gets nothing. If the phone is lost, only your own backup files bring your data back.")
+                    app.simplewallet.AutoBackupFolder.androidBackupOn(ctx) == false -> tr("Android backup is off on this phone: only your own backup files keep your data.")
+                    else -> tr("On: Android's backup may keep a copy there, encrypted with your screen lock.")
+                }, google, { google = !google; app.simplewallet.GoogleBackup.set(ctx, google) })
             }
         }
         Card {
@@ -1081,7 +1082,7 @@ fun SettingsBackupPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val version = appVersion(ctx)
         SectionLabel(tr("About"))
         Card {
-            EvenText(tr("Kept in this app on your phone and in the backup files you make. Android's backup to your Google account can copy it too (encrypted with your screen lock). Your PIN is never in it."), color = p.muted, fontSize = 13.sp)
+            EvenText(tr("Kept in this app on your phone and in the backup files you make. Nothing about your money is sent anywhere unless you back it up or share it. Your PIN is never in it."), color = p.muted, fontSize = 13.sp)
             Gap(10.dp)
             Divider()
             Gap(4.dp)

@@ -46,7 +46,7 @@ internal object SettingsIndex {
         via(Page.SET_LOOK, Page.SET_CUSTOMISE, "Colours|Money in|Money out|Goal amounts|Budget bar", "Category icons|Picture", "See-through widgets|Widgets", "Show money owed to you", "Coming up on Home",
             "Recurring total", "Money summary", "Money lists", "“Paid” button", "Dates|Date style", "Show hidden items|Hidden", "Show account in Recent", "When a screen starts fresh") +
         via(Page.SET_LOOK, Page.ARRANGE, "Arrange Home|The order of its parts, and which ones you see") +
-        on(Page.SET_BACKUP, "Back up by itself|Backup", "Lock backups with a password|Password|Backup", "Backups include|Backup", "Receipt photos in backups|Photo|Receipt", "Back up|Backup", "Restore a backup|Backup", "Moving to a new phone|Backup|Documents",
+        on(Page.SET_BACKUP, "Back up by itself|Backup", "Lock backups with a password|Password|Backup", "Backups include|Backup", "Receipt photos in backups|Photo|Receipt", "Copy in my Google account|Backup", "Back up|Backup", "Restore a backup|Backup", "Moving to a new phone|Backup|Documents",
             "Remind me to back up|Backup|Reminders", "Export entries|Excel, CSV or a PDF report", "Safety copies on this phone|Backup", "Restore an earlier copy|Backup", "Recently deleted|Deleted today|Bring back",
             "Delete all data", "Check my data", "Check for updates|New in this version") +
         on(Page.HELP, "Help|Show the tour again")

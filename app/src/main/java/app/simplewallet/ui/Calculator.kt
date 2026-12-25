@@ -161,7 +161,7 @@ fun CalculatorScreen(vm: WalletViewModel, ui: Ui) {
             first = (listOf(s.currency) + s.quickCurrencies + s.currencies + listOfNotNull(s.tripCurrency)).distinct(),
             onPick = { code ->
                 if (which == "from") setCur(code, if (code == to) from else to) else setCur(if (code == from) to else from, code)
-                if (code != s.currency && s.rates[code] == null) vm.updateRatesNow(code) { got -> if (got == null && vm.data.settings.rates[code] == null) rateFor = code }
+                if (code != s.currency && s.rates[code] == null) vm.wantRate(code) { got -> if (got == null && vm.data.settings.rates[code] == null) rateFor = code }
             },
             onClose = { pick = null }
         )

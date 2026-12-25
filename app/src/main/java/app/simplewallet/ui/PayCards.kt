@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.sp
 import app.simplewallet.WalletViewModel
 import app.simplewallet.core.Cards
 import app.simplewallet.core.LoyaltyCard
-import com.google.mlkit.vision.barcode.common.Barcode as MlBarcode
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatWriter
@@ -270,48 +269,16 @@ private fun Bars(m: BitMatrix, modifier: Modifier) {
     }
 }
 
-/** Scans a card's code with Google's scanner (no camera permission needed); [onCode] gets the text and its format. */
-private fun scan(ctx: Context, vm: WalletViewModel, onCode: (String, String?) -> Unit) {
-    try {
-        com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(ctx).startScan()
-            .addOnSuccessListener { b -> b.rawValue?.takeIf { it.isNotBlank() }?.let { onCode(it.trim(), formatName(b.format)) } }
-            .addOnFailureListener { vm.showToast(tr("The scanner isn't available. Type the number instead.")) }
-    } catch (_: Exception) {
-        vm.showToast(tr("The scanner isn't available. Type the number instead."))
-    }
-}
-
-private fun formatName(f: Int): String? {
-    return when (f) {
-        MlBarcode.FORMAT_QR_CODE -> Cards.QR
-        MlBarcode.FORMAT_CODE_128 -> Cards.CODE_128
-        MlBarcode.FORMAT_EAN_13 -> Cards.EAN_13
-        MlBarcode.FORMAT_EAN_8 -> Cards.EAN_8
-        MlBarcode.FORMAT_UPC_A -> "UPC_A"
-        MlBarcode.FORMAT_UPC_E -> "UPC_E"
-        MlBarcode.FORMAT_CODE_39 -> "CODE_39"
-        MlBarcode.FORMAT_CODE_93 -> "CODE_93"
-        MlBarcode.FORMAT_CODABAR -> "CODABAR"
-        MlBarcode.FORMAT_ITF -> "ITF"
-        MlBarcode.FORMAT_PDF417 -> "PDF_417"
-        MlBarcode.FORMAT_AZTEC -> "AZTEC"
-        MlBarcode.FORMAT_DATA_MATRIX -> "DATA_MATRIX"
-        else -> null
-    }
-}
-
 /** Add or edit a loyalty card: scan it or type the number, a name and a colour. */
 @Composable
 fun CardFormSheet(vm: WalletViewModel, ui: Ui) {
     val f = ui.cardForm
-    val ctx = LocalContext.current
+    val scan = rememberScanner(vm) { text, format -> ui.cardForm = ui.cardForm?.copy(number = text, format = format) }
     Sheet(f != null, onClose = { vm.close(ui.cardFormSlot.typed) { ui.cardForm = null } }) {
         if (f == null) return@Sheet
         val p = P
         SheetHeader(if (f.editId != null) tr("Edit card") else tr("New card"), onClose = { vm.close(ui.cardFormSlot.typed) { ui.cardForm = null } })
-        BigButton(tr("Scan the card's code"), true, bg = p.accSoft, fg = p.acc, sub = tr("Barcode or QR code, with the camera")) {
-            scan(ctx, vm) { text, format -> ui.cardForm = ui.cardForm?.copy(number = text, format = format) }
-        }
+        BigButton(tr("Scan the card's code"), true, bg = p.accSoft, fg = p.acc, sub = tr("Barcode or QR code, with the camera")) { scan() }
         InputField(f.name, { ui.cardForm = f.copy(name = it) }, tr("Name, e.g. Lidl Plus"), icon = "pencil")
         InputField(f.number, { v -> ui.cardForm = f.copy(number = v.trim()) }, tr("Card number"), icon = "card")
         val square = f.format in SQUARE

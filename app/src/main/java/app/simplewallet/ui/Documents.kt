@@ -213,9 +213,9 @@ fun DocFormSheet(vm: WalletViewModel, ui: Ui) {
         val n = if (back) cur.copy(back = bytes) else cur.copy(front = bytes)
         ui.docForm = if (fromGallery) n.copy(gallery = true) else n
     }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+    val camera = rememberCamera(vm) { ok ->
         val file = DocVault.cameraFile(ctx)
-        if (!ok) { file.delete(); return@rememberLauncherForActivityResult }
+        if (!ok) { file.delete(); return@rememberCamera }
         scope.launch {
             val bytes = withContext(Dispatchers.IO) {
                 DocVault.load(ctx, FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)).also { file.delete() }
@@ -228,10 +228,9 @@ fun DocFormSheet(vm: WalletViewModel, ui: Ui) {
     }
     fun shoot(isBack: Boolean) {
         back = isBack
-        vm.lock.openingOwnScreen()
         try {
             val file = DocVault.cameraFile(ctx).also { it.delete() }
-            camera.launch(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file))
+            camera(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file))
         } catch (e: Exception) { vm.showToast(tr("Couldn't open the camera.")) }
     }
     fun pick(isBack: Boolean) {

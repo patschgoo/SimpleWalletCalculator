@@ -102,7 +102,7 @@ internal fun AddAccountSheet(vm: WalletViewModel, onClose: () -> Unit, more: Boo
                 id = d2.accounts.last().id
                 d2.copy(accounts = d2.accounts.map { if (it.id == id) it.copy(openingCents = start, crypto = k.crypto, coinsOnly = wallet) else it })
             }
-            if (foreign && d.settings.rates[cur] == null) vm.updateRatesNow(cur)
+            if (foreign && d.settings.rates[cur] == null) vm.wantRate(cur)
             onClose(); onAdded(id)
         }
     }
