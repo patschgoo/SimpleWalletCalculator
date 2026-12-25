@@ -432,6 +432,16 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Price lines by symbol and time span, kept while the app is open; an empty one couldn't be loaded. */
+    val histories = androidx.compose.runtime.mutableStateMapOf<String, List<app.simplewallet.core.StockQuotes.PricePoint>>()
+
+    fun loadHistory(symbol: String, span: app.simplewallet.core.StockQuotes.Span) {
+        val key = symbol + span.name
+        if (histories[key]?.isNotEmpty() == true) return
+        histories.remove(key)
+        viewModelScope.launch { histories[key] = withContext(Dispatchers.IO) { StockPrices.history(symbol, span) } ?: emptyList() }
+    }
+
     /**
      * "Pull current price": today's price for [symbol], or for the best match of [name] when the stock isn't linked yet.
      * [done] gets the hit and the price in cents of [depotCur]; nulls with a toast when it didn't work.

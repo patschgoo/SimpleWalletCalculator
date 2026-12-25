@@ -90,7 +90,7 @@ object Shortage {
         for (c in d.accounts.filter { it.kind == AccountKind.CARD && it.payDay > 0 && !it.archived && it.payFromId == a.id }) {
             val m = YearMonth.from(today)
             val day = listOf(m, m.plusMonths(1)).map { it.atDay(minOf(c.payDay, it.lengthOfMonth())) }.first { it.isAfter(today) }
-            val owed = -l.balance(c.id)
+            val owed = CardBill.of(d, c, today)?.cents ?: 0
             if (!day.isAfter(to) && owed > 0) add(day, c.name, -owed, "card", c.id)
         }
         return out

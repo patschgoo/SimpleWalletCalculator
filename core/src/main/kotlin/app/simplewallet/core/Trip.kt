@@ -28,7 +28,7 @@ object Trip {
 
     /** Set-aside money in an account outside goals (main currency): a savings account's money not in a goal, or an everyday account's set-aside part. */
     fun plainIn(l: Ledger, a: Account): Cents = when {
-        a.kind == AccountKind.CARD || a.kind == AccountKind.DEPOT -> 0
+        a.kind == AccountKind.CARD || a.kind == AccountKind.DEPOT || a.notMine -> 0
         a.savings == SavingsMode.WHOLE -> max(0, l.balance(a.id) - l.goalIn(a.id))
         a.savings == SavingsMode.PART -> max(0, min(l.savedPart(a.id), l.balance(a.id)))
         else -> 0
@@ -85,7 +85,7 @@ object Trip {
 
     /** The money in travel mode with picked set-aside money: free money everywhere, plus what the trip uses. */
     fun spendable(l: Ledger, keys: Collection<String>): Cents {
-        val base = l.data.accounts.sumOf { a ->
+        val base = l.mine.sumOf { a ->
             when (a.kind) {
                 AccountKind.CARD -> l.balance(a.id)
                 AccountKind.DEPOT -> l.cashBalance(a.id) - l.goalIn(a.id)

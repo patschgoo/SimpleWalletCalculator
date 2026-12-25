@@ -84,8 +84,8 @@ object CatYear {
 
 /** How a number is made, line by line (25 Dec pick 48 A). The lines always add up to the number. */
 object Sums {
-    enum class Of { LEFT, FREE_BILLS, TOTAL, FREE, SAVED, STOCKS, SPENT }
-    enum class What { LIMIT, EVERYDAY, PAID, DUE, SPENDABLE, KEEP, ACCOUNT, CARD, SET_ASIDE, TRIP_BUDGET, TRIP_SPENT, CATEGORY, ROUND }
+    enum class Of { LEFT, FREE_BILLS, TOTAL, /** With things and loans (25 Dec picks 66 A, 70 A). */ NET, FREE, SAVED, STOCKS, SPENT }
+    enum class What { LIMIT, EVERYDAY, PAID, DUE, SPENDABLE, KEEP, ACCOUNT, CARD, SET_ASIDE, TRIP_BUDGET, TRIP_SPENT, CATEGORY, ROUND, THING, LOAN }
     data class Line(val what: What, val cents: Cents, /** An account, category or null. */ val id: String? = null)
 
     fun of(l: Ledger, what: Of, m: YearMonth = l.curMonth, trip: Boolean = false): List<Line> {
@@ -106,11 +106,12 @@ object Sums {
                         if (st.countsRecurring && st.recurringDueCents != 0L) Line(What.DUE, -st.recurringDueCents) else null)
                 }
             }
-            Of.FREE_BILLS -> perAccount(d) { l.spendableIn(it) } + cards(l) + Line(What.DUE, -l.stillDueThisMonth())
-            Of.TOTAL -> perAccount(d) { l.balance(it.id) } + cards(l)
-            Of.FREE -> perAccount(d) { Worth.free(l, it) } + cards(l)
-            Of.SAVED -> perAccount(d) { Worth.saved(l, it) }
-            Of.STOCKS -> perAccount(d) { Worth.stocks(l, it) }
+            Of.FREE_BILLS -> perAccount(l) { l.spendableIn(it) } + cards(l) + Line(What.DUE, -l.stillDueThisMonth())
+            Of.TOTAL -> perAccount(l) { l.balance(it.id) } + cards(l)
+            Of.NET -> of(l, Of.TOTAL) + d.things.map { Line(What.THING, it.valueCents, it.id) } + d.loans.map { Line(What.LOAN, -Loans.state(l, it).left, it.id) }
+            Of.FREE -> perAccount(l) { Worth.free(l, it) } + cards(l)
+            Of.SAVED -> perAccount(l) { Worth.saved(l, it) }
+            Of.STOCKS -> perAccount(l) { Worth.stocks(l, it) }
             Of.SPENT -> l.monthStats(m).let { st ->
                 val ls = st.byCategory.filter { it.spentCents != 0L }.sortedByDescending { it.spentCents }.map { Line(What.CATEGORY, it.spentCents, it.category.id) }
                 val gap = st.spentCents - ls.sumOf { it.cents }
@@ -119,10 +120,10 @@ object Sums {
         }
     }
 
-    private fun perAccount(d: WalletData, cents: (Account) -> Cents): List<Line> =
-        d.accounts.filter { it.kind != AccountKind.CARD }.map { Line(What.ACCOUNT, cents(it), it.id) }.filter { it.cents != 0L }
+    private fun perAccount(l: Ledger, cents: (Account) -> Cents): List<Line> =
+        l.mine.filter { it.kind != AccountKind.CARD }.map { Line(What.ACCOUNT, cents(it), it.id) }.filter { it.cents != 0L }
 
-    private fun cards(l: Ledger): List<Line> = l.data.accounts.filter { it.kind == AccountKind.CARD }.map { Line(What.CARD, l.balance(it.id), it.id) }.filter { it.cents != 0L }
+    private fun cards(l: Ledger): List<Line> = l.mine.filter { it.kind == AccountKind.CARD }.map { Line(What.CARD, l.balance(it.id), it.id) }.filter { it.cents != 0L }
 }
 
 /**
@@ -139,8 +140,8 @@ object Worth {
     }
     fun saved(l: Ledger, a: Account): Cents = if (a.kind == AccountKind.CARD) 0 else l.balance(a.id) - stocks(l, a) - free(l, a)
 
-    fun stocks(l: Ledger): Cents = l.data.accounts.sumOf { stocks(l, it) }
-    fun saved(l: Ledger): Cents = l.data.accounts.sumOf { saved(l, it) }
+    fun stocks(l: Ledger): Cents = l.mine.sumOf { stocks(l, it) }
+    fun saved(l: Ledger): Cents = l.mine.sumOf { saved(l, it) }
     fun free(l: Ledger): Cents = l.total - stocks(l) - saved(l)
 }
 
@@ -159,7 +160,7 @@ enum class Flow {
         /** Spent and received among [txs] (pick 51 A): without what was lent, moved or set aside; money back lowers "spent". */
         fun sums(l: Ledger, txs: List<Tx>): Pair<Cents, Cents> {
             var out = 0L; var new = 0L
-            txs.forEach { t -> when { l.isRefund(t) -> out -= t.amountCents; of(l, t) == GONE -> out += t.myCents; of(l, t) == NEW -> new += t.amountCents } }
+            txs.forEach { t -> when { l.outside(t) -> {}; l.isRefund(t) -> out -= t.amountCents; of(l, t) == GONE -> out += t.myCents; of(l, t) == NEW -> new += t.amountCents } }
             return out to new
         }
     }

@@ -591,7 +591,7 @@ object Ops {
 
     /** Cards with a pay day are paid off in full once a month, on that day (or the month's last day). */
     fun processCards(d: WalletData, today: LocalDate): WalletData {
-        var out = d
+        var out = if (d.loans.isEmpty()) d else Loans.tick(d, today)
         val month = MonthKey.of(today)
         for (card in d.accounts.filter { it.kind == AccountKind.CARD && it.payDay > 0 }) {
             if (card.paidMonth == month) continue
@@ -609,7 +609,7 @@ object Ops {
             val l0 = Ledger(out, today)
             val cc = l0.curOf(card)
             if (cc != null && l0.rate(cc) == null) continue
-            val owed = -Ledger(out, today).balanceOn(card.id, due)
+            val owed = CardBill.takenOn(out, card, due, today)
             // Marked paid only when nothing was owed or the payment was booked; otherwise it is tried again.
             if (owed > 0) { val paid = payCard(out, card.id, owed, due); if (paid === out) continue; out = paid }
             out = out.copy(accounts = out.accounts.map { if (it.id == card.id) it.copy(paidMonth = paidKey) else it })
@@ -682,6 +682,8 @@ object Ops {
             planned = d.planned.map { it.copy(amountCents = conv(it.amountCents), totalCents = conv(it.totalCents), split = it.split.map { (c, a) -> c to conv(a) }, draft = it.draft?.let(::convTx)) },
             owed = d.owed.map { it.copy(amountCents = conv(it.amountCents), draft = it.draft?.let(::convTx), fx = if (it.fx?.code == code) null else it.fx?.let { f -> f.copy(rate = f.rate / r) } ?: if (it.lent) Fx(old, it.amountCents, 1.0 / r) else null) },
             // Favourite prices and the partner's shared-budget amounts follow too (audit LOGIC-120).
+            loans = d.loans.map { it.copy(totalCents = conv(it.totalCents), openCents = conv(it.openCents)) },
+            things = d.things.map { it.copy(valueCents = conv(it.valueCents)) },
             favs = d.favs.map { f -> f.amountCents?.let { f.copy(amountCents = conv(it)) } ?: f },
             share = d.share?.let { st -> st.copy(budget = st.budget.map { it.copy(cents = conv(it.cents)) }, ahead = st.ahead.map { it.copy(cents = conv(it.cents)) }) },
             goals = d.goals.map { g -> if (g.accountId == null || Goals.holdsMoney(g)) g.copy(targetCents = conv(g.targetCents), potCents = conv(g.potCents), keptCents = conv(g.keptCents), payCents = conv(g.payCents), billPut = conv(g.billPut), partnerCents = conv(g.partnerCents)) else g },

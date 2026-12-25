@@ -119,6 +119,10 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
     // Second row (audit 4 pick 24A): Favourite and Split, so the chips take two short rows, also in German.
     val favOn = spend && f.favOn(d)
     val splitOpen = f.split.isNotEmpty() || f.people.isNotEmpty()
+    // 25 Dec picks 67 A, 69 A. A planned one has its own budget switch.
+    val asksLater = laterPlan(vm, e, f, old).asks
+    val canParts = canPart(vm, e, f)
+    val canBudget = spend && !asksLater && e !is Entry.Later && !f.noBudget && !partsOn(vm, e, f)
     if (spend || (canSplit && !splitOpen)) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // Favourite (pick 14C): star this name for the chips above the amount.
         if (spend) Pill(tr("Favourite"), favOn, "star") { f.favTouched = true; f.fav = !favOn }
@@ -126,6 +130,12 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
             val other = d.categories.firstOrNull { !it.isIncome && it.id != f.cat && it.onSpent }?.id ?: return@Pill
             f.split = listOf(other to "")
         }
+        if (canParts && f.parts == 0) Pill(tr("Instalments"), false, "repeat") { f.parts = 6 }
+        if (canBudget && f.inBudget == null) Pill(tr("Not in my budget"), false, "eyeOff") { f.inBudget = false }
+    }
+    if (canParts && f.parts > 1) InstalmentCard(f, amt ?: 0L)
+    if (canBudget && f.inBudget != null) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).padding(horizontal = 14.dp)) {
+        ToggleRow(tr("Count in my budget"), if (f.inBudget == false) tr("Off: it leaves the account, but not your limit") else null, f.inBudget != false, { f.inBudget = f.inBudget == false })
     }
     // Once starred: keep the price too, as a small switch instead of another chip (pick 24A).
     if (favOn && (amt ?: 0L) > 0 && f.foreign == null) ToggleRow(tr("Same price each time"), null, f.favPriceOn(d), { f.favPrice = !f.favPriceOn(d) })

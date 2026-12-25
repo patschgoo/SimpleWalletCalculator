@@ -269,11 +269,15 @@ internal fun AmountField(
  * brackets, or a small second line saying what happens.
  */
 @Composable
-internal fun PaidButton(vm: WalletViewModel, into: Boolean, money: String, account: String, label: String = if (into) tr("Received") else tr("Paid"), onClick: () -> Unit) {
+internal fun PaidButton(vm: WalletViewModel, into: Boolean, money: String, account: String, label: String = if (into) tr("Received") else tr("Paid"), onClick: (java.time.LocalDate) -> Unit) {
     val hide = vm.data.settings.hideAmounts
     val two = vm.data.settings.paidStyle == app.simplewallet.core.PaidStyle.TWO_LINES
+    var other by remember { mutableStateOf(false) }
+    if (other) DatePickDialog(vm.today, { other = false; onClick(minOf(it, vm.today)) }) { other = false }
     BigButton(
         if (two) label else maskAmounts("$label ($money)", hide), true, Modifier.fillMaxWidth(), bg = P.accSoft, fg = P.acc,
-        sub = if (!two) null else maskAmounts(if (into) tr("adds %1\$s to %2\$s now", money, account) else tr("takes %1\$s off %2\$s now", money, account), hide), onClick = onClick
+        sub = if (!two) null else maskAmounts(if (into) tr("adds %1\$s to %2\$s now", money, account) else tr("takes %1\$s off %2\$s now", money, account), hide), onClick = { onClick(vm.today) }
     )
+    // Paid on Friday, logged on Sunday (25 Dec pick 73 A).
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButtonSmall(tr("It was on another day")) { other = true } }
 }

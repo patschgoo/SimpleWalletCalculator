@@ -145,7 +145,11 @@ data class Account(
     val neverCount: Boolean = false,
     /** Last time the balance was the bank's (25 Dec pick 60 A), and whether Home asks once a month. */
     val matchedOn: LocalDate? = null,
-    val askMatch: Boolean = true
+    val askMatch: Boolean = true,
+    /** For a card paid off by itself: the day its statement ends (25 Dec pick 65 A); 0 = everything is taken. See [CardBill]. */
+    val statementDay: Int = 0,
+    /** "Counts to my total" is off (25 Dec pick 68 A): not your money, so in no total, budget or free money. */
+    val notMine: Boolean = false
 ) {
     /** True once the cash has been counted bill by bill. */
     val cashCounted: Boolean get() = cashSpend.isNotEmpty() || cashSaved.isNotEmpty()
@@ -225,7 +229,9 @@ data class Tx(
     /** From the partner, shown but not changeable here (e.g. their move to an account that isn't shared). */
     val ro: Boolean = false,
     /** A shared payment (a bill, or a spending paid for several people, pick 41A): who pays which part of it, kept with the entry so later changes never move the past. */
-    val shares: List<Share> = emptyList()
+    val shares: List<Share> = emptyList(),
+    /** "Count in my budget" is off (25 Dec pick 69 A): it leaves the account, but not your limit. */
+    val noBudget: Boolean = false
 ) {
     /** What this payment cost you: the amount less everyone else's part. */
     val myCents: Cents get() = if (shares.isEmpty()) amountCents else kotlin.math.max(0, amountCents - shares.sumOf { it.amountCents })
@@ -744,7 +750,10 @@ data class WalletData(
     /** Limits of earlier months, kept when one was changed (25 Dec pick 54 A), see [Limits]. */
     val oldLimits: List<OldLimits> = emptyList(),
     /** What the user made of a name in a bank file or message (25 Dec pick 63 A): bank name -> [BankRule]. */
-    val bankRules: Map<String, BankRule> = emptyMap()
+    val bankRules: Map<String, BankRule> = emptyMap(),
+    /** Money you pay back (25 Dec pick 66 A) and things you own (pick 70 A): in your net worth only. */
+    val loans: List<Loan> = emptyList(),
+    val things: List<Thing> = emptyList()
 ) {
     companion object {
         fun fresh(today: LocalDate): WalletData = WalletData(

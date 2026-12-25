@@ -127,6 +127,10 @@ internal class Form {
     var dayTouched by mutableStateOf(false)
     /** A planned payment that doesn't count in the budget: a bill without a category. */
     var noBudget by mutableStateOf(false)
+    /** "Count in my budget" on a purchase (25 Dec pick 69 A); null: its switch isn't open. */
+    var inBudget by mutableStateOf<Boolean?>(null)
+    /** "Paid in instalments": in how many months, 0 when it isn't (25 Dec pick 67 A). */
+    var parts by mutableStateOf(0)
     /** Received: the person paying you back, picked from who owes you ([Owed] id). */
     var payFrom by mutableStateOf<String?>(null)
     fun setDay(x: LocalDate) { date = x; noDate = false; dayTouched = true }
@@ -345,7 +349,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.setInCat(d, MoneyIn.SALARY); f.inCatTouched = false
         f.cat = d.categories.firstOrNull { it.id == "other" && !it.isIncome }?.id ?: d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def && !it.archived }?.id ?: def
-        f.stock = null; f.refundOf = null; f.auto = null; f.dayTouched = false; f.noBudget = false; f.payFrom = null
+        f.stock = null; f.refundOf = null; f.auto = null; f.dayTouched = false; f.noBudget = false; f.inBudget = null; f.parts = 0; f.payFrom = null
         f.hintOff = emptySet(); f.depFrom = ""; f.depBack = null; f.depKept = false; f.ownNo = null
         // A saved entry, or a planned one, in the form.
         fun fill(t: Tx, copy: Boolean = false) {
@@ -363,6 +367,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 f.cat = t.categoryId ?: "other"; f.catTouched = true
                 if (t.kind == TxKind.BILL && e is Entry.Edit && t.categoryId == null) f.noBudget = true
             }
+            if (t.kind == TxKind.OUT && t.noBudget) f.inBudget = false
             f.memo = t.memo; f.memoOpen = t.memo.isNotBlank(); f.tags = t.tags; f.photo = t.photo
             // Planned without a category: a bill that isn't counted in the budget.
             if (e is Entry.Later && t.kind == TxKind.BILL || e is Entry.Later && t.kind == TxKind.OUT && t.categoryId == null) { f.kind = TxKind.OUT; f.noBudget = true; f.catTouched = true }
@@ -1081,6 +1086,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     // 25 Dec pick 16A: paying the card, cash from the machine or moving to savings isn't spending.
     else if (ownMoney != null) OwnMoneyCard(vm, f, ownMoney)
 
+    if (e is Entry.PayCard) PastDay(vm, f.date) { f.date = it }
+
     // ---- account and day: the same two buttons for every kind (25 Dec pick 2A) ----
     var moreOpen by remember { mutableStateOf(false) }
     if (isNewOrEdit) {
@@ -1190,9 +1197,9 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     if (item != null) {
         val who = f.kind != TxKind.LEND || f.note.isNotBlank()
         if (asks && amt != null && amt > 0 && who) PaidButton(vm, f.kind == TxKind.IN, (when (f.kind) { TxKind.IN -> "+"; TxKind.MOVE -> ""; else -> "−" }) + Money.format(amt),
-            l.account(f.acct)?.name ?: "", if (f.kind == TxKind.IN) tr("Received") else if (f.kind == TxKind.MOVE) tr("Moved") else if (f.kind == TxKind.LEND) tr("Lent") else tr("Paid")) {
+            l.account(f.acct)?.name ?: "", if (f.kind == TxKind.IN) tr("Received") else if (f.kind == TxKind.MOVE) tr("Moved") else if (f.kind == TxKind.LEND) tr("Lent") else tr("Paid")) { day ->
             if (f.kind == TxKind.MOVE && f.acct == f.to) { vm.showToast(tr("Pick two different accounts")); return@PaidButton }
-            f.setDay(vm.today)
+            f.setDay(day)
             save(vm, ui, e, f, null, amt)
         }
         SoftButton(tr("Delete"), Modifier.fillMaxWidth(), bg = p.surface, fg = p.warn) {
@@ -1279,6 +1286,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         f.kind == TxKind.IN -> tr("Add +%1\$s", shownAmt(amt))
         else -> tr("Add −%1\$s", shownAmt(amt))
     }.let { normal ->
+        if (ok && amt != null && partsOn(vm, e, f)) tr("Add") + " · " + instalmentText(amt, f.parts) else
         if (ok && amt != null && hint1 != null) hintLabel(hint1, amt) ?: normal else
         // Planned: the button says what is planned and for when.
         if (!ok || amt == null || !(asks || item != null)) normal
@@ -1469,7 +1477,8 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         // Cash: the bills picked again for the new amount; an edit that changed the money without
                         // asking (no cash left in it) drops the old ones.
                         bills = if (asked) bills else if (editTx.kind == f.kind && editTx.amountCents == amt && editTx.accountId == f.acct && (f.kind != TxKind.MOVE || editTx.toAccountId == f.to)) editTx.bills else null,
-                        memo = f.memo.trim(), tags = f.tags, photo = f.photo
+                        memo = f.memo.trim(), tags = f.tags, photo = f.photo,
+                        noBudget = if (f.kind == TxKind.OUT) f.inBudget == false else false
                     )
                     d1 = Ops.updateTx(d1, changed)
                     // Split later (25 Dec pick 25A): the first category keeps what is left.
@@ -1502,8 +1511,19 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         toAccountId = if (f.kind == TxKind.MOVE) f.to else null, fx = fx, bills = bills,
                         trade = f.stock?.takeIf { f.kind == TxKind.IN && f.inCat == app.simplewallet.core.Stocks.DIVIDEND_CAT && app.simplewallet.core.Stocks.stock(vm.data, f.acct, it) != null }?.let { app.simplewallet.core.Trade(it) },
                         memo = f.memo.trim(), tags = f.tags, photo = f.photo,
-                        refundOf = f.refundOf?.takeIf { f.kind == TxKind.IN && f.refund }
+                        refundOf = f.refundOf?.takeIf { f.kind == TxKind.IN && f.refund },
+                        noBudget = f.kind == TxKind.OUT && f.inBudget == false
                     )
+                    if (partsOn(vm, e, f)) {
+                        val c = vm.data.categories.firstOrNull { it.id == f.cat }
+                        val name = title.ifBlank { c?.name ?: tr("Instalments") }
+                        vm.update(tr("%1\$s: paid in %2\$s months", name, f.parts)) { d0 ->
+                            val d1 = if (title.isNotEmpty() && f.catTouched) Ops.learn(d0, title, f.cat) else d0
+                            app.simplewallet.core.Instalments.start(d1, tx, name, f.parts, c?.color ?: REC_COLORS[0], today)
+                        }
+                        ui.entry = null
+                        return
+                    }
                     // The line the app showed for the name was left on: booked as that, once (25 Dec picks 10 to 15).
                     val hint = typedHint(vm, e, f, amt)?.takeIf { it.key !in f.hintOff }
                     if (hint != null) { saveHint(vm, f, hint, tx); ui.entry = null; return }

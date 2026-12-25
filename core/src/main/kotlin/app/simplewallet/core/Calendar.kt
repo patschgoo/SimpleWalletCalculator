@@ -47,7 +47,7 @@ class MoneyCalendar(private val l: Ledger) {
         val out = mutableListOf<CalItem>()
         fun inRange(d: LocalDate) = !d.isBefore(from) && !d.isAfter(to)
         for (t in l.data.txs) {
-            if (!inRange(t.date)) continue
+            if (!inRange(t.date) || l.outside(t)) continue
             val income = when (t.kind) {
                 TxKind.OUT, TxKind.BILL -> false
                 TxKind.IN -> true
@@ -59,7 +59,7 @@ class MoneyCalendar(private val l: Ledger) {
         // Recurring payments and income not booked yet: from their next date on, only after today.
         for (r in l.data.recurring) {
             // Waiting for "Ask me first": not booked yet, so it shows on today, like an overdue planned payment.
-            if (r.isMove) continue
+            if (r.isMove || l.outside(r)) continue
             val waiting = AskFirst.isWaiting(r, today)
             fun item(on: LocalDate, due: LocalDate) = Life.on(r, due).let { CalItem(on, r.name, if (r.income) l.mainAmount(it) else l.yourPart(it), r.income, true, r.categoryId, source = "recurring", id = r.id, fullCents = l.mainAmount(it), accountId = r.accountId) }
             for (d in Life.dates(r).takeWhile { !it.isAfter(to) }.take(2000)) {

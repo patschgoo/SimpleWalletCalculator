@@ -145,8 +145,8 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
         val paid = item?.let { vm.ledger.owedPaid(it) } ?: 0L
         val left = maxOf(0L, (amt ?: 0L) - paid)
         // Edits made in the form (amount, account) are saved first, so the booked amount is the one shown.
-        if (open && ok) PaidButton(vm, true, "+" + Money.format(left), d.accounts.firstOrNull { it.id == f.accountId }?.name ?: "") {
-            vm.update(tr("Received %1\$s", f.name)) { d0 -> Ops.settleOwed(saveItem(f, d0, amt!!), f.editId, vm.today) }
+        if (open && ok) PaidButton(vm, true, "+" + Money.format(left), d.accounts.firstOrNull { it.id == f.accountId }?.name ?: "") { day ->
+            vm.update(tr("Received %1\$s", f.name)) { d0 -> Ops.settleOwed(saveItem(f, d0, amt!!), f.editId, day) }
             ui.itemForm = null
         }
         if (item != null && open) {
@@ -413,6 +413,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (isCard) {
             val payers = d.accounts.filter { it.kind != AccountKind.CARD && it.kind != AccountKind.DEPOT && !it.archived }
             EvenText(if (bal < 0) tr("You owe %1\$s on this card. It's already taken off %2\$s.", fmt.big(-bal), l.account(a.payFromId)?.name ?: tr("the paying account")) else tr("Nothing owed on this card."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            CardBillPart(vm, fmt, a)
             // 19 Dec pick 7A: what makes up what you owe, newest first, to tick off against the card statement.
             val (lastPay, since) = l.sinceLastPayOff(a.id)
             // What isn't explained by the entries (they were left out of a backup): one line, so the list adds up.
@@ -435,14 +436,6 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
             AccountPills(tr("Paid from"), payers.map { it.id to it.name }, a.payFromId) { pid -> vm.update { Ops.updateAccount(it, a.copy(payFromId = pid)) } }
             BigButton(if (bal < 0) tr("Pay off card") else tr("Nothing to pay off"), bal < 0 && a.payFromId != null) { ui.entry = Entry.PayCard(a.id) }
-            EvenText(tr("Pay off in full by itself each month"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(0, 1, 5, 10, 15, 20, 25, 28).forEach { day ->
-                    Pill(if (day == 0) tr("Off") else tr("On the %1\$s", dayOrd(day)), a.payDay == day) {
-                        vm.update(if (day == 0) tr("Pay off by hand") else tr("Paid off on the %1\$s each month", dayOrd(day))) { Ops.setPayDay(it, a.id, day, vm.today) }
-                    }
-                }
-            }
         }
         if (bal < 0 && !isCard) EvenText(
             if (a.kind == AccountKind.CASH) tr("Cash can't be below 0. You probably took money from an ATM without logging it: use Move money from your bank, or correct the balance.")
@@ -463,6 +456,8 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (!a.crypto) AllowanceCard(vm, a, fmt)
             // German 1-year rule and the 1.000 € limit (pick 10A).
             if (app.simplewallet.core.Crypto.hasCoins(a)) CryptoTaxCard(vm, fmt)
+            DepotBar(vm, a)
+            val shares = shareParts(a, if (a.coinsOnly) 0L else l.nativeCash(a.id))
             val dcur = a.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency
             Card(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -473,7 +468,7 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         Row(Modifier.fillMaxWidth().tap { ui.entry = Entry.SetBalance(a.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 EvenText(if (a.crypto) tr("Money on %1\$s", a.name) else tr("Cash in it"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                EvenText(if (a.crypto) tr("Ready to buy · tap to correct") else tr("Not invested · tap to correct"), color = p.muted, fontSize = 13.sp)
+                                EvenText((shares[""]?.let { pct(it) + " · " } ?: "") + (if (a.crypto) tr("Ready to buy · tap to correct") else tr("Not invested · tap to correct")), color = p.muted, fontSize = 13.sp)
                             }
                             Text(fmt.big(l.cashBalance(a.id)), style = num(16.sp, color = p.text))
                         }
@@ -497,9 +492,12 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     a.stocks.forEach { s ->
                         if (!first) Divider()
                         first = false
-                        Row(Modifier.fillMaxWidth().tap { ui.stockPage = StockRef(a.id, s.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().tap { ui.stockPage = StockRef(a.id, s.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            // The same colour as its part of the bar above (25 Dec pick 72 A).
+                            shareColor(a, s).let { c -> Chip(if (s.coin) "coin" else "trend", c.copy(alpha = if (p.dark) 0.2f else 0.14f), c, 36.dp, 18.dp, 11.dp) }
                             Column(Modifier.weight(1f)) {
                                 Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                                shares[s.id]?.let { Text(pct(it), color = p.muted, fontSize = 13.sp) }
                                 // Gain and this year's dividends (pick 5A); the stock's page opens on tap.
                                 val g = app.simplewallet.core.Stocks.gain(s)
                                 val dv = app.simplewallet.core.Stocks.dividendsIn(vm.data, s.id, vm.today.year)
@@ -535,6 +533,10 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 ToggleRow(tr("Show on Home"), tr("Off: hidden from the Home screen, still counted in the total"), a.showOnHome, {
                     vm.update { Ops.updateAccount(it, a.copy(showOnHome = !a.showOnHome)) }
+                })
+                Divider()
+                ToggleRow(tr("Counts to my total"), if (a.notMine) tr("Not my money") else tr("Off: not my money, like a club's cash"), !a.notMine, {
+                    vm.update { Ops.updateAccount(it, a.copy(notMine = !a.notMine)) }
                 })
                 if (a.kind == AccountKind.BANK || a.kind == AccountKind.CARD) {
                     Divider()
@@ -605,7 +607,7 @@ fun AccountsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var renaming by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf<String?>(null) }
-    if (adding) AddAccountSheet(vm, { adding = false })
+    if (adding) AddAccountSheet(vm, { adding = false }, more = true)
     closing?.let { id -> d.accounts.firstOrNull { it.id == id }?.let { a -> CloseAccountSheet(vm, fmt, a, { closing = null }) { closing = null; renaming = null } } }
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
