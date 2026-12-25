@@ -291,10 +291,10 @@ private fun formatName(f: Int): String? {
 fun CardFormSheet(vm: WalletViewModel, ui: Ui) {
     val f = ui.cardForm
     val ctx = LocalContext.current
-    Sheet(f != null, onClose = { ui.cardForm = null }) {
+    Sheet(f != null, onClose = { vm.close(ui.cardFormSlot.typed) { ui.cardForm = null } }) {
         if (f == null) return@Sheet
         val p = P
-        SheetHeader(if (f.editId != null) tr("Edit card") else tr("New card"), onClose = { ui.cardForm = null })
+        SheetHeader(if (f.editId != null) tr("Edit card") else tr("New card"), onClose = { vm.close(ui.cardFormSlot.typed) { ui.cardForm = null } })
         BigButton(tr("Scan the card's code"), true, bg = p.accSoft, fg = p.acc, sub = tr("Barcode or QR code, with the camera")) {
             scan(ctx, vm) { text, format -> ui.cardForm = ui.cardForm?.copy(number = text, format = format) }
         }

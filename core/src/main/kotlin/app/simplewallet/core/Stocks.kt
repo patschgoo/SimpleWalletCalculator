@@ -223,6 +223,18 @@ object Stocks {
         return setStock(fixSplits(d, t, r.shares), a.id, s.copy(shares = if (shares < EPS) 0.0 else shares, costCents = if (shares < EPS) 0 else cost))
     }
 
+    /** Puts a plain buy or sale back that [undo] took away; null when its stock is gone or too few shares are left to sell. */
+    fun redo(d: WalletData, t: Tx): WalletData? {
+        val r = t.trade ?: return d
+        if (t.kind != TxKind.TRADE) return d
+        val a = depotOf(d, r.stockId) ?: return null
+        val s = a.stocks.first { it.id == r.stockId }
+        val shares = s.shares + r.shares * splitAfter(d, t)
+        if (shares < -EPS) return null
+        val cost = if (r.shares > 0) (if (s.costCents > 0 || s.shares < EPS) s.costCents + (if (r.costIn > 0) r.costIn else abs(nativeAmount(d, t))) else 0) else max(0, s.costCents - r.costCents)
+        return setStock(fixSplits(d, t, -r.shares), a.id, s.copy(shares = if (shares < EPS) 0.0 else shares, costCents = if (shares < EPS) 0 else cost))
+    }
+
     /** A trade's amount in its depot's own currency. */
     fun nativeAmount(d: WalletData, t: Tx): Cents {
         val l = Ledger(d)

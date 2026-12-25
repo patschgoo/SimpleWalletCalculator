@@ -71,7 +71,7 @@ internal fun AddAccountSheet(vm: WalletViewModel, onClose: () -> Unit, more: Boo
     val k = kinds[pick]
     val wallet = k.crypto && own
     if (curPick) CurrencyListDialog(tr("Currency"), setOf(cur), multi = false, onPick = { cur = it; curPick = false }, onClose = { curPick = false }, first = (d.settings.currencies + d.settings.currency).sorted())
-    BottomPanel(tr("Add account"), onClose) {
+    BottomPanel(tr("Add account"), guarded(vm, name, bal, onClose = onClose)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             kinds.forEachIndexed { i, x -> Pill(x.label, i == pick, icon = x.icon) { pick = i } }
             if (more) { Pill(tr("Loan"), false, icon = "bank") { other = "loan" }; Pill(tr("Something you own"), false, icon = "tag") { other = "thing" } }

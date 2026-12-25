@@ -217,10 +217,10 @@ fun DocFormSheet(vm: WalletViewModel, ui: Ui) {
     }
 
     if (f != null) SecureWhileShown()
-    Sheet(f != null, onClose = { ui.docForm = null }) {
+    Sheet(f != null, onClose = { vm.close(ui.docFormSlot.typed) { ui.docForm = null } }) {
         if (f == null) return@Sheet
         val p = P
-        SheetHeader(tr("Add document"), onClose = { ui.docForm = null })
+        SheetHeader(tr("Add document"), onClose = { vm.close(ui.docFormSlot.typed) { ui.docForm = null } })
         InputField(f.name, { ui.docForm = f.copy(name = it) }, tr("Name, e.g. Passport"), icon = "pencil")
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Docs.KINDS.forEach { (k, _) ->

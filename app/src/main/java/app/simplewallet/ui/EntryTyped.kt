@@ -135,17 +135,17 @@ internal fun saveHint(vm: WalletViewModel, f: Form, h: TypedHint, t: Tx) {
     }
     val cat = if (t.kind == TxKind.IN) f.inCat.takeIf { f.inCatTouched } else f.cat.takeIf { f.catTouched }
     when (h) {
-        is TypedHint.Rec -> vm.update((if (h.r.income) tr("Received %1\$s", h.r.name) else tr("Paid %1\$s", h.r.name)) + (Typed.nextOf(h.r)?.let { " · " + tr("next %1\$s", dateText(it, today)) } ?: "")) { learned(Typed.payRecurring(it, h.r.id, t, today, cat)) }
-        is TypedHint.Plan -> vm.update(tr("Paid %1\$s", h.p.name) + " · " + tr("the plan is done")) { learned(Typed.payPlanned(it, h.p.id, t, cat)) }
-        is TypedHint.FromGoal -> vm.update(tr("%1\$s spent from %2\$s", money, goalName(h.g))) { learned(Goals.buy(it, h.g.id, t)) }
-        TypedHint.Deposit -> vm.update(tr("Deposit %1\$s paid · waits under Coming up", money)) { Typed.payDeposit(it, t, f.depFrom, f.depBack) }
+        is TypedHint.Rec -> vm.update((if (h.r.income) tr("Received %1\$s", h.r.name) else tr("Paid %1\$s", h.r.name)) + (Typed.nextOf(h.r)?.let { " · " + tr("next %1\$s", dateText(it, today)) } ?: "")) { Ops.withExtras(it, learned(Typed.payRecurring(it, h.r.id, t, today, cat)), t) }
+        is TypedHint.Plan -> vm.update(tr("Paid %1\$s", h.p.name) + " · " + tr("the plan is done")) { Ops.withExtras(it, learned(Typed.payPlanned(it, h.p.id, t, cat)), t) }
+        is TypedHint.FromGoal -> vm.update(tr("%1\$s spent from %2\$s", money, goalName(h.g))) { Ops.withExtras(it, learned(Goals.buy(it, h.g.id, t)), t) }
+        TypedHint.Deposit -> vm.update(tr("Deposit %1\$s paid · waits under Coming up", money)) { Ops.withExtras(it, Typed.payDeposit(it, t, f.depFrom, f.depBack), t) }
         is TypedHint.Back -> {
             val d = vm.data
             val cats = d.categories.filter { !it.isIncome }.map { it.id }.toSet()
             val cat = Recognition.guess(h.o.name, d.learned, cats)?.categoryId ?: "home".takeIf { it in cats } ?: "other"
             val less = h.left - t.amountCents
             val msg = if (less > 0 && f.depKept) tr("Deposit back · %1\$s kept, now spent", Money.format(less)) else if (less > 0) tr("Deposit back · %1\$s still coming", Money.format(less)) else tr("Deposit back · closed")
-            vm.update(msg) { Typed.depositBack(it, h.o.id, t, f.depKept, tr("%1\$s (kept)", h.o.name), cat) }
+            vm.update(msg) { Ops.withExtras(it, Typed.depositBack(it, h.o.id, t, f.depKept, tr("%1\$s (kept)", h.o.name), cat), t) }
         }
     }
 }

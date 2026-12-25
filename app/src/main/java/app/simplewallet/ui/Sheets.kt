@@ -128,12 +128,12 @@ data class ItemForm(
 @Composable
 fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
     val f = ui.itemForm
-    Sheet(f != null, onClose = { ui.itemForm = null }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
+    Sheet(f != null, onClose = { vm.close(ui.itemFormSlot.typed) { ui.itemForm = null } }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (f == null) return@Sheet
         val d = vm.data
         val item = d.owed.firstOrNull { it.id == f.editId }
         val hide = d.settings.hideAmounts
-        SheetHeader(if (vm.data.owed.any { it.id == ui.itemForm?.editId && it.deposit }) tr("Deposit you get back") else tr("Money you lent"), onClose = { ui.itemForm = null })
+        SheetHeader(if (vm.data.owed.any { it.id == ui.itemForm?.editId && it.deposit }) tr("Deposit you get back") else tr("Money you lent"), onClose = { vm.close(ui.itemFormSlot.typed) { ui.itemForm = null } })
         InputField(f.name, { ui.itemForm = f.copy(name = it) }, tr("Who? e.g. Hans"), icon = "pencil")
         AmountField(f.amount, { v -> ui.itemForm = f.copy(amount = v) }, tr("Amount"))
         WhereWhen(vm, tr("Comes back to"), payAccounts(vm, f.accountId), f.accountId, { ui.itemForm = f.copy(accountId = it) },
@@ -182,7 +182,7 @@ fun ItemFormSheet(vm: WalletViewModel, ui: Ui) {
             SoftButton(tr("Delete"), Modifier.weight(1f), fg = P.warn) {
                 // Deleting the item keeps the lending booked; say so, and how to undo the lending instead.
                 vm.ask(tr("Delete %1\$s?", f.name), tr("The lent amount stays booked as gone and nothing is expected back. To undo the lending itself, delete the “Lent to” entry instead."), tr("Delete")) {
-                    vm.update(tr("%1\$s deleted", f.name)) { Ops.deleteOwed(it, f.editId) }
+                    vm.delete(tr("%1\$s deleted", f.name)) { Ops.deleteOwed(it, f.editId) }
                     ui.itemForm = null
                 }
             }
@@ -255,7 +255,7 @@ internal fun parseShares(t: String): Double? {
 @Composable
 fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
     val f = ui.stockForm
-    Sheet(f != null, onClose = { ui.stockForm = null }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
+    Sheet(f != null, onClose = { vm.close(ui.stockFormSlot.typed) { ui.stockForm = null } }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (f == null) return@Sheet
         val p = P
         val acct = vm.data.accounts.firstOrNull { it.id == f.accountId }
@@ -270,7 +270,7 @@ fun StockFormSheet(vm: WalletViewModel, ui: Ui) {
                 f.coin && f.symbol != null && mode == app.simplewallet.core.CryptoMode.TAP -> tr("Price updates when you tap ↻")
                 !f.coin && live && f.symbol != null -> tr("Price updates every morning")
                 else -> tr("Update the price whenever you like")
-            }, onClose = { ui.stockForm = null })
+            }, onClose = { vm.close(ui.stockFormSlot.typed) { ui.stockForm = null } })
         // Prices are in the depot's own currency (it can differ from the main one, e.g. after switching it).
         val dc = vm.data.accounts.firstOrNull { it.id == f.accountId }?.currency?.let { app.simplewallet.core.Currency.of(it) } ?: Money.currency
         InputField(f.name, { v -> ui.stockForm = ui.stockForm?.copy(name = v, symbol = if (v.isBlank()) null else ui.stockForm?.symbol) }, if (coinsOnly || f.coin) tr("Name, e.g. Bitcoin") else tr("Name, e.g. Microsoft"), icon = if (coinsOnly || f.coin) "coin" else "trend")
@@ -382,14 +382,16 @@ fun AccountSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     var rateFor by remember(id) { mutableStateOf<String?>(null) }
     var feeEdit by remember(id) { mutableStateOf(false) }
     var feeText by remember(id) { mutableStateOf("") }
-    Sheet(id != null, onClose = { ui.accountOpen = null }) {
+    // Counting cash with something changed asks first (25 Dec pick 107 A).
+    val leave = { vm.close(id != null && ui.countKept?.account == id) { ui.countKept = null; ui.accountOpen = null } }
+    Sheet(id != null, onClose = leave) {
         val d = vm.data
         val l = vm.ledger
         val a = l.account(id) ?: return@Sheet
         val p = P
         val bal = l.shown(a.id)
         val isCard = a.kind == AccountKind.CARD
-        SheetHeader(a.name, accountSub(l, a.id, fmt), a.icon, onClose = { ui.accountOpen = null })
+        SheetHeader(a.name, accountSub(l, a.id, fmt), a.icon, onClose = leave)
         val code = l.curOf(a)
         // Amounts of an account kept in another currency are shown in it.
         fun own(x: Long): String = code?.let { fmt.inCur(x, it) } ?: fmt.big(x)

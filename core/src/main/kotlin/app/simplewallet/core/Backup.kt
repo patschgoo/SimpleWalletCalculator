@@ -42,7 +42,7 @@ object Backup {
         val keys = owed.map { "o:${it.id}" } + planned.map { "p:${it.id}" } + keptIds.map { "t:$it" }
         return d.copy(
             accounts = accounts, txs = txs, owed = owed, planned = planned,
-            hidden = d.hidden.filter { it in keys }.toSet(), trips = emptyList(), restDone = null,
+            hidden = d.hidden.filter { it in keys }.toSet(), trips = emptyList(), restDone = null, trash = emptyList(),
             learned = if (keepLearned) d.learned else emptyMap(),
             settings = d.settings.copy(travelStartDate = if (d.settings.travelMode) today else d.settings.travelStartDate)
         )

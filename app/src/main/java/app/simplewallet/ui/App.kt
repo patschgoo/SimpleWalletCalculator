@@ -68,6 +68,7 @@ import app.simplewallet.core.Settings
 import app.simplewallet.core.ThemeMode
 import app.simplewallet.core.TxKind
 import java.time.YearMonth
+import kotlinx.coroutines.flow.first
 
 enum class Tab { HOME, BUDGET, MONEY, SETTINGS }
 enum class Page {
@@ -77,7 +78,9 @@ enum class Page {
     /** Settings › Share with a partner (pick 12). */
     SET_SHARE,
     /** Money › Past trips (25 Dec pick 78 A). */
-    TRIPS
+    TRIPS,
+    /** Settings › Backup & about › Recently deleted (pick 109 B). */
+    TRASH
 }
 
 /** What the entry sheet is doing. */
@@ -133,6 +136,19 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     /** Opens [p] on top of the page shown now (Settings › Look › Customise…), so Back comes back to it. */
     fun openPage(p: Page) { pageState?.let { if (it != p) pageParents = pageParents + it }; pageState = p }
     var entry by mutableStateOf<Entry?>(null)
+    /** What is typed in the entry sheet, and which [entry] it was filled for: kept here, so the app lock doesn't empty it (25 Dec pick 104 A). */
+    internal val form = Form()
+    internal var formFor by mutableStateOf<Entry?>(null)
+    /** Counting cash with something changed ([CashPockets]): closing asks first (pick 107 A). */
+    internal var countKept by mutableStateOf<CountKept?>(null)
+    internal val slots get() = listOf(recurringFormSlot, itemFormSlot, stockFormSlot, tradeSlot, cardFormSlot, docFormSlot)
+    /** Something is typed in a form that isn't saved yet. */
+    internal fun typing(): Boolean = (entry != null && formFor == entry && form.typed(entry!!)) || slots.any { it.typed } || (accountOpen != null && countKept?.account == accountOpen)
+    /** Closes every sheet, whatever is in it. */
+    internal fun closeSheets() {
+        entry = null; recurringForm = null; itemForm = null; stockForm = null; trade = null; cardForm = null; docForm = null
+        accountOpen = null; recurringOpen = null; stockPage = null; tradeEdit = null; goalSheet = null; payAdd = 0; sum = null; recAsk = null; cardShow = null; countKept = null
+    }
     /** What the entries page shows (an account, a category in a month, or a day). */
     var entriesFilter by mutableStateOf<EntryFilter?>(null)
     /** "How this number is made" is open for this number (25 Dec pick 48 A). */
@@ -147,20 +163,26 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     var tourAgain by mutableStateOf(false)
     /** A subscription just typed as spending: "Netflix isn't in your recurring payments" (25 Dec pick 9A), its entry. */
     var recAsk by mutableStateOf<Long?>(null)
-    var recurringForm by mutableStateOf<RecurringForm?>(null)
-    var itemForm by mutableStateOf<ItemForm?>(null)
-    var stockForm by mutableStateOf<StockForm?>(null)
+    internal val recurringFormSlot = FormSlot<RecurringForm>(prefilled = { it.editId == null && (it.name.isNotBlank() || it.amount.isNotBlank()) })
+    var recurringForm by recurringFormSlot
+    internal val itemFormSlot = FormSlot<ItemForm>()
+    var itemForm by itemFormSlot
+    internal val stockFormSlot = FormSlot<StockForm>()
+    var stockForm by stockFormSlot
     /** A stock's own page, and its Buy / Sell / Dividend sheet (13 Dec picks 4C, 6A, 7B, 9A). */
     var stockPage by mutableStateOf<StockRef?>(null)
-    var trade by mutableStateOf<TradeForm?>(null)
+    internal val tradeSlot = FormSlot<TradeForm>(same = { a, b -> a == b || (b.live && a == b.copy(price = a.price, priceAt = a.priceAt, live = a.live)) })
+    var trade by tradeSlot
     /** A buy or sale opened from a stock's or coin's History to change it (19 Dec pick 3A). */
     var tradeEdit by mutableStateOf<Long?>(null)
     /** Money › Pay & cards: the card form, and the card shown full screen. */
-    var cardForm by mutableStateOf<CardForm?>(null)
+    internal val cardFormSlot = FormSlot<CardForm>()
+    var cardForm by cardFormSlot
     var cardShow by mutableStateOf<String?>(null)
     /** Money › Documents: the list (read once), the add sheet, and the unlocked document (pictures in memory only). */
     var docs by mutableStateOf<List<app.simplewallet.SavedDoc>?>(null)
-    var docForm by mutableStateOf<DocForm?>(null)
+    internal val docFormSlot = FormSlot<DocForm>()
+    var docForm by docFormSlot
     var docOpen by mutableStateOf<DocOpen?>(null)
     /** Pay apps: the add sheet (0 closed, 1 pay apps, 2 any app) and Edit mode (remove, drag to reorder). */
     var payAdd by mutableStateOf(0)
@@ -342,7 +364,10 @@ fun WalletApp(vm: WalletViewModel) {
             }
             // Widget, app shortcuts, Quick Settings tile, budget notes: open what was asked for (only ever unlocked).
             val quick = app.simplewallet.QuickAdd.pending
-            androidx.compose.runtime.LaunchedEffect(quick) { if (quick != null) { app.simplewallet.QuickAdd.pending = null; app.simplewallet.QuickAdd.open(quick, ui, vm) } }
+            androidx.compose.runtime.LaunchedEffect(quick) { if (quick != null) {
+                // A draft that just came back is filled in first, so the question can name it.
+                androidx.compose.runtime.snapshotFlow { ui.entry == null || ui.formFor == ui.entry }.first { it }
+                app.simplewallet.QuickAdd.pending = null; app.simplewallet.QuickAdd.open(quick, ui, vm) } }
             androidx.compose.runtime.LaunchedEffect(vm.lockGone) {
                 if (vm.lockGone) {
                     // After the "Backup restored" message.
@@ -369,6 +394,7 @@ fun WalletApp(vm: WalletViewModel) {
                             Page.CATEGORIES -> CategoriesScreen(vm, ui, fmt)
                             Page.ACCOUNTS -> AccountsScreen(vm, ui, fmt)
                             Page.TRIPS -> PastTripsScreen(vm, ui, fmt)
+                            Page.TRASH -> TrashScreen(vm, ui, fmt)
                             Page.RATES -> RatesScreen(vm, ui)
                             Page.CALC -> CalculatorScreen(vm, ui)
                             Page.ENTRIES -> EntriesScreen(vm, ui, fmt)
@@ -428,12 +454,21 @@ fun WalletApp(vm: WalletViewModel) {
                 GuessedBillsHost(vm, ui)
                 vm.confirm?.let { q ->
                     androidx.compose.material3.AlertDialog(
-                        onDismissRequest = { vm.confirm = null; q.onNo?.invoke() },
+                        onDismissRequest = { vm.confirm = null; if (!q.safe) q.onNo?.invoke() },
                         title = { EvenText(q.title) },
                         text = q.body?.let { b -> { EvenText(b, color = pal.muted, fontSize = 14.sp) } },
                         // One dialog style everywhere: grey Cancel; orange only for deleting or removing, else the accent.
-                        confirmButton = { TextButtonSmall(q.yes, if (q.danger) pal.warn else pal.acc) { vm.confirm = null; q.action() } },
-                        dismissButton = { TextButtonSmall(q.no ?: tr("Cancel"), pal.muted) { vm.confirm = null; q.onNo?.invoke() } },
+                        confirmButton = {
+                            val yes = @Composable { TextButtonSmall(q.yes, if (q.danger) pal.warn else pal.acc) { vm.confirm = null; q.action() } }
+                            val more = q.more
+                            if (more == null) yes()
+                            else Column(horizontalAlignment = Alignment.End) {
+                                yes()
+                                TextButtonSmall(more.first, if (q.danger) pal.warn else pal.acc) { vm.confirm = null; more.second() }
+                                TextButtonSmall(q.no ?: tr("Cancel"), pal.muted) { vm.confirm = null; q.onNo?.invoke() }
+                            }
+                        },
+                        dismissButton = if (q.more != null) null else ({ TextButtonSmall(q.no ?: tr("Cancel"), if (q.safe) pal.warn else pal.muted) { vm.confirm = null; q.onNo?.invoke() } }),
                         containerColor = pal.surface
                     )
                 }

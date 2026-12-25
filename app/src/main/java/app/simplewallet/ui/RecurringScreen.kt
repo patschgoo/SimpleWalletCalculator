@@ -331,7 +331,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (over) {
             SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) {
                 vm.ask(tr("Delete %1\$s?", r.name), tr("It leaves this list. Past payments stay in your history."), tr("Delete")) {
-                    vm.update(tr("%1\$s deleted · past payments stay", r.name)) { Ops.deleteRecurring(it, r.id) }
+                    vm.delete(tr("%1\$s deleted · past payments stay", r.name)) { Ops.deleteRecurring(it, r.id) }
                     ui.recurringOpen = null
                 }
             }
@@ -446,12 +446,12 @@ data class RecurringForm(
 fun RecurringFormSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val f = ui.recurringForm
     var rateFor by remember { mutableStateOf<String?>(null) }
-    Sheet(f != null, onClose = { ui.recurringForm = null }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
+    Sheet(f != null, onClose = { vm.close(ui.recurringFormSlot.typed) { ui.recurringForm = null } }, dim = ui.accountOpen == null && ui.recurringOpen == null) {
         if (f == null) return@Sheet
         val p = P
         val d = vm.data
         val move = f.moveTo != null
-        SheetHeader(if (f.editId == null) (if (f.income) tr("New money in") else if (move) tr("New move") else tr("New payment")) else tr("Edit %1\$s", f.name), onClose = { ui.recurringForm = null })
+        SheetHeader(if (f.editId == null) (if (f.income) tr("New money in") else if (move) tr("New move") else tr("New payment")) else tr("Edit %1\$s", f.name), onClose = { vm.close(ui.recurringFormSlot.typed) { ui.recurringForm = null } })
         // Added from an ending one: say what it follows.
         if (f.editId == null) d.recurring.firstOrNull { it.id == f.follows }?.let { o ->
             EvenText(Life.last(o)?.let { tr("Follows %1\$s, which ends on %2\$s.", o.name, dateText(it, vm.today)) } ?: tr("Follows %1\$s, which has ended.", o.name), color = p.acc, fontSize = 13.sp)

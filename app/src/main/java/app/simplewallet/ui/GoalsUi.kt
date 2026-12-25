@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -226,7 +228,7 @@ internal fun BottomForm(onClose: () -> Unit, footer: (@Composable androidx.compo
         Box(Modifier.fillMaxSize().tap(onClose).dialogBars(WindowInsetsSides.Top + WindowInsetsSides.Horizontal).padding(top = if (side) 0.dp else 24.dp).sheetArea(side),
             contentAlignment = if (side) Alignment.CenterEnd else Alignment.BottomCenter) {
             Column(
-                Modifier.then(if (side) Modifier.sidePanel(tall = true) else Modifier.widthIn(max = 560.dp).fillMaxWidth()).clip(sheetShape(side, 24.dp)).background(p.bg)
+                Modifier.then(if (side) Modifier.sidePanel(tall = true) else Modifier.widthIn(max = 560.dp).fillMaxWidth()).pullClose(!side, onClose).clip(sheetShape(side, 24.dp)).background(p.bg)
                     .tap { }.dialogBars(WindowInsetsSides.Bottom).imePadding()
             ) {
                 // Taller than the screen: it scrolls, "More below" says so, and [footer] (Save) stays pinned under it.
@@ -234,6 +236,7 @@ internal fun BottomForm(onClose: () -> Unit, footer: (@Composable androidx.compo
                 val slot = remember { FooterSlot() }
                 Box(Modifier.weight(1f, fill = false)) {
                     Column(Modifier.verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = if (footer != null) 10.dp else 18.dp)) {
+                        if (!side) { Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally)); Gap(8.dp) }
                         androidx.compose.runtime.CompositionLocalProvider(LocalFooterSlot provides slot) { content() }
                     }
                     MoreBelow(scroll)
@@ -292,7 +295,8 @@ internal fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null
     val amount = Money.parse(target)
     val ok = name.isNotBlank() && amount != null && amount > 0 && (!linked || acct != null)
     // Decision 1 C (13 Dec): compact so it fits without scrolling, and Save pinned at the bottom.
-    BottomForm(onClose, footer = {
+    val leave = guarded(vm, name, target, by, mode, acct, macct, color, pay, payIncome, payFrom, autoKeepSet, shared, onClose = onClose)
+    BottomForm(leave, footer = {
         SaveButton(if (name.isBlank()) tr("Enter a name") else if (!ok) tr("Enter an amount") else if (g == null) tr("Add goal") else tr("Save"), ok) {
             if (!ok) return@SaveButton
             val a = if (linked) acct else if (mode == 2) macct else null
@@ -311,7 +315,7 @@ internal fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null
         }
     }) {
         run {
-            SheetHeader(if (g == null) tr("New goal") else goalName(g), onClose = onClose)
+            SheetHeader(if (g == null) tr("New goal") else goalName(g), onClose = leave)
             Gap(12.dp)
             InputField(name, { name = it }, tr("Name, e.g. Japan trip"), bg = p.surface)
             Gap(10.dp)
@@ -652,9 +656,10 @@ private fun GoalMoneyDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, putIn: Boole
     val slices = if (!putIn && holds) Goals.heldBy(d, g).filterKeys { l.account(it) != null } else emptyMap()
     var out by remember { mutableStateOf(if (putIn || !holds) null else from?.takeIf { it in slices } ?: slices.maxByOrNull { it.value }?.key) }
     var pieces by remember(other, out) { mutableStateOf(mapOf<Int, Int>()) }
-    BottomForm(onClose) {
+    val leave = guarded(vm, amount, onClose = onClose)
+    BottomForm(leave) {
         run {
-            SheetHeader((if (putIn) tr("Set aside") else tr("Release")) + " · " + goalName(g), onClose = onClose)
+            SheetHeader((if (putIn) tr("Set aside") else tr("Release")) + " · " + goalName(g), onClose = leave)
             Gap(14.dp)
             val cur = Goals.currencyOf(l, g)
             AmountField(amount, { amount = it }, tr("Amount"), cur = app.simplewallet.core.Currency.of(cur ?: d.settings.currency))
@@ -830,8 +835,9 @@ internal fun GoalSpendDialog(vm: WalletViewModel, fmt: Fmt, g: Goal, onClose: ()
     val cents = Money.parse(cost)
     val cats = d.categories.filter { !it.isIncome }
     var cat by remember { mutableStateOf(app.simplewallet.core.Recognition.guess(g.name, d.learned, cats.map { it.id }.toSet())?.categoryId ?: "shop".takeIf { id -> cats.any { it.id == id } } ?: cats.firstOrNull()?.id) }
-    BottomForm(onClose) {
-        SheetHeader(tr("Spent") + " · " + goalName(g), onClose = onClose)
+    val leave = guarded(vm, cost, cat, onClose = onClose)
+    BottomForm(leave) {
+        SheetHeader(tr("Spent") + " · " + goalName(g), onClose = leave)
         Gap(14.dp)
         // It rarely costs exactly what you saved (25 Dec pick 76 A).
         EvenText(tr("What did it cost?"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)

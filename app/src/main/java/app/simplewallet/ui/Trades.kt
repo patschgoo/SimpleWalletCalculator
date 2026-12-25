@@ -214,7 +214,7 @@ fun StockPageSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         else if (Stocks.canEdit(t)) ui.tradeEdit = t.id  // 19 Dec pick 3A: change it, Delete is in there too
                         else if (app.simplewallet.core.Stocks.blocksDelete(vm.data, t)) vm.showToast(tr("These shares were sold since. Delete the sale first."))
                         else vm.ask(tr("Delete this entry?"), tr("The shares and the cash go back to how they were before it."), tr("Delete")) {
-                            vm.update(deletedText(t)) { Ops.deleteTx(it, t.id) }
+                            vm.delete(deletedText(t)) { Ops.deleteTx(it, t.id) }
                         }
                     }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(rowDate(t.date, vm.today), color = p.muted, fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.width(DATE_COL))
@@ -256,7 +256,7 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val d = vm.data
     val a = f?.let { Stocks.depot(d, it.accountId) }
     val s = a?.stocks?.firstOrNull { it.id == f.stockId }
-    Sheet(f != null && s != null, onClose = { ui.trade = null }, dim = ui.accountOpen == null && ui.stockPage == null) {
+    Sheet(f != null && s != null, onClose = { vm.close(ui.tradeSlot.typed) { ui.trade = null } }, dim = ui.accountOpen == null && ui.stockPage == null) {
         if (f == null || a == null || s == null) return@Sheet
         // Send, Swap, Reward and price alerts for coins (15 Dec picks 7A 8A 9A 14A).
         if (f.kind == TradeKind.SEND || f.kind == TradeKind.SWAP || f.kind == TradeKind.REWARD || f.kind == TradeKind.ALERT) { CoinActionSheet(vm, ui, f, a, s); return@Sheet }
@@ -270,7 +270,7 @@ fun TradeSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val unit = app.simplewallet.core.Crypto.unit(s)
         val cmode = app.simplewallet.core.Crypto.mode(d)
         val title = when (f.kind) { TradeKind.BUY -> tr("Buy %1\$s", s.name); TradeKind.SELL -> tr("Sell %1\$s", s.name); TradeKind.DIVIDEND -> tr("Dividend · %1\$s", s.name); TradeKind.SPLIT -> tr("Split · %1\$s", s.name); else -> s.name }
-        SheetHeader(title, sub = if (coin) tr("%1\$s · you have %2\$s", a.name, coinAmt(s, s.shares)) else tr("%1\$s · you hold %2\$s", a.name, sharesText(s.shares)), icon = if (coin) "coin" else "trend", onClose = { ui.trade = null })
+        SheetHeader(title, sub = if (coin) tr("%1\$s · you have %2\$s", a.name, coinAmt(s, s.shares)) else tr("%1\$s · you hold %2\$s", a.name, sharesText(s.shares)), icon = if (coin) "coin" else "trend", onClose = { vm.close(ui.tradeSlot.typed) { ui.trade = null } })
         val shares = parseShares(f.shares)
         val price = Money.parseFine(f.price)
         val worth = if (shares != null && price != null) Math.round(shares * price) else null
@@ -455,7 +455,9 @@ fun TradeEditSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val t = id?.let { x -> d.txs.firstOrNull { it.id == x } }?.takeIf { Stocks.canEdit(it) }
     val a = t?.trade?.let { Stocks.depotOf(d, it.stockId) }
     val s = a?.stocks?.firstOrNull { it.id == t.trade?.stockId }
-    Sheet(t != null && s != null, onClose = { ui.tradeEdit = null }, dim = false) {
+    var changed by remember(id) { mutableStateOf(false) }
+    val leave = { vm.close(changed) { ui.tradeEdit = null } }
+    Sheet(t != null && s != null, onClose = leave, dim = false) {
         if (t == null || a == null || s == null) return@Sheet
         val p = P
         val r = t.trade!!
@@ -469,9 +471,12 @@ fun TradeEditSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         var fee by remember(t.id) { mutableStateOf(if (r.feeCents > 0) Money.toInput(r.feeCents) else "") }
         var tax by remember(t.id) { mutableStateOf(if (r.taxCents > 0) Money.toInput(r.taxCents) else "") }
         var date by remember(t.id) { mutableStateOf(t.date) }
+        val typed = listOf(shares, price, total, fee, tax, date)
+        val first = remember(t.id) { typed }
+        androidx.compose.runtime.SideEffect { changed = typed != first }
         val unit = if (s.coin) app.simplewallet.core.Crypto.unit(s) else null
         SheetHeader(if (buy) tr("Bought · %1\$s", s.name) else tr("Sold · %1\$s", s.name), sub = tr("Change what was typed wrong"),
-            icon = if (s.coin) "coin" else "trend", onClose = { ui.tradeEdit = null })
+            icon = if (s.coin) "coin" else "trend", onClose = leave)
         fun clean(v: String) = v.filter { c -> c.isDigit() || c == ',' || c == '.' }
         @Composable fun field(label: String, v: String, set: (String) -> Unit, ic: String) {
             EvenText(label, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
@@ -505,7 +510,7 @@ fun TradeEditSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap {
             if (Stocks.blocksDelete(vm.data, t)) vm.showToast(if (s.coin) tr("These coins left since. Delete that entry first.") else tr("These shares were sold since. Delete the sale first."))
             else vm.ask(tr("Delete this entry?"), if (s.coin) tr("The coins and the money go back to how they were before it.") else tr("The shares and the cash go back to how they were before it."), tr("Delete")) {
-                vm.update(deletedText(t)) { Ops.deleteTx(it, t.id) }
+                vm.delete(deletedText(t)) { Ops.deleteTx(it, t.id) }
                 ui.tradeEdit = null
             }
         }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {

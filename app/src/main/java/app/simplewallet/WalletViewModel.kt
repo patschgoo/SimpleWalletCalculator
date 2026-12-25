@@ -114,7 +114,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /** An "Are you sure?" question waiting for an answer (deletes, discarding typed text). */
     /** [no]: the second button's word (Cancel when null); [onNo] runs on it and on tapping outside. */
-    class Confirm(val title: String, val body: String?, val yes: String, val action: () -> Unit, val no: String? = null, val onNo: (() -> Unit)? = null, /** Shown in the warning colour: it deletes, removes or throws away something. */ val danger: Boolean = false)
+    class Confirm(val title: String, val body: String?, val yes: String, val action: () -> Unit, val no: String? = null, val onNo: (() -> Unit)? = null, /** Shown in the warning colour: it deletes, removes or throws away something. */ val danger: Boolean = false,
+        /** The other way round: [no] throws something away, and a tap beside the question changes nothing. */ val safe: Boolean = false,
+        /** A third answer; the answers then stand under each other. */ val more: Pair<String, () -> Unit>? = null)
     var confirm: Confirm? by mutableStateOf(null)
 
     /** Asks first, then runs [action] on yes. */
@@ -483,7 +485,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         today = LocalDate.now()
         // A broken entry must never stop the app from opening.
         val before = data
-        val booked = try { Ops.processCards(Ops.processRecurring(data, today), today) } catch (e: Exception) { data }
+        val booked = try { Ops.processCards(Ops.processRecurring(app.simplewallet.core.Trash.prune(data, today), today), today) } catch (e: Exception) { data }
         val (next0, goalMsg) = protectGoals(booked)
         // Last month's rest goes where you set it, by itself (25 Dec pick 75 B).
         val next = try { app.simplewallet.core.MonthRest.auto(next0, today) } catch (e: Exception) { next0 }

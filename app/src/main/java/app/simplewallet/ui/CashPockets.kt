@@ -70,6 +70,9 @@ private fun piecesText(m: Map<Int, Int>, c: app.simplewallet.core.CurrencyInfo):
     return (if (bills == 1) tr("1 bill") else tr("%1\$s bills", bills)) + " · " + (if (coins == 1) tr("1 coin") else tr("%1\$s coins", coins))
 }
 
+/** A count with something changed, not saved yet. [editing]: on the bills card itself, not in Count my cash. */
+internal data class CountKept(val account: String, val spend: Map<Int, Int>, val saved: Map<Int, Int>, val editing: Boolean)
+
 /**
  * Cash in two pockets, "To spend" and "Set aside", each counted bill by bill and coin by coin.
  * The account balance and its saved part follow the counts.
@@ -84,8 +87,10 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt, ui: Ui? = 
     val keep = a.cashKeepCount
     val baseSpend = if (keep) a.cashSpend else emptyMap()
     val baseSaved = if (keep) a.cashSaved else emptyMap()
-    var spend by remember(a.id, baseSpend) { mutableStateOf(baseSpend) }
-    var saved by remember(a.id, baseSaved) { mutableStateOf(baseSaved) }
+    // A count kept while the app was locked goes on where it was (25 Dec picks 104 A, 107 A).
+    val kept = ui?.countKept?.takeIf { it.account == a.id }
+    var spend by remember(a.id, baseSpend) { mutableStateOf(kept?.spend ?: baseSpend) }
+    var saved by remember(a.id, baseSaved) { mutableStateOf(kept?.saved ?: baseSaved) }
     val both = a.savings == SavingsMode.PART
     var pocketSaved by remember(a.id, a.savings) { mutableStateOf(a.savings == SavingsMode.WHOLE) }
     var coinsView by rememberView(vm, app.simplewallet.core.Views.CASH, a.id)
@@ -102,9 +107,11 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt, ui: Ui? = 
 
     val hideAll = vm.data.settings.hideAmounts
     // 19 Dec pick 2B: the bills card's own edit mode (− / + on each chip), saved like a count.
-    var editing by remember(a.id) { mutableStateOf(false) }
+    var editing by remember(a.id) { mutableStateOf(kept?.editing == true) }
     // Cash works like any account: spending on + just lowers it. Counting is a tool you open when you want.
-    var counting by remember(a.id) { mutableStateOf(false) }
+    var counting by remember(a.id) { mutableStateOf(kept?.editing == false) }
+    val open = (counting && changed) || (editing && (spend != a.cashSpend || saved != a.cashSaved))
+    if (ui != null) androidx.compose.runtime.SideEffect { ui.countKept = if (open) CountKept(a.id, spend, saved, editing) else null }
     var swapping by remember(a.id) { mutableStateOf(false) }
     // An adjusted count that doesn't match your cash asks what the difference was (a first count just sets it).
     fun proceed() {
@@ -209,7 +216,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt, ui: Ui? = 
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         EvenText(tr("Bills and coins"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        if (editing) TextButtonSmall(tr("Cancel"), p.muted) { editing = false; spend = baseSpend; saved = baseSaved }
+                        if (editing) TextButtonSmall(tr("Cancel"), p.muted) { vm.close(open) { editing = false; spend = baseSpend; saved = baseSaved } }
                         else {
                             TextButtonSmall(tr("Edit")) { startEdit() }
                             Box(Modifier.clip(RoundedCornerShape(10.dp)).background(p.accSoft).tap { counting = true; spend = baseSpend; saved = baseSaved }.padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -296,7 +303,7 @@ fun CashPockets(vm: WalletViewModel, a: Account, l: Ledger, fmt: Fmt, ui: Ui? = 
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         EvenText(if (wasCounted) tr("Adjust bills and coins") else tr("Count my cash"), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        TextButtonSmall(tr("Done"), p.acc) { counting = false; moving = false; picked = emptyMap(); spend = baseSpend; saved = baseSaved }
+        TextButtonSmall(tr("Cancel"), p.muted) { vm.close(changed) { counting = false; moving = false; picked = emptyMap(); spend = baseSpend; saved = baseSaved } }
     }
     // The count next to your cash, live: tap only what changed until it matches.
     val countNow = Cash.total(spend) + Cash.total(saved)

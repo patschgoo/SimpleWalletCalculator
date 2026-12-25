@@ -83,48 +83,55 @@ object QuickAdd {
         pending = if (a.startsWith("fav:") && IntentToken.ok(ctx, i)) "favbook:" + a.removePrefix("fav:") else a
     }
 
-    /** From App.kt, once unlocked: opens the + sheet in the right mode, or Budget. */
+    /**
+     * From App.kt, once unlocked: opens the + sheet in the right mode, or Budget. Something half typed is never thrown
+     * away without asking (25 Dec pick 105 A).
+     */
     fun open(action: String, ui: Ui, vm: WalletViewModel) {
-        // A half-typed entry that came back after Android closed the app is kept, not replaced.
-        val draftOpen = (ui.entry as? Entry.New)?.draft == true
-        // Say why the tap didn't open a new entry (audit UX-018).
-        val opensEntry = action in setOf(SPEND, CASH, RECEIVED, PLUS, MOVE) || action.startsWith("edit:") || action.startsWith("log:") || action.startsWith("cat:") || action.startsWith("fav") || action.startsWith("fill:")
-        if (draftOpen && opensEntry) vm.showToast(tr("Finish or close the half-typed entry first"))
+        val books = action.startsWith("favbook:") && app.simplewallet.core.Favs.book(vm.data, action.removePrefix("favbook:"), vm.today) != null
+        // Nothing opens: what is typed stays as it is.
+        if (action == WARN_OFF || books) { run(action, ui, vm); return }
+        if (!ui.typing()) { ui.closeSheets(); run(action, ui, vm); return }
+        val new = action in setOf(SPEND, CASH, RECEIVED, PLUS, MOVE) || listOf("log:", "cat:", "fav", "fill:").any { action.startsWith(it) }
+        vm.confirm = WalletViewModel.Confirm(tr("You were still typing"), if (ui.entry != null) ui.form.label().ifBlank { null } else null, tr("Keep typing"), {},
+            if (new) tr("Start new") else tr("Discard"), { ui.closeSheets(); run(action, ui, vm) }, safe = true)
+    }
+
+    private fun run(action: String, ui: Ui, vm: WalletViewModel) {
         when (action) {
-            SPEND -> if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT)
-            CASH -> if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT, accountId = HomeWidget.cashAccountId(vm.data))
-            RECEIVED -> if (!draftOpen) ui.entry = Entry.New(kind = TxKind.IN)
-            PLUS -> if (!draftOpen) ui.entry = Entry.New(fromPlus = true)
+            SPEND -> ui.entry = Entry.New(kind = TxKind.OUT)
+            CASH -> ui.entry = Entry.New(kind = TxKind.OUT, accountId = HomeWidget.cashAccountId(vm.data))
+            RECEIVED -> ui.entry = Entry.New(kind = TxKind.IN)
+            PLUS -> ui.entry = Entry.New(fromPlus = true)
             BUDGET -> ui.go(Tab.BUDGET)
             WARN_OFF -> vm.update(tr("Budget warnings are off")) { it.copy(settings = it.settings.copy(budgetWarnOn = false)) }
-            MOVE -> if (!draftOpen) ui.entry = Entry.New(kind = TxKind.MOVE)
+            MOVE -> ui.entry = Entry.New(kind = TxKind.MOVE)
             HOME -> ui.go(Tab.HOME)
             MONEY -> ui.go(Tab.MONEY)
             CALC -> { ui.go(Tab.MONEY); ui.openPage(Page.CALC) }
             COMING -> { ui.go(Tab.HOME); ui.openPage(Page.COMING) }
             else -> when {
                 action.startsWith("goal:") -> action.removePrefix("goal:").takeIf { id -> vm.data.goals.any { it.id == id } }?.let { ui.goalSheet = it }
-                action.startsWith("edit:") -> action.removePrefix("edit:").toLongOrNull()?.takeIf { id -> vm.data.txs.any { it.id == id } }?.let { if (!draftOpen) ui.entry = Entry.Edit(it) }
-                action.startsWith("item:") -> action.split(':', limit = 3).takeIf { it.size == 3 }?.let { (_, source, id) -> if (!draftOpen) openItem(source, id, ui, vm) }
+                action.startsWith("edit:") -> action.removePrefix("edit:").toLongOrNull()?.takeIf { id -> vm.data.txs.any { it.id == id } }?.let { ui.entry = Entry.Edit(it) }
+                action.startsWith("item:") -> action.split(':', limit = 3).takeIf { it.size == 3 }?.let { (_, source, id) -> openItem(source, id, ui, vm) }
                 action.startsWith("fill:") -> action.split(':').takeIf { it.size == 4 }?.let { (_, c, from, to) ->
                     val ids = vm.data.accounts.map { it.id }
-                    if (!draftOpen && from in ids && to in ids) ui.entry = Entry.New(kind = TxKind.MOVE, accountId = from, toAccountId = to, amountCents = c.toLongOrNull()?.takeIf { it > 0 })
+                    if (from in ids && to in ids) ui.entry = Entry.New(kind = TxKind.MOVE, accountId = from, toAccountId = to, amountCents = c.toLongOrNull()?.takeIf { it > 0 })
                 }
                 action.startsWith("log:") -> action.split(':').takeIf { it.size == 3 }?.let { (_, c, code) ->
-                    if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT, amountCents = c.toLongOrNull()?.takeIf { it > 0 }, currency = code)
+                    ui.entry = Entry.New(kind = TxKind.OUT, amountCents = c.toLongOrNull()?.takeIf { it > 0 }, currency = code)
                 }
                 action.startsWith("cat:") -> action.removePrefix("cat:").takeIf { id -> vm.data.categories.any { it.id == id } }?.let { id ->
-                    if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT, categoryId = id)
+                    ui.entry = Entry.New(kind = TxKind.OUT, categoryId = id)
                 }
                 action.startsWith("favbook:") -> action.removePrefix("favbook:").let { n ->
-                    if (draftOpen) return@let
                     val booked = app.simplewallet.core.Favs.book(vm.data, n, vm.today)
                     if (booked == null) ui.entry = Entry.New(kind = TxKind.OUT, fav = n)
                     else vm.update(tr("Logged %1\$s", n + " · " + app.simplewallet.core.Money.format(booked.second.amountCents))) { d ->
                         app.simplewallet.core.Favs.book(d, n, vm.today)?.first ?: d
                     }
                 }
-                action.startsWith("fav:") -> if (!draftOpen) ui.entry = Entry.New(kind = TxKind.OUT, fav = action.removePrefix("fav:"))
+                action.startsWith("fav:") -> ui.entry = Entry.New(kind = TxKind.OUT, fav = action.removePrefix("fav:"))
                 action.startsWith("count:") -> action.removePrefix("count:").takeIf { id -> vm.data.accounts.any { it.id == id } }?.let { ui.countCash = it; ui.accountOpen = it }
                 action.startsWith("account:") -> action.removePrefix("account:").takeIf { id -> vm.data.accounts.any { it.id == id } }?.let { ui.accountOpen = it }
             }

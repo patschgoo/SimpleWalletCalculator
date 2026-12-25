@@ -92,3 +92,13 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] A goal › Spent: type what it really cost; what is left over is free again
 - [ ] Start a trip with a name and a last day; on that day Home asks "Back from your trip?"
 - [ ] End a trip: Money › Past trips shows its days, cost per day and categories; rename and delete
+
+# Phone test of 25 Dec, numbers 97 and 104 to 110 (about 8 minutes)
+- [ ] Pull any sheet down from its top: it closes. With something typed it asks first and stays when you pick "Keep typing".
+- [ ] Type a new entry with a note, a tag and a photo, let the app lock itself, unlock: everything is still there. The same after Android closed the app.
+- [ ] With that entry half typed, tap a widget: "You were still typing". Keep typing keeps it, Start new opens the empty form.
+- [ ] Open an entry, change nothing, close: no question. Change the amount, close: it asks.
+- [ ] Count my cash: Cancel after changing a number asks first; after no change it just closes.
+- [ ] Lend money with a note and a photo: both show under Money › Coming up and on the entry.
+- [ ] Delete one part of a split receipt: whole receipt or only this part. Delete a dinner a friend still owes for: it says so.
+- [ ] Settings › Backup & about › Recently deleted: bring one back; the balance is the same as before the delete.
