@@ -110,7 +110,7 @@ fun EntriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     val newDay = i == 0 || list[i - 1].date != t.date
                     if (newDay && (f.from == null || f.from != f.to)) DayHeader(dayLabel(t.date, vm.today), l, if (f.free && !f.filtered) l.dayEntries(t.date) else list.filter { it.date == t.date }, fmt, i == 0)
                     else if (i > 0) Divider()
-                    TxRowCompact(t, l, fmt, vm.today, "t:${t.id}" in d.hidden, f.accountId == null && d.settings.recentAccount, selected = t.id in ui.selTx, selecting = ui.selTx.isNotEmpty(), onLongClick = { if (trade == null) selTap(vm, ui, t) }) { if (ui.selTx.isNotEmpty()) { if (trade == null) selTap(vm, ui, t) } else if (trade != null && app.simplewallet.core.Stocks.canEdit(trades.getValue(t.id))) ui.tradeEdit = t.id else if (t.kind != TxKind.GOAL) { ui.entry = Entry.Edit(t.id) } else { goalEntry = t } }
+                    EntryRow(vm, ui, fmt, t, f.accountId == null && d.settings.recentAccount, own = trade == null) { if (trade != null && app.simplewallet.core.Stocks.canEdit(trades.getValue(t.id))) ui.tradeEdit = t.id else if (t.kind != TxKind.GOAL) { ui.entry = Entry.Edit(t.id) } else { goalEntry = t } }
                 }
             }
         }

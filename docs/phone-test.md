@@ -128,3 +128,12 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Money: "+ Add" at the top right of Accounts, Money in, Goals, Pay & cards, Documents. "See all N" only when there is more.
 - [ ] Budget: tap Netflix (opens it), tap Salary (all its entries), tap a gift (the entry).
 - [ ] Phone settings › Font size large: buttons keep the large text and use two lines, no word is cut in two.
+
+# Phone test of 25 Dec, numbers 98 to 103 (about 6 minutes)
+- [ ] Hold an entry, an account, a planned payment, a favourite and the currency sign on +: each shows a small menu, nothing happens before you tap a line.
+- [ ] Swipe an entry a little to the left: Again and Delete. Swipe back or tap the row: it closes, nothing happened. Only one row is open at a time.
+- [ ] "Select several" still ticks entries; while ticking, holding and tapping only tick.
+- [ ] Swipe left and right on Home, Budget, Money, Settings: the next page follows your finger. The account cards on Home and rows of buttons scroll instead.
+- [ ] Budget: swipe on the line with the month; in the month review swipe forth and back.
+- [ ] Scroll down in Budget, open a category, go back: same place. Tap Budget in the bar again: it scrolls up.
+- [ ] Save, pay and delete something: one short buzz each. With touch vibration off in the phone's settings: none.

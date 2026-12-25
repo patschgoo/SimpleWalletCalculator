@@ -85,6 +85,8 @@ fun ReviewStory(vm: WalletViewModel, fmt: Fmt, month: YearMonth?, year: Int, onC
     SheetDialog(onClose) {
         Box(
             Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(lerp(p.bg, tint, if (p.dark) 0.22f else 0.14f), p.bg)))
+                // A swipe turns the page too (25 Dec pick 100 A).
+                .flick({ if (i < cards.size - 1) i++ else onClose() }, { if (i > 0) i-- })
                 .pointerInput(cards.size) {
                     detectTapGestures { o ->
                         if (o.x < size.width / 3f) { if (i > 0) i-- }

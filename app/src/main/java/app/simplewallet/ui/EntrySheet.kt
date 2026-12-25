@@ -653,12 +653,13 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         // Tap the currency sign to type the amount in another currency (chips open underneath).
         // Cash accounts and moves lock it to the accounts' currency: the sign then only says why.
         val canPick = f.fxAllowed(e, d) && !locked
+        var curMenu by remember { mutableStateOf(false) }
         val symMod = if (canPick) Modifier.touch48().clip(RoundedCornerShape(10.dp))
             .background(if (foreignCur != null || f.pickCurrency) p.accSoft else p.surface2)
             .combinedClickable(
                 onClick = { f.pickCurrency = !f.pickCurrency; f.holdPick = false },
-                // Hold: the picked currency becomes the default for new entries.
-                onLongClick = { if (e is Entry.New) { f.pickCurrency = true; f.holdPick = true } }
+                // Hold: this entry's currency, or the one new entries start in.
+                onLongClick = { if (e is Entry.New) curMenu = true }
             ).semanticsLabel(tr("Change currency")).padding(horizontal = 8.dp, vertical = 2.dp)
             else if (locked && lockWhy != null) Modifier.touch48().clip(RoundedCornerShape(10.dp)).tap { vm.showToast(lockWhy) }.padding(horizontal = 4.dp)
             else Modifier
@@ -668,6 +669,10 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             FitLine(shownAmount, num(bigSize, FontWeight.SemiBold, if (f.kind == TxKind.IN) p.moneyIn else p.text), Modifier.alignByBaseline())
             // Always after the amount (also for $ or ¥), so the tappable sign stays in one place.
             Text(symText, style = num((bigSize.value / 2).sp, FontWeight.Medium, symColor), modifier = Modifier.alignByBaseline().then(symMod))
+            HoldMenu(curMenu, listOf(
+                HoldItem("cash", tr("Currency of this entry")) { f.holdPick = false; f.pickCurrency = true },
+                HoldItem("plus", tr("Currency for new entries")) { f.pickCurrency = true; f.holdPick = true }
+            )) { curMenu = false }
             if (owedMode) Text(tr("owed"), color = p.muted, fontSize = (bigSize.value * 0.4f).sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.alignByBaseline())
         }
         if (f.sum.isNotEmpty()) Text(sumDisplay(f.sum), color = p.muted, fontSize = 14.sp, textAlign = TextAlign.Center)

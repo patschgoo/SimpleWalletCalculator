@@ -3450,5 +3450,18 @@ internal val FR: Map<String, String> = hashMapOf(
     "Pay app" to "Appli de paiement",
     "Goals in this account" to "Objectifs sur ce compte",
     "label.aside" to "Mis de côté",
-    "add.link" to "+ Ajouter"
+    "add.link" to "+ Ajouter",
+    "Show again" to "Afficher à nouveau",
+    "Fill in" to "Remplir",
+    "Currency for new entries" to "Devise des nouvelles opérations",
+    "Currency of this entry" to "Devise de cette opération",
+    "Again" to "Encore",
+    "Sort accounts" to "Trier les comptes",
+    "Select several" to "En choisir plusieurs",
+    "Got money back" to "Argent remboursé",
+    "Hold an entry for more, or swipe it to the left" to "Appuyez longuement sur une opération pour en voir plus, ou glissez-la vers la gauche",
+    "Hold something for more" to "Appui long pour en voir plus",
+    "Entries, accounts and planned things show a small menu. Swipe an entry to the left for Again and Delete." to "Les opérations, les comptes et ce qui est prévu affichent un petit menu. Glissez une opération vers la gauche : Encore et Supprimer.",
+    "Swipe between pages and months" to "Glissez entre les pages et les mois",
+    "Anywhere on a page for the next one, on the month line in Budget for another month" to "N'importe où sur une page pour la suivante, sur la ligne du mois dans Budget pour un autre mois"
 )

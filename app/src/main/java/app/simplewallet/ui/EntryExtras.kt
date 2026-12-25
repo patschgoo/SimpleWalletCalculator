@@ -288,16 +288,20 @@ internal fun FavRow(vm: WalletViewModel, f: Form) {
 private fun FavChip(v: Favourite, star: Boolean, onTap: () -> Unit, onHold: (() -> Unit)?) {
     val p = P
     val label = v.name + (v.amountCents?.let { " " + Money.format(it) } ?: "")
+    var held by remember { mutableStateOf(false) }
+    Box {
+    HoldMenu(held, listOfNotNull(HoldItem("pencil", tr("Fill in"), go = onTap), onHold?.let { HoldItem("star", tr("Remove star"), danger = true, go = it) })) { held = false }
     Row(
         Modifier.heightIn(min = 36.dp).clip(androidx.compose.foundation.shape.CircleShape)
             .background(if (star) p.accSoft else androidx.compose.ui.graphics.Color.Transparent)
             .then(if (star) Modifier else Modifier.border(1.dp, p.line, androidx.compose.foundation.shape.CircleShape))
-            .combinedClickable(onClick = onTap, onLongClick = onHold, onLongClickLabel = if (onHold != null) tr("Remove star") else null)
+            .combinedClickable(onClick = onTap, onLongClick = if (onHold != null) ({ held = true }) else null)
             .padding(start = 11.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         LineIcon("star", if (star) p.acc else p.muted, 16.dp)
         Text(label, color = if (star) p.acc else p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
     }
 }
 

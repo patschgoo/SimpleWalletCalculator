@@ -95,7 +95,7 @@ fun ComingUpAdd(vm: WalletViewModel, ui: Ui) {
  * The Coming up list: All / To pay / To get pills, the next 30 days in one line, then everything ahead grouped by
  * This week, Later this month, month and No date. Each thing shows once: planned payments carry their Paid button,
  * money owed or expected its Got it (UX-006). Used on its own page and in the Money tab. [owed]: list money owed
- * to you too. Holding a planned, owed or dated row hides it (still counted).
+ * to you too. Holding a row shows what can be done with it: settle, edit, hide (still counted).
  */
 @Composable
 fun ComingUpBody(vm: WalletViewModel, ui: Ui, fmt: Fmt, owed: Boolean) {
@@ -234,11 +234,18 @@ internal fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt, /**
     }
     val hidden = hideKey != null && hideKey in d.hidden
     val tick = settle != null && d.settings.moneyListStyle == MoneyListStyle.TICK
+    var held by remember { mutableStateOf(false) }
+    Box {
+    HoldMenu(held, listOfNotNull(
+        settle?.let { HoldItem(if (u.kind == UpcomingKind.DIVIDEND) "plus" else "check", settleLabel, go = it) },
+        if (u.kind == UpcomingKind.DIVIDEND) null else HoldItem("pencil", if (u.kind == UpcomingKind.RECURRING) tr("Open") else tr("Edit")) { openIt() },
+        hideKey?.let { k -> HoldItem(if (hidden) "eye" else "eyeOff", if (hidden) tr("Show again") else tr("Hide")) { val n = u.name.ifBlank { tr("Entry") }; vm.update(if (hidden) tr("Showing %1\$s again", n) else tr("%1\$s hidden · still counted", n)) { Ops.toggleHidden(it, k) } } }
+    )) { held = false }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp)
             .combinedClickable(
                 onClick = { openIt() },
-                onLongClick = hideKey?.let { k -> { val n = u.name.ifBlank { tr("Entry") }; vm.update(if (hidden) tr("Showing %1\$s again", n) else tr("%1\$s hidden · still counted", n)) { Ops.toggleHidden(it, k) } } }
+                onLongClick = { held = true }
             )
             .padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -288,6 +295,7 @@ internal fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt, /**
                 Text(settleLabel, color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
+    }
     }
 }
 
