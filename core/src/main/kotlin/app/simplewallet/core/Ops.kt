@@ -890,18 +890,34 @@ object Ops {
         return d1.copy(categories = list) to cid
     }
 
-    /** Deletes a category; its past entries move to "Other" (money in: "Income"). */
-    fun deleteCategory(d: WalletData, id: String): WalletData {
+    /** How many entries, payments and plans are in a category. */
+    fun categoryUses(d: WalletData, id: String): Int =
+        d.txs.count { it.categoryId == id } + d.recurring.count { it.categoryId == id } + d.planned.count { it.categoryId == id || it.split.any { x -> x.first == id } } + d.owed.count { it.refundCat == id }
+
+    /**
+     * Deletes a category. Everything in it moves to [into] (25 Dec pick 88 A), and so do the words it learned; when
+     * both have a monthly limit they are added up. Without [into]: "Other", for money in "Income".
+     */
+    fun deleteCategory(d: WalletData, id: String, into: String? = null): WalletData {
         if (id == "other" || id == MoneyIn.SALARY) return d
-        val into = if (d.categories.any { it.id == id && it.isIncome }) MoneyIn.SALARY else "other"
+        val c = d.categories.firstOrNull { it.id == id } ?: return d
+        val to = into?.takeIf { x -> x != id && d.categories.any { it.id == x && it.isIncome == c.isIncome } } ?: if (c.isIncome) MoneyIn.SALARY else "other"
+        fun swap(x: String?) = if (x == id) to else x
+        fun tx(t: Tx) = if (t.categoryId == id) t.copy(categoryId = to) else t
+        fun plan(p: Planned) = p.copy(categoryId = swap(p.categoryId), draft = p.draft?.let(::tx), split = p.split.map { (x, a) -> (if (x == id) to else x) to a })
+        fun rec(r: Recurring) = r.copy(categoryId = swap(r.categoryId))
+        fun owe(o: Owed) = o.copy(refundCat = swap(o.refundCat), draft = o.draft?.let(::tx))
         return d.copy(
-            categories = d.categories.filter { it.id != id },
-            txs = d.txs.map { if (it.categoryId == id) it.copy(categoryId = into) else it },
-            planned = d.planned.map { p -> (if (p.categoryId == id) p.copy(categoryId = "other") else p).let { x -> if (x.split.any { it.first == id }) x.copy(split = x.split.map { (c, a) -> (if (c == id) "other" else c) to a }) else x } },
-            recurring = d.recurring.map { if (it.categoryId == id) it.copy(categoryId = if (it.income) MoneyIn.SALARY else null) else it },
-            // Money still expected keeps its kind: a refund stays money back (into Other), never becomes income.
-            owed = d.owed.map { if (it.refundCat == id) it.copy(refundCat = into) else it },
-            learned = d.learned.filterValues { it != id }
+            categories = d.categories.filter { it.id != id }.map { if (it.id == to && it.limitCents > 0 && c.limitCents > 0) it.copy(limitCents = it.limitCents + c.limitCents) else it },
+            txs = d.txs.map(::tx),
+            planned = d.planned.map(::plan),
+            recurring = d.recurring.map(::rec),
+            // Money still expected keeps its kind: a refund stays money back, never becomes income.
+            owed = d.owed.map(::owe),
+            learned = d.learned.mapValues { (_, v) -> if (v == id) to else v },
+            favs = d.favs.map { it.copy(categoryId = swap(it.categoryId)) },
+            trash = d.trash.map { x -> x.copy(txs = x.txs.map(::tx), planned = x.planned.map(::plan), owed = x.owed.map(::owe), recurring = x.recurring.map(::rec)) },
+            settings = d.settings.copy(catsFixed = d.settings.catsFixed - id)
         )
     }
 

@@ -1,0 +1,58 @@
+package app.simplewallet.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.simplewallet.WalletViewModel
+
+/** Something new worth knowing, in one line, and where a tap leads (25 Dec pick 91 A). */
+internal class News(val title: String, val sub: String, val go: (Ui) -> Unit) {
+    companion object {
+        /** How many the sheet shows at most, the newest ones. */
+        const val MAX = 5
+
+        /** Oldest first; new ones go to the end and nothing is ever taken out, so counting tells what was seen. */
+        val ALL = listOf(
+            News("Recently deleted", "Bring back what you deleted, for 30 days") { it.go(Tab.SETTINGS); it.openPage(Page.TRASH) },
+            News("Search by amount", "Recent › See all: names, amounts and filters together") { it.go(Tab.HOME); it.showEntries(EntryFilter(tr("All entries"), free = true)) },
+            News("Arrange Home", "The order of its parts, and which ones you see") { it.go(Tab.HOME); it.page = Page.ARRANGE },
+            News("Your order for categories", "Drag them, or let the most used come first") { it.go(Tab.SETTINGS); it.openPage(Page.CATEGORIES) },
+            News("Find a setting", "The search on top of Settings jumps right to it") { it.go(Tab.SETTINGS) }
+        )
+    }
+}
+
+/** "New in this version": once after an update, a tap on a line leads there. */
+@Composable
+internal fun NewsSheet(vm: WalletViewModel, ui: Ui) {
+    val p = P
+    val list = News.ALL.drop(vm.newsSeen).takeLast(News.MAX).reversed()
+    if (list.isEmpty()) return
+    fun done() = vm.newsRead(News.ALL.size)
+    BottomPanel(tr("New in this version"), ::done) {
+        Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                list.forEachIndexed { i, n ->
+                    if (i > 0) Divider()
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).tap { done(); n.go(ui) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            EvenText(tr(n.title), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            EvenText(tr(n.sub), color = p.muted, fontSize = 13.sp)
+                        }
+                        LineIcon("chevron", p.muted, 16.dp)
+                    }
+                }
+            }
+        }
+        BigButton(tr("OK")) { done() }
+    }
+}

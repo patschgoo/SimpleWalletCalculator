@@ -107,7 +107,7 @@ private val FAQ = listOf(
     "How do I pause a subscription?" to "Open it in Money › “Recurring” and tap “Pause”: from now or a later month, for a set time or until you restart it. “Skip next” leaves out just one payment. “End” stops it now or after a month you pick; you can restart it under “Ended”.",
     "How do I move to a new phone?" to "Settings › “Backup & about” › “Back up”, and put the file on the new phone (or use the newest file in your “Back up by itself” folder). There, tap “Restore from a backup” on the first screen.",
     "How do I save a fixed amount each month in one account?" to "Money › “+ New goal”, pick “Every month” and the account to keep it in. Set money aside for it; once it's full, “Keep set aside” keeps it set aside in the account and the goal starts again next month.",
-    "How do I see or change what the app learned?" to "Settings › “Adding entries” › “Learned words” lists each word under its category. Tap a word to give it another category or forget it. “Forget all learned words” asks first.",
+    "How do I see or change what the app learned?" to "Settings › “Categories” › “Learned words” lists each word under its category. Tap a word to give it another category or forget it. “Forget all learned words” asks first.",
     "What is travel mode?" to "A switch in Money (Trip). When you start a trip, you tick which set-aside money it may use, like a “Japan trip” goal: that money counts as spendable and becomes the trip budget, the rest stays protected. The trip budget is in the trip's currency. If there is no rate for that currency yet, the app asks: “Later”, “Type it in” or “Load online”. Ending the trip asks first; its spending then comes out of the money it used.",
     "Why does the app say “I guessed the bills”?" to "When a payment is booked from cash without you, like a recurring payment or a goal, the app picks the bills itself and asks you to check them: “Later”, “Change” or “Looks right”. What you leave for later waits on Home and in your cash account. Settings › “Categories” sets whether it asks right away; “Cash bills on Home” there hides the Home card.",
     "How do I buy or sell shares?" to "In Money, tap your stock account and then the stock. Its page shows what it is worth, your gain, and “Buy”, “Sell” and “Dividend”. Buying takes the money from the account's cash, selling puts it back (fee and tax go under “+ Fee and tax”), and a dividend goes into the account's cash. Deleting one from the history puts the shares and the cash back.",
@@ -160,23 +160,55 @@ private val FAQ = listOf(
     "My bank's app or file isn't known. What now?" to "For notifications: Settings › “Accounts & currency” › “Payments from bank app notifications” › “+ Add an app”, and pick your banking app. Payments in any currency are read. For a bank file the app doesn't know, it asks “Which column is what?”: pick the date, the amount and the name, and the import goes on as usual."
 )
 
+/** The seven topics (25 Dec pick 90 A): name, picture, and their questions by place in [FAQ]. */
+private val TOPICS = listOf(
+    Triple("Budget and limit", "nav_budget", listOf(0, 3, 48, 23, 44, 4, 51, 36, 16)),
+    Triple("Entries, refunds, splitting", "receipt", listOf(1, 2, 49, 42, 50, 47, 41, 5, 43, 20, 15)),
+    Triple("Recurring payments", "repeat", listOf(7, 12, 29, 27, 28, 30, 52)),
+    Triple("Goals and saving", "flag", listOf(8, 24, 14, 53)),
+    Triple("Cash, accounts, currencies", "cash", listOf(26, 11, 17, 57, 25, 9, 46, 64, 38, 21)),
+    Triple("Stocks and crypto", "trend", listOf(18, 19, 54, 55, 56, 59, 60, 61, 62)),
+    Triple("Backup, lock, sharing, look", "lock", listOf(10, 13, 6, 37, 31, 33, 32, 40, 45, 39, 34, 63, 35, 22, 58))
+)
+
+/** The setting an answer talks about ([SettingsIndex]): it gets "Open this setting". */
+private val OPENS = mapOf(0 to "Monthly budget", 3 to "Monthly budget", 6 to "Back up by itself", 9 to "New entries start in", 10 to "Back up", 13 to "Back up", 15 to "Learned words", 17 to "When the app guesses bills",
+    20 to "Categories", 21 to "Documents", 22 to "Check for updates", 23 to "Categories", 25 to "Accounts", 31 to "App lock", 32 to "Payment reminders", 34 to "Theme", 35 to "See-through widgets", 37 to "Lock backups with a password",
+    38 to "Pay & cards", 39 to "Check my data", 40 to "Share with a partner", 44 to "My month starts", 45 to "Export entries", 46 to "Import from your bank", 48 to "Count recurring payments in my limit", 50 to "Receipt photos in backups",
+    58 to "Go online for rates and prices", 61 to "Go online for rates and prices", 63 to "Language", 64 to "Payments from bank app notifications")
+
 @Composable
 fun HelpScreen(vm: WalletViewModel, ui: Ui) {
     val p = P
     var query by rememberSaveable { mutableStateOf("") }
     // Open answers; while searching, a single match opens by itself.
-    var open by rememberSaveable { mutableStateOf(setOf(0)) }
+    var open by rememberSaveable { mutableStateOf(setOf<Int>()) }
+    var topic by rememberSaveable { mutableStateOf(-1) }
+    val q = query.trim()
+    fun back() { if (topic >= 0 && q.isEmpty()) topic = -1 else ui.page = null }
+    if (topic >= 0 && q.isEmpty()) BackHandler { back() }
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        PageHeader(tr("Help")) { ui.page = null }
-        InputField(query, { query = it }, tr("Search help"), icon = "search")
-        val q = query.trim()
-        val shown = FAQ.mapIndexed { i, (k, v) -> Triple(i, tr(k), tr(v)) }
-            .filter { (_, k, v) -> q.isEmpty() || k.contains(q, ignoreCase = true) || v.contains(q, ignoreCase = true) }
-        if (shown.isEmpty()) EvenText(tr("Nothing found. Try another word."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        PageHeader(if (topic >= 0 && q.isEmpty()) tr(TOPICS[topic].first) else tr("Help")) { back() }
+        if (topic < 0 || q.isNotEmpty()) InputField(query, { query = it }, tr("Search help"), icon = "search")
+        if (q.isEmpty() && topic < 0) Card(padding = 0.dp) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                TOPICS.forEachIndexed { i, (name, icon, _) ->
+                    if (i > 0) Divider()
+                    Row(Modifier.fillMaxWidth().tap { topic = i; open = emptySet() }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Chip(icon, p.accSoft, p.acc, 36.dp, 18.dp, 10.dp)
+                        EvenText(tr(name), Modifier.weight(1f), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        LineIcon("chevron", p.muted, 16.dp)
+                    }
+                }
+            }
+        }
+        val shown = if (q.isEmpty()) (if (topic < 0) emptyList() else TOPICS[topic].third.map { i -> Triple(i, tr(FAQ[i].first), tr(FAQ[i].second)) })
+            else FAQ.mapIndexed { i, (k, v) -> Triple(i, tr(k), tr(v)) }.filter { (_, k, v) -> k.contains(q, ignoreCase = true) || v.contains(q, ignoreCase = true) }
+        if (q.isNotEmpty() && shown.isEmpty()) EvenText(tr("Nothing found. Try another word."), color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
         shown.forEach { (i, k, v) ->
             val isOpen = i in open || (q.isNotEmpty() && shown.size == 1)
             val state = if (isOpen) tr("Expanded") else tr("Collapsed")
@@ -188,11 +220,12 @@ fun HelpScreen(vm: WalletViewModel, ui: Ui) {
                 if (isOpen) {
                     Gap(6.dp)
                     Text(v, color = p.muted, fontSize = 14.sp, lineHeight = 20.sp)
+                    OPENS[i]?.let { l -> Gap(10.dp); SoftButton(tr("Open this setting"), Modifier.fillMaxWidth(), fg = p.acc) { ui.openSetting(l) } }
                 }
             }
         }
-        // After the questions; the replayed tour comes back here.
-        Card(Modifier.semantics { role = Role.Button }, onClick = { ui.tourAgain = true }) {
+        // After the topics; the replayed tour comes back here.
+        if (topic < 0 && q.isEmpty()) Card(Modifier.semantics { role = Role.Button }, onClick = { ui.tourAgain = true }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LineIcon("sparkle", p.acc, 20.dp)
                 EvenText(tr("Show the tour again"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))

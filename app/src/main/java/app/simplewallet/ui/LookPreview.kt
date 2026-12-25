@@ -42,7 +42,7 @@ import app.simplewallet.core.Money
 @Composable
 fun TitleInfo(title: String, onInfo: () -> Unit) {
     val p = P
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.found(title), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f, fill = false))
         Box(Modifier.size(40.dp).clip(CircleShape).tap(onInfo).semanticsLabel(tr("Show what each option looks like")), contentAlignment = Alignment.Center) {
             Box(Modifier.size(20.dp).border(1.5.dp, p.muted, CircleShape), contentAlignment = Alignment.Center) {

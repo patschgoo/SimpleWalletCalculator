@@ -110,3 +110,12 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Time › Last 3 months, plus an account, plus a category: only entries that fit all three, with their sum. ✕ on a filter clears it.
 - [ ] Home › Arrange (at the very bottom): drag ≡, switch a part off, go back: Home looks like that, also after closing the app.
 - [ ] Budget › Calendar: pick a day, tap an entry (it opens), "+ Add here" and the big + both start on that day, "Today" brings you back.
+
+# Phone test of 25 Dec, numbers 86 to 91 (about 6 minutes)
+- [ ] After the update "New in this version" shows once; a tap on a line leads there; it doesn't come back.
+- [ ] Settings › Categories › Sort: drag ≡, then look at + and "Change": the same order. "Most used first" on: the ones you dragged stay put.
+- [ ] Tap a category: a sheet opens, the tiles stay. Change the name and close without saving: it asks.
+- [ ] Delete a category with entries: pick where they go; its learned words go along.
+- [ ] Settings: type "lock", tap App lock: the right page opens, scrolls to it and it lights up for a moment.
+- [ ] Settings › ?: seven topics; "Open this setting" leads to the setting, Back comes back to the answer.
+- [ ] Cash bills settings are now under Accounts & currency, rounding under Look, "Show hidden items" under Look › Customise.

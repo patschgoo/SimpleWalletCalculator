@@ -502,6 +502,14 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- safety copies (kept inside the app, never removed by Delete all data) ----------
 
+    /** How many of the [app.simplewallet.ui.News] were seen; a fresh install has nothing new to tell. */
+    var newsSeen by mutableStateOf(Int.MAX_VALUE)
+        private set
+    fun newsRead(n: Int) {
+        newsSeen = n
+        getApplication<Application>().getSharedPreferences("app", android.content.Context.MODE_PRIVATE).edit().putInt("newsSeen", n).apply()
+    }
+
     /**
      * The first start after an app update keeps the file exactly as the older version wrote it, before this version
      * reads and changes it (SYN-01). Stays 90 days, shown with the other safety copies.
@@ -513,6 +521,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             @Suppress("DEPRECATION")
             val now = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
             val last = prefs.getLong("lastVersion", -1L)
+            // Older versions didn't count the news: everything is new after such an update.
+            newsSeen = if (prefs.contains("newsSeen") || last != -1L) prefs.getInt("newsSeen", 0) else app.simplewallet.ui.News.ALL.size.also { prefs.edit().putInt("newsSeen", it).apply() }
             if (last == now) return
             if (last != -1L && file.exists() && file.length() > 0) {
                 safetyDir.mkdirs()

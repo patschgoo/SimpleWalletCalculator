@@ -135,6 +135,16 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
             if (v == null && pageParents.isNotEmpty()) { pageState = pageParents.last(); pageParents = pageParents.dropLast(1) }
             else { pageState = v; if (v == null) pageParents = emptyList() }
         }
+    /** The setting to light up on the page that opens now ([SettingsIndex]). */
+    var findSetting by mutableStateOf<String?>(null)
+    /** Typed in the search on top of Settings; still there after Back. */
+    var settingQuery by mutableStateOf("")
+    fun openSetting(label: String) {
+        val x = SettingsIndex.of(label) ?: return
+        findSetting = x.label
+        x.via?.let { openPage(it) }
+        openPage(x.page)
+    }
     /** Opens [p] on top of the page shown now (Settings › Look › Customise…), so Back comes back to it. */
     fun openPage(p: Page) { pageState?.let { if (it != p) pageParents = pageParents + it }; pageState = p }
     var entry by mutableStateOf<Entry?>(null)
@@ -228,7 +238,7 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     var showHidden by mutableStateOf(false)
     var owedPeek by mutableStateOf(false)
 
-    fun go(t: Tab) { tab = t; pageParents = emptyList(); page = null }
+    fun go(t: Tab) { settingQuery = ""; tab = t; pageParents = emptyList(); page = null }
 
     /**
      * Leaving the Budget tab: it comes back on this month, and with Start fresh the views go back to their
@@ -456,6 +466,8 @@ fun WalletApp(vm: WalletViewModel) {
                 DocShowScreen(vm, ui)
                 // While a sheet is open, messages show at the top so they don't cover its buttons or the number pad.
                 ToastBar(vm, top = sheetOpen)
+                // Once after an update, never over something you opened (25 Dec pick 91 A).
+                if (!sheetOpen && vm.confirm == null && ui.page == null && app.simplewallet.QuickAdd.pending == null && d.settings.setupDone) NewsSheet(vm, ui)
                 // Guessed bills to check right away, and bills a goal moved (13 Dec picks 1A, 6A).
                 GuessedBillsHost(vm, ui)
                 vm.confirm?.let { q ->
