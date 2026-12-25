@@ -61,7 +61,6 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     LaunchedEffect(d.settings.limitRecAsk) { if (d.settings.limitRecAsk && vm.confirm == null) askRaiseLimit(vm) }
     val recItems = l.recurringOut(month)
     val inItems = l.moneyInItems(month)
-    val openIn = { ui.showEntries(EntryFilter(tr("Money in") + " · " + monthName(month), txIds = l.booked.filter { it.kind == app.simplewallet.core.TxKind.IN && !l.isRefund(it) && l.inMonth(it, month) }.map { it.id }.toSet())) }
 
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
@@ -125,12 +124,13 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             Chip(catIcon(c.category), col.copy(alpha = if (p.dark) 0.18f else 0.12f), col, 36.dp, 18.dp, 11.dp)
                             Text(c.category.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                             Text(fmt.small(c.spentCents), style = num(15.sp, FontWeight.SemiBold, p.text))
+                            LineIcon("chevron", p.muted, 14.dp)
                         }
                     }
-                    RecurringByCategory(l, st, recItems, vm.today, fmt) { openRecurring(ui, d.settings) }
+                    RecurringByCategory(l, st, recItems, vm.today, fmt) { openMonthItem(ui, l, it, false) }
                 }
             }
-            MoneyInCard(l, inItems, vm.today, fmt, openIn, app.simplewallet.core.Stocks.soldIn(l, month))
+            MoneyInCard(l, inItems, vm.today, fmt, { openMonthItem(ui, l, it, true) }, app.simplewallet.core.Stocks.soldIn(l, month))
             MonthSumCard(month, st, inItems, fmt)
             return@Column
         }
@@ -206,10 +206,10 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     // Tap: the entries behind this bar, for the month shown.
                     Box(Modifier.tap { ui.showEntries(categoryEntries(l, c.category, month)) }) { CategoryBar(c, fmt, ofWidth) }
                 }
-                RecurringByCategory(l, st, recItems, vm.today, fmt) { openRecurring(ui, d.settings) }
+                RecurringByCategory(l, st, recItems, vm.today, fmt) { openMonthItem(ui, l, it, false) }
             }
         }
-        MoneyInCard(l, inItems, vm.today, fmt, openIn, app.simplewallet.core.Stocks.soldIn(l, month))
+        MoneyInCard(l, inItems, vm.today, fmt, { openMonthItem(ui, l, it, true) }, app.simplewallet.core.Stocks.soldIn(l, month))
         MonthSumCard(month, st, inItems, fmt)
     }
 }
@@ -267,6 +267,7 @@ private fun CategoryBar(c: Ledger.CatSpend, fmt: Fmt, ofWidth: androidx.compose.
                 if (c.carriedCents > 0) tr("%1\$s left from last month is in it", fmt.small(c.carriedCents)) else null
             ).takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp) }
         }
+        LineIcon("chevron", p.muted, 14.dp)
     }
 }
 

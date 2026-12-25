@@ -265,7 +265,7 @@ fun EndingCards(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SoftButton(tr("Extend"), Modifier.weight(1f)) { extend = e.rec.id }
                     if (vm.data.recurring.none { it.follows == e.rec.id }) SoftButton(tr("Add new"), Modifier.weight(1f)) { ui.recurringForm = followForm(vm, e.rec) }
-                    SoftButton(tr("OK"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) { vm.remember { Life.seen(it, e.rec.id) } }
+                    SoftButton(tr("OK"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { vm.remember { Life.seen(it, e.rec.id) } }
                 }
             }
         }

@@ -766,7 +766,7 @@ fun SettingsCustomisePage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             .tap { set { it.copy(goalAmtColor = c) } }.semanticsLabel(if (c == GOAL_GOLD) tr("Gold") else tr("Colour")))
                     }
                     val own = s.goalAmtColor == 0L
-                    Box(Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(99.dp)).background(if (own) p.accSoft else p.surface2).tap { set { it.copy(goalAmtColor = 0L) } }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).heightIn(min = 36.dp).clip(RoundedCornerShape(99.dp)).background(if (own) p.accSoft else p.surface2).tap { set { it.copy(goalAmtColor = 0L) } }, contentAlignment = Alignment.Center) {
                         EvenText(tr("Each goal's"), color = if (own) p.acc else p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -1181,7 +1181,7 @@ private val GOAL_AMT_COLORS = listOf(GOAL_GOLD, 0xFFF472B6L, 0xFF4ADE80L, 0xFF60
 private fun ColourChoice(sample: String, color: Color, on: Boolean, modifier: Modifier, name: String, onClick: () -> Unit) {
     val p = P
     Box(
-        modifier.height(48.dp).clip(RoundedCornerShape(12.dp)).background(p.surface2)
+        modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(p.surface2)
             .then(if (on) Modifier.border(2.dp, color, RoundedCornerShape(12.dp)) else Modifier)
             .tap(onClick).semanticsLabel(name),
         contentAlignment = Alignment.Center
@@ -1313,11 +1313,11 @@ private fun UpdLine(title: String, sub: String?, button: String?, filled: Boolea
             if (sub != null) EvenText(sub, color = p.muted, fontSize = 12.sp)
         }
         if (button != null) Box(
-            Modifier.height(48.dp).clip(RoundedCornerShape(12.dp))
+            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                 .then(if (filled) Modifier.background(p.acc) else Modifier.border(1.5.dp, p.line, RoundedCornerShape(12.dp)))
                 .tap(onClick).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center
-        ) { Text(button, color = if (filled) p.accInk else p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+        ) { Text(button, color = if (filled) p.accInk else p.acc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
     }
 }
 

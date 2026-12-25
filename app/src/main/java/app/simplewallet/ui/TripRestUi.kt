@@ -64,7 +64,7 @@ internal fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         if (to.isEmpty()) {
             EvenText(tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
             Gap(12.dp)
-            SoftButton(tr("Got it"), Modifier.fillMaxWidth()) { vm.update { Ops.dismissWrapUp(it, vm.today) } }
+            SoftButton(tr("Got it"), Modifier.fillMaxWidth(), bg = p.acc, fg = p.accInk) { vm.update { Ops.dismissWrapUp(it, vm.today) } }
             return@Card
         }
         EvenText(tr("%1\$s left over. Put it into:", fmt.plain(w.leftover)), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
@@ -75,7 +75,7 @@ internal fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         if (on != null && c < w.leftover) { Gap(6.dp); EvenText(if (on == MonthRest.SAVE || c < Goals.room(vm.ledger, d.goals.first { it.id == on })) tr("Only %1\$s is free in your account now.", fmt.plain(c)) else tr("Only %1\$s is missing there.", fmt.plain(c)), color = p.muted, fontSize = 12.sp) }
         if (on != null) ToggleRow(tr("Always do this by itself"), null, always, { always = !always }) else Gap(12.dp)
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftButton(tr("Not now"), Modifier.weight(1f)) { vm.update { Ops.dismissWrapUp(it, vm.today) } }
+            SoftButton(tr("Skip"), Modifier.weight(1f)) { vm.update { Ops.dismissWrapUp(it, vm.today) } }
             if (on != null) SoftButton(tr("Set aside %1\$s", fmt.plain(c)), Modifier.weight(1f), bg = p.acc, fg = p.accInk) {
                 val auto = always
                 vm.update(tr("%1\$s into %2\$s", fmt.plain(c), restName(vm, on))) { x -> MonthRest.apply(x, w, on, vm.today).let { if (auto) it.copy(settings = it.settings.copy(restTo = on)) else it } }
@@ -174,7 +174,7 @@ internal fun PastTripsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         BottomPanel(tripTitle(t), { change = false }) {
             InputField(name, { name = it.take(40) }, tr("Name, e.g. Rome"), icon = "pencil")
             FormFooter { BigButton(tr("Save")) { vm.update(tr("Saved")) { Trip.rename(it, t.id, name) }; change = false } }
-            SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) {
+            DeleteLine {
                 vm.ask(tr("Delete %1\$s?", tripTitle(t)), tr("Its entries stay."), tr("Delete")) { vm.update(tr("%1\$s deleted", tripTitle(t))) { Trip.delete(it, t.id) }; change = false }
             }
         }

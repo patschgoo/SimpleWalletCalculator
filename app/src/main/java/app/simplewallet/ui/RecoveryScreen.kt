@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import androidx.compose.foundation.layout.heightIn
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -161,7 +162,7 @@ fun SaveFailedBanner(vm: WalletViewModel) {
             EvenText(tr("Couldn't save the last change"), color = p.warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             EvenText(tr("Phone storage may be full."), color = p.warn, fontSize = 12.sp)
         }
-        Box(Modifier.touch48().height(40.dp).clip(RoundedCornerShape(12.dp)).background(p.warn).tap { vm.retrySave() }.padding(horizontal = 12.dp),
+        Box(Modifier.touch48().heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).background(p.warn).tap { vm.retrySave() }.padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center) {
             Text(trAs("save.retry", "Try again"), color = inkOn(p.warn), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }

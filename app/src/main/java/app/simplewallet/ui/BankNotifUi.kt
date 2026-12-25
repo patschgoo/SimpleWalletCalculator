@@ -121,7 +121,7 @@ fun BankNotifCard(vm: WalletViewModel, fmt: Fmt, state: androidx.compose.runtime
                 Box(Modifier.touch48().tap { skip(it) }.semanticsLabel(tr("Skip") + " " + tx.title).padding(4.dp)) { LineIcon("close", p.muted, 16.dp) }
             }
         }
-        if (shown.size > 5) TextButtonSmall(if (all) tr("Show less") else tr("and %1\$s more", shown.size - 5) + " ▾", color = p.muted) { all = !all }
+        if (shown.size > 5) SeeAll(shown.size, all) { all = !all }
         Gap(8.dp)
         ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(if (shown.size == 1) tr("Skip") else tr("Skip all"), Modifier.weight(1f)) { if (shown.size == 1) skip(shown[0]) else skipAll() }

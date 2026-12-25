@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import androidx.compose.foundation.layout.Spacer
 import app.simplewallet.core.Goals
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -66,7 +67,7 @@ fun RecurringScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Its own "+ Add" (the big + always logs spending).
-        PageHeader(tr("Recurring"), trailing = { Pill(tr("+ Add"), true) { ui.recurringForm = RecurringForm.new(vm.data.settings.defaultAccountId, vm.today) } }) { ui.page = null }
+        PageHeader(tr("Recurring"), trailing = { AddLink { ui.recurringForm = RecurringForm.new(vm.data.settings.defaultAccountId, vm.today) } }) { ui.page = null }
         RecurringBody(vm, ui, fmt)
     }
 }
@@ -186,11 +187,6 @@ fun ColumnScope.RecurringBody(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             ended.forEach { r -> RecCard(vm, ui, fmt, r, l.payments(r).firstOrNull()?.let { tr("Last on %1\$s", dateText(it.date, today)) } ?: tr("Ended"), tr("Restart")) { restart = r.id } }
         }
         restart?.let { id -> d.recurring.firstOrNull { it.id == id } }?.let { r -> RestartDialog(vm, r) { restart = null } }
-        Box(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, p.dash, RoundedCornerShape(14.dp))
-                .tap { ui.recurringForm = RecurringForm.new(d.settings.defaultAccountId, vm.today) }.padding(12.dp),
-            contentAlignment = Alignment.Center
-        ) { EvenText(tr("+ Add a payment, money in or a move"), color = p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
     }
 }
 
@@ -252,6 +248,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(r.name, color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (!Life.isOver(r)) { IconButtonBox("pencil", tr("Edit"), bg = ink.copy(alpha = 0.14f), tint = ink) { ui.recurringForm = RecurringForm.edit(r); ui.recurringOpen = null }; Spacer(Modifier.width(8.dp)) }
                 IconButtonBox("close", tr("Close"), bg = ink.copy(alpha = 0.14f), tint = ink) { ui.recurringOpen = null }
             }
             Text(recAmount(r, fmt), style = num(34.sp, FontWeight.Medium, ink))
@@ -329,7 +326,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             ui.recurringForm = followForm(vm, r); ui.recurringOpen = null
         }
         if (over) {
-            SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) {
+            DeleteLine {
                 vm.ask(tr("Delete %1\$s?", r.name), tr("It leaves this list. Past payments stay in your history."), tr("Delete")) {
                     vm.delete(tr("%1\$s deleted · past payments stay", r.name)) { Ops.deleteRecurring(it, r.id) }
                     ui.recurringOpen = null
@@ -349,9 +346,9 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         var early by remember(r.id) { mutableStateOf(false) }
         if (!paused) RecButton(if (r.income) tr("It's here already") else if (r.isMove) tr("Moved already") else tr("Paid already"), Modifier.fillMaxWidth()) { early = true }
         if (early) HowMuchDialog(vm, r, fmt, vm.today) { early = false }
-        // Skip next · Pause; End and Edit underneath (End was the same as Delete, so there is one button).
+        // Skip next · Pause; End underneath as the last line. The pencil on top changes it.
         var pausing by remember(r.id) { mutableStateOf(false) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RecButton(trAs("rec.skip", "Skip next"), Modifier.weight(1f)) {
                 vm.update(tr("Skipped · next %1\$s", dateText(Recur.after(r, r.nextDate), vm.today))) { Ops.skipNext(it, r.id) }
             }
@@ -361,14 +358,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (pausing) PauseDialog(vm, r) { pausing = false }
         var ending by remember(r.id) { mutableStateOf(false) }
         if (ending) EndDialog(vm, r, fmt, { ending = false }, { ui.recurringOpen = null })
-        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftButton(trAs("rec.endYes", "End"), Modifier.weight(1f), fg = p.warn) {
-                ending = true
-            }
-            SoftButton(tr("Edit"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
-                ui.recurringForm = RecurringForm.edit(r); ui.recurringOpen = null
-            }
-        }
+        DeleteLine(trAs("rec.endYes", "End")) { ending = true }
     }
 }
 
@@ -739,7 +729,7 @@ fun recAmount(r: app.simplewallet.core.Recurring, fmt: Fmt): String =
 @Composable
 private fun RecButton(text: String, modifier: Modifier, onClick: () -> Unit) {
     val p = P
-    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(p.surface2).tap(onClick).padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.heightIn(min = 48.dp).rowTall().clip(RoundedCornerShape(12.dp)).background(p.surface2).tap(onClick).padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Text(text, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 17.sp)
     }
 }

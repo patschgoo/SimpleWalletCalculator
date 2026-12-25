@@ -79,9 +79,9 @@ fun HealthHomeCard(vm: WalletViewModel, ui: Ui, fmt: Fmt, issues: List<HealthIss
             shown.take(3).forEach { i -> Text("· " + healthTitle(i, fmt), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftButton(tr("See them"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) { ui.openPage(Page.SET_BACKUP) }
-            // Not now: these stay off Home; a new or changed problem shows again. The list in Settings keeps them.
-            SoftButton(tr("Not now"), Modifier.weight(1f)) { vm.remember { it.copy(settings = it.settings.copy(healthIgnored = issues.map { i -> i.key }.toSet())) } }
+            // Skip: these stay off Home; a new or changed problem shows again. The list in Settings keeps them.
+            SoftButton(tr("Skip"), Modifier.weight(1f)) { vm.remember { it.copy(settings = it.settings.copy(healthIgnored = issues.map { i -> i.key }.toSet())) } }
+            SoftButton(tr("See them"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { ui.openPage(Page.SET_BACKUP) }
         }
     }
 }

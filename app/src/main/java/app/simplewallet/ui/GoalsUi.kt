@@ -71,7 +71,7 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
     // An Every month goal kept in full rests under Done goals until the next month.
     val open = d.goals.filter { !it.done && !Goals.doneThisMonth(l, it) }
     val done = d.goals.filter { it.done || Goals.doneThisMonth(l, it) }
-    SectionLabel(tr("Goals")) { TextButtonSmall(tr("+ New goal")) { creating = true } }
+    SectionLabel(tr("Goals")) { AddLink { creating = true } }
     if (open.isEmpty()) {
         Card(onClick = { creating = true }) {
             EvenText(tr("Saving for something? Add a goal and set money aside for it: something to buy, every month, or a savings account."), color = p.muted, fontSize = 14.sp)
@@ -90,7 +90,8 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 done.forEachIndexed { i, g ->
                     if (i > 0) Divider()
-                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // The pencil and Delete are in its sheet, like for every goal.
+                    Row(Modifier.fillMaxWidth().tap { sheet = g.id }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.size(12.dp).clip(CircleShape).background(p.cat(g.color)))
                         Column(Modifier.weight(1f)) {
                             Text(goalName(g), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -98,7 +99,6 @@ fun GoalsSection(vm: WalletViewModel, fmt: Fmt) {
                         }
                         if (!g.monthly || g.done) {
                         if (Goals.isAccount(g)) SmallButton(tr("Back"), filled = false) { vm.update { Goals.finish(it, g.id, false) } }
-                        SmallButton(tr("Delete"), filled = false) { vm.ask(tr("Delete %1\$s?", goalName(g)), deleteGoalText(vm, g), tr("Delete")) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id, vm.today) } } }
                         }
                     }
                 }
@@ -425,7 +425,7 @@ internal fun GoalDialog(vm: WalletViewModel, g: Goal?, inAccount: String? = null
                 }
             }
             }
-            if (g != null) { Gap(12.dp); SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) { vm.ask(tr("Delete %1\$s?", goalName(g)), deleteGoalText(vm, g), tr("Delete")) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id, vm.today) }; onClose() } } }
+            if (g != null) { Gap(12.dp); DeleteLine { vm.ask(tr("Delete %1\$s?", goalName(g)), deleteGoalText(vm, g), tr("Delete")) { vm.update(tr("Goal deleted")) { Goals.delete(it, g.id, vm.today) }; onClose() } } }
         }
     }
     if (pickDate) DatePickDialog(by ?: vm.today.plusMonths(6), { by = it }) { pickDate = false }
@@ -478,6 +478,7 @@ internal fun GoalSheet(vm: WalletViewModel, fmt: Fmt, goalId: String, from: Stri
                 Text(goalName(g), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(tr("%1\$s of %2\$s", fmt.inCur(have, cur), fmt.inCur(target, cur)), style = num(14.sp, FontWeight.Medium, p.text))
             }
+            IconButtonBox("pencil", tr("Edit goal")) { editing = true }
             IconButtonBox("close", tr("Close"), onClick = onClose)
         }
         Gap(10.dp)
@@ -559,13 +560,11 @@ internal fun GoalSheet(vm: WalletViewModel, fmt: Fmt, goalId: String, from: Stri
         if (canPut || canRelease || third != null) {
             Gap(14.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (canPut) DialogChoice(tr("Set aside"), Modifier.weight(1f), p.acc, p.accInk) { money = true }
                 if (canRelease) DialogChoice(tr("Release"), Modifier.weight(1f), p.surface2, p.text) { relFrom = null; money = false }
                 if (third != null) DialogChoice(third, Modifier.weight(1f), p.surface2, p.text) { onThird() }
+                if (canPut) DialogChoice(tr("Set aside"), Modifier.weight(1f), p.acc, p.accInk) { money = true }
             }
         }
-        Gap(6.dp)
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextButtonSmall(tr("Edit goal")) { editing = true } }
     }
     money?.let { inn -> GoalMoneyDialog(vm, fmt, g, inn, if (inn) from else relFrom) { money = null } }
     if (spending) GoalSpendDialog(vm, fmt, g) { spending = false; if (vm.data.goals.firstOrNull { it.id == goalId }?.done != false) onClose() }
@@ -603,7 +602,10 @@ private fun GoalLately(vm: WalletViewModel, fmt: Fmt, g: Goal) {
             }
             val undo = t.kind == app.simplewallet.core.TxKind.GOAL && Goals.canUndo(d, t, vm.today)
             HistoryRow(rowDate(t.date, vm.today), label, acct, sign + fmt.main(kotlin.math.abs(t.amountCents)), col,
-                if (undo) tr("Undo") else null, { vm.update(tr("Entry undone")) { Goals.undo(it, t.id, vm.today) } })
+                if (undo) tr("Undo") else null, {
+                    // It moves money back, so it asks first (25 Dec pick 93 A).
+                    vm.ask(tr("Undo this?"), tr("%1\$s goes back to where it came from.", fmt.inCur(kotlin.math.abs(t.amountCents), Goals.currencyOf(vm.ledger, g))), tr("Undo"), danger = false) { vm.update(tr("Entry undone")) { Goals.undo(it, t.id, vm.today) } }
+                })
         }
         if (moves.size > 3) HistoryMore(if (all) tr("Show less") else tr("See all %1\$s", moves.size)) { all = !all }
     }

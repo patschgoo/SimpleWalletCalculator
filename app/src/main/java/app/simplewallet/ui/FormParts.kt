@@ -226,7 +226,7 @@ internal fun AmountField(
     var curOpen by remember { mutableStateOf(false) }
     val canCur = onCurrency != null
     Row(
-        modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(bg)
+        modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(bg)
             .then(if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(14.dp)) else Modifier)
             .semanticsLabel(placeholder + if (value.isNotEmpty()) ": " + inputDisplay(value) + " " + cur.symbol else "").tap { open = true }.padding(start = 14.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)

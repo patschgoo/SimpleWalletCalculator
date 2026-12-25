@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.disabled
@@ -121,9 +122,15 @@ fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, onClick: (() -> Uni
     Column(m.padding(padding), content = content)
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     // No extra space on top: the title sits on its card (14 Dec "less space" pick 9A).
+    // Large text: what stands on the right moves under the title when both don't fit.
+    if (trailing != null && bigText()) { FlowRow(modifier.fillMaxWidth().found(text).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        trailing()
+    }; return }
     Row(modifier.fillMaxWidth().found(text).padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, color = P.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
         trailing?.invoke()
@@ -177,10 +184,13 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
         val gapsPx = with(density) { (8.dp + 4.dp * (n - 1)).toPx() }
         // When every label already fits in equal pills, keep the equal look as it always was.
         val equalArea = (constraints.maxWidth - gapsPx) / n - with(density) { 4.dp.toPx() }
-        val equal = if (fitLabels) widths.max() <= equalArea else wordWidths.max() <= equalArea
+        // Large text: every label may use two lines, so none has to get smaller while its words fit.
+        val big = bigText()
+        val equal = if (fitLabels && !big) widths.max() <= equalArea else wordWidths.max() <= equalArea
         val fixed = gapsPx + with(density) { (12.dp * n).toPx() }
         val avail = (constraints.maxWidth - fixed).coerceAtLeast(1f)
-        val total = widths.sum().coerceAtLeast(1f)
+        val need = if (big) wordWidths else widths
+        val total = need.sum().coerceAtLeast(1f)
         // Shrink just enough that every label fits on one line; no floor, so a word is never cut.
         val scale = if (equal || total <= avail) 1f else (avail * 0.97f / total).coerceIn(0.3f, 1f)
         val slack = ((avail - total * scale) / n).coerceAtLeast(0f)
@@ -193,7 +203,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
             options.forEachIndexed { i, (value, label) ->
                 val on = value == selected
                 Box(
-                    Modifier.weight(if (equal) 1f else widths[i] * scale + slack + padPx).heightIn(min = height)
+                    Modifier.weight(if (equal) 1f else need[i] * scale + slack + padPx).heightIn(min = height)
                         .clip(RoundedCornerShape(9.dp))
                         .background(if (on) selBg else Color.Transparent)
                         .semantics { this.selected = on; role = Role.Tab }
@@ -201,7 +211,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
                     contentAlignment = Alignment.Center
                 ) {
                     // Fitted pills are one line by construction; equal pills without fitLabels may wrap at a space only.
-                    val oneLine = !equal || fitLabels
+                    val oneLine = !big && (!equal || fitLabels)
                     Text(label, color = if (on) p.acc else p.muted, style = style, fontSize = fs,
                         maxLines = if (oneLine) 1 else 2, softWrap = !oneLine, overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center, lineHeight = fs * 1.15f,
@@ -286,7 +296,7 @@ fun Divider() {
 fun Pill(text: String, on: Boolean, icon: String? = null, iconColor: Color? = null, onClick: () -> Unit) {
     val p = P
     Row(
-        Modifier.touch48().height(36.dp).clip(CircleShape)
+        Modifier.touch48().heightIn(min = 36.dp).clip(CircleShape)
             .background(if (on) p.accSoft else Color.Transparent)
             .then(if (on) Modifier else Modifier.border(1.dp, p.line, CircleShape))
             .semantics { selected = on; role = Role.Button }
@@ -307,7 +317,7 @@ fun BigButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifi
     val p = P
     val ink = if (enabled) fg else p.muted
     Column(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp))
+        modifier.fillMaxWidth().heightIn(min = 56.dp).rowTall().clip(RoundedCornerShape(16.dp))
             .background(if (enabled) bg else p.surface2)
             .then(if (enabled) Modifier.tap(onClick) else notYet())
             .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -320,7 +330,7 @@ fun BigButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifi
 
 @Composable
 fun SoftButton(text: String, modifier: Modifier = Modifier, bg: Color = P.surface2, fg: Color = P.text, height: Dp = 48.dp, onClick: () -> Unit) {
-    Box(modifier.touch48().height(height).clip(RoundedCornerShape(12.dp)).background(bg).tap(onClick).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.touch48().heightIn(min = height).rowTall().clip(RoundedCornerShape(12.dp)).background(bg).tap(onClick).padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
         FitLabel(text, fg, 14.sp, FontWeight.SemiBold)
     }
 }
@@ -346,9 +356,18 @@ fun ButtonRow(
 ) {
     val group = remember { FitGroup() }
     androidx.compose.runtime.CompositionLocalProvider(LocalFitGroup provides group) {
-        Row(modifier, horizontalArrangement, verticalAlignment, content)
+        // One label on two lines: the buttons beside it get just as tall.
+        Row(if (bigText()) modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Max) else modifier, horizontalArrangement, verticalAlignment, content)
     }
 }
+
+/** The phone's text size is turned up: labels go onto two lines and buttons grow, instead of the text getting smaller again (25 Dec pick 96 A). */
+@Composable
+internal fun bigText(): Boolean = LocalDensity.current.fontScale > 1.05f
+
+/** Inside a [ButtonRow] with large text: as tall as the tallest button. */
+@Composable
+internal fun Modifier.rowTall(): Modifier = if (LocalFitGroup.current != null && bigText()) this.fillMaxHeight() else this
 
 /**
  * A one-line button label that is never cut with "…": too long for the button, it first uses less side padding
@@ -366,11 +385,14 @@ fun FitLabel(text: String, color: Color, fontSize: TextUnit, fontWeight: FontWei
     var roomy by remember(text, fontSize) { androidx.compose.runtime.mutableStateOf(true) }
     if (group != null) androidx.compose.runtime.DisposableEffect(group, key) { onDispose { group.need.remove(key) } }
     val scale = minOf(need, group?.scale ?: 1f)
-    Text(text, Modifier.padding(horizontal = if (roomy) extra else 0.dp), color = color, style = style, fontSize = fontSize * scale,
-        textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, onTextLayout = { r ->
+    val two = bigText() && text.trim().contains(' ')
+    Text(text, Modifier.padding(horizontal = if (roomy) extra else 0.dp), color = color, style = style, fontSize = fontSize * scale, lineHeight = if (two) fontSize * scale * 1.2f else TextUnit.Unspecified,
+        textAlign = TextAlign.Center, maxLines = if (two) 2 else 1, softWrap = two, overflow = TextOverflow.Ellipsis, onTextLayout = { r ->
             val padPx = with(density) { (extra * 2).toPx() }
             val room = r.layoutInput.constraints.maxWidth.toFloat() + if (roomy) padPx else 0f
-            val full = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width.toFloat() + 1f
+            fun wide(t: String) = measurer.measure(t, style, softWrap = false, maxLines = 1).size.width.toFloat() + 1f
+            // On two lines the wider half counts, split at the space that suits best.
+            val full = if (!two) wide(text) else text.trim().indices.filter { text.trim()[it] == ' ' }.minOf { i -> maxOf(wide(text.trim().take(i)), wide(text.trim().drop(i + 1))) }.coerceAtMost(wide(text))
             val nowRoomy = full + padPx <= room
             val nowNeed = if (full <= room) 1f else (room / full * 0.98f).coerceIn(0.6f, 1f)
             if (nowRoomy != roomy) roomy = nowRoomy
@@ -412,7 +434,7 @@ fun InputField(
     // Next jumps to the next field; the last one shows Done, which closes the keyboard.
     val action = if (icon == "search") androidx.compose.ui.text.input.ImeAction.Search else if (numeric) androidx.compose.ui.text.input.ImeAction.Done else androidx.compose.ui.text.input.ImeAction.Next
     Row(
-        modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(bg)
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(bg)
             .then(if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(14.dp)) else Modifier)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -624,7 +646,7 @@ fun ColumnScope.PinnedFooter(content: @Composable ColumnScope.() -> Unit) {
 fun SaveButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     val p = P
     Box(
-        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (enabled) p.acc else p.surface2)
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(if (enabled) p.acc else p.surface2)
             .then(if (enabled) Modifier.tap(onClick) else notYet()),
         contentAlignment = Alignment.Center
     ) { FitLabel(text, if (enabled) p.accInk else p.muted, 15.sp, FontWeight.Bold) }
@@ -812,3 +834,15 @@ fun BottomChoices(title: String, choices: List<Pair<String, Boolean>>, onPick: (
         }
     }
 }
+
+/** Delete (or End): always the last line of its form, in orange, and it always asks (25 Dec pick 93 A). */
+@Composable
+internal fun DeleteLine(text: String = tr("Delete"), bg: Color = P.surface2, onClick: () -> Unit) = SoftButton(text, Modifier.fillMaxWidth(), bg = bg, fg = P.warn, onClick = onClick)
+
+/** "+ Add" at the top right of a section or page (25 Dec pick 94 A). */
+@Composable
+internal fun AddLink(onClick: () -> Unit) = TextButtonSmall(trAs("add.link", "+ Add"), onClick = onClick)
+
+/** "See all 12" under a list that shows only its first ones; tapped again it folds up. */
+@Composable
+internal fun SeeAll(n: Int, open: Boolean = false, onClick: () -> Unit) = TextButtonSmall(if (open) tr("Show less") else tr("See all %1\$s", n), onClick = onClick)

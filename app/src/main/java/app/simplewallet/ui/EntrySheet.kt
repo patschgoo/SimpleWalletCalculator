@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import androidx.compose.foundation.layout.Spacer
 import app.simplewallet.core.Typed
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.border
@@ -1246,7 +1247,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             f.setDay(day)
             save(vm, ui, e, f, null, amt)
         }
-        SoftButton(tr("Delete"), Modifier.fillMaxWidth(), bg = p.surface, fg = p.warn) {
+        DeleteLine(bg = p.surface) {
             val nm = f.note.trim().ifBlank { tr("Entry") }
             vm.ask(tr("Delete %1\$s?", nm), null, tr("Delete")) { vm.delete(tr("%1\$s deleted", nm)) { Later.remove(it, item.id) }; ui.entry = null }
         }
@@ -1261,21 +1262,19 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
             ) {
                 LineIcon("undo", p.pos, 18.dp)
-                Text(tr("Got money back · add refund"), color = p.pos, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                WholeWordText(tr("Got money back · add refund"), color = p.pos, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
             }
         }
         // 25 Dec pick 20A: the same thing again, today.
-        if (editTx.kind in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE, TxKind.LEND, TxKind.BILL) && editTx.trade == null)
-            SoftButton("↻  " + tr("Add again today"), Modifier.fillMaxWidth(), bg = p.surface, fg = p.acc) { ui.entry = Entry.New(editTx.kind.let { if (it == TxKind.BILL) TxKind.OUT else it }, like = editTx.id) }
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (editTx.kind in listOf(TxKind.OUT, TxKind.IN, TxKind.MOVE, TxKind.LEND, TxKind.BILL) && editTx.trade == null)
+                SoftButton("↻  " + tr("Add again today"), Modifier.weight(1f), bg = p.surface, fg = p.acc) { ui.entry = Entry.New(editTx.kind.let { if (it == TxKind.BILL) TxKind.OUT else it }, like = editTx.id) }
             SoftButton(if (key in d.hidden) tr("Unhide") else tr("Hide from lists"), Modifier.weight(1f), bg = p.surface) {
                 vm.update(if (key in d.hidden) tr("Showing it again") else tr("Hidden · still counted")) { Ops.toggleHidden(it, key) }
                 ui.entry = null
             }
-            SoftButton(tr("Delete"), Modifier.weight(1f), bg = p.surface, fg = p.warn) {
-                askDelete(vm, editTx) { ui.entry = null }
-            }
         }
+        DeleteLine(bg = p.surface) { askDelete(vm, editTx) { ui.entry = null } }
     }
     }
 
@@ -1636,7 +1635,7 @@ private fun order0(main: String, acct: List<String>, last: String?, favs: Set<St
 
 /** A sheet that slides up from the bottom over the + sheet; tap outside to close. */
 @Composable
-internal fun BottomPanel(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun BottomPanel(title: String, onClose: () -> Unit, /** The pencil on top. */ onEdit: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = P
     // Wide screens: over the + panel on the right, as wide as it.
     val side = isWideLayout()
@@ -1658,6 +1657,7 @@ internal fun BottomPanel(title: String, onClose: () -> Unit, content: @Composabl
                 Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.muted.copy(alpha = 0.35f)).align(Alignment.CenterHorizontally))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     EvenText(title, Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 6.dp).semantics { heading() }, color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    if (onEdit != null) { IconButtonBox("pencil", tr("Edit"), onClick = onEdit); Spacer(Modifier.width(8.dp)) }
                     IconButtonBox("close", tr("Close"), onClick = onClose)
                 }
                 content()

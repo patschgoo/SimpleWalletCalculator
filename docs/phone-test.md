@@ -119,3 +119,12 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Settings: type "lock", tap App lock: the right page opens, scrolls to it and it lights up for a moment.
 - [ ] Settings › ?: seven topics; "Open this setting" leads to the setting, Back comes back to the answer.
 - [ ] Cash bills settings are now under Accounts & currency, rounding under Look, "Show hidden items" under Look › Customise.
+
+# Phone test of 25 Dec, numbers 92 to 96 (about 6 minutes)
+- [ ] Home cards: the coloured button is always on the right; "Later" asks again, "Skip" doesn't.
+- [ ] "Did Salary arrive?": Later | Yes on top; Different amount, another day and "Didn't come this time" under it.
+- [ ] Open a recurring payment, a goal, an account and a loan: the pencil on top changes it, Delete, Close or End is the last line and asks.
+- [ ] A goal's "Undo" and a payback's "Undo" ask first.
+- [ ] Money: "+ Add" at the top right of Accounts, Money in, Goals, Pay & cards, Documents. "See all N" only when there is more.
+- [ ] Budget: tap Netflix (opens it), tap Salary (all its entries), tap a gift (the entry).
+- [ ] Phone settings › Font size large: buttons keep the large text and use two lines, no word is cut in two.

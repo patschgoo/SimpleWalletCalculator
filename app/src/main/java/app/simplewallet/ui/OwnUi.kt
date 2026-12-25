@@ -175,7 +175,7 @@ internal fun LoanForm(vm: WalletViewModel, old: Loan?, onClose: () -> Unit) {
                 onClose()
             }
         }
-        if (old != null) SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) {
+        if (old != null) DeleteLine {
             vm.ask(tr("Delete %1\$s?", old.name), tr("Its payments stay, and the recurring payment goes on."), tr("Delete")) { vm.update(tr("%1\$s deleted", old.name)) { Loans.delete(it, old.id) }; onClose() }
         }
     }
@@ -191,7 +191,7 @@ internal fun LoanSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt, id: String, onClos
     var form by remember { mutableStateOf<String?>(null) }
     if (form == "edit") LoanForm(vm, x) { form = null }
     if (form == "extra" || form == "correct") LoanAmount(vm, x, s.left, form == "extra") { form = null }
-    BottomPanel(x.name, onClose) {
+    BottomPanel(x.name, onClose, onEdit = { form = "edit" }) {
         EvenText(loanSub(vm, x), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Text((if (s.left > 0) "−" else "") + fmt.big(s.left), style = num(34.sp, FontWeight.Medium, p.text), modifier = Modifier.padding(horizontal = 4.dp))
         Card {
@@ -213,7 +213,7 @@ internal fun LoanSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt, id: String, onClos
                 if (s.doneOn == null && r.currency == null) EvenText(tr("This payment only covers the interest, so the loan never gets smaller."), color = p.warn, fontSize = 13.sp)
             } else if (s.left > 0) {
                 Gap(8.dp)
-                EvenText(tr("No payment pays it back yet. Tap Change to pick one."), color = p.muted, fontSize = 13.sp)
+                EvenText(tr("No payment pays it back yet. Tap the pencil to pick one."), color = p.muted, fontSize = 13.sp)
             }
         }
         if (s.paid.isNotEmpty()) {
@@ -229,7 +229,6 @@ internal fun LoanSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt, id: String, onClos
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (s.left > 0) SoftButton(tr("Paid extra"), Modifier.weight(1f)) { form = "extra" }
             SoftButton(tr("Correct"), Modifier.weight(1f)) { form = "correct" }
-            SoftButton(tr("Change"), Modifier.weight(1f)) { form = "edit" }
         }
         EvenText(tr("Counts in your net worth, not in what you can spend."), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
     }
@@ -286,7 +285,7 @@ internal fun ThingForm(vm: WalletViewModel, old: Thing?, onClose: () -> Unit) {
                 onClose()
             }
         }
-        if (old != null) SoftButton(tr("Delete"), Modifier.fillMaxWidth(), fg = p.warn) {
+        if (old != null) DeleteLine {
             vm.ask(tr("Delete %1\$s?", old.name), null, tr("Delete")) { vm.update(tr("%1\$s deleted", old.name)) { Things.delete(it, old.id) }; onClose() }
         }
     }

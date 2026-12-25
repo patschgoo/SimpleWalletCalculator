@@ -3439,5 +3439,16 @@ internal val PT: Map<String, String> = hashMapOf(
     "The words it learned go along." to "As palavras aprendidas vão junto.",
     "Check the limit" to "Verifique o limite",
     "By itself, on + and in pickers. Ones you drag stay where you put them." to "Sozinho, no + e nas escolhas. As que arrastar ficam onde as pôs.",
-    "Show all" to "Mostrar todos"
+    "Show all" to "Mostrar todos",
+    "Use for new entries" to "Usar para novos movimentos",
+    "Delete account" to "Eliminar conta",
+    "Undo this?" to "Anular isto?",
+    "%1\$s goes back to where it came from." to "%1\$s volta para onde estava.",
+    "It counts as not paid back again." to "Volta a contar como não devolvido.",
+    "No payment pays it back yet. Tap the pencil to pick one." to "Ainda nenhum pagamento o paga. Toque no lápis para escolher um.",
+    "Loyalty card" to "Cartão de fidelidade",
+    "Pay app" to "App de pagamento",
+    "Goals in this account" to "Objetivos nesta conta",
+    "label.aside" to "Reservado",
+    "add.link" to "+ Adicionar"
 )

@@ -556,7 +556,7 @@ private fun BottomNav(ui: Ui, vm: WalletViewModel) {
     Column(Modifier.fillMaxWidth().background(p.bg)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
         Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(64.dp).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).heightIn(min = 64.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             NavItem(tr("Home"), "nav_home", ui.tab == Tab.HOME && ui.page == null) { ui.go(Tab.HOME) }

@@ -3439,5 +3439,16 @@ internal val TR: Map<String, String> = hashMapOf(
     "The words it learned go along." to "Öğrenilen kelimeler de birlikte gider.",
     "Check the limit" to "Limiti kontrol et",
     "By itself, on + and in pickers. Ones you drag stay where you put them." to "Kendiliğinden, + üzerinde ve seçimlerde. Sürüklediklerin koyduğun yerde kalır.",
-    "Show all" to "Tümünü göster"
+    "Show all" to "Tümünü göster",
+    "Use for new entries" to "Yeni kayıtlarda kullan",
+    "Delete account" to "Hesabı sil",
+    "Undo this?" to "Bu geri alınsın mı?",
+    "%1\$s goes back to where it came from." to "%1\$s geldiği yere geri döner.",
+    "It counts as not paid back again." to "Yeniden ödenmemiş sayılır.",
+    "No payment pays it back yet. Tap the pencil to pick one." to "Henüz hiçbir ödeme bunu geri ödemiyor. Seçmek için kaleme dokun.",
+    "Loyalty card" to "Sadakat kartı",
+    "Pay app" to "Ödeme uygulaması",
+    "Goals in this account" to "Bu hesaptaki hedefler",
+    "label.aside" to "Ayrılan",
+    "add.link" to "+ Ekle"
 )

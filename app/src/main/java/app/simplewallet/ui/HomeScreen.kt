@@ -189,9 +189,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     }
     val recent: LazyListScope.() -> Unit = {
         block {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 EvenText(tr("Recent"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (all.size > 5) TextButtonSmall(tr("See all")) { ui.showEntries(EntryFilter(tr("All entries"), free = true)) }
             }
         }
         if (shown.isEmpty()) item {
@@ -244,6 +243,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                     TextButtonSmall(if (ui.showHidden) tr("Hide the %1\$s again", hiddenTx) else tr("%1\$s hidden · Show", hiddenTx), color = p.muted) { ui.showHidden = !ui.showHidden }
             }
         }
+        // Everything, with the search and the filters: under the list, and only when there is more.
+        if (all.size > shown.size) item(key = "recent-all") { SeeAll(all.size) { ui.showEntries(EntryFilter(tr("All entries"), free = true)) } }
     }
     fun LazyListScope.part(id: String) { when (id) {
         app.simplewallet.core.HomeParts.TOTAL -> if (parts.first() != id) block { Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { TotalText(vm, ui, fmt) } }
@@ -335,7 +336,7 @@ private fun InSortedCard(vm: WalletViewModel, ui: Ui) {
             if (n > 0) SoftButton(tr("See them"), Modifier.weight(1f)) {
                 ui.showEntries(EntryFilter(tr("Sorted received money"), txIds = d.inSorted.keys.mapNotNull { it.toLongOrNull() }.toSet()))
             }
-            SoftButton(tr("Got it"), Modifier.weight(1f)) { vm.update { it.copy(inSorted = emptyMap()) } }
+            SoftButton(tr("Got it"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { vm.update { it.copy(inSorted = emptyMap()) } }
         }
     }
 }
@@ -505,7 +506,6 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             EvenText(tr("Coming up"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            TextButtonSmall(tr("See all")) { ui.page = Page.COMING }
         }
         Gap(4.dp)
         if (rows.isEmpty()) Card { EvenText(tr("Nothing coming up. Pick a later day or “Later, no date” when you add something with +."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
@@ -566,7 +566,7 @@ private fun ComingUp(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
         }
-        if (total > rows.size) Text(tr("See all %1\$s", total), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.heightIn(min = 48.dp).tap { ui.page = Page.COMING }.padding(start = 4.dp, top = 14.dp, end = 8.dp))
+        if (total > rows.size) SeeAll(total) { ui.page = Page.COMING }
     }
 }
 
@@ -665,7 +665,7 @@ private fun CashBillsHomeCard(vm: WalletViewModel, ui: Ui, unsure: List<app.simp
                 }
             }
             unsure.take(3).forEach { t -> UnsureRow(vm, t) { pickTx = it } }
-            if (unsure.size > 3) TextButtonSmall(tr("%1\$s more in the cash account", unsure.size - 3)) {
+            if (unsure.size > 3) SeeAll(unsure.size) {
                 app.simplewallet.core.Cash.sideOf(vm.data, unsure[3])?.let { ui.accountOpen = it.first.id }
             }
         }
@@ -689,8 +689,8 @@ private fun CountNudgeCard(vm: WalletViewModel, ui: Ui, a: app.simplewallet.core
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SoftButton(tr("Count now"), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) { ui.countCash = a.id; ui.accountOpen = a.id }
                 SoftButton(tr("Later"), Modifier.weight(1f)) { vm.update(tr("I'll ask again in a week")) { app.simplewallet.core.Cash.snooze(it, a.id, vm.today) } }
+                SoftButton(tr("Count now"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { ui.countCash = a.id; ui.accountOpen = a.id }
             }
         }
     }
@@ -716,7 +716,7 @@ private fun ShortageCard(vm: WalletViewModel, ui: Ui, fmt: Fmt, s: app.simplewal
         Gap(12.dp)
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(tr("Later"), Modifier.weight(1f)) { vm.remember { app.simplewallet.core.Shortage.later(it, s, vm.today) } }
-            if (from != null) SoftButton(tr("Move %1\$s", fmt.inCur(s.missingCents, code)), Modifier.weight(1f), bg = p.accSoft, fg = p.acc) {
+            if (from != null) SoftButton(tr("Move %1\$s", fmt.inCur(s.missingCents, code)), Modifier.weight(1f), bg = p.acc, fg = p.accInk) {
                 ui.entry = Entry.New(app.simplewallet.core.TxKind.MOVE, from.id, s.accountId, amountCents = s.missingCents)
             }
         }

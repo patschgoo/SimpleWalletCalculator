@@ -2946,7 +2946,7 @@ private val DE: Map<String, String> = hashMapOf(
     "Remove the date" to "Datum entfernen",
     "%1\$s of 4" to "%1\$s von 4",
     "App lock is off. Turn it on again in Settings › Reminders & lock with a new PIN." to "Die App-Sperre ist aus. Schalte sie unter Optionen › Erinnerungen & Sperre mit einer neuen PIN wieder ein.",
-    "Add your paycheck and any other money that comes regularly, like child benefit. Home asks you on its day." to "Trag dein Gehalt und anderes Geld ein, das regelmäßig kommt, zum Beispiel Kindergeld. Home fragt dich an dem Tag.",
+    "Add your paycheck and any other money that comes regularly, like child benefit. Home asks you on its day." to "Trag dein Gehalt und anderes Geld ein, das regelmäßig kommt, zum Beispiel Kindergeld. Start fragt dich an dem Tag.",
     "Not synced: your partner's main currency is %1\$s, yours is %2\$s. Pick the same one on both phones." to "Nicht abgeglichen: Dein Partner nutzt %1\$s als Hauptwährung, du %2\$s. Wählt auf beiden Handys dieselbe.",
     "Counts in your spending limit." to "Zählt in deinem Ausgabenlimit mit.",
     "Budget warnings" to "Budget-Warnungen",
@@ -3523,5 +3523,16 @@ private val DE: Map<String, String> = hashMapOf(
     "The words it learned go along." to "Die gelernten Wörter gehen mit.",
     "Check the limit" to "Limit prüfen",
     "By itself, on + and in pickers. Ones you drag stay where you put them." to "Von selbst, bei + und beim Auswählen. Was du ziehst, bleibt an seinem Platz.",
-    "Show all" to "Alle zeigen"
+    "Show all" to "Alle zeigen",
+    "Use for new entries" to "Für neue Einträge nehmen",
+    "Delete account" to "Konto löschen",
+    "Undo this?" to "Rückgängig machen?",
+    "%1\$s goes back to where it came from." to "%1\$s geht dorthin zurück, wo es herkam.",
+    "It counts as not paid back again." to "Es zählt wieder als nicht zurückgezahlt.",
+    "No payment pays it back yet. Tap the pencil to pick one." to "Noch zahlt ihn keine Zahlung ab. Tippe auf den Stift und wähle eine.",
+    "Loyalty card" to "Kundenkarte",
+    "Pay app" to "Bezahl-App",
+    "Goals in this account" to "Ziele in diesem Konto",
+    "label.aside" to "Zurückgelegt",
+    "add.link" to "+ Neu"
 )

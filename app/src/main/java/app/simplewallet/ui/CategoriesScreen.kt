@@ -1,5 +1,6 @@
 package app.simplewallet.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -288,7 +289,7 @@ private fun CategorySwitches(vm: WalletViewModel) {
                 val fixed = !received && c.id == "other"
                 val on = if (received) c.onReceived else c.onSpent || fixed
                 Row(
-                    Modifier.height(36.dp).alpha(if (on) 1f else 0.5f).clip(RoundedCornerShape(12.dp)).background(p.surface)
+                    Modifier.heightIn(min = 36.dp).alpha(if (on) 1f else 0.5f).clip(RoundedCornerShape(12.dp)).background(p.surface)
                         .semantics(mergeDescendants = true) { role = Role.Switch; toggleableState = ToggleableState(on); contentDescription = c.name }
                         .tap { if (!fixed) vm.update { app.simplewallet.core.Cats.setOn(it, c.id, received = received, on = !on) } }
                         .padding(start = 9.dp, end = 12.dp),
