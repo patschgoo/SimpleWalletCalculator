@@ -145,6 +145,8 @@ object Reminders {
         // From today up to the reminder day, so a note missed (phone off, reminders just turned on) still comes;
         // the app keeps track of what it already announced.
         return MoneyCalendar(Ledger(l.data, today.minusDays(1))).items(today, day)
+            // Money lent until a day isn't announced: a note comes only when it is late ([People.late]). Other expected money is announced once, not every day after.
+            .filter { i -> i.source != "owed" || l.data.owed.firstOrNull { it.id == i.id }?.let { o -> !(o.expected?.isBefore(today) ?: false) && !(o.lent && !o.deposit && o.txId == null && o.expected?.isAfter(o.since) == true) } != false }
             .filter { it.coming && (!it.income || s.remindIncome) && !it.date.isBefore(today) && !it.date.isAfter(day) && !(it.date == today && it.source == "tx" && it.id !in fromRecurring) }
     }
 

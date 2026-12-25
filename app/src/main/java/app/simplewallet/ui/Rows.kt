@@ -133,7 +133,7 @@ private fun txLookMain(t: Tx, l: Ledger, fmt: Fmt, today: LocalDate): TxLook {
         TxKind.OUT -> {
             val c = l.category(t.categoryId) ?: l.category("other")
             val fromGoal = if (app.simplewallet.core.Goals.isGoalSpend(t)) " · " + tr("from goal") else ""
-            TxLook(c?.let { catIcon(it) } ?: "grid", p.cat(c?.color ?: 0xFF64748B), (if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.name ?: tr("Other")} · ${acct}") + fromGoal, "−" + fmt.small(t.amountCents), p.moneyOut)
+            TxLook(c?.let { catIcon(it) } ?: "grid", p.cat(c?.color ?: 0xFF64748B), (if (t.title.isBlank()) "${date} · ${acct}" else "${date} · ${c?.name ?: tr("Other")} · ${acct}") + (if (t.shares.isNotEmpty()) " · " + tr("your part %1\$s", fmt.small(t.myCents)) else "") + fromGoal, "−" + fmt.small(t.amountCents), p.moneyOut)
         }
     }
 }
@@ -187,6 +187,7 @@ fun sysTitle(title: String): String {
         else -> after("Lent to ")?.let { tr("Lent to %1\$s", it) }
             ?: after("Borrowed from ")?.let { tr("Borrowed from %1\$s", it) }
             ?: after("Saved from ")?.let { tr("Saved from %1\$s", if (it == "income") tr("income") else it) }
+            ?: after(app.simplewallet.core.People.GONE)?.let { tr("Not coming back: %1\$s", it) }
             ?: before(" paid back part")?.let { tr("%1\$s paid back part", it) }
             ?: before(" paid back")?.let { tr("%1\$s paid back", it) }
             ?: before(" paid off")?.let { tr("%1\$s paid off", it) }

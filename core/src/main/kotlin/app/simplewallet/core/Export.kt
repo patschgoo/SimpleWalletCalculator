@@ -44,7 +44,7 @@ object Export {
                     t.date, n.title(t.title), cat?.let { n.category(it) } ?: "",
                     if (t.kind == TxKind.MOVE) acct + " → " + (l.account(t.toAccountId)?.name ?: "") else acct,
                     if (t.kind == TxKind.MOVE) t.amountCents else cents,
-                    n.tr(typeName(t.kind)), t.memo, t.tags.joinToString(", "), cat?.id, t.kind, if (t.kind == TxKind.BILL) -t.myCents else cents
+                    n.tr(typeName(t.kind)), t.memo, t.tags.joinToString(", "), cat?.id, t.kind, if (t.kind == TxKind.BILL || t.kind == TxKind.OUT) -t.myCents else cents
                 )
             }.toList()
     }

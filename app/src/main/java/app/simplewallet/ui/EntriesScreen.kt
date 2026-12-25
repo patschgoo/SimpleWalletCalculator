@@ -64,7 +64,7 @@ fun EntriesScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     ) {
         item { PageHeader(f.title) { ui.page = null; ui.entriesFilter = null } }
         item {
-            val spent = list.sumOf { if (it.kind == TxKind.OUT || it.kind == TxKind.BILL) it.amountCents else if (f.categoryId != null && it.kind == TxKind.IN) -it.amountCents else 0L }
+            val spent = list.sumOf { if (it.kind == TxKind.OUT || it.kind == TxKind.BILL) it.myCents else if (f.categoryId != null && it.kind == TxKind.IN) -it.amountCents else 0L }
             EvenText(
                 (if (f.month != null && l.period.custom) shortDate(l.period.start(f.month)) + " – " + shortDate(l.period.end(f.month)) + " · " else "") +
                 (if (list.size == 1) tr("1 entry") else tr("%1\$s entries", list.size)) + if (f.categoryId != null && spent > 0) " · " + fmt.small(spent) else "",

@@ -113,7 +113,7 @@ fun ComingUpBody(vm: WalletViewModel, ui: Ui, fmt: Fmt, owed: Boolean) {
             else -> false
         }
     }
-    if (all.isEmpty()) {
+    if (all.isEmpty() && app.simplewallet.core.Partner.ahead(d, today).isEmpty()) {
         Card { EvenText(tr("Nothing coming up. Use + Add for a planned payment, money you expect or a recurring payment."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
         if (hiddenN > 0) ComingHiddenToggle(hiddenN, ui)
         return
@@ -132,8 +132,14 @@ fun ComingUpBody(vm: WalletViewModel, ui: Ui, fmt: Fmt, owed: Boolean) {
             Text("+" + fmt.small(inSum), style = num(14.sp, FontWeight.SemiBold, p.moneyIn), maxLines = 1, softWrap = false)
         }
     }
-    val items = Coming.filter(all, filter)
+    // 25 Dec pick 43A: money between you and people is one row each, on top; the rest stays by date.
+    val people = if (owed) app.simplewallet.core.People.all(l, ui.showHidden) else emptyList()
+    val between = people.flatMap { x -> x.owes.map { it.id } + x.youOwe.map { it.planned.id } }.toSet()
+    val items = Coming.filter(all, filter).filter { it.id !in between }
+    val peopleShown = people.filter { filter == UpcomingFilter.ALL || (filter == UpcomingFilter.GET && it.net > 0) || (filter == UpcomingFilter.PAY && it.net < 0) }
+    if (peopleShown.isNotEmpty()) PeopleCard(vm, ui, fmt, peopleShown)
     if (items.isEmpty()) {
+        if (peopleShown.isEmpty()) 
         Card { EvenText(if (filter == UpcomingFilter.PAY) tr("Nothing to pay coming up.") else tr("Nothing coming in."), color = p.muted, fontSize = 14.sp, lineHeight = 19.sp) }
     } else Card(padding = 0.dp) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp)) {
@@ -146,6 +152,7 @@ fun ComingUpBody(vm: WalletViewModel, ui: Ui, fmt: Fmt, owed: Boolean) {
             }
         }
     }
+    PartnerAheadCard(vm, fmt, filter)
     if (hiddenN > 0) ComingHiddenToggle(hiddenN, ui)
     // Hiding used to be an eye on each row; it is now a long press, so say so once under the list.
     else if (items.any { it.kind != UpcomingKind.RECURRING }) Text(tr("Hold a row to hide it. It still counts."), color = p.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp))
@@ -186,7 +193,7 @@ private fun kindLabel(k: UpcomingKind): String = when (k) {
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
+internal fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt, /** Under one person: named by what it was for. */ person: Boolean = false) {
     val p = P
     val d = vm.data
     val l = vm.ledger
@@ -195,7 +202,7 @@ private fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val planned = if (u.kind == UpcomingKind.PLANNED) d.planned.firstOrNull { it.id == u.id } else null
     val owedItem = if (u.kind == UpcomingKind.OWED || u.kind == UpcomingKind.EXPECTED) d.owed.firstOrNull { it.id == u.id } else null
     val name = when {
-        owedItem != null && owedItem.lent && !owedItem.deposit -> tr("%1\$s owes you", owedItem.name)
+        !person && owedItem != null && owedItem.lent && !owedItem.deposit -> tr("%1\$s owes you", owedItem.name)
         else -> u.name.ifBlank { tr("Entry") }
     }
     fun openIt() {

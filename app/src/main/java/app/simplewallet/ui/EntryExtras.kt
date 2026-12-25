@@ -77,6 +77,7 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
     val spend = f.kind == TxKind.OUT
     // Also for an entry already there, e.g. an imported one (25 Dec pick 25A); a part of a split stays as it is.
     val old = (e as? Entry.Edit)?.let { ed -> d.txs.firstOrNull { it.id == ed.txId } }
+    val canPeople = spend && f.foreign == null && !f.noBudget && !laterPlan(vm, e, f, old).later && (e !is Entry.Edit || (old?.kind == TxKind.OUT && old.group == null && old.fx == null && !old.ro))
     val canSplit = spend && f.foreign == null && !f.noBudget && (e !is Entry.Edit || (old?.kind == TxKind.OUT && old.group == null))
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
@@ -117,10 +118,11 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
     }
     // Second row (audit 4 pick 24A): Favourite and Split, so the chips take two short rows, also in German.
     val favOn = spend && f.favOn(d)
-    if (spend || (canSplit && f.split.isEmpty())) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val splitOpen = f.split.isNotEmpty() || f.people.isNotEmpty()
+    if (spend || (canSplit && !splitOpen)) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // Favourite (pick 14C): star this name for the chips above the amount.
         if (spend) Pill(tr("Favourite"), favOn, "star") { f.favTouched = true; f.fav = !favOn }
-        if (canSplit && f.split.isEmpty()) Pill(tr("Split"), false, "split") {
+        if (canSplit && !splitOpen) Pill(tr("Split"), false, "split") {
             val other = d.categories.firstOrNull { !it.isIncome && it.id != f.cat && it.onSpent }?.id ?: return@Pill
             f.split = listOf(other to "")
         }
@@ -130,6 +132,16 @@ internal fun EntryExtras(vm: WalletViewModel, e: Entry, f: Form, amt: Long?) {
     if (f.memoOpen) InputField(f.memo, { f.memo = it.take(300) }, tr("Note (optional)"), icon = "note")
 
     // ---- split: the other parts; the first category keeps the rest ----
+    if (canSplit && splitOpen) {
+        // 25 Dec pick 41A: the same payment over categories, or over the people you paid for.
+        if (canPeople || f.people.isNotEmpty()) Segmented(listOf(false to tr("Categories"), true to tr("People")), f.people.isNotEmpty(), { on ->
+            if (on != f.people.isNotEmpty()) {
+                val other = d.categories.firstOrNull { !it.isIncome && it.id != f.cat && it.onSpent }?.id
+                if (on) { f.people = listOf(PersonPart("")); f.split = emptyList() } else { f.people = emptyList(); f.split = listOfNotNull(other?.let { it to "" }) }
+            }
+        }, height = 40.dp, fontSize = 13.sp, onSheet = true)
+        if (f.people.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { PeopleSplit(vm, f, amt ?: 0L) }
+    }
     if (canSplit && f.split.isNotEmpty()) {
         var pickFor by remember { mutableStateOf(-1) }
         val parts = f.split.map { (c, a) -> c to (Money.parse(a) ?: 0L) }

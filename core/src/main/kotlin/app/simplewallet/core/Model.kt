@@ -217,7 +217,7 @@ data class Tx(
     val sid: String? = null,
     /** From the partner, shown but not changeable here (e.g. their move to an account that isn't shared). */
     val ro: Boolean = false,
-    /** A shared payment ([TxKind.BILL]): who paid which part of it that day, so later changes never move the past. */
+    /** A shared payment (a bill, or a spending paid for several people, pick 41A): who pays which part of it, kept with the entry so later changes never move the past. */
     val shares: List<Share> = emptyList()
 ) {
     /** What this payment cost you: the amount less everyone else's part. */
@@ -387,7 +387,9 @@ data class Owed(
     /** Expected money typed on +: its note, tags and receipt, kept for the entry it becomes ([Planned.draft]). */
     val draft: Tx? = null,
     /** A deposit you paid and get back (25 Dec pick 14A); [note] says who has it. Always [lent] too. */
-    val deposit: Boolean = false
+    val deposit: Boolean = false,
+    /** Lent until [expected] (pick 45A): the day Home already told you about. */
+    val lateSeen: LocalDate? = null
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }

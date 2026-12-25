@@ -80,7 +80,7 @@ object WalletJson {
         o.put("owed", JSONArray(d.owed.map { w ->
             JSONObject().put("id", w.id).put("name", w.name).put("amt", w.amountCents).put("acct", w.accountId)
                 .put("lent", w.lent).put("note", w.note).put("since", w.since.toString()).put("done", w.done)
-                .putOpt("expected", w.expected?.toString()).putOpt("refundCat", w.refundCat).putOpt("tx", w.txId).putOpt("refundOf", w.refundOf).putOpt("deposit", if (w.deposit) true else null).putOpt("draft", w.draft?.let { txJson(it) })
+                .putOpt("expected", w.expected?.toString()).putOpt("refundCat", w.refundCat).putOpt("tx", w.txId).putOpt("refundOf", w.refundOf).putOpt("deposit", if (w.deposit) true else null).putOpt("lateSeen", w.lateSeen?.toString()).putOpt("draft", w.draft?.let { txJson(it) })
                 .putOpt("fx", w.fx?.takeIf { it.rate > 0 && it.rate.isFinite() }?.let { JSONObject().put("code", it.code).put("amt", it.cents).put("rate", it.rate) })
         }))
         val s = d.settings
@@ -248,7 +248,7 @@ object WalletJson {
         val owed = o.optJSONArray("owed").list(c) { w ->
             Owed(w.getString("id"), w.getString("name"), w.getLong("amt"), w.getString("acct"), w.optBoolean("lent"), w.optString("note"),
                 w.str("since")?.let { day(it) } ?: today, w.optBoolean("done"), w.str("expected")?.let { day(it) }, w.str("refundCat"),
-                txId = if (w.has("tx")) w.optLong("tx") else null, fx = fxOf(w.optJSONObject("fx")), refundOf = if (w.has("refundOf")) w.optLong("refundOf") else null, draft = draftOf(w.optJSONObject("draft")), deposit = w.optBoolean("deposit"))
+                txId = if (w.has("tx")) w.optLong("tx") else null, fx = fxOf(w.optJSONObject("fx")), refundOf = if (w.has("refundOf")) w.optLong("refundOf") else null, draft = draftOf(w.optJSONObject("draft")), deposit = w.optBoolean("deposit"), lateSeen = optDay(w.str("lateSeen")))
         }
         val cards = o.optJSONArray("cards").list(c) { k ->
             val number = k.getString("number").trim()

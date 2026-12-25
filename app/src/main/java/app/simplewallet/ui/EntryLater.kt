@@ -91,6 +91,10 @@ internal fun LaterCard(vm: WalletViewModel, e: Entry, f: Form, plan: LaterPlan) 
 internal fun payer(vm: WalletViewModel, f: Form): Owed? =
     f.payFrom?.let { id -> vm.data.owed.firstOrNull { it.id == id && !it.done } } ?: Ops.owedFor(vm.data, f.note, vm.today)
 
+/** Everything open with the person of [o], when it is more than this one thing (25 Dec pick 42A). */
+internal fun payerAll(vm: WalletViewModel, o: Owed): app.simplewallet.core.People.Person? =
+    if (!o.lent || o.deposit) null else app.simplewallet.core.People.of(vm.ledger, o.name)?.takeIf { it.owes.size > 1 }
+
 /** Saves an entry that waits for its day ([done] false), or books a planned one from the form as done on the day in it. */
 internal fun saveLater(vm: WalletViewModel, e: Entry, f: Form, editTx: Tx?, amt: Long, title: String, fx: Fx?, done: Boolean) {
     val today = vm.today
@@ -159,7 +163,8 @@ internal fun NewNameCard(vm: WalletViewModel, f: Form, cats: List<Category>, onP
             if (open.isEmpty()) pick(cats.firstOrNull { it.id == MoneyIn.FAMILY }?.id ?: "in_gift") else who = !who
         }
         if (who && open.isNotEmpty()) FlowRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            open.take(8).forEach { o -> Pill("${o.name} · ${Money.format(l.owedLeft(o))}", false, "user") { f.payFrom = o.id; f.payback = true } }
+            // One pill per person; their items are paid together.
+            open.distinctBy { if (it.lent && !it.deposit) it.name.trim().lowercase() else it.id }.take(8).forEach { o -> Pill("${o.name} · ${Money.format(payerAll(vm, o)?.theirCents ?: l.owedLeft(o))}", false, "user") { f.payFrom = o.id; f.payback = true } }
             Pill(tr("Someone else"), false) { pick(cats.firstOrNull { it.id == MoneyIn.FAMILY }?.id ?: "in_gift") }
         }
         choice("gift", tr("Gift or something else")) { cats.firstOrNull { it.id == "in_gift" }?.let { pick(it.id) }; onMore() }
