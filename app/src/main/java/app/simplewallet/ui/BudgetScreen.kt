@@ -140,10 +140,10 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
 
         // ---- this month ----
         val over = st.over
-        val frac = if (st.limitCents > 0) (st.leftCents.toFloat() / st.limitCents).coerceIn(0f, 1f) else 0f
+        val frac = if (st.limitCents > 0) (st.leftCents.toFloat() / st.wholeCents).coerceIn(0f, 1f) else 0f
         val drain by animateFloatAsState(frac, tween(600), label = "drain")
         val limitLabel = if (d.settings.travelMode) tr("Travel mode") else if (d.settings.limitMode == LimitMode.KEEP) tr("Keep at least") else tr("Limit")
-        val limitValue = if (d.settings.travelMode) tr("All money") else if (d.settings.limitMode == LimitMode.KEEP) fmt.plain(d.settings.keepCents) else fmt.plain(st.limitCents)
+        val limitValue = if (d.settings.travelMode) tr("All money") else if (d.settings.limitMode == LimitMode.KEEP) fmt.plain(app.simplewallet.core.KeepSaving.shown(l)) else fmt.plain(st.limitCents)
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (over) p.overSoft else p.surface)
                 .then(if (over) Modifier.border(1.5.dp, p.over, RoundedCornerShape(20.dp)) else if (p.dark) Modifier.border(1.dp, p.edge, RoundedCornerShape(20.dp)) else Modifier)
@@ -161,6 +161,11 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             val split = st.countsRecurring && recAll > 0
             if (over) Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).border(2.dp, p.over, CircleShape))
             else if (split) SplitBar(st, d.settings, drain)
+            else if (st.asideCents > 0) {
+                SavedBar(drain, st.asideCents.toFloat() / st.wholeCents.coerceAtLeast(1), 12.dp)
+                Gap(8.dp)
+                SavedLegend(st, fmt)
+            }
             else ProgressBar(drain, p.acc, p.track, height = 12.dp)
             Gap(10.dp)
             val spentText = fmt.small(st.spentCents) + if (split) " + " + fmt.small(recAll) + " ↻" else ""
@@ -183,6 +188,8 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 Stat(tr("Saved this month"), tr("%1\$s of %2\$s", fmt.small(saved), fmt.small(target)), if (target > 0 && saved >= target) p.pos else p.text, Modifier.weight(1.5f), 14.sp, Alignment.CenterHorizontally)
                 Stat(limitLabel, limitValue, p.text, Modifier.weight(1f), 14.sp, Alignment.End)
             }
+            // What "Keep at least" is made of, once money is set aside (28 Dec pick 5B).
+            if (!d.settings.travelMode) keepMadeOf(l, fmt)?.let { Gap(8.dp); EvenText(it, color = if (over) p.over else p.muted, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth()) }
             // Whether recurring payments come off what is left ("Spend up to" only; switch in Settings).
             if (split) {
                 Gap(8.dp)

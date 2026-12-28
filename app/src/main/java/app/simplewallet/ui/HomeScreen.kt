@@ -362,7 +362,10 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val over = if (trip) l.tripLeft < 0 else st.over
     val left = if (trip) l.tripLeft else st.leftCents
     val base = if (trip) tripBudget else st.limitCents
-    val leftFrac = if (base > 0) (left.toFloat() / base).coerceIn(0f, 1f) else 0f
+    // "Keep at least": what you saved this month has its own part of the bar and counts in "of …" (28 Dec pick 6A).
+    val saved = if (trip) 0L else st.asideCents
+    val whole = base + saved
+    val leftFrac = if (base > 0) (left.toFloat() / whole).coerceIn(0f, 1f) else 0f
     val bar by animateFloatAsState(leftFrac, tween(500), label = "hero")
     // The trip budget shows in the trip currency, exactly.
     val tripC = if (trip) l.tripCur else null
@@ -399,7 +402,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         FlowRow(verticalArrangement = Arrangement.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text((if (over) "−" else "") + big.removePrefix("−"), style = num(size, FontWeight.SemiBold, if (over) p.over else p.text), maxLines = 1,
                 modifier = Modifier.alignByBaseline().tap { ui.sum = SumAsk(app.simplewallet.core.Sums.Of.LEFT, trip = trip) })
-            if (limitSet) Text(tr("of %1\$s", if (tripC != null) fmt.inCur(vm.data.settings.travelBudgetCents, tripC) else fmt.plain(base)), style = num(15.sp, FontWeight.Normal, p.muted), modifier = Modifier.alignByBaseline())
+            if (limitSet) Text(tr("of %1\$s", if (tripC != null) fmt.inCur(vm.data.settings.travelBudgetCents, tripC) else fmt.plain(whole)), style = num(15.sp, FontWeight.Normal, p.muted), modifier = Modifier.alignByBaseline())
         }
         // Travelling with a trip currency: what's left, in it.
         val tripCur = vm.data.settings.tripCurrency?.takeIf { travel && it != vm.data.settings.currency && vm.data.settings.rates[it] != null }
@@ -409,13 +412,15 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(16.dp)) {
             val track = Modifier.align(Alignment.Center).fillMaxWidth().height(10.dp).clip(CircleShape)
             if (over) Box(track.border(2.dp, p.over, CircleShape))
+            else if (saved > 0) SavedBar(bar, saved.toFloat() / whole, 10.dp, Modifier.align(Alignment.Center))
             else Box(track.background(p.track)) {
                 if (bar > 0f) Box(Modifier.fillMaxWidth(bar).height(10.dp).clip(CircleShape).background(if (travel) TRAVEL else p.acc))
             }
             // Pace marker: where the bar "should" be today if everyday spending were even (bills are set aside from day 1).
-            val markerX = maxWidth * (1f - pace.markFraction).coerceIn(0f, 1f)
+            val markerX = maxWidth * ((1f - pace.markFraction).coerceIn(0f, 1f) * (if (saved > 0) base.toFloat() / whole else 1f))
             if (st.limitCents > 0 && !trip) Box(Modifier.offset(x = markerX - 1.dp).width(2.dp).height(16.dp).clip(RoundedCornerShape(1.dp)).background(p.text.copy(alpha = 0.45f)))
         }
+        if (saved > 0 && !over) { Gap(8.dp); SavedLegend(st, fmt) }
         // Per day and days left in one line under the bar (14 Dec "less space" pick 1A).
         Gap(10.dp)
         val first = when {
@@ -444,7 +449,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
         val note = when {
             trip || travel -> paceText.takeIf { trip && over }
-            vm.data.settings.limitMode == LimitMode.KEEP -> tr("Only free money counts") + (if (vm.data.settings.keepCents > 0) tr(" · keep at least %1\$s", fmt.plain(vm.data.settings.keepCents)) else "")
+            vm.data.settings.limitMode == LimitMode.KEEP -> tr("Only free money counts") + (app.simplewallet.core.KeepSaving.shown(l).let { k -> if (k > 0) tr(" · keep at least %1\$s", fmt.plain(k)) else "" })
             !over && pace.ahead -> tr("Faster than planned")
             else -> null
         }

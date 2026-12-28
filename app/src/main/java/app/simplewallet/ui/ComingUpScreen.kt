@@ -271,8 +271,8 @@ internal fun UpcomingRow(u: Upcoming, vm: WalletViewModel, ui: Ui, fmt: Fmt, /**
                     Text("$wd " + dateText(day, today), color = p.muted, fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
                 if (hidden) Text(tr("Hidden"), color = p.muted, fontSize = 12.sp, maxLines = 1, softWrap = false)
-                // With "Got it" beside it there is no room for the word; the picture already says which one it is.
-                else if (rec == null || settle == null || tick) KindTag(u.kind)
+                // With "Paid" or "Got it" beside it there is no room for the word (28 Dec pick 9A); the button and the picture say it.
+                else if (settle == null || tick) KindTag(u.kind)
             }
             // The note and the receipt typed with it stay with it (25 Dec pick 108 A).
             (planned?.draft ?: owedItem?.draft ?: owedItem?.takeIf { it.lent }?.let { o -> d.txs.firstOrNull { it.kind == TxKind.LEND && it.sourceId == o.id } })?.let { t ->

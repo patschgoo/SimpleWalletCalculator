@@ -55,6 +55,7 @@ import app.simplewallet.core.Ledger
 import app.simplewallet.core.PlusCurrency
 import app.simplewallet.core.PlusStart
 import androidx.compose.foundation.combinedClickable
+import app.simplewallet.core.KeepSaving
 import app.simplewallet.core.LimitMode
 import app.simplewallet.core.Money
 import app.simplewallet.core.Favourite
@@ -133,7 +134,7 @@ object EntryDraft {
 internal class Form {
     /** Everything someone types or picks here, to see whether something changed. */
     fun snap(): List<Any?> = listOf(kind, amount, note, cat, inCat, acct, to, date, noDate, foreign, rate, flip, bank, arrived, memo, tags, photo, care(), split, people, borrow,
-        atmFee, feeOff, save, saveTo, refundOf, payFrom, stock, parts, depFrom, depBack, auto, noBudget, inBudget, limitMode)
+        atmFee, feeOff, save, saveTo, refundOf, payFrom, stock, parts, depFrom, depBack, auto, noBudget, inBudget, limitMode) + keep.snap()
     /** How it was once the sheet had filled it in. */
     var start: List<Any?> = emptyList()
     /** Closing would lose something: a new entry with an amount, a name, a note, a photo or parts; anything else once it was changed. */
@@ -189,6 +190,8 @@ internal class Form {
     var to by mutableStateOf("k2")
     var date by mutableStateOf(LocalDate.now())
     var limitMode by mutableStateOf(LimitMode.SPEND)
+    /** Raised "Keep at least": whether it was saved, where it is and for what (28 Dec). */
+    val keep = KeepPick()
     /** Part of received money that goes to savings, typed like an amount. */
     var save by mutableStateOf("")
     var saveTo by mutableStateOf<String?>(null)
@@ -427,7 +430,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             if (e is Entry.Later && t.kind == TxKind.BILL || e is Entry.Later && t.kind == TxKind.OUT && t.categoryId == null) { f.kind = TxKind.OUT; f.noBudget = true; f.catTouched = true }
         }
         f.memo = ""; f.memoOpen = false; f.photo = null; f.setCare(null); f.borrow = false; f.split = emptyList(); f.people = emptyList(); f.tags = if ((e as? Entry.New)?.kind.let { it == null || it == TxKind.OUT }) StickyTag.get(ctx, d) else emptyList()
-        f.favTouched = false; f.fav = false; f.favPrice = null
+        f.favTouched = false; f.fav = false; f.favPrice = null; f.keep.clear()
         f.keypad = true; f.noDate = false; f.foreign = null; f.rate = ""; f.pickCurrency = false; f.flip = false; f.bank = ""; f.autoSet = false; f.manual = false; f.holdPick = false; f.arrived = ""; f.payback = true; f.save = ""; f.saveTo = d.settings.lastSaveTo?.takeIf { id -> d.accounts.any { it.id == id } }
         when (e) {
             is Entry.New -> {
@@ -487,6 +490,14 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             is Entry.SetBalance -> { f.acct = e.accountId; f.kind = TxKind.ADJ; f.gapEntry = true; f.gapCat = null; f.gapPicked = false }
             is Entry.Aside -> { f.acct = e.accountId; f.kind = TxKind.SAVE }
             Entry.Limit -> { f.kind = TxKind.OUT; f.limitMode = d.settings.limitMode }
+            // Filled in with what the goal for every month still needs.
+            Entry.KeepSaved -> {
+                f.kind = TxKind.OUT
+                val l0 = vm.ledger
+                val need = f.keep.goalOf(l0)?.let { app.simplewallet.core.Goals.room(l0, it) } ?: 0L
+                val fill = minOf(need, KeepSaving.maxAlready(l0, f.keep.fromId(l0, need)))
+                if (fill > 0) f.amount = Money.toInput(fill)
+            }
             Entry.Goal -> f.kind = TxKind.OUT
             is Entry.PayCard -> {
                 f.kind = TxKind.MOVE; f.acct = e.cardId
@@ -580,6 +591,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         is Entry.SetBalance -> tr("Correct ") + (l.account(e.accountId)?.name ?: "")
         is Entry.Aside -> (if (e.takeOut) tr("Release in ") else tr("Set aside in ")) + (l.account(e.accountId)?.name ?: "")
         Entry.Limit -> tr("Monthly budget")
+        Entry.KeepSaved -> tr("How much of it did you save?")
         Entry.Goal -> tr("Monthly savings goal")
         is Entry.PayCard -> tr("Pay off ") + (l.account(e.cardId)?.name ?: "card")
         is Entry.CategoryLimit -> tr("Limit for ") + (l.category(e.categoryId)?.name ?: "")
@@ -625,9 +637,11 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             else tr("Now %1\$s. Type the real balance. Use ± for an overdrawn account.", fm(l.nativeBalance(e.accountId)))
         is Entry.Aside -> { val (room, saved) = Ops.asideRoom(d, e.accountId); if (e.takeOut) tr("%1\$s set aside here, not in a goal", fm(saved)) + (l.nativeGoalIn(e.accountId).takeIf { it > 0 }?.let { " · " + tr("%1\$s is in goals: tap a goal in the account to release it", fm(it)) } ?: "") else tr("%1\$s free to set aside", fm(room)) }
         Entry.Limit -> if (f.limitMode == LimitMode.KEEP) {
-            val keep = amt ?: d.settings.keepCents
-            val room = Ledger(d.copy(settings = d.settings.copy(keepCents = keep))).keepRoom()
-            tr("Free to spend now (after cards): %1\$s. Keeping at least %2\$s leaves %3\$s to spend this month, after payments still due.", fmt.plain(l.spendable), fmt.plain(keep), fmt.plain(room))
+            // Typed and shown with what is set aside, which is out of the free money already (28 Dec pick 5B).
+            val aside = KeepSaving.aside(l)
+            val keep = maxOf(amt ?: KeepSaving.shown(l), aside)
+            val room = Ledger(d.copy(settings = d.settings.copy(keepCents = KeepSaving.keepFor(l, keep)))).keepRoom()
+            (if (aside > 0) tr("%1\$s of it is set aside.", fmt.plain(aside)) + " " else "") + tr("Free to spend now (after cards): %1\$s. Keeping at least %2\$s leaves %3\$s to spend this month, after payments still due.", fmt.plain(l.spendable), fmt.plain(keep), fmt.plain(room))
         } else {
             val m = l.curMonth
             val past = (1..3).map { l.monthStats(m.minusMonths(it.toLong())) }.filter { it.txCount > 0 }
@@ -640,6 +654,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
                     else tr("Lately about %1\$s a month.", fmt.plain(every))
             }
         }
+        Entry.KeepSaved -> f.keep.goalOf(l)?.let { tr("Your goal “%1\$s” still needs %2\$s.", it.name, fmt.plain(app.simplewallet.core.Goals.room(l, it))) }
+            ?: tr("You keep at least %1\$s now.", fmt.plain(d.settings.keepCents))
         Entry.Goal -> tr("Now %1\$s. 0 means no goal.", fmt.plain(d.settings.savingsGoalCents))
         is Entry.PayCard -> tr("You owe %1\$s. It's taken from %2\$s; your totals stay the same.", fmt.plain(-l.balance(e.cardId)), l.account(l.account(e.cardId)?.payFromId)?.name ?: tr("the paying account"))
         is Entry.CategoryLimit -> tr("Now %1\$s. 0 means no limit.", l.category(e.categoryId)?.limitCents?.takeIf { it > 0 }?.let { fmt.plain(it) } ?: tr("no limit"))
@@ -648,7 +664,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     if (e is Entry.Limit) {
         Segmented(listOf(LimitMode.SPEND to tr("Spend up to"), LimitMode.KEEP to tr("Keep at least")), f.limitMode, { f.limitMode = it }, height = 40.dp, fontSize = 13.sp, onSheet = true)
         EvenText(
-            if (f.limitMode == LimitMode.KEEP) tr("Of all your money, how much should always stay? The rest is what you can spend.")
+            if (f.limitMode == LimitMode.KEEP) tr("How much of your free money should always stay on your everyday accounts? Savings accounts and what you set aside are safe anyway.")
             else if (d.settings.limitCountsRecurring) tr("How much you may spend each month, bills and subscriptions included.")
             else tr("How much you may spend each month. Recurring payments are not counted."),
             color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
@@ -691,6 +707,16 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
             SoftButton(tr("± Plus / minus"), bg = p.surface) { f.amount = Money.press(f.amount, '-') }
         }
     }
+
+    // ---- "Keep at least": the raise counts as saved (28 Dec picks 1A, 4A) ----
+    val keepMore = if (e is Entry.Limit && f.limitMode == LimitMode.KEEP && amt != null) KeepSaving.raise(l, amt) else 0L
+    val keepSource = if (e is Entry.KeepSaved) f.keep.fromId(l, amt ?: 0L) else f.keep.fromId(l, keepMore)
+    val keepSaves = keepMore > 0 && keepSource != null && f.keep.isOn(l)
+    val keepMax = if (e is Entry.KeepSaved) KeepSaving.maxAlready(l, keepSource) else 0L
+    if (keepMore > 0 && keepSource != null) KeepRaiseCard(l, f.keep, keepMore)
+    else if (e is Entry.Limit && f.limitMode == LimitMode.KEEP && d.settings.limitMode == LimitMode.KEEP && !d.settings.travelMode && (amt == null || amt == KeepSaving.shown(l)) &&
+        KeepSaving.maxAlready(l, keepSource) > 0) KeepAlreadyRow { ui.entry = Entry.KeepSaved }
+    if (e is Entry.KeepSaved && keepSource != null) KeepPicks(l, f.keep, amt ?: 0L)
 
     // ---- correct balance: how the app gets to its number, and what the difference was ----
     if (e is Entry.SetBalance && gap != null) {
@@ -1308,6 +1334,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         Entry.Goal -> true
         Entry.Limit -> amt != null && (amt > 0 || (amt == 0L && f.limitMode == LimitMode.KEEP))
         is Entry.Aside, is Entry.PayCard -> amt != null && amt > 0
+        Entry.KeepSaved -> amt != null && amt in 1..keepMax
         is Entry.CategoryLimit -> amt != null && amt >= 0
         else -> if (editTx != null && (editTx.kind == TxKind.ADJ || editTx.kind == TxKind.SAVE)) amt != null && amt != 0L else amt != null && amt > 0 &&
             !(f.kind == TxKind.MOVE && f.acct == f.to) &&
@@ -1324,6 +1351,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         e is Entry.SetBalance && owedMode -> if (amt == null) tr("Type what you owe") else if (gapNeedsPick) tr("Pick what the difference was") else tr("Set to %1\$s owed", fm(amt))
         e is Entry.SetBalance -> if (amt != null) tr("Set to %1\$s", fm(amt)) else tr("Type the real balance")
         e is Entry.Aside -> if (amt != null && amt > 0) (if (e.takeOut) tr("Release %1\$s", fm(amt)) else tr("Set aside %1\$s", fm(amt))) else tr("Enter an amount")
+        e is Entry.KeepSaved -> if (amt == null || amt <= 0) tr("Enter an amount") else if (amt > keepMax) tr("At most %1\$s", Money.format(keepMax)) else tr("Count %1\$s as saved", Money.format(amt))
+        keepSaves -> trAs("btn.saveMoney %1\$s", "Save %1\$s").format(Money.format(KeepSaving.plan(l, keepMore, keepSource, null).saved))
         e is Entry.Limit && f.limitMode == LimitMode.KEEP -> if (amt != null && amt >= 0) tr("Keep at least %1\$s", Money.format(amt)) else tr("Enter what you want to keep")
         e is Entry.Limit -> if (amt != null && amt > 0) tr("Spend up to %1\$s a month", Money.format(amt)) else tr("Enter your monthly limit")
         e is Entry.PayCard -> if (amt != null && amt > 0) tr("Pay off %1\$s", Money.format(amt)) else tr("Enter an amount")
@@ -1471,8 +1500,21 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
             vm.update(if (v > 0) tr("Set aside %1\$s", acctFm(e.accountId, v)) else tr("Released %1\$s", acctFm(e.accountId, -v))) { Ops.putAside(it, e.accountId, v, today) }
         }
         Entry.Limit -> if (f.limitMode == LimitMode.KEEP)
-            vm.update(tr("Keep at least %1\$s", Money.format(amt))) { it.copy(settings = it.settings.copy(limitMode = LimitMode.KEEP, keepCents = amt)) }
+        {
+            val l = vm.ledger
+            val more = KeepSaving.raise(l, amt)
+            val from = f.keep.fromId(l, more)
+            if (more > 0 && from != null && f.keep.isOn(l)) {
+                val to = f.keep.toId(l); val goal = f.keep.goalOf(l)?.id
+                vm.update(keepSavedText(l, f.keep, KeepSaving.plan(l, more, from, goal).saved)) { KeepSaving.saveRaise(it, amt, from, to, goal, today) }
+            } else vm.update(tr("Keep at least %1\$s", Money.format(amt))) { it.copy(settings = it.settings.copy(limitMode = LimitMode.KEEP, keepCents = KeepSaving.keepFor(Ledger(it, today), amt))) }
+        }
         else vm.update(tr("Spending limit set to %1\$s", Money.format(amt))) { it.copy(settings = it.settings.copy(limitMode = LimitMode.SPEND, monthlyLimitCents = amt)) }
+        Entry.KeepSaved -> {
+            val l = vm.ledger
+            val from = f.keep.fromId(l, amt); val to = f.keep.toId(l); val goal = f.keep.goalOf(l)?.id
+            vm.update(keepSavedText(l, f.keep, minOf(amt, KeepSaving.maxAlready(l, from)))) { KeepSaving.saveAlready(it, amt, from, to, goal, today) }
+        }
         is Entry.CategoryLimit -> vm.update(if (amt > 0) tr("Limit set to %1\$s", Money.format(amt)) else tr("Limit removed")) { dd ->
             dd.copy(categories = dd.categories.map { if (it.id == e.categoryId) it.copy(limitCents = amt) else it })
         }

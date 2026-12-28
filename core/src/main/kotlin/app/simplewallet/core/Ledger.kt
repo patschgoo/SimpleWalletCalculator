@@ -486,8 +486,12 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         /** Whether recurring payments (paid and due) come off what is left ("Spend up to" with the switch on). */
         val countsRecurring: Boolean = false,
         /** Planned payments without a category paid in the month: not spending, not recurring, but gone. */
-        val otherBillsCents: Cents = 0
+        val otherBillsCents: Cents = 0,
+        /** "Keep at least", this month: what you saved out of your free money ([KeepSaving.savedFrom]); 0 otherwise. */
+        val asideCents: Cents = 0
     ) {
+        /** What the month bar stands for: left, spent and saved (28 Dec pick 6A). */
+        val wholeCents: Cents get() = limitCents + asideCents
         /** The recurring part of [countedCents]. */
         val countedRecurringCents: Cents get() = if (countsRecurring) recurringCents + recurringDueCents else 0
         /** What is left of the limit for everyday money, once the month's bills are set aside. */
@@ -679,6 +683,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             recurringCents = rec.filter { it.done }.sumOf { it.amountCents },
             recurringDueCents = rec.filter { !it.done }.sumOf { it.amountCents },
             otherBillsCents = txs.filter { it.kind == TxKind.BILL && (it.sourceId in plannedIds || Loans.isExtra(it)) && it.sourceId !in borrowedIds }.sumOf { it.amountCents },
+            asideCents = if (m == curMonth && data.settings.limitMode == LimitMode.KEEP && !data.settings.travelMode) KeepSaving.savedFrom(this, txs) else 0,
             countsRecurring = Limits.countsRecurring(data, m) && Limits.mode(data, m) == LimitMode.SPEND && !(data.settings.travelMode && m >= curMonth)
         )
     }

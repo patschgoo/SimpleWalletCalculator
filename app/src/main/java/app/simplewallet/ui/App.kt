@@ -106,6 +106,8 @@ sealed class Entry {
     data class SetBalance(val accountId: String) : Entry()
     data class Aside(val accountId: String, val takeOut: Boolean) : Entry()
     object Limit : Entry()
+    /** "Part of this is saved already" from the budget sheet (28 Dec pick 4A). */
+    object KeepSaved : Entry()
     data class CategoryLimit(val categoryId: String) : Entry()
     object Goal : Entry()
     data class PayCard(val cardId: String) : Entry()
