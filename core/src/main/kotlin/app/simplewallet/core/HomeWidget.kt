@@ -33,11 +33,11 @@ object HomeWidget {
 
     fun info(l: Ledger, today: LocalDate): Info {
         val m = l.period.monthOf(today)
-        val st = l.monthStats(m)
+        val st = if (m == l.curMonth) l.barStats else l.monthStats(m)
         val limitSet = st.limitCents > 0 || st.countedCents > 0 && l.data.settings.limitMode == LimitMode.KEEP
         val daysLeft = (l.period.end(m).toEpochDay() - today.toEpochDay() + 1).toInt()
         return Info(m, st.leftCents, st.over, limitSet, daysLeft, st.limitCents, st.countedCents,
-            if (st.leftCents > 0) st.leftCents / daysLeft else 0, mark(st, ((today.toEpochDay() - l.period.start(m).toEpochDay()) + 0.5f) / l.period.days(m)) * (if (st.wholeCents > 0) st.limitCents.toFloat() / st.wholeCents else 1f), st.asideCents)
+            if (st.leftCents > 0) st.leftCents / daysLeft else 0, mark(st, l.barTime(today, 0.5f)) * (if (st.wholeCents > 0) st.limitCents.toFloat() / st.wholeCents else 1f), st.asideCents)
     }
 
     /** The tick on the month bar: bills are set aside first, the days only spread the everyday part (like Home). */

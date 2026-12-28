@@ -76,6 +76,7 @@ object WalletJson {
         }))
         d.share?.let { o.put("share", ShareJson.write(it)) }
         d.pastShare?.let { o.put("pastShare", ShareJson.write(it)) }
+        d.freshStart?.let { o.put("freshStart", JSONObject().put("date", it.date.toString()).put("last", it.lastId)) }
         if (d.oldLimits.isNotEmpty()) o.put("oldLimits", JSONArray(d.oldLimits.map { l ->
             JSONObject().put("until", l.until.toString()).put("limit", l.monthlyCents).put("mode", l.mode.name).put("keep", l.keepCents).put("rec", l.countsRecurring)
                 .put("cats", JSONObject().also { j -> l.cats.forEach { (id, c) -> j.put(id, c) } })
@@ -393,6 +394,7 @@ object WalletJson {
             } },
             restDone = o.optJSONObject("restDone")?.let { r -> RestDone(r.optString("month"), r.optLong("cents"), r.optString("to"), r.optJSONArray("txs")?.let { a -> (0 until a.length()).map { a.optLong(it) } } ?: emptyList()) },
             bankRules = o.optJSONObject("bankRules")?.let { m -> m.keys().asSequence().mapNotNull { k -> m.optJSONObject(k)?.let { r -> k to BankRule(r.optString("name"), r.str("cat"), r.str("move")) } }.toMap() } ?: emptyMap(),
+            freshStart = o.optJSONObject("freshStart")?.let { f -> runCatching { FreshStart(java.time.LocalDate.parse(f.getString("date")), f.optLong("last")) }.getOrNull() },
             oldLimits = o.optJSONArray("oldLimits").list(c) { l ->
                 OldLimits(java.time.YearMonth.parse(l.getString("until")), l.optLong("limit").coerceAtLeast(0),
                     l.optJSONObject("cats")?.let { j -> j.keys().asSequence().associateWith { k -> j.optLong(k) }.filterValues { it > 0 } } ?: emptyMap(),

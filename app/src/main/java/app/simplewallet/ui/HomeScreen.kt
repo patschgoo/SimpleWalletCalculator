@@ -351,7 +351,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     val l = vm.ledger
     val today = vm.today
     val month = l.curMonth
-    val st = l.monthStats(month)
+    val st = l.barStats
     val pace = l.pace(today)
     val travel = vm.data.settings.travelMode
     // Travel mode with a trip budget: two buttons switch between the trip budget and the monthly one.

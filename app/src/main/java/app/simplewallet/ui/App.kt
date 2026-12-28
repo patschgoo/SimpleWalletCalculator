@@ -169,6 +169,8 @@ class Ui(private val mem: app.simplewallet.ViewMemory? = null, private val prefs
     var entriesFilter by mutableStateOf<EntryFilter?>(null)
     /** "How this number is made" is open for this number (25 Dec pick 48 A). */
     var sum by mutableStateOf<SumAsk?>(null)
+    /** The fresh start's question or its sheet (28 Dec picks 3B, 5B). */
+    var fresh by mutableStateOf<FreshAsk?>(null)
     fun showEntries(f: EntryFilter) { entriesFilter = f; page = Page.ENTRIES; accountOpen = null }
     var accountOpen by mutableStateOf<String?>(null)
     /** A cash account whose Count my cash should open as soon as its sheet shows (Home nudge, pick 9A). */
@@ -479,6 +481,7 @@ fun WalletApp(vm: WalletViewModel) {
                 EntrySheet(vm, ui, fmt)
                 RecAskSheet(vm, ui)
                 ui.sum?.let { a -> SumSheet(vm, ui, fmt, a) { ui.sum = null } }
+                ui.fresh?.let { a -> FreshSheet(vm, ui, fmt, a) { ui.fresh = null } }
                 SharedFileHost(vm, ui, fmt)
                 PaidChangeSheet(vm, ui)
                 ui.goalSheet?.let { id -> GoalSheet(vm, fmt, id) { ui.goalSheet = null } }

@@ -648,6 +648,35 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** A month's numbers; worked out once per month for this Ledger. */
     fun monthStats(m: YearMonth): MonthStats = synchronized(statsCache) { statsCache[m] } ?: computeMonthStats(m).also { synchronized(statsCache) { statsCache[m] = it } }
 
+    /**
+     * What this month's bar shows (Home, Budget card, widgets, warnings): the month, or since a fresh start only what is
+     * new ([Fresh]). What is left is always the same; the bar is then full at what was left. Bills are no part of it
+     * any more: they came off before.
+     */
+    val barStats: MonthStats by lazy {
+        val whole = monthStats(curMonth)
+        val from = Fresh.of(this)
+        if (from == null) whole else {
+            val txs = (booked.filter { inMonth(it, curMonth) && countsHere(it) } + partnerBudget(curMonth)).filter { from.counts(it) }
+            val spent = everydaySpent(txs)
+            whole.copy(spentCents = spent, limitCents = spent + whole.leftCents, countsRecurring = false,
+                asideCents = if (data.settings.limitMode == LimitMode.KEEP) KeepSaving.savedFrom(this, txs) else 0)
+        }
+    }
+
+    /** Everyday spending in [txs], fees and taxes of trades included, minus refunds; never below 0. */
+    private fun everydaySpent(txs: List<Tx>): Cents =
+        max(0, txs.filter { it.kind == TxKind.OUT }.sumOf { it.myCents } + Stocks.costsAsSpending(this, txs).sumOf { it.myCents } - txs.filter { isRefund(it) }.sumOf { it.amountCents })
+
+    /** The days the bar covers: its first day and how many. */
+    private fun barDays(m: YearMonth): Pair<LocalDate, Int> {
+        val first = Fresh.of(this)?.takeIf { m == curMonth }?.date ?: period.start(m)
+        return first to (period.end(m).toEpochDay() - first.toEpochDay() + 1).toInt()
+    }
+
+    /** How much of the bar's days is over on [day], 0..1; [part] is how much of that day itself counts. */
+    fun barTime(day: LocalDate, part: Float): Float = barDays(period.monthOf(day)).let { (first, n) -> ((day.toEpochDay() - first.toEpochDay()) + part) / n }
+
     private fun computeMonthStats(m: YearMonth): MonthStats {
         val txs = booked.filter { inMonth(it, m) && countsHere(it) } + partnerBudget(m)
         // A trade's fee and tax are spending (Fees & bank, Taxes paid); the trade itself is not.
@@ -729,9 +758,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     fun pace(today: LocalDate): Pace {
         val m = period.monthOf(today)
-        val dim = period.days(m)
-        val day = (today.toEpochDay() - period.start(m).toEpochDay() + 1).toInt().coerceIn(1, dim)
-        val stats = monthStats(m)
+        val (first, dim) = barDays(m)
+        val day = (today.toEpochDay() - first.toEpochDay() + 1).toInt().coerceIn(1, dim)
+        val stats = if (m == curMonth) barStats else monthStats(m)
         // The month's bills are set aside from day 1: only the everyday part is spread over the days.
         val expected = stats.countedRecurringCents + stats.everydayLimitCents * day / dim
         val daysLeft = dim - day + 1
