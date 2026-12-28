@@ -139,8 +139,11 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         }
 
         // ---- this month ----
-        val over = st.over
-        val frac = if (st.limitCents > 0) (st.leftCents.toFloat() / st.wholeCents).coerceIn(0f, 1f) else 0f
+        // The card counts from a fresh start on (28 Dec pick 1A); the list below keeps the whole month (4A).
+        val bs = l.barStats
+        val fresh = app.simplewallet.core.Fresh.of(l)
+        val over = bs.over
+        val frac = if (bs.limitCents > 0) (bs.leftCents.toFloat() / bs.wholeCents).coerceIn(0f, 1f) else 0f
         val drain by animateFloatAsState(frac, tween(600), label = "drain")
         val limitLabel = if (d.settings.travelMode) tr("Travel mode") else if (d.settings.limitMode == LimitMode.KEEP) tr("Keep at least") else tr("Limit")
         val limitValue = if (d.settings.travelMode) tr("All money") else if (d.settings.limitMode == LimitMode.KEEP) fmt.plain(app.simplewallet.core.KeepSaving.shown(l)) else fmt.plain(st.limitCents)
@@ -151,24 +154,25 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EvenText(if (over) tr("Over budget by") else if (l.period.custom) tr("Left until %1\$s", shortDate(l.period.end(month))) else tr("Left this month"), color = if (over) p.over else p.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                if (fresh != null || app.simplewallet.core.Fresh.useful(l)) SmallIconButton("restart", tr("Fresh start")) { askFresh(vm, ui, fmt) }
                 SmallIconButton("pencil", tr("Change the limit")) { ui.entry = Entry.Limit }
             }
-            val big = fmt.small(if (over) -st.leftCents else st.leftCents)
+            val big = fmt.small(if (over) -bs.leftCents else bs.leftCents)
             Box(Modifier.tap { ui.sum = SumAsk(app.simplewallet.core.Sums.Of.LEFT, month) }) { FitLine(big, num(fitSize(big, 40.sp, 10), FontWeight.SemiBold, if (over) p.over else p.text)) }
             Gap(14.dp)
-            val recAll = st.recurringCents + st.recurringDueCents
+            val recAll = bs.recurringCents + bs.recurringDueCents
             // Recurring counted (pick 1B): the bar shows recurring (paid, striped = still due) and everyday spending before what is left.
-            val split = st.countsRecurring && recAll > 0
+            val split = bs.countsRecurring && recAll > 0
             if (over) Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).border(2.dp, p.over, CircleShape))
-            else if (split) SplitBar(st, d.settings, drain)
-            else if (st.asideCents > 0) {
-                SavedBar(drain, st.asideCents.toFloat() / st.wholeCents.coerceAtLeast(1), 12.dp)
+            else if (split) SplitBar(bs, d.settings, drain)
+            else if (bs.asideCents > 0) {
+                SavedBar(drain, bs.asideCents.toFloat() / bs.wholeCents.coerceAtLeast(1), 12.dp)
                 Gap(8.dp)
-                SavedLegend(st, fmt)
+                SavedLegend(bs, fmt)
             }
             else ProgressBar(drain, p.acc, p.track, height = 12.dp)
             Gap(10.dp)
-            val spentText = fmt.small(st.spentCents) + if (split) " + " + fmt.small(recAll) + " ↻" else ""
+            val spentText = fmt.small(bs.spentCents) + if (split) " + " + fmt.small(recAll) + " ↻" else ""
             // Every month goals (main currency), added into one "saved this month" number between Spent and Keeping.
             val monthlyGoals = d.goals.filter { it.monthly && Goals.currencyOf(l, it) == null }
             // "Keep at least": two small stats, label above the number (fits in German on small phones).
@@ -193,14 +197,16 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             // Whether recurring payments come off what is left ("Spend up to" only; switch in Settings).
             if (split) {
                 Gap(8.dp)
-                SplitLegend(st, d.settings, fmt, over)
-            } else if (recAll > 0 && d.settings.limitMode == LimitMode.SPEND && !d.settings.travelMode) {
+                SplitLegend(bs, d.settings, fmt, over)
+            } else if (fresh == null && recAll > 0 && d.settings.limitMode == LimitMode.SPEND && !d.settings.travelMode) {
                 Gap(6.dp)
                 EvenText(tr("Recurring %1\$s not counted · change in Settings", fmt.small(recAll)), color = if (over) p.over else p.muted, fontSize = 12.sp)
             }
+            if (fresh != null) { Gap(4.dp); FreshLine(l, fresh, fmt) { ui.fresh = FreshAsk.SEE } }
         }
 
         SectionLabel(tr("Spending by category")) { TextButtonSmall(tr("Edit limits")) { ui.page = Page.CATEGORIES } }
+        if (fresh != null) EvenText(tr("Whole %1\$s", monthName(month)), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 val withLimit = st.byCategory.filter { it.limitCents > 0 }

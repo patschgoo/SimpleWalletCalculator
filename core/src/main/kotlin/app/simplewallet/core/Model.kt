@@ -766,6 +766,8 @@ data class WalletData(
     val pastShare: ShareState? = null,
     /** Limits of earlier months, kept when one was changed (25 Dec pick 54 A), see [Limits]. */
     val oldLimits: List<OldLimits> = emptyList(),
+    /** The month bar counts from here on (28 Dec), see [Fresh]. */
+    val freshStart: FreshStart? = null,
     /** What the user made of a name in a bank file or message (25 Dec pick 63 A): bank name -> [BankRule]. */
     val bankRules: Map<String, BankRule> = emptyMap(),
     /** Money you pay back (25 Dec pick 66 A) and things you own (pick 70 A): in your net worth only. */

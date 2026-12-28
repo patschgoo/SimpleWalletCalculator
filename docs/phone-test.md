@@ -176,3 +176,10 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Pencil without typing: "Part of this is saved already" opens with the amount the goal needs; left stays the same.
 - [ ] Home, Budget, the month widget and the ring: left, saved (green) and spent; Undo puts everything back.
 - [ ] Money: Konto 1 with a card shows free and set aside with a small bar. Coming up: no cut-off word beside "Paid".
+
+## Fresh start (28 Dec)
+- [ ] Budget: tap the round arrow beside the pencil. It shows before and after; "Fresh start" fills the bar, Spent says 0, and "Undo" at the bottom puts it back.
+- [ ] Start fresh, then add 30 spent and 50 received: Home, Budget, the month widget and the quick tile show the same amount left.
+- [ ] Tap the small line "Since …": before, since and the whole month. "Take the fresh start back": the amount left stays, both new entries stay, the bar shows the whole month.
+- [ ] "Spending by category" keeps the whole month and says so.
+- [ ] Below what you keep (or over the limit): the arrow says why and opens the amount.

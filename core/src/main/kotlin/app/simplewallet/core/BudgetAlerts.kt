@@ -35,7 +35,7 @@ object BudgetAlerts {
     /** The thresholds chosen: 80, 100 or both. */
     fun thresholds(s: Settings): List<Int> = when (s.budgetWarnAt) { 80 -> listOf(80); 100 -> listOf(100); else -> listOf(80, 100) }
 
-    fun key(m: YearMonth, categoryId: String?, percent: Int): String = "$m|${categoryId?.let { "cat:$it" } ?: "limit"}|$percent"
+    fun key(m: YearMonth, categoryId: String?, percent: Int, from: FreshStart? = null): String = "$m|${categoryId?.let { "cat:$it" } ?: if (from == null) "limit" else "limit@${from.date}#${from.lastId}"}|$percent"
 
     /** Marks from earlier months are no longer needed. [month] is the budget month (audit ARC-001: else payday starts repeat the note). */
     fun prune(sent: Set<String>, today: LocalDate, month: YearMonth = YearMonth.from(today)): Set<String> = month.toString().let { m -> sent.filter { it.startsWith("$m|") }.toSet() }
@@ -46,20 +46,22 @@ object BudgetAlerts {
         if (!s.budgetWarnOn || s.travelMode) return Result(emptyList(), emptySet())
         val m = l.period.monthOf(today)
         val daysLeft = (l.period.end(m).toEpochDay() - today.toEpochDay() + 1).toInt()
-        val st = l.monthStats(m)
+        val st = l.barStats
         val wanted = thresholds(s)
+        // After a fresh start the bar warns again, about what was left then.
+        val from = Fresh.of(l)
         val alerts = ArrayList<Alert>()
         val marks = HashSet<String>()
         fun check(categoryId: String?, name: String?, spent: Cents, limit: Cents, bills: Cents = 0) {
             if (limit <= 0) return
             val reached = wanted.filter { spent * 100 >= limit * it }
             if (reached.isEmpty()) return
-            val fresh = reached.filter { key(m, categoryId, it) !in sent }
+            val fresh = reached.filter { key(m, categoryId, it, from) !in sent }
             if (fresh.isEmpty()) return
-            reached.forEach { marks += key(m, categoryId, it) }
+            reached.forEach { marks += key(m, categoryId, it, from) }
             val top = reached.max()
             // Only announce when the highest threshold reached is new (80 % after 100 % was already said is no news).
-            if (top in fresh) alerts += Alert(key(m, categoryId, top), top, categoryId, name, m, spent, limit, daysLeft, bills)
+            if (top in fresh) alerts += Alert(key(m, categoryId, top, from), top, categoryId, name, m, spent, limit, daysLeft, bills)
         }
         // Rent can't set it off: the bills are set aside, and the note looks at the money you decide about each day.
         val bills = st.countedRecurringCents
