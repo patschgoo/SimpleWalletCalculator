@@ -616,6 +616,12 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         }
     }
 
+    // "Keep at least" typed higher than now: how much more, and whether it counts as saved (28 Dec picks 1A, 4A).
+    val keepMore = if (e is Entry.Limit && f.limitMode == LimitMode.KEEP && amt != null) KeepSaving.raise(l, amt) else 0L
+    val keepSource = if (e is Entry.KeepSaved) f.keep.fromId(l, amt ?: 0L) else f.keep.fromId(l, keepMore)
+    val keepSaves = keepMore > 0 && keepSource != null && f.keep.isOn(l)
+    val keepMax = if (e is Entry.KeepSaved) KeepSaving.maxAlready(l, keepSource) else 0L
+
     // Everything between the header and the keypad scrolls, so Save never gets pushed off small screens.
     // A new spend or income gives free space under the options to the number pad: taller keys, no empty gap.
     var viewH by remember { mutableStateOf(0) }
@@ -709,10 +715,6 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     }
 
     // ---- "Keep at least": the raise counts as saved (28 Dec picks 1A, 4A) ----
-    val keepMore = if (e is Entry.Limit && f.limitMode == LimitMode.KEEP && amt != null) KeepSaving.raise(l, amt) else 0L
-    val keepSource = if (e is Entry.KeepSaved) f.keep.fromId(l, amt ?: 0L) else f.keep.fromId(l, keepMore)
-    val keepSaves = keepMore > 0 && keepSource != null && f.keep.isOn(l)
-    val keepMax = if (e is Entry.KeepSaved) KeepSaving.maxAlready(l, keepSource) else 0L
     if (keepMore > 0 && keepSource != null) KeepRaiseCard(l, f.keep, keepMore)
     else if (e is Entry.Limit && f.limitMode == LimitMode.KEEP && d.settings.limitMode == LimitMode.KEEP && !d.settings.travelMode && (amt == null || amt == KeepSaving.shown(l)) &&
         KeepSaving.maxAlready(l, keepSource) > 0) KeepAlreadyRow { ui.entry = Entry.KeepSaved }
