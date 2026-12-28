@@ -107,7 +107,7 @@ fun SettingsScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         InputField(query, { ui.settingQuery = it }, tr("Find a setting"), icon = "search")
         if (query.isNotBlank()) { SettingHits(ui, query, SETTINGS_ICONS); return@Column }
 
-        val budgetSum = if (s.limitMode == LimitMode.KEEP) tr("Keep at least %1\$s", fmt.plain(s.keepCents))
+        val budgetSum = if (s.limitMode == LimitMode.KEEP) tr("Keep at least %1\$s", fmt.plain(app.simplewallet.core.KeepSaving.shown(vm.ledger)))
             else tr("%1\$s a month", fmt.plain(s.monthlyLimitCents))
         val missing = if (s.multiCurrency || d.accounts.any { it.currency != null } || d.recurring.any { it.currency != null }) Ops.missingRates(d) else emptyList()
         val accountsSum = (if (missing.isNotEmpty()) "⚠ " else "") + listOf(
@@ -220,7 +220,7 @@ fun SettingsBudgetPage(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
     SettingsPage(tr("Budget"), ui) {
         Card(padding = 0.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                if (s.limitMode == LimitMode.KEEP) NavRow(tr("Monthly budget"), fmt.plain(s.keepCents), tr("Keep at least this · spend what is above"), p.acc) { ui.entry = Entry.Limit }
+                if (s.limitMode == LimitMode.KEEP) NavRow(tr("Monthly budget"), fmt.plain(app.simplewallet.core.KeepSaving.shown(vm.ledger)), tr("Keep at least this · spend what is above"), p.acc) { ui.entry = Entry.Limit }
                 else {
                     NavRow(tr("Monthly budget"), fmt.plain(s.monthlyLimitCents), if (s.limitCountsRecurring) tr("Spend up to this · recurring counted") else tr("Spend up to this · recurring not counted"), p.acc) { ui.entry = Entry.Limit }
                     Divider()

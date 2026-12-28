@@ -168,3 +168,11 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] "Go online for rates and prices" off, coin prices "When I tap": typing a coin's name shows "Search online for …" and only a tap brings suggestions.
 - [ ] Same switch off: a new currency in the calculator asks for a rate right away, with "Get today's rate" as a button.
 - [ ] A full day in flight mode: add, edit, budget, goals, widgets, reminders and backups to the phone all work.
+
+## "Keep at least" counts as saving (28 Dec)
+- [ ] Budget › pencil: type 100 more than now. A green line says "100 € more. I saved this", with the goal for every month picked. Save: the goal goes up, left goes down by 100 once.
+- [ ] Same with "Moved to Konto 2": Konto 1 has 100 less, Konto 2 has 100 more, the goal still goes up.
+- [ ] Switch the line off: only the amount you keep goes up.
+- [ ] Pencil without typing: "Part of this is saved already" opens with the amount the goal needs; left stays the same.
+- [ ] Home, Budget, the month widget and the ring: left, saved (green) and spent; Undo puts everything back.
+- [ ] Money: Konto 1 with a card shows free and set aside with a small bar. Coming up: no cut-off word beside "Paid".

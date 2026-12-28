@@ -170,6 +170,9 @@ fun MoneyScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                             }
                             fmt.acctReal(l, a)?.let { Text(tr("Holds %1\$s", it), color = p.muted, fontSize = 13.sp, maxLines = 1) }
                             Text(accountSub(l, a.id, fmt), color = p.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
+                            // Free and set aside, also when the grey line is about the card (28 Dec pick 7A).
+                            if (!a.locked && a.savings == SavingsMode.PART && a.kind != AccountKind.CARD && a.kind != AccountKind.DEPOT && l.savingsOf(a.id) > 0)
+                                AsideBar(l, a.id, fmt, words = l.cardDebtOf(a.id) < 0 || l.curOf(a) != null || a.kind == AccountKind.CASH)
                         }
                     } }
                 }

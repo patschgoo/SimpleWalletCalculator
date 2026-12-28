@@ -33,7 +33,8 @@ internal class News(val title: String, val sub: String, val go: (Ui) -> Unit) {
             News("The eye on every page", "Hide all amounts from Home, Budget or Money. The prices of your favourites hide too.") { it.go(Tab.MONEY) },
             News("Your cards at the till", "Hold the app's icon and tap “My cards”, or put the new widget on your home screen") { it.go(Tab.MONEY) },
             News("Documents and receipts remind you", "Three months before a passport expires, and before you can't return something any more") { it.go(Tab.MONEY) },
-            News("Nothing leaves your phone by itself", "Scanning works all on the phone, and Google gets no copy of your data unless you switch it on here") { it.go(Tab.SETTINGS); it.openPage(Page.SET_BACKUP) }
+            News("Nothing leaves your phone by itself", "Scanning works all on the phone, and Google gets no copy of your data unless you switch it on here") { it.go(Tab.SETTINGS); it.openPage(Page.SET_BACKUP) },
+            News("Keeping more counts as saving", "Raise “Keep at least” on Budget and say that you saved it: it fills your goal, and the bar shows it in green") { it.go(Tab.BUDGET) }
         )
     }
 }

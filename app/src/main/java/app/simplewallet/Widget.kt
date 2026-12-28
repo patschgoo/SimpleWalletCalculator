@@ -99,7 +99,8 @@ object Widget {
     /** What every size shows, worked out once. */
     private class Shown(
         val title: String, val shortTitle: String, val amount: String, val over: Boolean, val days: String,
-        val perDay: String?, val bar: Boolean, val used: Float, val time: Float, val ringTitle: String
+        val perDay: String?, val bar: Boolean, val used: Float, val time: Float, val ringTitle: String,
+        /** Saved out of the free money ("Keep at least"): green in the bar and the ring (28 Dec pick 6A). */ val saved: Float = 0f
     )
 
     private fun shown(ctx: Context, d: WalletData?, today: LocalDate): Shown {
@@ -125,7 +126,7 @@ object Widget {
             if (until != null) tr("Left until %1\$s", until) else tr("Left · %1\$s", month.take(3)),
             amount, over && !lock, days, perDay,
             bar = !lock && i.limitSet, used = if (over) 1f else i.usedFraction, time = i.timeFraction,
-            ringTitle = (until?.let { tr("until %1\$s", it) } ?: month) + " · $days"
+            ringTitle = (until?.let { tr("until %1\$s", it) } ?: month) + " · $days", saved = if (over || lock) 0f else i.savedFraction
         )
     }
 
@@ -166,7 +167,7 @@ object Widget {
         v.setTextViewText(R.id.widget_left_word, if (s.bar) tr("left") else "")
         v.setTextViewText(R.id.widget_title, s.ringTitle)
         v.setTextViewText(R.id.widget_days, s.perDay ?: "")
-        v.setImageViewBitmap(R.id.widget_ring, ring(ctx, if (s.bar) 1f - s.used else 0f, s.over))
+        v.setImageViewBitmap(R.id.widget_ring, ring(ctx, if (s.bar) 1f - s.used - s.saved else 0f, s.over, saved = if (s.bar) s.saved else 0f))
     }
 
     /** The small ring widget (2×2): the ring and the days left. */
@@ -175,7 +176,7 @@ object Widget {
         amountViews(v, s)
         v.setTextViewText(R.id.widget_left_word, if (s.bar) tr("left") else "")
         v.setTextViewText(R.id.widget_days, s.days)
-        v.setImageViewBitmap(R.id.widget_ring, ring(ctx, if (s.bar) 1f - s.used else 0f, s.over, 78f, 8f))
+        v.setImageViewBitmap(R.id.widget_ring, ring(ctx, if (s.bar) 1f - s.used - s.saved else 0f, s.over, 78f, 8f, saved = if (s.bar) s.saved else 0f))
         v.setOnClickPendingIntent(R.id.widget_root, QuickAdd.pendingIntent(ctx, QuickAdd.BUDGET))
         return look(ctx, v)
     }
@@ -202,7 +203,7 @@ object Widget {
             // Polish pick 4A: when the number was last worked out ("· 19 days · 9:41"); the text shrinks to fit.
             v.setTextViewText(R.id.widget_days, if (s.days.isEmpty()) "" else "· " + s.days + " · " + updatedTime())
             if (s.bar) {
-                v.setImageViewBitmap(R.id.widget_bar, monthBar(ctx, s.used, s.time, s.over))
+                v.setImageViewBitmap(R.id.widget_bar, monthBar(ctx, s.used, s.time, s.over, s.saved))
                 v.setViewVisibility(R.id.widget_bar, View.VISIBLE)
                 v.setContentDescription(R.id.widget_bar, tr("%1\$s of the limit used", "${(s.used * 100).toInt()} %"))
             } else v.setViewVisibility(R.id.widget_bar, View.GONE)
@@ -247,7 +248,7 @@ object Widget {
     private fun dp(ctx: Context, v: Float) = v * ctx.resources.displayMetrics.density
 
     /** The month bar (pick 3B): what's used of the limit, and a tick for how far through the month today is. */
-    private fun monthBar(ctx: Context, used: Float, time: Float, over: Boolean): Bitmap {
+    private fun monthBar(ctx: Context, used: Float, time: Float, over: Boolean, saved: Float = 0f): Bitmap {
         val w = dp(ctx, 280f).toInt(); val h = dp(ctx, 10f).toInt()
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
@@ -259,6 +260,11 @@ object Widget {
             p.color = ctx.getColor(if (over) R.color.widget_over else R.color.widget_acc)
             c.drawRoundRect(RectF(0f, top, (w * used).coerceAtLeast(track), top + track), track / 2, track / 2, p)
         }
+        if (saved > 0f) {
+            p.color = ctx.getColor(R.color.widget_pos)
+            val from = if (used > 0f) (w * used).coerceAtLeast(track) + dp(ctx, 1.5f) else 0f
+            c.drawRoundRect(RectF(from, top, (from + w * saved).coerceAtMost(w.toFloat()), top + track), track / 2, track / 2, p)
+        }
         p.color = ctx.getColor(R.color.widget_text)
         val x = (w * time).coerceIn(dp(ctx, 1f), w - dp(ctx, 1f))
         c.drawRoundRect(RectF(x - dp(ctx, 1f), 0f, x + dp(ctx, 1f), h.toFloat()), dp(ctx, 1f), dp(ctx, 1f), p)
@@ -266,7 +272,7 @@ object Widget {
     }
 
     /** A ring ([sizeDp] across): the part of the limit still left (or a goal's progress, in [color]). */
-    private fun ring(ctx: Context, left: Float, over: Boolean, sizeDp: Float = 104f, strokeDp: Float = 10f, color: Int = ctx.getColor(R.color.widget_acc)): Bitmap {
+    private fun ring(ctx: Context, left: Float, over: Boolean, sizeDp: Float = 104f, strokeDp: Float = 10f, color: Int = ctx.getColor(R.color.widget_acc), saved: Float = 0f): Bitmap {
         val s = dp(ctx, sizeDp).toInt(); val stroke = dp(ctx, strokeDp)
         val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
@@ -274,6 +280,11 @@ object Widget {
         val r = RectF(stroke / 2, stroke / 2, s - stroke / 2, s - stroke / 2)
         p.color = ctx.getColor(if (over) R.color.widget_over else R.color.widget_track)
         c.drawArc(r, 0f, 360f, false, p)
+        // Drawn first, so the part still left lies on top where they meet.
+        if (saved > 0f) {
+            p.color = ctx.getColor(R.color.widget_pos)
+            c.drawArc(r, -90f + 360f * left.coerceIn(0f, 1f), 360f * saved.coerceIn(0f, 1f), false, p)
+        }
         if (left > 0f) {
             p.color = color
             c.drawArc(r, -90f, 360f * left.coerceIn(0f, 1f), false, p)
