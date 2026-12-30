@@ -84,13 +84,22 @@ fun SumSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt, ask: SumAsk, onClose: () -> 
     BottomPanel(sumTitle(l, ask), onClose) {
         EvenText(tr("How this number is made"), color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Card {
-            lines.forEach { SumLine(lineName(l, it, ask), money(it.cents), p.text) }
+            lines.forEach {
+                SumLine(lineName(l, it, ask), money(it.cents), p.text)
+                if (it.what == Sums.What.DUE) AheadLines(vm, fmt, Sums.due(l, ask.of, ask.month ?: l.curMonth, ask.trip))
+            }
             if (lines.isEmpty()) EvenText(tr("Nothing yet"), color = p.muted, fontSize = 14.sp)
             Gap(6.dp); Divider(); Gap(6.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(sumTitle(l, ask), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text(money(sum), style = num(16.sp, FontWeight.SemiBold, if (sum < 0) p.over else p.text), maxLines = 1, softWrap = false)
             }
+        }
+        val notYet = Sums.notYet(l, ask.of, ask.month ?: l.curMonth, ask.trip)
+        if (notYet.isNotEmpty()) Card {
+            EvenText(tr("Not counted yet"), color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Gap(4.dp)
+            AheadLines(vm, fmt, notYet)
         }
         val s = vm.data.settings
         val note = when (ask.of) {
@@ -109,6 +118,32 @@ fun SumSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt, ask: SumAsk, onClose: () -> 
         if (note != null) EvenText(note, color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp))
         if (ui.tab != Tab.BUDGET && (ask.of == Sums.Of.LEFT || ask.of == Sums.Of.FREE_BILLS)) SoftButton(tr("Open Budget"), Modifier.fillMaxWidth(), fg = p.acc) { onClose(); ui.go(Tab.BUDGET) }
         if (ui.tab == Tab.HOME && ask.of == Sums.Of.TOTAL) SoftButton(tr("Open Money"), Modifier.fillMaxWidth(), fg = p.acc) { onClose(); ui.go(Tab.MONEY) }
+    }
+}
+
+/** Payments and expected money by name and day, small under a line of the sum (30 Dec pick 3A). */
+@Composable
+private fun AheadLines(vm: WalletViewModel, fmt: Fmt, items: List<Ledger.Ahead>) {
+    val p = P
+    items.forEach { x ->
+        val name = if (x.hidden) tr("Hidden") else x.name.ifBlank { tr("Payment") }
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(name + " · " + (x.date?.let { dateText(it, vm.today) } ?: tr("No date")), color = p.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text((if (x.income) "+" else "−") + fmt.small(x.cents), style = num(13.sp, FontWeight.Medium, if (x.income) p.moneyIn else p.muted), maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/** "+280 € expected on 20 Dec, not counted yet" under Home's bar; null when nothing is expected this month (30 Dec pick 2A). */
+internal fun expectedText(l: Ledger, fmt: Fmt, today: java.time.LocalDate): String? {
+    val xs = l.expectedIn
+    if (xs.isEmpty()) return null
+    val sum = "+" + fmt.small(xs.sumOf { it.cents })
+    val last = xs.last().date
+    return when {
+        last == null || last.isBefore(today) -> tr("%1\$s expected, not counted yet", sum)
+        xs.size == 1 -> tr("%1\$s expected on %2\$s, not counted yet", sum, dateText(last, today))
+        else -> tr("%1\$s expected by %2\$s, not counted yet", sum, dateText(last, today))
     }
 }
 

@@ -3615,5 +3615,16 @@ internal val PL: Map<String, String> = hashMapOf(
     "The whole month counts again. Everything you spent and received since stays in." to "Znów liczy się cały miesiąc. Wszystko, co od tego czasu wydano i otrzymano, zostaje.",
     "You still have %1\$s left." to "Nadal zostaje %1\$s.",
     "A fresh start in the middle of the month" to "Nowy start w środku miesiąca",
-    "Spent a lot early on? Tap the round arrow on Budget: what is left becomes the new full bar" to "Dużo wydane na początku? Dotknij okrągłej strzałki w Budżecie: to, co zostało, będzie nowym pełnym paskiem"
+    "Spent a lot early on? Tap the round arrow on Budget: what is left becomes the new full bar" to "Dużo wydane na początku? Dotknij okrągłej strzałki w Budżecie: to, co zostało, będzie nowym pełnym paskiem",
+    "Hold the money back" to "Zatrzymaj pieniądze",
+    "Counts once it has a date or is paid" to "Liczy się, gdy ma datę lub jest zapłacone",
+    "Counts once it's paid" to "Liczy się dopiero po zapłaceniu",
+    "Taken off your free money from %1\$s on" to "Odejmowane od wolnych pieniędzy od: %1\$s",
+    "Taken off your free money until it's paid" to "Odejmowane od wolnych pieniędzy, aż będzie zapłacone",
+    "Not counted yet" to "Jeszcze się nie liczy",
+    "%1\$s expected, not counted yet" to "Oczekiwane %1\$s, jeszcze się nie liczy",
+    "%1\$s expected on %2\$s, not counted yet" to "Oczekiwane %1\$s, dzień: %2\$s, jeszcze się nie liczy",
+    "%1\$s expected by %2\$s, not counted yet" to "Oczekiwane %1\$s do %2\$s, jeszcze się nie liczy",
+    "A payment without a date no longer counts" to "Płatność bez daty już się nie liczy",
+    "It lowers what is left once it has a date or is paid. “Hold the money back” on the payment changes that." to "Zmniejsza to, co zostało, gdy ma datę lub jest zapłacona. „Zatrzymaj pieniądze” przy płatności to zmienia."
 )

@@ -183,3 +183,10 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Tap the small line "Since …": before, since and the whole month. "Take the fresh start back": the amount left stays, both new entries stay, the bar shows the whole month.
 - [ ] "Spending by category" keeps the whole month and says so.
 - [ ] Below what you keep (or over the limit): the arrow says why and opens the amount.
+
+## Planned money without a date (30 Dec)
+- [ ] After the update: an old planned payment without a date no longer lowers "Left this month"; one with a date this month still does.
+- [ ] + › Spent › When › "Later, no date": "Hold the money back" is off. Pick a day: it switches on. Save both ways and compare what is left on Home, Budget and the month widget.
+- [ ] A payment dated next month: the switch says from which month on it counts.
+- [ ] Expect money this month (Received, a later day, "Ask me"): Home says "+… expected on …, not counted yet" in "Keep at least". Tap Received: the line goes and what is left goes up.
+- [ ] Tap the big number: every bill by name and day, and "Not counted yet" below. The rows add up.

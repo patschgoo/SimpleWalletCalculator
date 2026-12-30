@@ -64,7 +64,7 @@ object WalletJson {
         fun plannedJson(p: Planned): JSONObject =
             JSONObject().put("id", p.id).put("name", p.name).put("amt", p.amountCents).putOpt("date", p.date?.toString())
                 .put("acct", p.accountId).put("done", p.done).putOpt("cat", p.categoryId).putOpt("total", p.totalCents.takeIf { it > 0 })
-                .putOpt("draft", p.draft?.let { txJson(it) })
+                .putOpt("draft", p.draft?.let { txJson(it) }).putOpt("hold", p.hold)
                 .putOpt("split", p.split.takeIf { it.isNotEmpty() }?.let { JSONArray(it.map { (c, a) -> JSONObject().put("cat", c).put("amt", a) }) })
         o.put("planned", JSONArray(d.planned.map { plannedJson(it) }))
         o.put("goals", JSONArray(d.goals.map { g ->
@@ -270,7 +270,8 @@ object WalletJson {
         fun readPlanned(p: JSONObject): Planned =
             Planned(p.getString("id"), p.getString("name"), p.getLong("amt"), p.str("date")?.let { day(it) }, p.getString("acct"), p.optBoolean("done"), p.str("cat"), p.optLong("total").coerceAtLeast(0),
                 draft = draftOf(p.optJSONObject("draft")),
-                split = p.optJSONArray("split")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { s -> s.str("cat")?.let { c -> (c to s.optLong("amt")).takeIf { x -> x.second > 0 } } } } } ?: emptyList())
+                split = p.optJSONArray("split")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { s -> s.str("cat")?.let { c -> (c to s.optLong("amt")).takeIf { x -> x.second > 0 } } } } } ?: emptyList(),
+                hold = if (p.has("hold")) p.optBoolean("hold", true) else null)
         val planned = o.optJSONArray("planned").list(c) { readPlanned(it) }
         val goals = o.optJSONArray("goals").list(c) { g ->
             Goal(g.getString("id"), g.getString("name"), g.getLong("target").coerceAtLeast(0), g.str("by")?.let { day(it) }, g.str("acct"),
