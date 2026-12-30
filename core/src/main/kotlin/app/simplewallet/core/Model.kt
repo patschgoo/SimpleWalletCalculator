@@ -372,7 +372,12 @@ data class Planned(
      */
     val draft: Tx? = null,
     /** The other parts of a split payment: category and amount. */
-    val split: List<Pair<String, Cents>> = emptyList()
+    val split: List<Pair<String, Cents>> = emptyList(),
+    /**
+     * Whether its money is held back until it's paid (30 Dec pick 1B); null = as usual: yes with a date, no without one
+     * ([Ledger.held]). Held back means from the month of its date on, or at once without a date.
+     */
+    val hold: Boolean? = null
 ) {
     /** What it is once done: spending, a move between your accounts or money lent. */
     val kind: TxKind get() = draft?.kind ?: if (categoryId == null) TxKind.BILL else TxKind.OUT

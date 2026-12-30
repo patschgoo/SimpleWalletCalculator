@@ -9,10 +9,10 @@ import java.time.LocalDate
  */
 object Later {
     /** Puts [t] (as typed on +, its id doesn't matter) on the list to ask about; [name] is what it's called there, [day] null = no date. */
-    fun ask(d: WalletData, t: Tx, name: String, day: LocalDate?, split: List<Pair<String, Cents>> = emptyList(), today: LocalDate): WalletData {
+    fun ask(d: WalletData, t: Tx, name: String, day: LocalDate?, split: List<Pair<String, Cents>> = emptyList(), today: LocalDate, hold: Boolean? = null): WalletData {
         val (id, d1) = with(Ops) { d.takeId() }
         return if (t.kind == TxKind.IN) d1.copy(owed = d1.owed + owed("o$id", t, name, day, today))
-        else d1.copy(planned = d1.planned + planned("p$id", t, name, day, split))
+        else d1.copy(planned = d1.planned + planned("p$id", t, name, day, split).copy(hold = hold))
     }
 
     private fun planned(id: String, t: Tx, name: String, day: LocalDate?, split: List<Pair<String, Cents>>) =
@@ -22,23 +22,23 @@ object Later {
         Owed(id, name.trim(), t.amountCents, t.accountId, lent = false, note = "", since = today, expected = day, refundCat = t.categoryId, refundOf = t.refundOf, draft = t.copy(id = 0, sourceId = null, bills = null))
 
     /** Saves the changed form over an open item of the same kind; switched to another kind it moves to the right list. */
-    fun change(d: WalletData, id: String, t: Tx, name: String, day: LocalDate?, split: List<Pair<String, Cents>>, today: LocalDate): WalletData {
+    fun change(d: WalletData, id: String, t: Tx, name: String, day: LocalDate?, split: List<Pair<String, Cents>>, today: LocalDate, hold: Boolean? = null): WalletData {
         val p = d.planned.firstOrNull { it.id == id }
         val o = d.owed.firstOrNull { it.id == id }
         return when {
             p != null && t.kind != TxKind.IN -> planned(id, t, name, day, split).let { n ->
                 // What was already paid of it stays paid: the field holds what is still open.
-                d.copy(planned = d.planned.map { if (it.id == id) n.copy(totalCents = if (p.totalCents > 0) t.amountCents + (p.totalCents - p.amountCents) else 0) else it })
+                d.copy(planned = d.planned.map { if (it.id == id) n.copy(hold = hold, totalCents = if (p.totalCents > 0) t.amountCents + (p.totalCents - p.amountCents) else 0) else it })
             }
             o != null && t.kind == TxKind.IN -> d.copy(owed = d.owed.map { if (it.id == id) owed(id, t, name, day, today).let { n -> n.copy(note = o.note, since = o.since, txId = o.txId, amountCents = n.amountCents + Ledger(d, today).owedPaid(o)) } else it })
-            else -> ask(remove(d, id), t, name, day, split, today)
+            else -> ask(remove(d, id), t, name, day, split, today, hold)
         }
     }
 
     /** Saves the changed form and books it as done on [on] (tapped "Paid" or "Received", or the day was moved to today). */
     fun done(d: WalletData, id: String, t: Tx, name: String, split: List<Pair<String, Cents>>, today: LocalDate, on: LocalDate): WalletData {
         val day = d.planned.firstOrNull { it.id == id }?.date ?: d.owed.firstOrNull { it.id == id }?.expected
-        val n = change(d, id, t, name, day, split, today)
+        val n = change(d, id, t, name, day, split, today, d.planned.firstOrNull { it.id == id }?.hold)
         val now = if (n.planned.any { it.id == id } || n.owed.any { it.id == id }) id else if (t.kind == TxKind.IN) n.owed.last().id else n.planned.last().id
         return if (t.kind == TxKind.IN) Ops.settleOwed(n, now, on) else Ops.payPlanned(n, now, on, keepRate = true)
     }

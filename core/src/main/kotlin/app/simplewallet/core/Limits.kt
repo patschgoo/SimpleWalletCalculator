@@ -120,6 +120,20 @@ object Sums {
         }
     }
 
+    /** The payments by name behind the [What.DUE] line of [what] (30 Dec pick 3A); they add up to it. */
+    fun due(l: Ledger, what: Of, m: YearMonth = l.curMonth, trip: Boolean = false): List<Ledger.Ahead> = when {
+        what == Of.FREE_BILLS || (what == Of.LEFT && !trip && !byLimit(l, m)) -> l.dueItems
+        what == Of.LEFT && !trip && l.monthStats(m).countsRecurring -> l.recurringOut(m).filter { !it.done && it.amountCents != 0L }.map { Ledger.Ahead(it.name, it.date, it.amountCents) }
+        else -> emptyList()
+    }
+
+    /** What the number of [what] leaves out for now: payments not held back, then money still expected this month. */
+    fun notYet(l: Ledger, what: Of, m: YearMonth = l.curMonth, trip: Boolean = false): List<Ledger.Ahead> =
+        if (what == Of.FREE_BILLS || (what == Of.LEFT && !trip && !byLimit(l, m))) l.notHeld + l.expectedIn else emptyList()
+
+    /** Whether "left" is counted against a fixed limit (or for a past month), not from the money you have. */
+    private fun byLimit(l: Ledger, m: YearMonth): Boolean = !((l.data.settings.travelMode || Limits.mode(l.data, m) == LimitMode.KEEP) && m == l.curMonth)
+
     private fun perAccount(l: Ledger, cents: (Account) -> Cents): List<Line> =
         l.mine.filter { it.kind != AccountKind.CARD }.map { Line(What.ACCOUNT, cents(it), it.id) }.filter { it.cents != 0L }
 

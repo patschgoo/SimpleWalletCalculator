@@ -96,7 +96,7 @@ object EntryDraft {
             .putString("split", pairs(f.split)).putString("people", pairs(f.people.map { it.name to it.amount }))
             .putString("fee", f.atmFee).putBoolean("feeOff", f.feeOff).putString("save", f.save).putString("saveTo", f.saveTo).putString("bank", f.bank).putString("arrived", f.arrived)
             .putLong("refundOf", f.refundOf ?: -1L).putString("payFrom", f.payFrom).putString("stock", f.stock).putInt("parts", f.parts)
-            .putString("depFrom", f.depFrom).putString("depBack", f.depBack?.toString()).putString("auto", f.auto?.toString()).putString("inBudget", f.inBudget?.toString()).putBoolean("manual", f.manual).apply()
+            .putString("depFrom", f.depFrom).putString("depBack", f.depBack?.toString()).putString("auto", f.auto?.toString()).putString("inBudget", f.inBudget?.toString()).putString("hold", f.hold?.toString()).putBoolean("manual", f.manual).apply()
     }
     internal fun apply(ctx: android.content.Context, f: Form, d: app.simplewallet.core.WalletData) {
         val p = prefs(ctx)
@@ -127,14 +127,14 @@ object EntryDraft {
         f.payFrom = p.getString("payFrom", null)?.takeIf { id -> d.owed.any { it.id == id } }
         f.stock = p.getString("stock", null); f.parts = p.getInt("parts", 0)
         f.depFrom = p.getString("depFrom", "") ?: ""; f.depBack = day("depBack")
-        f.auto = p.getString("auto", null)?.toBooleanStrictOrNull(); f.inBudget = p.getString("inBudget", null)?.toBooleanStrictOrNull()
+        f.auto = p.getString("auto", null)?.toBooleanStrictOrNull(); f.inBudget = p.getString("inBudget", null)?.toBooleanStrictOrNull(); f.hold = p.getString("hold", null)?.toBooleanStrictOrNull()
     }
 }
 
 internal class Form {
     /** Everything someone types or picks here, to see whether something changed. */
     fun snap(): List<Any?> = listOf(kind, amount, note, cat, inCat, acct, to, date, noDate, foreign, rate, flip, bank, arrived, memo, tags, photo, care(), split, people, borrow,
-        atmFee, feeOff, save, saveTo, refundOf, payFrom, stock, parts, depFrom, depBack, auto, noBudget, inBudget, limitMode) + keep.snap()
+        atmFee, feeOff, save, saveTo, refundOf, payFrom, stock, parts, depFrom, depBack, auto, noBudget, inBudget, hold, limitMode) + keep.snap()
     /** How it was once the sheet had filled it in. */
     var start: List<Any?> = emptyList()
     /** Closing would lose something: a new entry with an amount, a name, a note, a photo or parts; anything else once it was changed. */
@@ -170,13 +170,17 @@ internal class Form {
     var dayTouched by mutableStateOf(false)
     /** A planned payment that doesn't count in the budget: a bill without a category. */
     var noBudget by mutableStateOf(false)
+    /** Planned: "Hold the money back" switched by hand; null = on with a date, off without one (30 Dec pick 1B). */
+    var hold by mutableStateOf<Boolean?>(null)
     /** "Count in my budget" on a purchase (25 Dec pick 69 A); null: its switch isn't open. */
     var inBudget by mutableStateOf<Boolean?>(null)
     /** "Paid in instalments": in how many months, 0 when it isn't (25 Dec pick 67 A). */
     var parts by mutableStateOf(0)
     /** Received: the person paying you back, picked from who owes you ([Owed] id). */
     var payFrom by mutableStateOf<String?>(null)
-    fun setDay(x: LocalDate) { date = x; noDate = false; dayTouched = true }
+    // With its first date it's held back again, without one no longer, unless switched after that.
+    fun setDay(x: LocalDate) { if (noDate) hold = null; date = x; noDate = false; dayTouched = true }
+    fun setNoDay() { if (!noDate) hold = null; noDate = true; dayTouched = true }
     /** Move into cash: the ATM's fee (pick 8A), folded until "+ ATM fee" is tapped. */
     var atmFee by mutableStateOf("")
     var atmOpen by mutableStateOf(false)
@@ -406,7 +410,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         f.setInCat(d, MoneyIn.SALARY); f.inCatTouched = false
         f.cat = d.categories.firstOrNull { it.id == "other" && !it.isIncome }?.id ?: d.categories.firstOrNull { !it.isIncome }?.id ?: "other"
         f.acct = def; f.to = d.accounts.firstOrNull { it.id != def && !it.archived }?.id ?: def
-        f.stock = null; f.refundOf = null; f.auto = null; f.dayTouched = false; f.noBudget = false; f.inBudget = null; f.parts = 0; f.payFrom = null
+        f.stock = null; f.refundOf = null; f.auto = null; f.dayTouched = false; f.noBudget = false; f.inBudget = null; f.hold = null; f.parts = 0; f.payFrom = null
         f.hintOff = emptySet(); f.depFrom = ""; f.depBack = null; f.depKept = false; f.ownNo = null
         // A saved entry, or a planned one, in the form.
         fun fill(t: Tx, copy: Boolean = false) {
@@ -485,6 +489,7 @@ fun EntrySheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 fill(t)
                 val p = d.planned.firstOrNull { it.id == e.id }
                 f.noDate = (if (p != null) p.date else d.owed.firstOrNull { it.id == e.id }?.expected) == null
+                f.hold = p?.hold
                 f.split = p?.split?.map { (c, a) -> c to Money.toInput(a) } ?: emptyList()
             }
             is Entry.SetBalance -> { f.acct = e.accountId; f.kind = TxKind.ADJ; f.gapEntry = true; f.gapCat = null; f.gapPicked = false }
@@ -1181,7 +1186,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         val usable = d.accounts.filter { !it.archived || it.id == f.acct }.filter { it.kind != AccountKind.DEPOT || f.kind == TxKind.MOVE || f.kind == TxKind.IN }
         val inTo = f.kind == TxKind.IN || f.kind == TxKind.REPAY || (f.kind == TxKind.LEND && f.borrow)
         WhereWhen(vm, if (inTo) tr("To") else tr("From"), usable, f.acct, { f.acct = it },
-            if (f.noDate) null else f.date, { f.setDay(it) }, onNoDate = if (plan.can) ({ f.noDate = true; f.dayTouched = true }) else null,
+            if (f.noDate) null else f.date, { f.setDay(it) }, onNoDate = if (plan.can) ({ f.setNoDay() }) else null,
             to = f.to, toAccounts = d.accounts.filter { it.id != f.acct && (!it.archived || it.id == f.to) }, onTo = if (f.kind == TxKind.MOVE) ({ f.to = it }) else null)
         if (later) LaterCard(vm, e, f, plan)
         if (f.kind == TxKind.MOVE) {

@@ -438,6 +438,14 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 append("\u00A0"); append(t)
             }
         }, color = p.muted, fontSize = 13.sp)
+        // Money expected this month counts only when it arrives, and the card says so (30 Dec pick 2A). A tap names it.
+        if (!trip && (travel || vm.data.settings.limitMode == LimitMode.KEEP)) expectedText(l, fmt, vm.today)?.let { line ->
+            Gap(6.dp)
+            Row(Modifier.tap { ui.sum = SumAsk(app.simplewallet.core.Sums.Of.LEFT) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LineIcon("calendar", p.moneyIn, 14.dp)
+                EvenText(line, color = p.muted, fontSize = 12.sp)
+            }
+        }
         // "Spend up to" mode: the real money behind the limit, after bills still due (decision 3 A).
         if (!trip && !travel && vm.data.settings.limitMode == LimitMode.SPEND) {
             val fab = l.freeAfterBills()

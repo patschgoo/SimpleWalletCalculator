@@ -3615,5 +3615,16 @@ internal val TR: Map<String, String> = hashMapOf(
     "The whole month counts again. Everything you spent and received since stays in." to "Yine tüm ay sayılır. O günden beri harcadığın ve aldığın her şey kalır.",
     "You still have %1\$s left." to "Hâlâ %1\$s kaldı.",
     "A fresh start in the middle of the month" to "Ayın ortasında yeni başlangıç",
-    "Spent a lot early on? Tap the round arrow on Budget: what is left becomes the new full bar" to "Ay başında çok mu harcadın? Bütçe'de yuvarlak oka dokun: kalan tutar yeni dolu çubuk olur"
+    "Spent a lot early on? Tap the round arrow on Budget: what is left becomes the new full bar" to "Ay başında çok mu harcadın? Bütçe'de yuvarlak oka dokun: kalan tutar yeni dolu çubuk olur",
+    "Hold the money back" to "Parayı ayır",
+    "Counts once it has a date or is paid" to "Tarihi olunca veya ödenince sayılır",
+    "Counts once it's paid" to "Ödenince sayılır",
+    "Taken off your free money from %1\$s on" to "Serbest parandan düşülür, başlangıç: %1\$s",
+    "Taken off your free money until it's paid" to "Ödenene kadar serbest parandan düşülür",
+    "Not counted yet" to "Henüz sayılmıyor",
+    "%1\$s expected, not counted yet" to "%1\$s bekleniyor, henüz sayılmıyor",
+    "%1\$s expected on %2\$s, not counted yet" to "%1\$s bekleniyor (%2\$s), henüz sayılmıyor",
+    "%1\$s expected by %2\$s, not counted yet" to "%1\$s bekleniyor (en geç %2\$s), henüz sayılmıyor",
+    "A payment without a date no longer counts" to "Tarihsiz ödeme artık sayılmıyor",
+    "It lowers what is left once it has a date or is paid. “Hold the money back” on the payment changes that." to "Tarihi olunca veya ödenince kalanı azaltır. Ödemedeki “Parayı ayır” bunu değiştirir."
 )

@@ -3615,5 +3615,16 @@ internal val PT: Map<String, String> = hashMapOf(
     "The whole month counts again. Everything you spent and received since stays in." to "O mês inteiro volta a contar. Tudo o que gastou e recebeu desde então fica.",
     "You still have %1\$s left." to "Ainda lhe restam %1\$s.",
     "A fresh start in the middle of the month" to "Recomeçar a meio do mês",
-    "Spent a lot early on? Tap the round arrow on Budget: what is left becomes the new full bar" to "Gastou muito no início? Toque na seta redonda em Orçamento: o que resta passa a ser a nova barra cheia"
+    "Spent a lot early on? Tap the round arrow on Budget: what is left becomes the new full bar" to "Gastou muito no início? Toque na seta redonda em Orçamento: o que resta passa a ser a nova barra cheia",
+    "Hold the money back" to "Reservar o dinheiro",
+    "Counts once it has a date or is paid" to "Conta quando tiver data ou estiver pago",
+    "Counts once it's paid" to "Conta quando estiver pago",
+    "Taken off your free money from %1\$s on" to "Descontado do teu dinheiro livre a partir de %1\$s",
+    "Taken off your free money until it's paid" to "Descontado do teu dinheiro livre até estar pago",
+    "Not counted yet" to "Ainda não conta",
+    "%1\$s expected, not counted yet" to "%1\$s previsto, ainda não conta",
+    "%1\$s expected on %2\$s, not counted yet" to "%1\$s previsto a %2\$s, ainda não conta",
+    "%1\$s expected by %2\$s, not counted yet" to "%1\$s previsto até %2\$s, ainda não conta",
+    "A payment without a date no longer counts" to "Um pagamento sem data já não conta",
+    "It lowers what is left once it has a date or is paid. “Hold the money back” on the payment changes that." to "Reduz o que resta quando tem data ou está pago. “Reservar o dinheiro” no pagamento muda isso."
 )

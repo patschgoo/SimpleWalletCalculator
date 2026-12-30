@@ -84,6 +84,17 @@ internal fun LaterCard(vm: WalletViewModel, e: Entry, f: Form, plan: LaterPlan) 
             color = p.muted, fontSize = 13.sp, lineHeight = 17.sp
         )
         if (f.kind == TxKind.OUT && plan.asks) ToggleRow(tr("Counts in the budget"), if (f.noBudget) tr("A bill: only taken off the account") else tr("As spending, once it's paid"), !f.noBudget, { f.noBudget = !f.noBudget })
+        // Held back: off what is left until it's paid (30 Dec pick 1B).
+        val l = vm.ledger
+        if (plan.asks && f.kind != TxKind.IN && l.leaves(f.kind, f.acct, f.to)) {
+            val on = f.hold ?: l.holdDefault((e as? Entry.Later)?.id, if (f.noDate) null else f.date)
+            val month = l.period.monthOf(f.date)
+            ToggleRow(tr("Hold the money back"), when {
+                !on -> if (f.noDate) tr("Counts once it has a date or is paid") else tr("Counts once it's paid")
+                !f.noDate && month > l.curMonth -> tr("Taken off your free money from %1\$s on", monthName(month))
+                else -> tr("Taken off your free money until it's paid")
+            }, on, { f.hold = !on })
+        }
     }
 }
 
@@ -114,6 +125,7 @@ internal fun saveLater(vm: WalletViewModel, e: Entry, f: Form, editTx: Tx?, amt:
         else -> title.ifBlank { d.categories.firstOrNull { it.id == f.cat && !bill }?.name ?: tr("Payment") }
     }
     val day = if (f.noDate) null else f.date
+    val hold = f.hold?.takeIf { it != vm.ledger.holdDefault((e as? Entry.Later)?.id, day) }
     val split = if (f.kind == TxKind.OUT && !bill && f.foreign == null) f.split.mapNotNull { (c, a) -> Money.parse(a)?.takeIf { it > 0 }?.let { c to it } } else emptyList()
     val msg = when {
         done && f.kind == TxKind.IN -> tr("Received %1\$s", name)
@@ -124,8 +136,8 @@ internal fun saveLater(vm: WalletViewModel, e: Entry, f: Form, editTx: Tx?, amt:
     vm.update(msg) { d0 ->
         var d1 = when {
             e is Entry.Later && done -> Later.done(d0, e.id, t, name, split, today, f.date)
-            e is Entry.Later -> Later.change(d0, e.id, t, name, day, split, today)
-            else -> Later.ask(if (editTx != null) Ops.deleteTx(d0, editTx.id) else d0, t, name, day, split, today)
+            e is Entry.Later -> Later.change(d0, e.id, t, name, day, split, today, hold)
+            else -> Later.ask(if (editTx != null) Ops.deleteTx(d0, editTx.id) else d0, t, name, day, split, today, hold)
         }
         if (title.isNotBlank() && f.kind == TxKind.OUT && f.catTouched && !bill) d1 = Ops.learn(d1, title, f.cat)
         if (title.isNotBlank() && f.kind == TxKind.IN && f.inCatTouched) d1 = Ops.learn(d1, title, f.inCat)

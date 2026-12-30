@@ -348,37 +348,78 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         return heldInMain(native, curOf(a))
     }
 
-    /** Payments still to come this month: recurring ones not booked yet, and open planned ones (undated count too). */
-    fun stillDueThisMonth(): Cents {
+    /** One payment behind "Bills still due this month", or money that isn't counted yet. [date] null = none set; [hidden]: hidden from lists. */
+    data class Ahead(val name: String, val date: LocalDate?, val cents: Cents, val income: Boolean = false, val hidden: Boolean = false)
+
+    /**
+     * Whether a planned payment with this [date] is held back unless its switch says otherwise (30 Dec pick 1B): with a
+     * date yes, without one no. What you borrowed is owed anyway, so paying it back always is.
+     */
+    fun holdDefault(id: String?, date: LocalDate?): Boolean = date != null || id in borrowedIds
+
+    /** Whether the money for [p] is held back until it's paid. */
+    fun held(p: Planned): Boolean = p.hold ?: holdDefault(p.id, p.date)
+
+    // Payments from locked accounts don't come out of spendable money (in travel mode everything is spendable).
+    private fun spends(accountId: String?) = account(accountId).let { a -> a?.notMine != true && (data.settings.travelMode || a?.locked != true) }
+
+    /** Whether a payment of this kind leaves your spendable money at all: not from a locked account, nor a move between spendable ones. */
+    fun leaves(kind: TxKind, accountId: String, toAccountId: String?): Boolean = spends(accountId) && !(kind == TxKind.MOVE && spends(toAccountId))
+
+    private fun leaves(p: Planned): Boolean = leaves(p.kind, p.accountId, p.draft?.toAccountId ?: "")
+
+    /** Payments still to come this month: recurring ones not booked yet, and open planned ones that are held back ([held]). */
+    fun stillDueThisMonth(): Cents = dueItems.sumOf { it.cents }
+
+    /** The payments [stillDueThisMonth] adds up, by date (30 Dec pick 3A). */
+    val dueItems: List<Ahead> by lazy {
         val end = period.end(curMonth)
-        var sum = 0L
-        // Payments from locked accounts don't come out of spendable money (in travel mode everything is spendable).
-        fun counts(accountId: String) = account(accountId).let { a -> a?.notMine != true && (data.settings.travelMode || a?.locked != true) }
-        for (r in data.recurring.filter { !it.income && counts(it.accountId) }) {
+        val out = ArrayList<Ahead>()
+        for (r in data.recurring.filter { !it.income && spends(it.accountId) }) {
             // One waiting for "Ask me first" isn't booked yet, so it is still due.
             val waiting = AskFirst.isWaiting(r, today)
             // A standing move counts only when it leaves your spendable money.
-            if (r.isMove && counts(r.moveTo!!)) continue
+            if (r.isMove && spends(r.moveTo!!)) continue
             // What is put aside for a bill is already out of your free money (25 Dec pick 34A).
             var pot = if (r.isMove) 0L else data.goals.filter { it.billId == r.id && !it.done }.sumOf { Goals.held(this, it) }
             for (next in Life.dates(r).takeWhile { !it.isAfter(end) }.take(400)) {
-                if (next.isAfter(today) || waiting) { val due = mainAmount(Life.on(r, next)); val from = min(due, pot); pot -= from; sum += due - from }
+                if (next.isAfter(today) || waiting) { val due = mainAmount(Life.on(r, next)); val from = min(due, pot); pot -= from; out += Ahead(r.name, next, due - from) }
             }
         }
-        sum += openPlanned.filter { (it.date == null || !it.date.isAfter(end)) && (if (it.kind == TxKind.MOVE) counts(it.accountId) && !counts(it.draft?.toAccountId ?: "") else counts(it.accountId)) }.sumOf { it.amountCents }
+        for (p in openPlanned) if (held(p) && (p.date == null || !p.date.isAfter(end)) && leaves(p)) out += Ahead(p.name, p.date, p.amountCents, hidden = isHidden("p:${p.id}"))
         // Payments the partner's phone still expects in shared accounts leave them too (25 Dec pick 46A).
-        sum += Partner.ahead(data, today).filter { (a, acct) -> !a.income && !a.date.isAfter(end) && counts(acct.id) }.sumOf { it.first.cents }
-        // Entries you dated later this month are held back too.
-        sum += scheduled.filter { !it.date.isAfter(end) && it.kind in listOf(TxKind.OUT, TxKind.BILL, TxKind.LEND) && counts(it.accountId) }.sumOf { it.amountCents }
-        // So is money you planned to move into savings (or set aside) later this month: it is promised already.
-        if (!data.settings.travelMode) sum += scheduled.filter { !it.date.isAfter(end) }.sumOf { t ->
-            when (t.kind) {
-                TxKind.MOVE -> { val from = counts(t.accountId); val to = counts(t.toAccountId ?: ""); if (from && !to) t.amountCents else 0L }
-                TxKind.SAVE -> if (counts(t.accountId)) max(0, t.amountCents) else 0L
+        for ((a, acct) in Partner.ahead(data, today)) if (!a.income && !a.date.isAfter(end) && spends(acct.id)) out += Ahead(a.name, a.date, a.cents)
+        for (t in scheduled) if (!t.date.isAfter(end)) {
+            val cents = when (t.kind) {
+                // Entries you dated later this month are held back too.
+                TxKind.OUT, TxKind.BILL, TxKind.LEND -> if (spends(t.accountId)) t.amountCents else 0L
+                // So is money you planned to move into savings (or set aside) later this month: it is promised already.
+                TxKind.MOVE -> if (!data.settings.travelMode && spends(t.accountId) && !spends(t.toAccountId ?: "")) t.amountCents else 0L
+                TxKind.SAVE -> if (!data.settings.travelMode && spends(t.accountId)) max(0, t.amountCents) else 0L
                 else -> 0L
             }
+            out += Ahead(t.title.ifBlank { category(t.categoryId)?.name ?: "" }, t.date, cents, hidden = isHidden("t:${t.id}"))
         }
-        return sum
+        out.filter { it.cents != 0L }.sortedBy { it.date ?: LocalDate.MAX }
+    }
+
+    /** Money expected by the end of this month that isn't there yet, by date; it counts once it arrives (30 Dec pick 2A). Hidden things are left out. */
+    val expectedIn: List<Ahead> by lazy {
+        val end = period.end(curMonth)
+        val out = ArrayList<Ahead>()
+        for (r in data.recurring) if (r.income && spends(r.accountId)) comingIn(r, curMonth).forEach { out += Ahead(r.name, it, mainAmount(Life.on(r, it)), true) }
+        for (t in scheduled) if (!t.date.isAfter(end) && (t.kind == TxKind.IN || t.kind == TxKind.REPAY) && spends(t.accountId) && !isHidden("t:${t.id}"))
+            out += Ahead(t.title.ifBlank { category(t.categoryId)?.name ?: "" }, t.date, t.amountCents, true)
+        if (data.settings.showOwed) for (o in openOwed) if (o.expected != null && !o.expected.isAfter(end) && spends(o.accountId) && !isHidden("o:${o.id}"))
+            out += Ahead(o.name, o.expected, owedLeft(o), true)
+        out.filter { it.cents > 0 }.sortedBy { it.date }
+    }
+
+    /** Planned payments that are not held back though they have no date or are due this month (30 Dec pick 3A). Hidden ones are left out. */
+    val notHeld: List<Ahead> by lazy {
+        val end = period.end(curMonth)
+        openPlanned.filter { !held(it) && (it.date == null || !it.date.isAfter(end)) && leaves(it) && !isHidden("p:${it.id}") }
+            .map { Ahead(it.name, it.date, it.amountCents) }.sortedBy { it.date ?: LocalDate.MAX }
     }
 
     /**
