@@ -227,8 +227,9 @@ def scripts():
         fresh()
         s = screen() or []
         for p in path:
-            n = next((x for x in s if x.click and x.key() == p), None)
+            n = next((x for x in s if x.click and set(x.key().split(" | ")) == {p}), None)
             if n is None:
+                print("script stops at", p, [x.key() for x in s if x.click][:30])
                 break
             tap(n); s = screen() or []
         else:

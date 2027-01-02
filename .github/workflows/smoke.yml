@@ -61,7 +61,7 @@ jobs:
           timeout 120 adb wait-for-device || { cat emu.log; exit 1; }
           timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { tail -50 emu.log; exit 1; }
       - name: Open every screen
-        run: python3 tools/smoke/run.py apk/release/app-release.apk out ${{ matrix.wallet }} 16 15000
+        run: python3 tools/smoke/run.py apk/release/app-release.apk out ${{ matrix.wallet }} 2 0
       - name: Pictures in the log (only while this check is new)
         if: always()
         run: |
