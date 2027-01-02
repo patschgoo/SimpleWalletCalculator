@@ -85,7 +85,7 @@ object CatYear {
 /** How a number is made, line by line (25 Dec pick 48 A). The lines always add up to the number. */
 object Sums {
     enum class Of { LEFT, FREE_BILLS, TOTAL, /** With things and loans (25 Dec picks 66 A, 70 A). */ NET, FREE, SAVED, STOCKS, SPENT }
-    enum class What { LIMIT, EVERYDAY, PAID, DUE, SPENDABLE, KEEP, ACCOUNT, CARD, SET_ASIDE, TRIP_BUDGET, TRIP_SPENT, CATEGORY, ROUND, THING, LOAN }
+    enum class What { LIMIT, EVERYDAY, PAID, DUE, /** Bills the next pay covers ([Ledger.payCovers]). */ PAY, SPENDABLE, KEEP, ACCOUNT, CARD, SET_ASIDE, TRIP_BUDGET, TRIP_SPENT, CATEGORY, ROUND, THING, LOAN }
     data class Line(val what: What, val cents: Cents, /** An account, category or null. */ val id: String? = null)
 
     fun of(l: Ledger, what: Of, m: YearMonth = l.curMonth, trip: Boolean = false): List<Line> {
@@ -97,7 +97,8 @@ object Sums {
                 (s.travelMode || Limits.mode(d, m) == LimitMode.KEEP) && m == l.curMonth -> listOfNotNull(
                     Line(What.SPENDABLE, if (s.travelMode) l.travelSpendable else l.spendable),
                     if (s.travelMode || s.keepCents == 0L) null else Line(What.KEEP, -s.keepCents),
-                    Line(What.DUE, -l.stillDueThisMonth()))
+                    Line(What.DUE, -l.stillDueThisMonth()),
+                    if (l.payCovers == 0L) null else Line(What.PAY, l.payCovers))
                     .let { ls -> val gap = l.monthStats(m).leftCents - ls.sumOf { it.cents }; if (gap != 0L) ls + Line(What.ROUND, gap) else ls }
                 else -> l.monthStats(m).let { st ->
                     listOfNotNull(Line(What.LIMIT, st.limitCents), Line(What.EVERYDAY, -st.spentCents),
@@ -128,7 +129,13 @@ object Sums {
 
     /** What the number of [what] leaves out for now: payments not held back, then money still expected this month. */
     fun notYet(l: Ledger, what: Of, m: YearMonth = l.curMonth, trip: Boolean = false): List<Ledger.Ahead> =
-        if (what == Of.FREE_BILLS || (what == Of.LEFT && !trip && !byLimit(l, m))) l.notHeld + l.expectedIn else emptyList()
+        if (what == Of.FREE_BILLS || (what == Of.LEFT && !trip && !byLimit(l, m))) l.notHeld + (if (what == Of.LEFT) payRest(l) else l.expectedIn) else emptyList()
+
+    /** Money still expected, less the part of the pay that already counts for the month's bills ([Ledger.payCovers]). */
+    private fun payRest(l: Ledger): List<Ledger.Ahead> {
+        var used = l.payCovers
+        return l.expectedIn.map { x -> if (!x.pay) x else minOf(used, x.cents).let { c -> used -= c; x.copy(cents = x.cents - c) } }.filter { it.cents > 0 }
+    }
 
     /** Whether "left" is counted against a fixed limit (or for a past month), not from the money you have. */
     private fun byLimit(l: Ledger, m: YearMonth): Boolean = !((l.data.settings.travelMode || Limits.mode(l.data, m) == LimitMode.KEEP) && m == l.curMonth)

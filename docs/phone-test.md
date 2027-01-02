@@ -206,3 +206,10 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] + › Spent from an account where most is set aside, more than is free: the box says how much comes from it. Each choice: take it from the goal (the goal goes down), pay from another account (the box goes), leave it.
 - [ ] A planned payment without a date: two months later Home asks. Still planned, Pick a day, Delete.
 - [ ] Fresh start, then add a purchase from before it: the message says how much less is left, with Undo.
+
+## What was left stays left to spend (2 Jan)
+- [ ] "Keep at least", right after the update: Home and Budget show what was left last month again, although this month's bills are still due.
+- [ ] Tap the number: "Bills your next pay covers" has its own row, and the rows add up.
+- [ ] A bill is booked before payday: what is left stays the same. A purchase still lowers it.
+- [ ] Payday: what is left goes up by the pay, less this month's bills.
+- [ ] Next month's start: the card on Home offers "Keep to spend" beside "Save".

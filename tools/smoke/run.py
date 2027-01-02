@@ -248,7 +248,10 @@ def touches(n):
         except subprocess.TimeoutExpired:
             o = ""
         if not broken([f"random touches {seed}"]) and ("// CRASH" in o or "// NOT RESPONDING" in o):
-            problems.append((f"random touches {seed}", o[-4000:]))
+            # The start says what stopped and why (the end is only a long memory list), the trace what the app was doing.
+            i = max(0, min(x for x in (o.find("// CRASH"), o.find("// NOT RESPONDING")) if x >= 0))
+            trace = sh("f=$(ls -t /data/anr/* 2>/dev/null | head -1); [ -n \"$f\" ] && grep -A45 '^\"main\"' $f | head -60") if "// NOT RESPONDING" in o else ""
+            problems.append((f"random touches {seed}", o[i:i + 2000] + "\n--- main thread\n" + trace))
 
 
 setup()
