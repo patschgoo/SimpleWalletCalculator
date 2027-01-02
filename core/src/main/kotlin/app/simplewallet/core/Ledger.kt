@@ -349,7 +349,11 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     }
 
     /** One payment behind "Bills still due this month", or money that isn't counted yet. [date] null = none set; [hidden]: hidden from lists. */
-    data class Ahead(val name: String, val date: LocalDate?, val cents: Cents, val income: Boolean = false, val hidden: Boolean = false)
+    data class Ahead(val name: String, val date: LocalDate?, val cents: Cents, val income: Boolean = false, val hidden: Boolean = false,
+        /** A recurring or planned payment, not an entry you dated later. */
+        val bill: Boolean = true,
+        /** Money that comes regularly, like a salary. */
+        val pay: Boolean = false)
 
     /**
      * Whether a planned payment with this [date] is held back unless its switch says otherwise (30 Dec pick 1B): with a
@@ -398,7 +402,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
                 TxKind.SAVE -> if (!data.settings.travelMode && spends(t.accountId)) max(0, t.amountCents) else 0L
                 else -> 0L
             }
-            out += Ahead(t.title.ifBlank { category(t.categoryId)?.name ?: "" }, t.date, cents, hidden = isHidden("t:${t.id}"))
+            out += Ahead(t.title.ifBlank { category(t.categoryId)?.name ?: "" }, t.date, cents, hidden = isHidden("t:${t.id}"), bill = false)
         }
         out.filter { it.cents != 0L }.sortedBy { it.date ?: LocalDate.MAX }
     }
@@ -407,7 +411,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     val expectedIn: List<Ahead> by lazy {
         val end = period.end(curMonth)
         val out = ArrayList<Ahead>()
-        for (r in data.recurring) if (r.income && spends(r.accountId)) comingIn(r, curMonth).forEach { out += Ahead(r.name, it, mainAmount(Life.on(r, it)), true) }
+        for (r in data.recurring) if (r.income && spends(r.accountId)) comingIn(r, curMonth).forEach { out += Ahead(r.name, it, mainAmount(Life.on(r, it)), true, pay = true) }
         for (t in scheduled) if (!t.date.isAfter(end) && (t.kind == TxKind.IN || t.kind == TxKind.REPAY) && spends(t.accountId) && !isHidden("t:${t.id}"))
             out += Ahead(t.title.ifBlank { category(t.categoryId)?.name ?: "" }, t.date, t.amountCents, true)
         if (data.settings.showOwed) for (o in openOwed) if (o.expected != null && !o.expected.isAfter(end) && spends(o.accountId) && !isHidden("o:${o.id}"))
@@ -437,7 +441,40 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
     /** Like [keepRoom], but negative when you are already below the amount you keep. */
     private fun keepRoomSigned(): Cents =
         if (data.settings.travelMode) travelSpendable - stillDueThisMonth()
-        else spendable - data.settings.keepCents - stillDueThisMonth()
+        else spendable - data.settings.keepCents - stillDueThisMonth() + payCovers
+
+    /**
+     * "Keep at least": the part of this month's bills that the pay still expected this month will cover (2 Jan: what was
+     * left last month stays left to spend, instead of all of the new month's bills coming off it on the 1st). Paid
+     * bills count too, so paying one before payday changes nothing. Never more than that pay, and never so much that
+     * the accounts would run empty before it arrives.
+     */
+    val payCovers: Cents by lazy {
+        val s = data.settings
+        if (s.travelMode || s.limitMode != LimitMode.KEEP) return@lazy 0L
+        val end = period.end(curMonth)
+        // What goes to savings as it arrives is not there for bills.
+        val pay = data.recurring.filter { it.income && spends(it.accountId) }.flatMap { r ->
+            comingIn(r, curMonth).map { it to max(0, mainAmount(Life.on(r, it)) - r.saveCents) }
+        }.filter { it.second > 0 }
+        if (pay.isEmpty()) return@lazy 0L
+        val payments = data.recurring.filter { !it.income }.map { it.id }.toSet() + plannedIds
+        // Entries you dated later are no bills: they keep coming off what is left.
+        val due = dueItems.filter { it.bill }.sumOf { it.cents }
+        val paid = booked.filter { t ->
+            inMonth(t, curMonth) && leaves(t.kind, t.accountId, t.toAccountId) &&
+                (t.kind == TxKind.BILL && !Loans.isExtra(t) || (t.kind == TxKind.OUT || t.kind == TxKind.MOVE) && t.sourceId in payments)
+        }.sumOf { it.amountCents }
+        // Bills paid from money put aside for them never came off what is left.
+        val pots = data.goals.filter { it.billId != null }.map { it.id }.toSet()
+        val fromPots = booked.filter { it.kind == TxKind.GOAL && it.sourceId in pots && inMonth(it, curMonth) }.sumOf { max(0, -it.amountCents) }
+        val cover = min(pay.sumOf { it.second }, due + max(0, paid - fromPots))
+        // The lowest the accounts get before a pay arrives; something without a date can come any day.
+        val lowest = (pay.map { it.first } + end.plusDays(1)).minOf { day ->
+            spendable - dueItems.filter { it.date == null || !it.date.isAfter(day) }.sumOf { it.cents } + pay.filter { it.first.isBefore(day) }.sumOf { it.second }
+        }
+        min(cover, max(0, lowest - (spendable - s.keepCents - stillDueThisMonth())))
+    }
 
     // ---------- trip ----------
 

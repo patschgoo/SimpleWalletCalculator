@@ -66,7 +66,9 @@ internal fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         if (w.stats.limitCents > 0) LimitSum(w.stats, fmt) else SumLine(tr("Everyday spending"), fmt.small(w.stats.spentCents), p.text)
         Gap(6.dp)
         if (to.isEmpty()) {
-            EvenText(if (d.settings.limitMode == app.simplewallet.core.LimitMode.KEEP) tr("A new month has started. You keep the same amount as before, and what was left is still free to spend.") else tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            // Bills with no pay expected in time can still need it: then say so instead of "still free to spend".
+            val needed = keep && w.leftover > 0 && vm.ledger.barStats.leftCents <= 0 && vm.ledger.stillDueThisMonth() > 0
+            EvenText(if (needed) tr("%1\$s were left, but this month's bills still need them.", fmt.plain(w.leftover)) else if (keep) tr("A new month has started. You keep the same amount as before, and what was left is still free to spend.") else tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
             Gap(12.dp)
             SoftButton(tr("Got it"), Modifier.fillMaxWidth(), bg = p.acc, fg = p.accInk) { vm.update { Ops.dismissWrapUp(it, vm.today) } }
             return@Card
@@ -84,7 +86,7 @@ internal fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         }
         if (on != null) ToggleRow(tr("Always do this by itself"), null, always, { always = !always }) else Gap(12.dp)
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftButton(tr("Skip"), Modifier.weight(1f)) { vm.update { Ops.dismissWrapUp(it, vm.today) } }
+            SoftButton(if (keep) tr("Keep to spend") else tr("Skip"), Modifier.weight(1f)) { vm.update { Ops.dismissWrapUp(it, vm.today) } }
             if (on != null) SoftButton(if (keep) trAs("btn.saveMoney %1\$s", "Save %1\$s").format(fmt.plain(c)) else tr("Set aside %1\$s", fmt.plain(c)), Modifier.weight(1f), bg = p.acc, fg = p.accInk) {
                 if (c <= 0) return@SoftButton
                 val auto = always

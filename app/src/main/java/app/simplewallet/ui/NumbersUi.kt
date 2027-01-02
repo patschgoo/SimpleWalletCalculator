@@ -61,6 +61,7 @@ private fun lineName(l: Ledger, x: Sums.Line, a: SumAsk): String = when (x.what)
     Sums.What.EVERYDAY -> tr("Everyday spending")
     Sums.What.PAID -> tr("Recurring, already paid")
     Sums.What.DUE -> if (a.of == Sums.Of.LEFT && l.data.settings.limitMode == LimitMode.SPEND && !l.data.settings.travelMode) tr("Recurring, still due") else tr("Bills still due this month")
+    Sums.What.PAY -> tr("Bills your next pay covers")
     Sums.What.SPENDABLE -> tr("Free in your accounts, after cards")
     Sums.What.KEEP -> tr("What you keep")
     Sums.What.ACCOUNT, Sums.What.CARD -> l.account(x.id)?.name ?: "?"
@@ -142,6 +143,8 @@ internal fun expectedText(l: Ledger, fmt: Fmt, today: java.time.LocalDate): Stri
     val last = xs.last().date
     return when {
         last == null || last.isBefore(today) -> tr("%1\$s expected, not counted yet", sum)
+        // Its pay already covers the month's bills in what is left (2 Jan).
+        l.payCovers > 0 -> tr("%1\$s expected by %2\$s, pays this month's bills first", sum, dateText(last, today))
         xs.size == 1 -> tr("%1\$s expected on %2\$s, not counted yet", sum, dateText(last, today))
         else -> tr("%1\$s expected by %2\$s, not counted yet", sum, dateText(last, today))
     }
