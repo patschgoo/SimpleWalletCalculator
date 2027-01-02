@@ -62,7 +62,7 @@ internal fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         if (w.stats.limitCents > 0) LimitSum(w.stats, fmt) else SumLine(tr("Everyday spending"), fmt.small(w.stats.spentCents), p.text)
         Gap(6.dp)
         if (to.isEmpty()) {
-            EvenText(tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            EvenText(if (d.settings.limitMode == app.simplewallet.core.LimitMode.KEEP) tr("A new month has started. You keep the same amount as before, and what was left is still free to spend.") else tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
             Gap(12.dp)
             SoftButton(tr("Got it"), Modifier.fillMaxWidth(), bg = p.acc, fg = p.accInk) { vm.update { Ops.dismissWrapUp(it, vm.today) } }
             return@Card

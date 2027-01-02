@@ -592,6 +592,7 @@ internal val TR: Map<String, String> = hashMapOf(
     "You spent %1\$s of %2\$s, %3\$s over." to "%2\$s içinden %1\$s harcadın, %3\$s fazla.",
     "You spent %1\$s of %2\$s. %3\$s left over." to "%2\$s içinden %1\$s harcadın. %3\$s kaldı.",
     "A new month has started: your limit is back to full. Balances and savings stay as they are." to "Yeni bir ay başladı: limitin yeniden dolu. Bakiyeler ve birikimler olduğu gibi kalır.",
+    "A new month has started. You keep the same amount as before, and what was left is still free to spend." to "Yeni bir ay başladı. Aynı tutarı tutmaya devam ediyorsun, kalan para da hâlâ harcanabilir.",
     "%1\$s put aside in %2\$s" to "%1\$s ayrıldı: %2\$s",
     "Not now" to "Şimdi değil",
     "Got it" to "Anladım",

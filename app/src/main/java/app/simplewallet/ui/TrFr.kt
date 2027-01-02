@@ -592,6 +592,7 @@ internal val FR: Map<String, String> = hashMapOf(
     "You spent %1\$s of %2\$s, %3\$s over." to "Tu as dépensé %1\$s sur %2\$s, %3\$s de trop.",
     "You spent %1\$s of %2\$s. %3\$s left over." to "Tu as dépensé %1\$s sur %2\$s. %3\$s restant.",
     "A new month has started: your limit is back to full. Balances and savings stay as they are." to "Un nouveau mois a commencé : ta limite est de nouveau pleine. Soldes et épargne restent tels quels.",
+    "A new month has started. You keep the same amount as before, and what was left is still free to spend." to "Un nouveau mois a commencé. Tu gardes toujours le même montant, et ce qui restait est encore libre à dépenser.",
     "%1\$s put aside in %2\$s" to "%1\$s mis de côté dans %2\$s",
     "Not now" to "Pas maintenant",
     "Got it" to "Compris",
