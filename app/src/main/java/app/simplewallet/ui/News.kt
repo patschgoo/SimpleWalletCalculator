@@ -36,7 +36,9 @@ internal class News(val title: String, val sub: String, val go: (Ui) -> Unit) {
             News("Nothing leaves your phone by itself", "Scanning works all on the phone, and Google gets no copy of your data unless you switch it on here") { it.go(Tab.SETTINGS); it.openPage(Page.SET_BACKUP) },
             News("Keeping more counts as saving", "Raise “Keep at least” on Budget and say that you saved it: it fills your goal, and the bar shows it in green") { it.go(Tab.BUDGET) },
             News("A fresh start in the middle of the month", "Spent a lot early on? Tap the round arrow on Budget: what is left becomes the new full bar") { it.go(Tab.BUDGET) },
-            News("A payment without a date no longer counts", "It lowers what is left once it has a date or is paid. “Hold the money back” on the payment changes that.") { it.go(Tab.HOME) }
+            News("A payment without a date no longer counts", "It lowers what is left once it has a date or is paid. “Hold the money back” on the payment changes that.") { it.go(Tab.HOME) },
+            News("What's left at the month's end can count as saved", "With “Keep at least” too: Home asks once a month, or it happens by itself.") { it.go(Tab.HOME) },
+            News("A purchase can use money you set aside", "When the account has too little free, + says so, and you pick where the rest comes from.") { it.go(Tab.HOME) }
         )
     }
 }

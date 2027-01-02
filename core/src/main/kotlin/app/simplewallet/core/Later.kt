@@ -28,7 +28,7 @@ object Later {
         return when {
             p != null && t.kind != TxKind.IN -> planned(id, t, name, day, split).let { n ->
                 // What was already paid of it stays paid: the field holds what is still open.
-                d.copy(planned = d.planned.map { if (it.id == id) n.copy(hold = hold, totalCents = if (p.totalCents > 0) t.amountCents + (p.totalCents - p.amountCents) else 0) else it })
+                d.copy(planned = d.planned.map { if (it.id == id) n.copy(hold = hold, since = p.since.takeIf { day == null }, asked = p.asked.takeIf { day == null }, totalCents = if (p.totalCents > 0) t.amountCents + (p.totalCents - p.amountCents) else 0) else it })
             }
             o != null && t.kind == TxKind.IN -> d.copy(owed = d.owed.map { if (it.id == id) owed(id, t, name, day, today).let { n -> n.copy(note = o.note, since = o.since, txId = o.txId, amountCents = n.amountCents + Ledger(d, today).owedPaid(o)) } else it })
             else -> ask(remove(d, id), t, name, day, split, today, hold)

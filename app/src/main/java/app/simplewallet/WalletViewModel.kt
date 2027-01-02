@@ -817,7 +817,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** What goals do by themselves (month end, payday filling, keep when full); returns the data and a message. */
-    private fun protectGoals(d: WalletData): Pair<WalletData, String?> {
+    private fun protectGoals(d0: WalletData): Pair<WalletData, String?> {
+        // A planned payment without a date notes since when, so Home can ask about it later (2 Jan pick 3A).
+        val d = app.simplewallet.core.NoDate.stamp(d0, today)
         val (out, msgs) = try { app.simplewallet.core.Goals.automatic(d, today) } catch (e: Exception) { return d to null }
         // Without a message it still counts: a bill's money set aside, a pay already looked at, a goal's new job (2 Jan repair).
         if (msgs.isEmpty()) { if (out.goals != d.goals) askMoves(d, out); return out to null }

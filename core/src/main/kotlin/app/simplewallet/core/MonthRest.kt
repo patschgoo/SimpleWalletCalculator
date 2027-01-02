@@ -12,27 +12,40 @@ object MonthRest {
     /** "Just savings": set aside in the everyday account, not for a goal. */
     const val SAVE = "save"
 
+    /**
+     * The account it comes from: with a limit the default one; with "Keep at least" the free money can be in any
+     * everyday account, so the one that fits best (2 Jan pick 1A).
+     */
+    private fun from(d: WalletData, wanted: Cents, today: LocalDate): String? =
+        if (d.settings.limitMode == LimitMode.SPEND) d.settings.defaultAccountId
+        else if (d.settings.travelMode) null else KeepSaving.sources(Ledger(d, today), wanted).firstOrNull()?.id
+
     /** How much of [w]'s leftover can go to [to] now. */
     fun room(d: WalletData, w: Ops.WrapUp, to: String, today: LocalDate): Cents {
-        if (d.settings.limitMode != LimitMode.SPEND || w.leftover <= 0) return 0
-        if (to == SAVE) return min(w.canPutAside, max(0, Ops.asideRoom(d, d.settings.defaultAccountId).first))
-        if (goals(d).none { it.id == to }) return 0
-        return max(0, min(w.leftover, Goals.maxPutIn(d, to, d.settings.defaultAccountId, today)))
+        if (w.leftover <= 0) return 0
+        val from = from(d, w.leftover, today) ?: return 0
+        // "Keep at least": never more than is still above what you keep.
+        val most = if (d.settings.limitMode == LimitMode.SPEND) w.leftover else Ledger(d, today).let { l -> min(w.leftover, min(Goals.canGive(l, from), l.monthStats(l.curMonth).leftCents)) }
+        if (most <= 0) return 0
+        if (to == SAVE) return if (d.settings.limitMode == LimitMode.SPEND) min(w.canPutAside, max(0, Ops.asideRoom(d, from).first)) else most
+        if (goals(d, from).none { it.id == to }) return 0
+        return max(0, min(most, Goals.maxPutIn(d, to, from, today)))
     }
 
     /** The goals it can go to: open, saved up for (not "every month" or a bill's), in your own currency. */
-    fun goals(d: WalletData): List<Goal> {
+    fun goals(d: WalletData, from: String = d.settings.defaultAccountId): List<Goal> {
         val l = Ledger(d)
-        return d.goals.filter { g -> !g.done && !g.monthly && g.billId == null && g.accountId != d.settings.defaultAccountId && Goals.currencyOf(l, g) == null && Goals.room(l, g) > 0 }
+        return d.goals.filter { g -> !g.done && !g.monthly && g.billId == null && g.accountId != from && Goals.currencyOf(l, g) == null && Goals.room(l, g) > 0 }
     }
 
     /** The choices of the month-end card, in the order of your goals, "Just savings" last. */
-    fun targets(d: WalletData, w: Ops.WrapUp, today: LocalDate): List<String> = (goals(d).map { it.id } + SAVE).filter { room(d, w, it, today) > 0 }
+    fun targets(d: WalletData, w: Ops.WrapUp, today: LocalDate): List<String> = (goals(d, from(d, w.leftover, today) ?: "").map { it.id } + SAVE).filter { room(d, w, it, today) > 0 }
 
-    /** Puts the leftover into [to] and closes the month. Dated today, like [Ops.applyWrapUp]. */
-    fun apply(d: WalletData, w: Ops.WrapUp, to: String, today: LocalDate): WalletData {
-        val c = room(d, w, to, today)
-        val out = if (c <= 0) d else if (to == SAVE) Ops.putAside(d, d.settings.defaultAccountId, c, today) else Goals.putIn(d, to, c, d.settings.defaultAccountId, today)
+    /** Puts the leftover, or [amount] of it, into [to] and closes the month. Dated today, like [Ops.applyWrapUp]. */
+    fun apply(d: WalletData, w: Ops.WrapUp, to: String, today: LocalDate, amount: Cents? = null): WalletData {
+        val c = room(d, w, to, today).let { if (amount == null) it else min(it, amount) }
+        val from = from(d, w.leftover, today)
+        val out = if (c <= 0 || from == null) d else if (to == SAVE) Cash.follow(Ops.putAside(d, from, c, today), from, c, Cash.Pocket.SPEND, Cash.Pocket.SAVED) else Goals.putIn(d, to, c, from, today)
         return Ops.dismissWrapUp(out, today)
     }
 

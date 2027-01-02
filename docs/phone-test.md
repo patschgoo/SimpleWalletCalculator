@@ -199,3 +199,10 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Delete one part of a split receipt, bring it back from Recently deleted: it is part of the receipt again.
 - [ ] Bring back a backup: the cash count and the limits of each month are exactly those of the backup.
 - [ ] "Keep at least" above what you have, on the first day of a month: Home, Budget and the month widget show the real minus in red, not 0. Tap the number: the rows add up to it.
+
+## Four ideas of 2 January (1A, 2B, 3A, 4A)
+- [ ] "Keep at least", first day of a new month with money left: Home asks whether it counts as saved. Try "Just savings", a goal, and "Only a part of it". What is left goes down by it, "keep at least" goes up by it; Undo puts it back.
+- [ ] Switch "Always do this by itself" on (or Settings › Budget › What's left at the month's end): next month Home says it is done, with Undo.
+- [ ] + › Spent from an account where most is set aside, more than is free: the box says how much comes from it. Each choice: take it from the goal (the goal goes down), pay from another account (the box goes), leave it.
+- [ ] A planned payment without a date: two months later Home asks. Still planned, Pick a day, Delete.
+- [ ] Fresh start, then add a purchase from before it: the message says how much less is left, with Undo.

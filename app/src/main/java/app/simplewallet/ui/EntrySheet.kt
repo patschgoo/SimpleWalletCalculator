@@ -203,6 +203,8 @@ internal class Form {
     var payback by mutableStateOf(true)
     /** Spent to someone you borrowed from: counts as paying back (on by default, audit 4 pick 17A). */
     var payOff by mutableStateOf(true)
+    /** The purchase needs money that is set aside: the goal it comes from ("" = the part in no goal), [ASIDE_KEEP] to leave it, null = the first one (2 Jan pick 2B). */
+    var aside by mutableStateOf<String?>(null)
     /** What the app found for the typed name ([TypedHint]): each line is on until it's switched off (25 Dec picks 10 to 15). */
     var hintOff by mutableStateOf(emptySet<String>())
     /** A deposit you get back: who has it, and when it comes back (null: no date yet). */
@@ -1177,6 +1179,8 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
     if (hint0 != null) TypedCard(vm, f, hint0, amt ?: 0L, fmt)
     // 25 Dec pick 16A: paying the card, cash from the machine or moving to savings isn't spending.
     else if (ownMoney != null) OwnMoneyCard(vm, f, ownMoney)
+    // It needs more than is free there: say where the rest comes from (2 Jan pick 2B).
+    if (ownMoney == null) remember(d, e, f.kind, f.acct, hintAmt, f.date, f.noDate, f.parts, f.note, f.payOff, f.hintOff, f.people, f.split) { asideAsk(vm, e, f, hintAmt) }?.let { AsideCard(vm, f, it) }
 
     if (e is Entry.PayCard) PastDay(vm, f.date) { f.date = it }
 
@@ -1659,7 +1663,11 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         ui.entry = null
                         return
                     }
-                    vm.update(if (payback != null) msg + " · " + tr("%1\$s paid back", payback.name) else msg) { dd ->
+                    // Part of it is set aside there: freed first, so the goal and the account fit together (2 Jan pick 2B).
+                    val ask = asideAsk(vm, e, f, amt)
+                    val part = ask?.let { f.asidePart(it) }
+                    val book = { dd0: WalletData ->
+                        val dd = if (ask != null && part != null) app.simplewallet.core.AsidePay.release(dd0, ask, part, minOf(f.date, today)) else dd0
                         val d0 = gone(dd)
                         val parts = f.split.mapNotNull { (c, a) -> Money.parse(a)?.takeIf { it > 0 }?.let { c to it } }
                         var d1 = if (f.kind == TxKind.IN && e !is Entry.Edit) received(d0, 0, null)
@@ -1671,6 +1679,14 @@ private fun save(vm: WalletViewModel, ui: Ui, e: Entry, f: Form, editTx: Tx?, am
                         if (f.kind == TxKind.IN && f.note.isNotBlank() && f.inCatTouched) d1 = Ops.learn(d1, f.note.trim(), f.inCat)
                         Ops.withExtras(dd, d1, tx)
                     }
+                    // From before a fresh start: the bar stays full but shows less, so the message says why (2 Jan pick 4A).
+                    val old = if (f.kind == TxKind.OUT && !f.date.isAfter(today)) app.simplewallet.core.Fresh.lateSpend(d00, book(d00), today) else null
+                    vm.update(when {
+                        payback != null -> msg + " · " + tr("%1\$s paid back", payback.name)
+                        old != null -> tr("From before your fresh start: %1\$s less to spend, now %2\$s", Money.format(old.first), Money.format(old.second))
+                        ask != null && part != null -> msg + " · " + tr("%1\$s from %2\$s", Money.format(ask.short), asideName(vm, part.goalId))
+                        else -> msg
+                    }, change = book)
                     // 25 Dec pick 9A: a subscription typed as spending: one question whether it comes every month.
                     if (e is Entry.New && f.kind == TxKind.OUT && !f.date.isAfter(today)) vm.data.txs.lastOrNull { it.id >= d00.nextId && it.kind == TxKind.OUT }
                         ?.takeIf { Typed.asksRecurring(vm.data, it) }?.let { ui.recAsk = it.id }

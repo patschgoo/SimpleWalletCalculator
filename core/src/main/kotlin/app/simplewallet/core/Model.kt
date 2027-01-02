@@ -377,7 +377,10 @@ data class Planned(
      * Whether its money is held back until it's paid (30 Dec pick 1B); null = as usual: yes with a date, no without one
      * ([Ledger.held]). Held back means from the month of its date on, or at once without a date.
      */
-    val hold: Boolean? = null
+    val hold: Boolean? = null,
+    /** Without a date: since when, and when you last said it's still planned ([NoDate]). */
+    val since: LocalDate? = null,
+    val asked: LocalDate? = null
 ) {
     /** What it is once done: spending, a move between your accounts or money lent. */
     val kind: TxKind get() = draft?.kind ?: if (categoryId == null) TxKind.BILL else TxKind.OUT

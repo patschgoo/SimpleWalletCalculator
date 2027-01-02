@@ -959,7 +959,7 @@ object Ops {
         val last = d.lastSeenMonth ?: return null
         if (last >= now) return null
         val prev = BudgetPeriod(d).monthOf(today).minusMonths(1)
-        val l = Ledger(d)
+        val l = Ledger(d, today)
         val stats = l.monthStats(prev)
         val leftover = max(0, stats.leftCents)
         // Putting aside only means something in an everyday account with a saved part.

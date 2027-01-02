@@ -218,6 +218,25 @@ def walk():
     return len(queue)
 
 
+# Things a walk does not reach by itself: [what to tap, by the start of its label].
+SCRIPTS = [["Log spending"] + list("16000"), ["Ausgabe erfassen"] + list("16000")]
+
+
+def scripts():
+    for path in SCRIPTS:
+        fresh()
+        s = screen() or []
+        for p in path:
+            n = next((x for x in s if x.click and x.key() == p), None)
+            if n is None:
+                break
+            tap(n); s = screen() or []
+        else:
+            shot(path)
+            sh("input swipe 540 1100 540 500 250"); time.sleep(0.5); shot(path + ["(down)"])
+        broken(path)
+
+
 def touches(n):
     """Random taps, swipes and typing, with the wallet put back in between."""
     for seed in range(1, n // 3000 + 1):
@@ -232,6 +251,7 @@ def touches(n):
 
 
 setup()
+scripts()
 left = walk() or 0
 touches(TOUCHES)
 with open(os.path.join(OUT, "screens.txt"), "w") as f:
