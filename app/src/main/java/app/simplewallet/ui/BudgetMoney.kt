@@ -36,7 +36,7 @@ fun categoryEntries(l: Ledger, c: Category, m: YearMonth): EntryFilter =
 fun LimitSum(st: Ledger.MonthStats, fmt: Fmt) {
     val p = P
     SumLine(tr("Limit"), fmt.plain(st.limitCents), p.text)
-    SumLine(tr("Everyday spending"), out(st.spentCents), p.text)
+    SumLine(tr("Everyday spending"), "−" + fmt.small(st.spentCents), p.text)
     if (st.countedRecurringCents > 0) SumLine("↻ " + tr("Recurring payments"), "−" + fmt.small(st.countedRecurringCents), p.text)
     Gap(4.dp)
     Divider()
