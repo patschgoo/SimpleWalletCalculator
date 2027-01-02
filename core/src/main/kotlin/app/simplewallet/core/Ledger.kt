@@ -529,7 +529,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         /** Planned payments without a category paid in the month: not spending, not recurring, but gone. */
         val otherBillsCents: Cents = 0,
         /** "Keep at least", this month: what you saved out of your free money ([KeepSaving.savedFrom]); 0 otherwise. */
-        val asideCents: Cents = 0
+        val asideCents: Cents = 0,
+        /** "Keep at least" and travel mode: how far the money is below what you keep, beyond what was spent this month. */
+        val shortCents: Cents = 0
     ) {
         /** What the month bar stands for: left, spent and saved (28 Dec pick 6A). */
         val wholeCents: Cents get() = limitCents + asideCents
@@ -539,12 +541,12 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         val everydayLimitCents: Cents get() = max(0, limitCents - countedRecurringCents)
         /** What comes off the limit: everyday spending, plus the month's recurring payments when they count. */
         val countedCents: Cents get() = spentCents + if (countsRecurring) recurringCents + recurringDueCents else 0
-        val leftCents: Cents get() = limitCents - countedCents
+        val leftCents: Cents get() = limitCents - countedCents - shortCents
         /** All money received in the month (income and other money in, refunds left out). */
         val moneyInCents: Cents get() = incomeCents + otherInCents
         /** Money in minus everyday spending and every bill paid in the month. */
         val differenceCents: Cents get() = moneyInCents - spentCents - recurringCents - otherBillsCents
-        val over: Boolean get() = countedCents > limitCents
+        val over: Boolean get() = leftCents < 0
     }
 
     /** A recurring payment or received money in a month: booked ([done]) or still to come. */
@@ -702,7 +704,7 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
             val spent = everydaySpent(txs)
             // Something from before came on top (an old entry typed later, a new bill): over by exactly that, never a limit below 0.
             val limit = max(0, spent + whole.leftCents)
-            whole.copy(spentCents = limit - whole.leftCents, limitCents = limit, countsRecurring = false,
+            whole.copy(spentCents = limit - whole.leftCents, limitCents = limit, shortCents = 0, countsRecurring = false,
                 asideCents = if (data.settings.limitMode == LimitMode.KEEP) KeepSaving.savedFrom(this, txs) else 0)
         }
     }
@@ -739,10 +741,13 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         // Entries whose category was removed (or is unknown) count as "Other"; entries without one already do.
         val uncategorised = out.filter { t -> t.categoryId != null && t.categoryId != "other" && data.categories.none { it.id == t.categoryId && !it.isIncome } }.sumOf { it.myCents }
         val cats = if (uncategorised > 0) byCat.map { if (it.category.id == "other") it.copy(spentCents = it.spentCents + uncategorised) else it } else byCat
+        val spentAll = max(0, out.sumOf { it.myCents } - refunds.sumOf { it.amountCents })
+        val limit = limitFor(m, spentAll)
         return MonthStats(
             month = m,
-            spentCents = max(0, out.sumOf { it.myCents } - refunds.sumOf { it.amountCents }),
-            limitCents = limitFor(m, max(0, out.sumOf { it.myCents } - refunds.sumOf { it.amountCents })),
+            spentCents = spentAll,
+            limitCents = max(0, limit),
+            shortCents = max(0, -limit),
             incomeCents = moneyIn.filter { MoneyIn.countsAsIncome(data, it.categoryId) }.sumOf { it.amountCents },
             otherInCents = moneyIn.filter { !MoneyIn.countsAsIncome(data, it.categoryId) }.sumOf { it.amountCents },
             inByCategory = data.categories.filter { it.isIncome || it.id in MoneyIn.IN_SPENDING }.map { c ->
@@ -762,15 +767,15 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
 
     /**
      * The limit for a month. A fixed amount, or in keep-at-least mode: what was spent plus what is left above
-     * the amount you keep (for past months, measured at the month's end).
+     * the amount you keep (for past months, measured at the month's end). Below 0 when even the money spent this month would not reach what you keep.
      */
     private fun limitFor(m: YearMonth, spent: Cents): Cents {
         val s = data.settings
         val now = curMonth
-        if (s.travelMode && m >= now) return max(0, spent + keepRoomSigned())
+        if (s.travelMode && m >= now) return spent + keepRoomSigned()
         if (Limits.mode(data, m) == LimitMode.SPEND) return Limits.monthly(data, m)
         // Going below the amount you keep shows as being over the limit.
-        return max(0, spent + if (m < now) spendableOn(period.end(m)) - Limits.keepAtLeast(data, m) else keepRoomSigned())
+        return spent + if (m < now) spendableOn(period.end(m)) - Limits.keepAtLeast(data, m) else keepRoomSigned()
     }
 
     /** Money put aside plus money moved into a savings account, minus the reverse. */

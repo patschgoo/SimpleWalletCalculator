@@ -426,7 +426,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val first = when {
             trip -> (tripC?.let { fmt.inCur(l.tripSpentNative, it) } ?: fmt.small(l.tripSpent)) to tr("on this trip")
             over -> fmt.plain(0L) to tr("a day left")
-            !limitSet -> "–" to tr("no limit set")
+            !limitSet && !travel && vm.data.settings.limitMode != LimitMode.KEEP -> "–" to tr("no limit set")
             else -> "≈ ${fmt.small(pace.perDayCents)}" to tr("a day")
         }
         val second = if (pace.daysLeft == 1) tr("Last day") to tr("of the month") else tr("%1\$s days", pace.daysLeft) to tr("left")

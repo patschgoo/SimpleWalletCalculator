@@ -761,7 +761,7 @@ private fun ColumnScope.EntryContent(vm: WalletViewModel, ui: Ui, fmt: Fmt, e: E
         }
         val entrySub = when {
             !gapSpent -> tr("Counts as money in for %1\$s", monthName(month))
-            st.limitCents <= 0 -> tr("Counts as spending in %1\$s", monthName(month))
+            st.limitCents <= 0 && d.settings.limitMode != LimitMode.KEEP -> tr("Counts as spending in %1\$s", monthName(month))
             leftAfter < 0 -> tr("Counts against %1\$s · %2\$s over budget", monthName(month), fmt.plain(-leftAfter))
             else -> tr("Counts against %1\$s · left to spend drops to %2\$s", monthName(month), fmt.plain(leftAfter))
         }

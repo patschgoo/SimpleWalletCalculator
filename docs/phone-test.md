@@ -198,3 +198,4 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] Join two categories: an earlier month shows the same limits as before.
 - [ ] Delete one part of a split receipt, bring it back from Recently deleted: it is part of the receipt again.
 - [ ] Bring back a backup: the cash count and the limits of each month are exactly those of the backup.
+- [ ] "Keep at least" above what you have, on the first day of a month: Home, Budget and the month widget show the real minus in red, not 0. Tap the number: the rows add up to it.

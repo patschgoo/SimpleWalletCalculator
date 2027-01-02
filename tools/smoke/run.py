@@ -16,7 +16,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(OUT, exist_ok=True)
 END = time.time() + MINUTES * 60
 # Taps that leave the app or only change how it looks for every screen after.
-SKIP = re.compile(r"update|aktualis|github|share|teilen|google|delete all|alle daten|language|sprache|app lock|app-sperre|export|datei|file|backup|sicherung|camera|kamera|scan", re.I)
+SKIP = re.compile(r"update|aktualis|github|share|teilen|google|delete all|alle daten|language|sprache|app lock|app-sperre|export|datei|file|backup|sicherung|camera|kamera|scan|einblenden|ausblenden|hide", re.I)
+TABS = ["Budget"], ["Geld"], ["Optionen"], ["Money"], ["Settings"]
 
 
 def adb(*a, out=False, check=False, data=None, timeout=90):
@@ -155,15 +156,18 @@ def replay(path):
 
 
 def walk():
-    """Breadth first: every new screen gets a picture, and everything on it is tapped once."""
-    seen, tapped, queue = set(), set(), [[]]
+    """Breadth first, the tabs taking turns: every new screen gets a picture, and everything on it is tapped once."""
+    seen, tapped, queue, turns = set(), set(), [[], *TABS], {}
     while queue and time.time() < END:
-        path = queue.pop(0)
+        tab = lambda p: p[0] if p[:1] in TABS else ""
+        path = min(queue, key=lambda p: (turns.get(tab(p), 0), len(p)))
+        queue.remove(path)
+        turns[tab(path)] = turns.get(tab(path), 0) + 1
         s = replay(path)
         if broken(path) or s is None:
             continue
         here = sig(s)
-        if not path:
+        if here not in seen:
             seen.add(here); shot(path)
         for n in [x for x in s if x.click]:
             if time.time() > END:
