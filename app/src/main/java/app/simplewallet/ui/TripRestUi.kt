@@ -51,7 +51,7 @@ internal fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
     var pick by remember { mutableStateOf<String?>(null) }
     var always by remember { mutableStateOf(false) }
     // One choice only: it is picked. Otherwise yours to tap.
-    val on = pick?.takeIf { it in to } ?: to.singleOrNull()
+    val on = pick?.takeIf { it in to } ?: to.singleOrNull() ?: MonthRest.SAVE.takeIf { it in to && d.settings.limitMode == app.simplewallet.core.LimitMode.KEEP }
     val most = on?.let { MonthRest.room(d, w, it, vm.today) } ?: 0L
     // "Keep at least": what is left counts as saved, all of it or the part you type (2 Jan pick 1A).
     val keep = d.settings.limitMode == app.simplewallet.core.LimitMode.KEEP
@@ -85,7 +85,7 @@ internal fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         if (on != null) ToggleRow(tr("Always do this by itself"), null, always, { always = !always }) else Gap(12.dp)
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(tr("Skip"), Modifier.weight(1f)) { vm.update { Ops.dismissWrapUp(it, vm.today) } }
-            if (on != null) SoftButton(if (keep) tr("Save %1\$s", fmt.plain(c)) else tr("Set aside %1\$s", fmt.plain(c)), Modifier.weight(1f), bg = p.acc, fg = p.accInk) {
+            if (on != null) SoftButton(if (keep) trAs("btn.saveMoney %1\$s", "Save %1\$s").format(fmt.plain(c)) else tr("Set aside %1\$s", fmt.plain(c)), Modifier.weight(1f), bg = p.acc, fg = p.accInk) {
                 if (c <= 0) return@SoftButton
                 val auto = always
                 vm.update(tr("%1\$s into %2\$s", fmt.plain(c), restName(vm, on))) { x -> MonthRest.apply(x, w, on, vm.today, c).let { if (auto) it.copy(settings = it.settings.copy(restTo = on)) else it } }

@@ -289,7 +289,7 @@ fun RecurringDetailSheet(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                         if (AskFirst.isWaiting(r, vm.today)) tr("Waiting · %1\$s", if (r.nextDate == vm.today) tr("today") else dateText(r.nextDate, vm.today))
                         else inDays(l.daysUntil(r.nextDate, vm.today)).replaceFirstChar { it.uppercase() } + " (" + dateText(r.nextDate, vm.today) + ")"),
                     r.endDate?.takeIf { !over }?.let { e -> tr("Ends") to tr("After %1\$s", monthYear(java.time.YearMonth.from(e))) },
-                    r.laterFrom?.takeIf { !over }?.let { tr("New amount") to tr("%1\$s from %2\$s", recAmount(r.copy(amountCents = r.laterCents), fmt), monthYear(java.time.YearMonth.from(it))) },
+                    r.laterFrom?.takeIf { !over }?.let { tr("New amount") to trAs("startsFrom %1\$s %2\$s", "%1\$s from %2\$s").format(recAmount(r.copy(amountCents = r.laterCents), fmt), monthYear(java.time.YearMonth.from(it))) },
                     (if (r.income) tr("Paid into") else if (r.isMove) tr("From") else tr("Paid from")) to (l.account(r.accountId)?.name ?: ""),
                     if (r.isMove) tr("To") to (l.account(r.moveTo)?.name ?: "") else null,
                     if (r.shares.isNotEmpty()) tr("Shared with") to r.shares.joinToString(", ") { it.name + " " + fmt.small(it.amountCents) } + tr(" · you pay %1\$s", fmt.small(l.yourPart(r))) else null,
@@ -810,7 +810,7 @@ private fun RecBadges(d: app.simplewallet.core.WalletData, r: Recurring, today: 
     if (cancel == null && rise == null && last == null && pause == null && free == null && later == null) return
     androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (free != null) RecBadge(tr("Free until %1\$s", dateText(free, today)), p.pos, p.posSoft)
-        if (later != null) RecBadge(tr("%1\$s from %2\$s", recAmount(r.copy(amountCents = r.laterCents), fmt), monthYear(java.time.YearMonth.from(later))), p.text, p.surface2)
+        if (later != null) RecBadge(trAs("startsFrom %1\$s %2\$s", "%1\$s from %2\$s").format(recAmount(r.copy(amountCents = r.laterCents), fmt), monthYear(java.time.YearMonth.from(later))), p.text, p.surface2)
         if (last != null) RecBadge(tr("Last on %1\$s", dateText(last, today)), p.warn, p.warnSoft)
         if (pause != null) RecBadge(tr("Pauses from %1\$s", dateText(pause, today)), p.text, p.surface2)
         if (cancel != null) RecBadge(if (cancel.daysLeft == 0L) tr("Cancel by today") else tr("Cancel by %1\$s", shortDate(cancel.cancelBy)), p.warn, p.warnSoft)

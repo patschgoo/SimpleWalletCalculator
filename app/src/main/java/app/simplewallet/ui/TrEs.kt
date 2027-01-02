@@ -3590,6 +3590,8 @@ internal val ES: Map<String, String> = hashMapOf(
     "At most %1\$s" to "Como máximo %1\$s",
     "Count %1\$s as saved" to "Contar %1\$s como ahorro",
     "btn.saveMoney %1\$s" to "Ahorrar %1\$s",
+    "bar.saved %1\$s" to "%1\$s ahorrado",
+    "startsFrom %1\$s %2\$s" to "%1\$s desde %2\$s",
     "Keeping more counts as saving" to "Reservar más cuenta como ahorro",
     "Raise “Keep at least” on Budget and say that you saved it: it fills your goal, and the bar shows it in green" to "Sube “Reservar al menos” en Presupuesto y di que lo ahorraste: llena tu meta y la barra lo muestra en verde",
     "Fresh start" to "Empezar de nuevo",

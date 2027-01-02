@@ -3590,6 +3590,8 @@ internal val TR: Map<String, String> = hashMapOf(
     "At most %1\$s" to "En fazla %1\$s",
     "Count %1\$s as saved" to "%1\$s birikim say",
     "btn.saveMoney %1\$s" to "%1\$s biriktir",
+    "bar.saved %1\$s" to "%1\$s biriken",
+    "startsFrom %1\$s %2\$s" to "%1\$s · başlangıç: %2\$s",
     "Keeping more counts as saving" to "Daha fazla korumak birikim sayılır",
     "Raise “Keep at least” on Budget and say that you saved it: it fills your goal, and the bar shows it in green" to "Bütçe'de “En az koru” tutarını artır ve biriktirdiğini söyle: hedefini doldurur, çubukta yeşil görünür",
     "Fresh start" to "Yeni başlangıç",
