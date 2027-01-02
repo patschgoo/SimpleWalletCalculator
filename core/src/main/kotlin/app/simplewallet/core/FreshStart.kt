@@ -24,7 +24,7 @@ object Fresh {
     }
 
     /** What was spent this month before the fresh start. */
-    fun spentBefore(l: Ledger): Cents = l.monthStats(l.curMonth).spentCents - l.barStats.spentCents
+    fun spentBefore(l: Ledger): Cents = maxOf(0, l.monthStats(l.curMonth).spentCents - l.barStats.spentCents)
 
     /** Starts again with what is left now; without anything left there is nothing to start with (pick 7A). */
     fun start(d: WalletData, today: LocalDate): WalletData =

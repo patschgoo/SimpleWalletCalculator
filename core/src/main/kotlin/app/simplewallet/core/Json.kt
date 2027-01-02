@@ -106,7 +106,7 @@ object WalletJson {
         o.put("owed", JSONArray(d.owed.map { owedJson(it) }))
         if (d.trash.isNotEmpty()) o.put("trash", JSONArray(d.trash.map { x ->
             JSONObject().put("on", x.on.toString()).put("txs", JSONArray(x.txs.map { txJson(it) })).put("planned", JSONArray(x.planned.map { plannedJson(it) }))
-                .put("owed", JSONArray(x.owed.map { owedJson(it) })).put("recurring", JSONArray(x.recurring.map { recurringJson(it) })).put("refunds", JSONArray(x.refunds))
+                .put("owed", JSONArray(x.owed.map { owedJson(it) })).put("recurring", JSONArray(x.recurring.map { recurringJson(it) })).put("refunds", JSONArray(x.refunds)).put("parts", JSONArray(x.parts))
         }))
         val s = d.settings
         o.put("settings", JSONObject().put("theme", s.theme.name).put("accent", s.accent).put("accentHue", s.accentHue.toDouble()).put("accentBright", s.accentBright.toDouble()).put("hide", s.hideAmounts)
@@ -391,7 +391,8 @@ object WalletJson {
             loans = loans, things = things, trips = trips,
             trash = Counter().let { tc -> o.optJSONArray("trash").list(tc) { x ->
                 Trashed(day(x.getString("on")), x.optJSONArray("txs").list(tc) { readTx(it) }, x.optJSONArray("planned").list(tc) { readPlanned(it) }, x.optJSONArray("owed").list(tc) { readOwed(it) },
-                    x.optJSONArray("recurring").list(tc) { readRecurring(it) }, x.optJSONArray("refunds")?.let { a -> (0 until a.length()).map { a.optLong(it) } } ?: emptyList())
+                    x.optJSONArray("recurring").list(tc) { readRecurring(it) }, x.optJSONArray("refunds")?.let { a -> (0 until a.length()).map { a.optLong(it) } } ?: emptyList(),
+                    x.optJSONArray("parts")?.let { a -> (0 until a.length()).map { a.optLong(it) } } ?: emptyList())
             } },
             restDone = o.optJSONObject("restDone")?.let { r -> RestDone(r.optString("month"), r.optLong("cents"), r.optString("to"), r.optJSONArray("txs")?.let { a -> (0 until a.length()).map { a.optLong(it) } } ?: emptyList()) },
             bankRules = o.optJSONObject("bankRules")?.let { m -> m.keys().asSequence().mapNotNull { k -> m.optJSONObject(k)?.let { r -> k to BankRule(r.optString("name"), r.str("cat"), r.str("move")) } }.toMap() } ?: emptyMap(),

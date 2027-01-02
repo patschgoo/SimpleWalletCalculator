@@ -190,3 +190,11 @@ One round on the phone before the next new feature (audit 4 pick 30A). Tick each
 - [ ] A payment dated next month: the switch says from which month on it counts.
 - [ ] Expect money this month (Received, a later day, "Ask me"): Home says "+… expected on …, not counted yet" in "Keep at least". Tap Received: the line goes and what is left goes up.
 - [ ] Tap the big number: every bill by name and day, and "Not counted yet" below. The rows add up.
+
+## Repairs of the whole-app check (2 Jan)
+- [ ] A yearly bill with "set money aside": a month later the next part is set aside by itself.
+- [ ] Goal full, then Release: it doesn't fill itself again from a pay that came before.
+- [ ] Fresh start, then enter an old purchase bigger than what is left: the month widget shows red, not "No limit set".
+- [ ] Join two categories: an earlier month shows the same limits as before.
+- [ ] Delete one part of a split receipt, bring it back from Recently deleted: it is part of the receipt again.
+- [ ] Bring back a backup: the cash count and the limits of each month are exactly those of the backup.

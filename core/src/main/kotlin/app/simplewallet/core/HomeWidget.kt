@@ -34,7 +34,7 @@ object HomeWidget {
     fun info(l: Ledger, today: LocalDate): Info {
         val m = l.period.monthOf(today)
         val st = if (m == l.curMonth) l.barStats else l.monthStats(m)
-        val limitSet = st.limitCents > 0 || st.countedCents > 0 && l.data.settings.limitMode == LimitMode.KEEP
+        val limitSet = st.limitCents > 0 || st.countedCents > 0 && l.data.settings.limitMode == LimitMode.KEEP || m == l.curMonth && Fresh.of(l) != null
         val daysLeft = (l.period.end(m).toEpochDay() - today.toEpochDay() + 1).toInt()
         return Info(m, st.leftCents, st.over, limitSet, daysLeft, st.limitCents, st.countedCents,
             if (st.leftCents > 0) st.leftCents / daysLeft else 0, mark(st, l.barTime(today, 0.5f)) * (if (st.wholeCents > 0) st.limitCents.toFloat() / st.wholeCents else 1f), st.asideCents)

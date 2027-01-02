@@ -700,7 +700,9 @@ class Ledger(val data: WalletData, val today: LocalDate = LocalDate.now()) {
         if (from == null) whole else {
             val txs = (booked.filter { inMonth(it, curMonth) && countsHere(it) } + partnerBudget(curMonth)).filter { from.counts(it) }
             val spent = everydaySpent(txs)
-            whole.copy(spentCents = spent, limitCents = spent + whole.leftCents, countsRecurring = false,
+            // Something from before came on top (an old entry typed later, a new bill): over by exactly that, never a limit below 0.
+            val limit = max(0, spent + whole.leftCents)
+            whole.copy(spentCents = limit - whole.leftCents, limitCents = limit, countsRecurring = false,
                 asideCents = if (data.settings.limitMode == LimitMode.KEEP) KeepSaving.savedFrom(this, txs) else 0)
         }
     }

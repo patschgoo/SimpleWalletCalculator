@@ -129,4 +129,30 @@ class RecurringMoreTest {
         // The other account can't help with more than it has.
         assertNull(Shortage.find(Ledger(d.copy(accounts = d.accounts.map { if (it.id == "s") it.copy(openingCents = 10_000) else it }), day), day).single().fromId)
     }
+
+    /** 2 Jan audit: the month's part says nothing, so the app must keep what comes back even without a message. */
+    @Test fun yearlyBillFillsWithoutAMessage() {
+        var d = base.copy(recurring = listOf(rec("r1", "Car insurance", 54_000, LocalDate.of(2027, 12, 2), RepeatUnit.YEAR)))
+        d = Goals.spreadBill(d, "r1", day)
+        val feb = LocalDate.of(2027, 1, 1)
+        val (out, msgs) = Goals.automatic(d, feb)
+        assertTrue(msgs.isEmpty())
+        assertEquals(9_000L, Goals.held(Ledger(out, feb), out.goals.single()))
+        // A second look changes nothing, so nothing is saved twice.
+        assertEquals(out, Goals.automatic(out, feb).first)
+    }
+
+    /** A goal that was full when the pay came doesn't take from that pay later, once its money was released. */
+    @Test fun aFullGoalDoesntRefillFromAnOldPay() {
+        var d = Goals.add(base, "Trip", 10_000, null, null, 1)
+        val id = d.goals.single().id
+        d = Goals.putIn(d, id, 10_000, "g", day)
+        d = Goals.setPayday(d, id, 5_000, null, "g")
+        d = Ops.addTx(d, Tx(0, TxKind.IN, 200_000, "Pay", "g", day, categoryId = MoneyIn.SALARY)).first
+        val (seen, msgs) = Goals.automatic(d, day)
+        assertTrue(msgs.isEmpty())
+        val free = Goals.takeOut(seen, id, 4_000, null, day)
+        assertEquals(6_000L, Goals.held(Ledger(free, day), free.goals.single()))
+        assertEquals(6_000L, Goals.automatic(free, day).first.let { Goals.held(Ledger(it, day), it.goals.single()) })
+    }
 }

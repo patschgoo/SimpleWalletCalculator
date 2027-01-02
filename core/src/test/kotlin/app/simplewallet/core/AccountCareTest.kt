@@ -1,6 +1,7 @@
 package app.simplewallet.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -79,5 +80,21 @@ class AccountCareTest {
         val d = base.copy(accounts = base.accounts + Account("c", "Cash", AccountKind.CASH, openingCents = 5000, neverCount = true))
         assertNull(Cash.nudge(d, Ledger(d, day), day))
         assertTrue(WalletJson.read(WalletJson.write(d), day).accounts.last().neverCount)
+    }
+
+    /** 2 Jan audit: a depot a savings plan buys into isn't deleted from under it. */
+    @Test fun depotOfASavingsPlanStays() {
+        val b = base.copy(accounts = base.accounts + Account("dep9", "Depot", AccountKind.DEPOT, stocks = listOf(Stock("s9", "ETF", 0.0, 100))))
+        assertTrue(Ops.canDeleteAccount(b, "dep9"))
+        val r = Recurring("rp", "Plan", 5_000, 1, RepeatUnit.MONTH, day.plusDays(3), b.accounts[0].id, 0, stockId = "s9", depotId = "dep9")
+        assertFalse(Ops.canDeleteAccount(b.copy(recurring = listOf(r)), "dep9"))
+    }
+
+    /** 2 Jan audit: joining two categories joins their old limits and the bank rules too. */
+    @Test fun joinedCategoriesKeepOldLimits() {
+        val old = OldLimits(java.time.YearMonth.from(day).minusMonths(1), 0, mapOf("groc" to 20_000L, "eat" to 5_000L))
+        val b = Ops.deleteCategory(base.copy(categories = Defaults.categories, oldLimits = listOf(old), bankRules = mapOf("pizza" to BankRule("Pizza", "eat"))), "eat", "groc")
+        assertEquals(mapOf("groc" to 25_000L), b.oldLimits.single().cats)
+        assertEquals("groc", b.bankRules.getValue("pizza").categoryId)
     }
 }

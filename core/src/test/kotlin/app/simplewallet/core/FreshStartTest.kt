@@ -145,4 +145,22 @@ class FreshStartTest {
         assertNotNull(f.freshStart)
         assertEquals(f.freshStart, WalletJson.read(WalletJson.write(f), day).freshStart)
     }
+
+    /** 2 Jan audit: an old entry typed later takes more than was left. It is over, and every place says so. */
+    @Test fun anOldEntryTypedLaterTakesMoreThanWasLeft() {
+        var d = Fresh.start(setUp(), day)
+        d = tx(d, TxKind.OUT, 10_400, day.minusDays(6)).let { it.copy(settings = it.settings.copy(budgetWarnOn = true)) }
+        assertEquals(-2_000L, bar(d).leftCents)
+        assertEquals(0L, bar(d).limitCents)
+        assertTrue(bar(d).over)
+        val w = HomeWidget.info(Ledger(d, day), day)
+        assertTrue(w.limitSet); assertTrue(w.over); assertEquals(-2_000L, w.leftCents)
+        assertEquals(listOf(100), BudgetAlerts.due(Ledger(d, day), day, emptySet()).alerts.map { it.percent })
+        // The same with "Spend up to", where a limit of 0 means none.
+        var s = Ops.finishSetup(WalletData.fresh(day), listOf(Ops.SetupAccount("Konto 1", AccountKind.BANK, SavingsMode.PART, 500_000)), LimitMode.SPEND, 150_000)
+        s = Fresh.start(tx(s, TxKind.OUT, 100_000, day.minusDays(10)), day)
+        s = tx(s, TxKind.OUT, 60_000, day.minusDays(3))
+        val x = HomeWidget.info(Ledger(s, day), day)
+        assertTrue(x.limitSet); assertTrue(x.over); assertEquals(-10_000L, x.leftCents)
+    }
 }
