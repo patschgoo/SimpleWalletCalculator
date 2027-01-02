@@ -13,7 +13,9 @@ data class Trashed(
     val planned: List<Planned> = emptyList(),
     val owed: List<Owed> = emptyList(),
     val recurring: List<Recurring> = emptyList(),
-    val refunds: List<Long> = emptyList()
+    val refunds: List<Long> = emptyList(),
+    /** The one part of a split receipt that stayed and became an ordinary entry: it is part of it again. */
+    val parts: List<Long> = emptyList()
 )
 
 /** Settings › Backup & about › Recently deleted. */
@@ -32,7 +34,9 @@ object Trash {
         val rec = before.recurring.filter { r -> after.recurring.none { it.id == r.id } }
         if (txs.isEmpty() && planned.isEmpty() && owed.isEmpty() && rec.isEmpty()) return after
         val refunds = before.txs.filter { it.refundOf != null && it.refundOf !in left && it.id in left }.map { it.id }
-        return prune(after.copy(trash = listOf(Trashed(today, txs, planned, owed, rec, refunds)) + after.trash), today)
+        val groups = txs.mapNotNull { it.group }.toSet()
+        val parts = if (groups.isEmpty()) emptyList() else before.txs.filter { it.group in groups && it.id in left && after.txs.any { t -> t.id == it.id && t.group == null } }.map { it.id }
+        return prune(after.copy(trash = listOf(Trashed(today, txs, planned, owed, rec, refunds, parts)) + after.trash), today)
     }
 
     /** After [DAYS] days it's gone for good. */
@@ -46,7 +50,7 @@ object Trash {
         val ids = d.accounts.map { it.id }.toSet()
         fun gone(a: String?) = a != null && a !in ids
         return x.txs.any { gone(it.accountId) || gone(it.toAccountId) || (it.kind == TxKind.TRADE && Stocks.redo(d, it) == null) } ||
-            x.recurring.any { gone(it.accountId) } || x.planned.any { gone(it.accountId) } || x.owed.any { gone(it.accountId) } ||
+            x.recurring.any { gone(it.accountId) || gone(it.moveTo) || gone(it.saveTo) || gone(it.depotId) } || x.planned.any { gone(it.accountId) } || x.owed.any { gone(it.accountId) } ||
             // Set aside for a goal that is gone.
             x.txs.any { t -> t.kind == TxKind.GOAL && d.goals.none { it.id == t.sourceId } }
     }
@@ -73,7 +77,7 @@ object Trash {
         out = out.copy(
             planned = out.planned.map { p -> x.planned.firstOrNull { it.id == p.id && it.done && it.totalCents == 0L }?.let { p.copy(done = true) } ?: p },
             owed = out.owed.map { o -> x.owed.firstOrNull { it.id == o.id && it.txId != null && o.txId == null }?.let { o.copy(txId = it.txId, note = it.note) } ?: o },
-            txs = out.txs.map { t -> if (t.id in x.refunds && t.refundOf == null) x.txs.firstOrNull { it.kind == TxKind.OUT || it.kind == TxKind.BILL }?.let { t.copy(refundOf = it.id) } ?: t else t }
+            txs = out.txs.map { t -> if (t.id in x.refunds && t.refundOf == null) x.txs.firstOrNull { it.kind == TxKind.OUT || it.kind == TxKind.BILL }?.let { t.copy(refundOf = it.id) } ?: t else if (t.id in x.parts && t.group == null) t.copy(group = x.txs.firstNotNullOfOrNull { it.group }) else t }
         )
         return out
     }

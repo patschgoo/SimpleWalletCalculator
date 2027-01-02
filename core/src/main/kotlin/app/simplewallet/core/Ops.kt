@@ -857,7 +857,7 @@ object Ops {
     /** Only an empty account that nothing upcoming uses can be archived (its history stays). */
     fun canArchive(d: WalletData, id: String, today: LocalDate): Boolean =
         d.accounts.count { !it.archived } > 1 && Ledger(d, today).nativeBalance(id) == 0L && d.txs.none { it.date.isAfter(today) && (it.accountId == id || it.toAccountId == id) } &&
-            d.recurring.none { (it.accountId == id || it.saveTo == id) && !Life.isOver(it) } && d.owed.none { it.accountId == id && !it.done } &&
+            d.recurring.none { (it.accountId == id || it.saveTo == id || it.moveTo == id || it.depotId == id) && !Life.isOver(it) } && d.owed.none { it.accountId == id && !it.done } &&
             d.planned.none { (it.accountId == id || it.draft?.toAccountId == id) && !it.done } && d.accounts.none { it.payFromId == id && !it.archived }
 
     /** Archives or brings back an account; the default account moves to another one when archived. */
@@ -872,7 +872,7 @@ object Ops {
 
     fun canDeleteAccount(d: WalletData, id: String): Boolean =
         d.accounts.size > 1 && d.txs.none { it.accountId == id || it.toAccountId == id } &&
-            d.recurring.none { (it.accountId == id || it.saveTo == id || it.moveTo == id) && !Life.isOver(it) } && d.owed.none { it.accountId == id && !it.done } &&
+            d.recurring.none { (it.accountId == id || it.saveTo == id || it.moveTo == id || it.depotId == id) && !Life.isOver(it) } && d.owed.none { it.accountId == id && !it.done } &&
             d.planned.none { (it.accountId == id || it.draft?.toAccountId == id) && !it.done } && d.goals.none { it.accountId == id }
 
     fun deleteAccount(d: WalletData, id: String): WalletData {
@@ -882,7 +882,7 @@ object Ops {
         }
         val s = if (d.settings.defaultAccountId == id) d.settings.copy(defaultAccountId = accounts.first().id) else d.settings
         // Ended recurring payments of this account go with it: there is nothing left to restart them on.
-        return d.copy(accounts = accounts, settings = s, recurring = d.recurring.filter { it.accountId != id && it.saveTo != id && it.moveTo != id })
+        return d.copy(accounts = accounts, settings = s, recurring = d.recurring.filter { it.accountId != id && it.saveTo != id && it.moveTo != id && it.depotId != id })
     }
 
     fun updateCategory(d: WalletData, c: Category): WalletData = d.copy(categories = d.categories.map { if (it.id == c.id) c else it })
@@ -928,7 +928,10 @@ object Ops {
             learned = d.learned.mapValues { (_, v) -> if (v == id) to else v },
             favs = d.favs.map { it.copy(categoryId = swap(it.categoryId)) },
             trash = d.trash.map { x -> x.copy(txs = x.txs.map(::tx), planned = x.planned.map(::plan), owed = x.owed.map(::owe), recurring = x.recurring.map(::rec)) },
-            settings = d.settings.copy(catsFixed = d.settings.catsFixed - id)
+            settings = d.settings.copy(catsFixed = d.settings.catsFixed - id),
+            // Earlier months and bank rules follow too, so an old month doesn't look overspent after joining two categories.
+            oldLimits = d.oldLimits.map { o -> o.cats[id]?.let { x -> o.copy(cats = (o.cats - id).let { m -> m[to]?.let { y -> m + (to to y + x) } ?: m }) } ?: o },
+            bankRules = d.bankRules.mapValues { (_, r) -> r.copy(categoryId = swap(r.categoryId)) }
         )
     }
 

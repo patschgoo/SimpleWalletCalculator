@@ -127,4 +127,22 @@ class TrashTest {
         val gone = Ops.switchMainCurrency(del(d, d.txs.last().id), "USD")
         assertEquals(4680L, gone.trash.first().txs.single().amountCents)
     }
+
+    /** 2 Jan audit: one part of a split receipt deleted and brought back belongs to the receipt again. */
+    @Test fun aPartComesBackIntoItsReceipt() {
+        val a = WalletData(accounts = listOf(Account("g", "Giro", openingCents = 10_000)), categories = Defaults.categories, settings = Settings(defaultAccountId = "g"), nextId = 5)
+        val d = Tags.addSplit(a, Tx(0, TxKind.OUT, 5_000, "Markt", "g", today, categoryId = "groc"), listOf("shop" to 2_000L))
+        val gone = WalletJson.read(WalletJson.write(del(d, d.txs[0].id, all = false)), today)
+        assertEquals(null, gone.txs.single().group)
+        assertEquals(d.txs, Trash.restore(gone, gone.trash.single()).txs)
+    }
+
+    /** 2 Jan audit: a standing move to an account that is gone can't come back. */
+    @Test fun aMoveToADeletedAccountStaysDeleted() {
+        val a = WalletData(accounts = listOf(Account("g", "Giro"), Account("s", "Savings")), categories = Defaults.categories, settings = Settings(defaultAccountId = "g"), nextId = 5,
+            recurring = listOf(Recurring("r1", "To savings", 1_000, 1, RepeatUnit.MONTH, today.plusDays(3), "g", 0, moveTo = "s")))
+        val d = Trash.keep(a, Ops.deleteRecurring(a, "r1"), today)
+        assertEquals(false, Trash.blocked(d, d.trash.single()))
+        assertEquals(true, Trash.blocked(Ops.deleteAccount(d, "s"), d.trash.single()))
+    }
 }

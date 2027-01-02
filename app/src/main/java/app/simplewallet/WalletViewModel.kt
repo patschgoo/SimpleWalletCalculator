@@ -788,13 +788,13 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Applies a change. With [message], shows a toast that can undo it; [onUndo] puts back what isn't in the wallet. */
-    fun update(message: String? = null, undoable: Boolean = true, watchMoves: Boolean = false, onUndo: (() -> Unit)? = null, /** A second button in the message, beside Undo. */ action: Pair<String, () -> Unit>? = null, change: (WalletData) -> WalletData) {
+    fun update(message: String? = null, undoable: Boolean = true, watchMoves: Boolean = false, onUndo: (() -> Unit)? = null, /** Another wallet altogether (a restored backup): nothing of the old one is carried over. */ other: Boolean = false, /** A second button in the message, beside Undo. */ action: Pair<String, () -> Unit>? = null, change: (WalletData) -> WalletData) {
         val before = data
         // A counted cash whose balance moved without its bills is fixed by a guess, marked as such (audit 4 pick 18B).
-        val changed = change(before).let { ch -> try { app.simplewallet.core.Cash.reconcile(before, ch) } catch (e: Exception) { ch } }
+        val changed = change(before).let { ch -> if (other) ch else try { app.simplewallet.core.Cash.reconcile(before, ch) } catch (e: Exception) { ch } }
         val (after0, goalMsg) = protectGoals(changed)
         // A changed limit counts from this month on; earlier months keep theirs (25 Dec pick 54 A).
-        val after = app.simplewallet.core.Limits.keep(before, after0, today)
+        val after = if (other) after0 else app.simplewallet.core.Limits.keep(before, after0, today)
         if (after == before) { if (message != null) showToast(message, null); return }
         // An older undo would also throw away this change, so it is no longer offered.
         keepUndo(before, after)
@@ -819,8 +819,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** What goals do by themselves (month end, payday filling, keep when full); returns the data and a message. */
     private fun protectGoals(d: WalletData): Pair<WalletData, String?> {
         val (out, msgs) = try { app.simplewallet.core.Goals.automatic(d, today) } catch (e: Exception) { return d to null }
-        // Goals that moved to a new job (Life.handOver) say nothing, but are kept.
-        if (msgs.isEmpty()) return (if (out.recurring != d.recurring) out else d) to null
+        // Without a message it still counts: a bill's money set aside, a pay already looked at, a goal's new job (2 Jan repair).
+        if (msgs.isEmpty()) { if (out.goals != d.goals) askMoves(d, out); return out to null }
         // Goals that kept or filled by themselves moved bills nobody picked (pick 6A).
         askMoves(d, out)
         fun name(id: String) = out.goals.firstOrNull { it.id == id }?.let { app.simplewallet.ui.goalName(it) } ?: ""
@@ -933,7 +933,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             val d = app.simplewallet.core.Partner.afterRestore(d2)
             // Another phone's file: Home lists what is left to do, the lock too.
             lockGone = d.settings.lockWas && !lock.on && (d.settings.phone.isEmpty() || d.settings.phone == PhoneMark.id(getApplication()))
-            update(if (r.skipped > 0) app.simplewallet.ui.tr("Backup restored · %1\$s broken entries skipped", r.skipped) else app.simplewallet.ui.tr("Backup restored")) { d }
+            update(if (r.skipped > 0) app.simplewallet.ui.tr("Backup restored · %1\$s broken entries skipped", r.skipped) else app.simplewallet.ui.tr("Backup restored"), other = true) { d }
             checkPhone()
             true
         } catch (e: Exception) {

@@ -453,7 +453,10 @@ object Partner {
                 val inIt = w.txs.filter { it.accountId == a.id || it.toAccountId == a.id }
                 val partners = inIt.filter { it.sid != null && !it.sid.startsWith(st1.me + ":") }
                 val dropStamps = inIt.map { sidOf(st1, it) }.toSet()
-                if (a.fromPartner && inIt.size == partners.size) {
+                val used = w.recurring.any { a.id in listOf(it.accountId, it.saveTo, it.moveTo, it.depotId) && !Life.isOver(it) } || w.planned.any { !it.done && (it.accountId == a.id || it.draft?.toAccountId == a.id) } ||
+                    w.owed.any { !it.done && it.accountId == a.id } || w.goals.any { it.accountId == a.id } || w.accounts.any { it.payFromId == a.id } || w.settings.defaultAccountId == a.id
+                // Something of this phone still uses it: it stays as a plain account, so nothing points to an account that is gone.
+                if (a.fromPartner && inIt.size == partners.size && !used) {
                     var w2 = w
                     for (t in partners) w2 = Ops.deleteTx(w2, t.id)
                     w = w2.copy(accounts = w2.accounts.filter { it.id != a.id })

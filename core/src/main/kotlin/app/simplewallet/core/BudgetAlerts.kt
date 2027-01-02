@@ -53,7 +53,8 @@ object BudgetAlerts {
         val alerts = ArrayList<Alert>()
         val marks = HashSet<String>()
         fun check(categoryId: String?, name: String?, spent: Cents, limit: Cents, bills: Cents = 0) {
-            if (limit <= 0) return
+            // Over after a fresh start with nothing left of its bar: still said.
+            if (limit <= 0 && !(categoryId == null && from != null && spent > 0)) return
             val reached = wanted.filter { spent * 100 >= limit * it }
             if (reached.isEmpty()) return
             val fresh = reached.filter { key(m, categoryId, it, from) !in sent }
