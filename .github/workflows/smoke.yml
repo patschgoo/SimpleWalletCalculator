@@ -27,7 +27,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: smoke-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/mapping/release/mapping.txt
           retention-days: 3
 
   screens:
@@ -59,7 +61,12 @@ jobs:
           timeout 120 adb wait-for-device || { cat emu.log; exit 1; }
           timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { tail -50 emu.log; exit 1; }
       - name: Open every screen
-        run: python3 tools/smoke/run.py app-release.apk out ${{ matrix.wallet }} 14 15000
+        run: python3 tools/smoke/run.py apk/release/app-release.apk out ${{ matrix.wallet }} 16 15000
+      - name: Pictures in the log (only while this check is new)
+        if: always()
+        run: |
+          pip install -q pillow
+          python3 tools/smoke/sheets.py out
       - if: always()
         uses: actions/upload-artifact@v4
         with:

@@ -98,6 +98,19 @@ def sig(nodes):
 shots, problems = [], []
 
 
+def names(text):
+    """A crash with the real class names, from the mapping.txt beside the app, when there is one."""
+    for f in ("mapping/release/mapping.txt", os.path.join(os.path.dirname(APK), "mapping.txt")):
+        if os.path.exists(f):
+            m = {}
+            for line in open(f, encoding="utf-8"):
+                if line[0] not in " #" and " -> " in line:
+                    a, b = line.rstrip(":\n").split(" -> ")
+                    m[b] = a
+            return re.sub(r"(?<![\w.$])[\w$]+(?:\.[\w$]+)*", lambda x: m.get(x[0]) or (m[x[0].rsplit(".", 1)[0]] + "." + x[0].rsplit(".", 1)[1] if x[0].rsplit(".", 1)[0] in m and "." in x[0] else x[0]), text)
+    return text
+
+
 def shot(path):
     n = len(shots)
     f = f"{n:03d}.png"
@@ -223,5 +236,5 @@ with open(os.path.join(OUT, "problems.txt"), "w") as f:
     f.write("\n\n".join(f"=== {a}\n{b}" for a, b in problems) or "none")
 print(f"{len(shots)} screens, {len(problems)} problems, {left} not reached in time")
 for a, b in problems:
-    print("===", a); print(b[:2500])
+    print("===", a); print(names(b)[:5000])
 sys.exit(1 if problems else 0)

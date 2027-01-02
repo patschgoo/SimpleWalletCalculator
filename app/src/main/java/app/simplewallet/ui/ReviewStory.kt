@@ -6,7 +6,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,7 +90,10 @@ fun ReviewStory(vm: WalletViewModel, fmt: Fmt, month: YearMonth?, year: Int, onC
                 // A swipe turns the page too (25 Dec pick 100 A).
                 .flick({ if (i < cards.size - 1) i++ else onClose() }, { if (i > 0) i-- })
                 .pointerInput(cards.size) {
-                    detectTapGestures { o ->
+                    // Plain down and up: detectTapGestures could crash when a tap ended just as the story closed.
+                    awaitEachGesture {
+                        awaitFirstDown()
+                        val o = (waitForUpOrCancellation() ?: return@awaitEachGesture).also { it.consume() }.position
                         if (o.x < size.width / 3f) { if (i > 0) i-- }
                         else if (i < cards.size - 1) i++ else onClose()
                     }
