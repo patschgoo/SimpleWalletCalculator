@@ -98,7 +98,6 @@ object Sums {
                     Line(What.SPENDABLE, if (s.travelMode) l.travelSpendable else l.spendable),
                     if (s.travelMode || s.keepCents == 0L) null else Line(What.KEEP, -s.keepCents),
                     Line(What.DUE, -l.stillDueThisMonth()))
-                    // Below what you keep it never says less than what was spent since.
                     .let { ls -> val gap = l.monthStats(m).leftCents - ls.sumOf { it.cents }; if (gap != 0L) ls + Line(What.ROUND, gap) else ls }
                 else -> l.monthStats(m).let { st ->
                     listOfNotNull(Line(What.LIMIT, st.limitCents), Line(What.EVERYDAY, -st.spentCents),

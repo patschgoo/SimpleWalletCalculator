@@ -186,7 +186,7 @@ internal fun SavedBar(left: Float, saved: Float, height: Dp, modifier: Modifier 
 internal fun SavedLegend(st: Ledger.MonthStats, fmt: Fmt) {
     val p = P
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        listOf(p.acc to tr("%1\$s left", fmt.small(st.leftCents.coerceAtLeast(0))), p.pos to tr("%1\$s saved", fmt.small(st.asideCents)), p.track to tr("%1\$s spent", fmt.small(st.spentCents))).forEach { (c, t) ->
+        listOf(p.acc to tr("%1\$s left", fmt.small(st.leftCents.coerceAtLeast(0))), p.pos to trAs("bar.saved %1\$s", "%1\$s saved").format(fmt.small(st.asideCents)), p.track to tr("%1\$s spent", fmt.small(st.spentCents))).forEach { (c, t) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Box(Modifier.size(9.dp).clip(CircleShape).background(c))
                 Text(t.replace(' ', '\u00A0'), color = p.muted, fontSize = 12.sp, maxLines = 1)

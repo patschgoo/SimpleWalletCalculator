@@ -156,17 +156,18 @@ internal fun openMonthItem(ui: Ui, l: Ledger, i: Ledger.MonthItem, income: Boole
 
 /** Budget › List: the month in one small sum: in, everyday spending, recurring paid, and the difference. */
 @Composable
-fun MonthSumCard(m: YearMonth, st: Ledger.MonthStats, inItems: List<Ledger.MonthItem>, fmt: Fmt) {
+fun MonthSumCard(m: YearMonth, st: Ledger.MonthStats, inItems: List<Ledger.MonthItem>, fmt: Fmt, /** The month still runs. */ now: Boolean) {
+    fun out(c: Long) = (if (c > 0) "−" else "") + fmt.small(c)
     val p = P
     val got = inItems.filter { it.done }.sumOf { it.amountCents }
     val coming = inItems.filter { !it.done }.sumOf { it.amountCents }
     val diff = got - st.spentCents - st.recurringCents - st.otherBillsCents
     Card {
-        EvenText(tr("%1\$s so far", monthName(m)), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        EvenText(if (now) tr("%1\$s so far", monthName(m)) else monthName(m), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Gap(8.dp)
-        SumLine(tr("Money in"), "+" + fmt.small(got), p.moneyIn)
-        SumLine(tr("Everyday spending"), "−" + fmt.small(st.spentCents), p.text)
-        SumLine(tr("Recurring paid"), "−" + fmt.small(st.recurringCents), p.text)
+        SumLine(tr("Money in"), (if (got > 0) "+" else "") + fmt.small(got), p.moneyIn)
+        SumLine(tr("Everyday spending"), out(st.spentCents), p.text)
+        SumLine(tr("Recurring paid"), out(st.recurringCents), p.text)
         // Planned payments without a category: not in the limit, but gone from the account.
         if (st.otherBillsCents > 0) SumLine(tr("Other bills paid"), "−" + fmt.small(st.otherBillsCents), p.text)
         Gap(4.dp)

@@ -144,7 +144,7 @@ internal fun AccountRows(vm: WalletViewModel, accounts: List<Account>, picked: S
                 val cur = l.curOf(a)?.let { Currency.of(it) } ?: Money.currency
                 val x = l.nativeCash(a.id).takeIf { a.kind == AccountKind.DEPOT } ?: l.nativeBalance(a.id)
                 PickRow(a.name, null, a.id == picked, icon = a.icon, tint = p.accountColor(vm.data, a.id),
-                    end = maskAmounts((if (x < 0) "−" else "") + Money.format(x, c = cur), vm.data.settings.hideAmounts)) { onPick(a.id) }
+                    end = maskAmounts((if (x < 0) "−" else "") + Money.format(kotlin.math.abs(x), c = cur), vm.data.settings.hideAmounts)) { onPick(a.id) }
             }
         }
     }

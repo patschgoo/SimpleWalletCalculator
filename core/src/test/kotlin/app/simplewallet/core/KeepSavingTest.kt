@@ -31,6 +31,33 @@ class KeepSavingTest {
         assertEquals(0L, st(r).asideCents)
     }
 
+    /** Nothing spent yet this month and already below what you keep: the minus shows, not 0 (2 Jan). */
+    @Test fun belowWhatYouKeepShowsTheMinus() {
+        val d = setUp().let { it.copy(settings = it.settings.copy(keepCents = 1_700_000)) }
+        // Same month: 1.879 € spent, 916 € below.
+        assertEquals(-91_600L, st(d).leftCents)
+        assertEquals(0L, st(d).shortCents)
+        // Next month, nothing spent yet.
+        val jan = LocalDate.of(2027, 1, 2)
+        val l = Ledger(d, jan)
+        val s = l.monthStats(l.curMonth)
+        assertEquals(0L, s.spentCents)
+        assertEquals(0L, s.limitCents)
+        assertEquals(-91_600L, s.leftCents)
+        assertTrue(s.over)
+        val w = HomeWidget.info(l, jan)
+        assertTrue(w.limitSet && w.over && w.leftCents == -91_600L && w.usedFraction == 1f)
+        assertEquals(-91_600L, Sums.of(l, Sums.Of.LEFT).sumOf { it.cents })
+        assertTrue(Sums.of(l, Sums.Of.LEFT).none { it.what == Sums.What.ROUND })
+        // Money coming in closes the gap; more spending widens it by exactly that, and is warned about.
+        val more = Ops.addTx(d, Tx(0, TxKind.OUT, 2_000, "Laden", k(d, 0), jan)).first
+        val lm = Ledger(more, jan)
+        assertEquals(-93_600L, lm.barStats.leftCents)
+        assertEquals(1, BudgetAlerts.due(lm.let { Ledger(more.copy(settings = more.settings.copy(budgetWarnOn = true)), jan) }, jan, emptySet()).alerts.size)
+        val inn = Ops.addTx(d, Tx(0, TxKind.IN, 100_000, "Gehalt", k(d, 0), jan, "salary")).first
+        assertEquals(8_400L, Ledger(inn, jan).barStats.leftCents)
+    }
+
     @Test fun raiseFillsTheGoalAndIsTakenOffOnce() {
         val d = setUp()
         val l = Ledger(d, day)

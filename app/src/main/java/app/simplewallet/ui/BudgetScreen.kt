@@ -134,7 +134,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
                 }
             }
             MoneyInCard(l, inItems, vm.today, fmt, { openMonthItem(ui, l, it, true) }, app.simplewallet.core.Stocks.soldIn(l, month))
-            MonthSumCard(month, st, inItems, fmt)
+            MonthSumCard(month, st, inItems, fmt, month == l.curMonth)
             return@Column
         }
 
@@ -226,7 +226,7 @@ fun BudgetScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
             }
         }
         MoneyInCard(l, inItems, vm.today, fmt, { openMonthItem(ui, l, it, true) }, app.simplewallet.core.Stocks.soldIn(l, month))
-        MonthSumCard(month, st, inItems, fmt)
+        MonthSumCard(month, st, inItems, fmt, month == l.curMonth)
     }
 }
 

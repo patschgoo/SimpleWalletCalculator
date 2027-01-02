@@ -120,6 +120,8 @@ fun HomeScreen(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         if (s.bankNotifs) app.simplewallet.core.BankNotif.waiting(d, bank.value).size.takeIf { it > 0 }?.let { n -> add(Ask(listOf(tr("your bank")), n) { BankNotifCard(vm, fmt, bank) }) }
         if (Trip.asksBack(d, today)) add(Ask(listOf(tr("your trip"))) { BackHomeCard(vm, ui, fmt) })
         if (wrap != null) add(Ask(listOf(monthName(wrap.month))) { WrapUpCard(vm, wrap, fmt) }) else d.restDone?.let { add(Ask(listOf(tr("last month"))) { RestDoneCard(vm, fmt) }) }
+        // Planned, but without a date for two months (2 Jan pick 3A), one at a time.
+        app.simplewallet.core.NoDate.toAsk(l)?.let { x -> add(Ask(listOf(x.name)) { NoDateCard(vm, fmt, x) }) }
         // Once, after the update that brought money-in categories: older received money was sorted by name.
         if (d.inSorted.isNotEmpty()) add(Ask(listOf(tr("Money in"))) { InSortedCard(vm, ui) })
         // A currency in use without a rate is counted 1:1 until one is set: say so.
@@ -426,7 +428,7 @@ private fun HeroCard(vm: WalletViewModel, ui: Ui, fmt: Fmt) {
         val first = when {
             trip -> (tripC?.let { fmt.inCur(l.tripSpentNative, it) } ?: fmt.small(l.tripSpent)) to tr("on this trip")
             over -> fmt.plain(0L) to tr("a day left")
-            !limitSet -> "–" to tr("no limit set")
+            !limitSet && !travel && vm.data.settings.limitMode != LimitMode.KEEP -> "–" to tr("no limit set")
             else -> "≈ ${fmt.small(pace.perDayCents)}" to tr("a day")
         }
         val second = if (pace.daysLeft == 1) tr("Last day") to tr("of the month") else tr("%1\$s days", pace.daysLeft) to tr("left")

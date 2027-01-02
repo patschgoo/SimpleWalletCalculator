@@ -276,7 +276,7 @@ object MoreWidgets {
         val whole = maxOf(st.limitCents, st.countedCents, 1L).toFloat()
         val segs = cats.map { it.spentCents / whole to it.category.color.toInt() } +
             listOf((st.countedCents - cats.sumOf { it.spentCents }).coerceAtLeast(0) / whole to c.color(R.color.widget_muted))
-        v.setImageViewBitmap(R.id.widget_ring, donut(c, segs, st.limitCents > 0 && st.over))
+        v.setImageViewBitmap(R.id.widget_ring, donut(c, segs, st.over && (st.limitCents > 0 || c.l.data.settings.limitMode == app.simplewallet.core.LimitMode.KEEP)))
         val rows = listOf(Triple(R.id.cat_row1, R.id.cat_icon1, R.id.cat_name1) to R.id.cat_amt1, Triple(R.id.cat_row2, R.id.cat_icon2, R.id.cat_name2) to R.id.cat_amt2, Triple(R.id.cat_row3, R.id.cat_icon3, R.id.cat_name3) to R.id.cat_amt3)
         rows.forEachIndexed { i, (r, amt) ->
             val cs = cats.getOrNull(i)

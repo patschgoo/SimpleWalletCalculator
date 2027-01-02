@@ -28,13 +28,13 @@ object HomeWidget {
         /** How much of the bar is saved money, 0..1. */
         val savedFraction: Float get() = if (whole <= 0) 0f else (savedCents.toFloat() / whole).coerceIn(0f, 1f)
         /** How much of the bar is spent, 0..1 (1 when over). */
-        val usedFraction: Float get() = if (whole <= 0) 0f else (countedCents.toFloat() / whole).coerceIn(0f, 1f)
+        val usedFraction: Float get() = if (over) 1f else if (whole <= 0) 0f else (countedCents.toFloat() / whole).coerceIn(0f, 1f)
     }
 
     fun info(l: Ledger, today: LocalDate): Info {
         val m = l.period.monthOf(today)
         val st = if (m == l.curMonth) l.barStats else l.monthStats(m)
-        val limitSet = st.limitCents > 0 || st.countedCents > 0 && l.data.settings.limitMode == LimitMode.KEEP || m == l.curMonth && Fresh.of(l) != null
+        val limitSet = st.limitCents > 0 || (st.countedCents > 0 || st.over) && (l.data.settings.limitMode == LimitMode.KEEP || l.data.settings.travelMode) || m == l.curMonth && Fresh.of(l) != null
         val daysLeft = (l.period.end(m).toEpochDay() - today.toEpochDay() + 1).toInt()
         return Info(m, st.leftCents, st.over, limitSet, daysLeft, st.limitCents, st.countedCents,
             if (st.leftCents > 0) st.leftCents / daysLeft else 0, mark(st, l.barTime(today, 0.5f)) * (if (st.wholeCents > 0) st.limitCents.toFloat() / st.wholeCents else 1f), st.asideCents)

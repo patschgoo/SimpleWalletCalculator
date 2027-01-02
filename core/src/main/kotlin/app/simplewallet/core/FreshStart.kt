@@ -31,6 +31,15 @@ object Fresh {
         if (d.settings.travelMode || Ledger(d, today).let { it.monthStats(it.curMonth).leftCents } <= 0) d
         else d.copy(freshStart = FreshStart(today, d.nextId - 1))
 
+    /** An old purchase typed in after the fresh start: how much less is left, and what is left now (2 Jan pick 4A). Null for anything else. */
+    fun lateSpend(before: WalletData, after: WalletData, today: LocalDate): Pair<Cents, Cents>? {
+        val l = Ledger(before, today)
+        val from = of(l) ?: return null
+        if (after.txs.none { it.id >= before.nextId && it.kind == TxKind.OUT && !from.counts(it) }) return null
+        val now = Ledger(after, today).barStats.leftCents
+        return (l.barStats.leftCents - now).takeIf { it > 0 }?.let { it to now }
+    }
+
     /** The whole month counts again. */
     fun back(d: WalletData): WalletData = d.copy(freshStart = null)
 }

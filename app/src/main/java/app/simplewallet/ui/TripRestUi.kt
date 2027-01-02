@@ -51,8 +51,12 @@ internal fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
     var pick by remember { mutableStateOf<String?>(null) }
     var always by remember { mutableStateOf(false) }
     // One choice only: it is picked. Otherwise yours to tap.
-    val on = pick?.takeIf { it in to } ?: to.singleOrNull()
-    val c = on?.let { MonthRest.room(d, w, it, vm.today) } ?: 0L
+    val on = pick?.takeIf { it in to } ?: to.singleOrNull() ?: MonthRest.SAVE.takeIf { it in to && d.settings.limitMode == app.simplewallet.core.LimitMode.KEEP }
+    val most = on?.let { MonthRest.room(d, w, it, vm.today) } ?: 0L
+    // "Keep at least": what is left counts as saved, all of it or the part you type (2 Jan pick 1A).
+    val keep = d.settings.limitMode == app.simplewallet.core.LimitMode.KEEP
+    var typed by remember { mutableStateOf<String?>(null) }
+    val c = typed?.let { (Money.parse(it) ?: 0L).coerceIn(0L, most) } ?: most
     Card {
         EvenText(tr("%1\$s is done", monthName(w.month)), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         // A payday month start: say which days the month ran (audit 4 pick 12B).
@@ -62,23 +66,29 @@ internal fun WrapUpCard(vm: WalletViewModel, w: Ops.WrapUp, fmt: Fmt) {
         if (w.stats.limitCents > 0) LimitSum(w.stats, fmt) else SumLine(tr("Everyday spending"), fmt.small(w.stats.spentCents), p.text)
         Gap(6.dp)
         if (to.isEmpty()) {
-            EvenText(tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            EvenText(if (d.settings.limitMode == app.simplewallet.core.LimitMode.KEEP) tr("A new month has started. You keep the same amount as before, and what was left is still free to spend.") else tr("A new month has started: your limit is back to full. Balances and savings stay as they are."), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
             Gap(12.dp)
             SoftButton(tr("Got it"), Modifier.fillMaxWidth(), bg = p.acc, fg = p.accInk) { vm.update { Ops.dismissWrapUp(it, vm.today) } }
             return@Card
         }
-        EvenText(tr("%1\$s left over. Put it into:", fmt.plain(w.leftover)), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+        EvenText(if (keep) tr("%1\$s are left. Count them as saved?", fmt.plain(w.leftover)) else tr("%1\$s left over. Put it into:", fmt.plain(w.leftover)), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
         Gap(8.dp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             to.forEach { t -> RestPill(vm, t, t == on) { pick = t } }
         }
-        if (on != null && c < w.leftover) { Gap(6.dp); EvenText(if (on == MonthRest.SAVE || c < Goals.room(vm.ledger, d.goals.first { it.id == on })) tr("Only %1\$s is free in your account now.", fmt.plain(c)) else tr("Only %1\$s is missing there.", fmt.plain(c)), color = p.muted, fontSize = 12.sp) }
+        if (on != null && most < w.leftover) { Gap(6.dp); EvenText(if (on == MonthRest.SAVE || most < Goals.room(vm.ledger, d.goals.first { it.id == on })) tr("Only %1\$s is free in your account now.", fmt.plain(most)) else tr("Only %1\$s is missing there.", fmt.plain(most)), color = p.muted, fontSize = 12.sp) }
+        if (keep && on != null) {
+            Gap(4.dp)
+            if (typed == null) TextButtonSmall(tr("Only a part of it")) { typed = Money.toInput(most) }
+            else AmountField(typed ?: "", { typed = it }, tr("Amount"), bg = p.surface2)
+        }
         if (on != null) ToggleRow(tr("Always do this by itself"), null, always, { always = !always }) else Gap(12.dp)
         ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(tr("Skip"), Modifier.weight(1f)) { vm.update { Ops.dismissWrapUp(it, vm.today) } }
-            if (on != null) SoftButton(tr("Set aside %1\$s", fmt.plain(c)), Modifier.weight(1f), bg = p.acc, fg = p.accInk) {
+            if (on != null) SoftButton(if (keep) trAs("btn.saveMoney %1\$s", "Save %1\$s").format(fmt.plain(c)) else tr("Set aside %1\$s", fmt.plain(c)), Modifier.weight(1f), bg = p.acc, fg = p.accInk) {
+                if (c <= 0) return@SoftButton
                 val auto = always
-                vm.update(tr("%1\$s into %2\$s", fmt.plain(c), restName(vm, on))) { x -> MonthRest.apply(x, w, on, vm.today).let { if (auto) it.copy(settings = it.settings.copy(restTo = on)) else it } }
+                vm.update(tr("%1\$s into %2\$s", fmt.plain(c), restName(vm, on))) { x -> MonthRest.apply(x, w, on, vm.today, c).let { if (auto) it.copy(settings = it.settings.copy(restTo = on)) else it } }
             }
         }
     }
@@ -101,6 +111,26 @@ internal fun RestDoneCard(vm: WalletViewModel, fmt: Fmt) {
             SoftButton(tr("OK"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { vm.remember { it.copy(restDone = null) } }
         }
     }
+}
+
+/** A planned payment that never got a date: still planned, a day, or gone (2 Jan pick 3A). */
+@Composable
+internal fun NoDateCard(vm: WalletViewModel, fmt: Fmt, x: app.simplewallet.core.Planned) {
+    val p = P
+    var pick by remember { mutableStateOf(false) }
+    val name = x.name.ifBlank { vm.data.categories.firstOrNull { it.id == x.categoryId }?.name ?: tr("Payment") }
+    Card {
+        EvenText(tr("Still planning “%1\$s”?", name), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Gap(4.dp)
+        EvenText(tr("%1\$s, without a date for %2\$s months.", fmt.plain(x.amountCents), app.simplewallet.core.NoDate.months(x, vm.today)), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+        Gap(12.dp)
+        ButtonRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SoftButton(tr("Delete"), Modifier.weight(1f)) { vm.update(tr("%1\$s deleted", name)) { Ops.deletePlanned(it, x.id) } }
+            SoftButton(tr("Still planned"), Modifier.weight(1f)) { vm.update(tr("I'll ask again in two months")) { app.simplewallet.core.NoDate.still(it, x.id, vm.today) } }
+            SoftButton(tr("Pick a day"), Modifier.weight(1f), bg = p.acc, fg = p.accInk) { pick = true }
+        }
+    }
+    if (pick) DatePickDialog(vm.today, { day -> pick = false; vm.update(tr("%1\$s is planned for %2\$s", name, dateText(maxOf(day, vm.today), vm.today))) { app.simplewallet.core.NoDate.setDay(it, x.id, maxOf(day, vm.today)) } }) { pick = false }
 }
 
 /** Settings › Budget: where a month's rest goes. */
